@@ -301,7 +301,9 @@
     },
 
     refreshTileIcons() {
-      if (!this.dom || !this.dom.tileGrid || !State.TileAtlas) return;
+      if (!this.dom || !this.dom.tileGrid) return;
+      if (global.CBSvgAssets && typeof global.CBSvgAssets.getTileSvg === 'function') return;
+      if (!State.TileAtlas) return;
       this.dom.tileGrid.querySelectorAll('.tile-btn[data-tile-id]').forEach((btn) => {
         const id = btn.dataset.tileId;
         const dataUrl = State.TileAtlas.getDataUrl(id);
@@ -456,41 +458,33 @@
               }
             }
 
-            // 2x2 스프라이트 시트 추출 아이콘(1순위) -> 개별 PNG(2순위) -> 내장 SVG(폴백, 깨진 이미지 0%)
+            // 1순위: 모듈형 고시인성 커스텀 SVG 벡터 일러스트(OS 편차 0%, 60fps 즉시 렌더) -> 2순위: 기본 내장 SVG
             const svgWrap = document.createElement('span');
             svgWrap.className = 'tile-art';
-            const atlasUrl = State.TileAtlas ? State.TileAtlas.getDataUrl(id) : '';
-            const pngPath = ASSET_PATHS.tiles[id];
-            const cachedImg = !atlasUrl ? State.ImageCache.get(pngPath) : null;
+            const SvgLib = global.CBSvgAssets;
+            const customSvg = SvgLib && typeof SvgLib.getTileSvg === 'function' ? SvgLib.getTileSvg(id) : '';
 
-            if (atlasUrl) {
-              const imgEl = document.createElement('img');
-              imgEl.src = atlasUrl;
-              imgEl.alt = theme.name;
-              imgEl.className = 'tile-png';
-              svgWrap.appendChild(imgEl);
-              svgWrap.dataset.atlasApplied = '1';
-            } else if (cachedImg) {
-              const imgEl = document.createElement('img');
-              imgEl.src = cachedImg.src;
-              imgEl.alt = theme.name;
-              imgEl.className = 'tile-png';
-              svgWrap.appendChild(imgEl);
+            if (customSvg) {
+              svgWrap.innerHTML = customSvg;
             } else {
               svgWrap.innerHTML = theme.svg;
             }
             btn.appendChild(svgWrap);
 
-            // 황금 / 럭키 캡슐 미니 배지
+            // 황금 / 럭키 캡슐 커스텀 SVG 미니 배지
             if (tile.isGolden) {
               const badge = document.createElement('span');
               badge.className = 'tile-special-badge golden-badge';
-              badge.textContent = '👑';
+              const gSvg = SvgLib && SvgLib.getIcon ? SvgLib.getIcon('badge_golden') : '';
+              if (gSvg) badge.innerHTML = gSvg;
+              else badge.textContent = '👑';
               btn.appendChild(badge);
             } else if (tile.isCapsule) {
               const badge = document.createElement('span');
               badge.className = 'tile-special-badge capsule-badge';
-              badge.textContent = '🎰';
+              const cSvg = SvgLib && SvgLib.getIcon ? SvgLib.getIcon('badge_capsule') : '';
+              if (cSvg) badge.innerHTML = cSvg;
+              else badge.textContent = '🎰';
               btn.appendChild(badge);
             }
 

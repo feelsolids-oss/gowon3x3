@@ -698,6 +698,9 @@
     if ($('frLandmarkViewBadge') && Landmarks && Landmarks.getViewBadgeText) {
       $('frLandmarkViewBadge').textContent = Landmarks.getViewBadgeText(br.id);
     }
+    if ($('frLandmarkMedallion') && window.CBSvgAssets && window.CBSvgAssets.getLandmarkMedallionSvg) {
+      $('frLandmarkMedallion').innerHTML = window.CBSvgAssets.getLandmarkMedallionSvg(br.id);
+    }
     if (FranchiseView && FranchiseView.setBranch) {
       FranchiseView.setBranch(br.id);
     }
@@ -1408,8 +1411,17 @@
       : '미보유 · 첫 획득 시 ★1 해금 → 중복 시 ★5(2.5배 + 황금 오라) 승급!';
     $('gachaPickupStarTag').textContent = owned ? `★${owned.stars} 보유` : 'SSR 한정';
 
-    // 픽업 구조물 실시간 아이소메트릭 프리뷰 렌더
-    Cafe.renderSpecialPreview($('gachaPickupCanvas'), item.id, owned ? owned.stars : 1);
+    // 픽업 구조물 레이어드 애니메이션 SVG 아트워크 렌더 (폴백: 캔버스)
+    const pickupSvgWrap = $('gachaPickupSvgWrap');
+    const pickupCanvas = $('gachaPickupCanvas');
+    if (pickupSvgWrap && window.CBSvgAssets && window.CBSvgAssets.getStructureArt) {
+      pickupSvgWrap.innerHTML = window.CBSvgAssets.getStructureArt(item.id, owned ? owned.stars : 1);
+      pickupSvgWrap.classList.remove('hidden');
+      if (pickupCanvas) pickupCanvas.classList.add('hidden');
+    } else if (pickupCanvas) {
+      pickupCanvas.classList.remove('hidden');
+      Cafe.renderSpecialPreview(pickupCanvas, item.id, owned ? owned.stars : 1);
+    }
 
     const remainPity = Math.max(1, cfg.pityLimit - gs.pityCount);
     const pricing = State.getGachaPricingInfo();
@@ -5003,6 +5015,9 @@
       syncWeatherUI();
     }
     registerPwaServiceWorker();
+    if (window.CBSvgAssets && window.CBSvgAssets.hydrateIcons) {
+      window.CBSvgAssets.hydrateIcons(document);
+    }
     initMobilePullToRefreshGuard();
     initMobileBackButtonGuard();
     initRegionSelectOptions();
