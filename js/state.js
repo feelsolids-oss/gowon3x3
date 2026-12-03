@@ -51,7 +51,8 @@
       ddaConsecutiveFails: 0,
       // 가이드 퀘스트 완료 기록
       claimedQuests: {},
-      // Stage 4 커피부릉 파견 쿨타임 타임스탬프
+      // Stage 4 커피부릉 60초 케이터링 파견 상태
+      truckDispatched: false,
       truckReadyAt: 0,
       // 설정 & 오프라인 수익
       muted: false,
@@ -111,6 +112,7 @@
     let tipChance = GAME_CONFIG.baseTipChance;
     let extraSeats = 0;
     let salesBonus = 0;
+    let spawnSpeedBonusMs = 0;
 
     state.placedFurniture.forEach((pf) => {
       const def = FURNITURE_MAP[pf.itemId];
@@ -119,6 +121,7 @@
       tipChance += def.tipBonus || 0;
       extraSeats += def.seats || 0;
       salesBonus += def.salesBonus || 0;
+      spawnSpeedBonusMs += def.spawnSpeedBonusMs || 0;
     });
 
     // ♥ 하트 경험치도 인테리어 점수에 소량 가산 (10하트당 +1점)
@@ -133,10 +136,10 @@
       }
     }
 
-    // 분위기 점수가 오를수록 손님 방문 주기 단축
+    // 분위기 점수 + 메뉴 입간판 보너스만큼 손님 방문 주기 단축
     const guestSpawnMs = Math.max(
       GAME_CONFIG.minGuestSpawnMs,
-      Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5)
+      Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5 - spawnSpeedBonusMs)
     );
 
     const maxGuests = bStage.maxSeatsBase + extraSeats;
@@ -166,28 +169,59 @@
     return null;
   }
 
-  // 해당 칸에 특정 가구를 배치/이동 가능한지 검사
+  // 특정 칸 (r, c)를 점유하고 있는 가구 찾기 (2x2 가구 지원)
+  function findPlacedAtCell(r, c, ignoreUid = null) {
+    return state.placedFurniture.find((pf) => {
+      if (pf.uid === ignoreUid) return false;
+      const def = FURNITURE_MAP[pf.itemId];
+      const sr = (def && def.spanR) || 1;
+      const sc = (def && def.spanC) || 1;
+      return r >= pf.r && r < pf.r + sr && c >= pf.c && c < pf.c + sc;
+    }) || null;
+  }
+
+  // 해당 칸에 특정 가구(1x1 또는 2x2)를 배치/이동 가능한지 검사
   function canPlaceFurnitureAt(itemId, r, c, ignoreUid = null) {
     const def = FURNITURE_MAP[itemId];
     if (!def) return { ok: false, reason: '존재하지 않는 가구입니다.' };
 
-    const zone = getZoneAt(r, c);
-    if (!zone) return { ok: false, reason: '데크 배치 가능 구역(계단/난간 제외)을 선택하세요.' };
+    // 신규 구매 시 최대 배치 개수(maxCount) 검사
+    if (ignoreUid === null && def.maxCount) {
+      const ownedCount = state.placedFurniture.filter((p) => p.itemId === itemId).length;
+      if (ownedCount >= def.maxCount) {
+        return { ok: false, reason: `${def.name}은(는) 최대 ${def.maxCount}개까지 배치할 수 있어요.` };
+      }
+    }
 
-    if (state.buildingStage < zone.reqStage) {
-      return { ok: false, reason: `${zone.name}은(는) ${zone.reqStage}차 건축 후 열립니다.` };
+    const sr = def.spanR || 1;
+    const sc = def.spanC || 1;
+    let primaryZone = null;
+
+    for (let dr = 0; dr < sr; dr++) {
+      for (let dc = 0; dc < sc; dc++) {
+        const cr = r + dr;
+        const cc = c + dc;
+        if (cr < 0 || cr >= GAME_CONFIG.gridRows || cc < 0 || cc >= GAME_CONFIG.gridCols) {
+          return { ok: false, reason: `${sr}×${sc} 크기가 데크 밖으로 벗어납니다.` };
+        }
+        const zone = getZoneAt(cr, cc);
+        if (!zone) {
+          return { ok: false, reason: '데크 배치 가능 구역(계단/난간 제외)을 선택하세요.' };
+        }
+        if (state.buildingStage < zone.reqStage) {
+          return { ok: false, reason: `${zone.name}은(는) ${zone.reqStage}차 건축 후 열립니다.` };
+        }
+        if (!def.allowedZones.includes(zone.id)) {
+          const names = def.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
+          return { ok: false, reason: `이 가구는 [${names}]에 배치할 수 있어요.` };
+        }
+        if (findPlacedAtCell(cr, cc, ignoreUid)) {
+          return { ok: false, reason: '이미 다른 가구와 겹치는 칸입니다.' };
+        }
+        if (!primaryZone) primaryZone = zone;
+      }
     }
-    if (!def.allowedZones.includes(zone.id)) {
-      const names = def.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
-      return { ok: false, reason: `이 가구는 [${names}]에 배치할 수 있어요.` };
-    }
-    const occupied = state.placedFurniture.some(
-      (pf) => pf.uid !== ignoreUid && pf.r === r && pf.c === c
-    );
-    if (occupied) {
-      return { ok: false, reason: '이미 다른 가구가 놓인 칸입니다.' };
-    }
-    return { ok: true, zone };
+    return { ok: true, zone: primaryZone };
   }
 
   // 메뉴 판매 단가 계산 (레시피 레벨 + 설비 보너스 + 재고 유무 2배)
@@ -242,6 +276,7 @@
     get,
     getMetrics,
     getZoneAt,
+    findPlacedAtCell,
     canPlaceFurnitureAt,
     getMenuUnitPrice,
     getActiveQuest,

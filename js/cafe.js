@@ -288,9 +288,12 @@
     buildBounceStart: 0,
     buildDust: [],
 
-    // Stage 4 커피부릉 트럭 주행 상태
+    // Stage 4 커피부릉 트럭 주행 상태 ('parked' | 'departing' | 'away' | 'returning')
+    truckAnimPhase: 'parked',
     truckAnimStart: 0,
-    truckProgress: 0,
+    truckOffset: 0,
+    truckRumble: 0,
+    photoFlashes: [],
 
     // 손님 AI & 플로팅 이펙트
     guests: [],
@@ -307,11 +310,21 @@
       this.ctx = canvasEl.getContext('2d');
       this.callbacks = callbacks || {};
 
-      // 핵심 쿼터뷰 에셋 4종 즉시 프리로드 + 흰 배경 자동 투명화 전처리
+      // 핵심 쿼터뷰 에셋(Step 1 & Step 2) 즉시 프리로드 + 흰 배경 자동 투명화 전처리
       SpriteLoader.get(ASSET_PATHS.deckBase);
       SpriteLoader.get(ASSET_PATHS.buildings.stage1Mini);
       SpriteLoader.get(ASSET_PATHS.buildings.stage2Yellow);
       SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
+      SpriteLoader.get(ASSET_PATHS.furniture.yellow_parasol);
+      SpriteLoader.get(ASSET_PATHS.furniture.stand_sign);
+      SpriteLoader.get(ASSET_PATHS.furniture.hipmangi_standee);
+      SpriteLoader.get(ASSET_PATHS.truck);
+
+      // 저장된 커피부릉 파견 상태 복원
+      const initSt = State.get();
+      if (initSt.truckDispatched && Date.now() < initSt.truckReadyAt) {
+        this.truckAnimPhase = 'away';
+      }
 
       this.resizeCanvas();
       window.addEventListener('resize', () => this.resizeCanvas());
@@ -411,31 +424,47 @@
         return false;
       }
       const now = Date.now();
-      if (now < st.truckReadyAt) {
+      if (st.truckDispatched && now < st.truckReadyAt) {
         const left = Math.ceil((st.truckReadyAt - now) / 1000);
-        this.callbacks.onToast(`🚚 커피부릉 출동 준비 중 (${left}초 남음)`);
+        this.callbacks.onToast(`🚚 커피부릉이 진안군 케이터링 중이에요! (${left}초 후 귀환)`);
         return false;
       }
 
+      st.truckDispatched = true;
       st.truckReadyAt = now + GAME_CONFIG.truckCooldownSec * 1000;
+      State.save();
+
+      this.truckAnimPhase = 'departing';
+      this.truckAnimStart = performance.now();
+      AudioFX.shuffle();
+      this.spawnFloat(440, 445, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
+      this.callbacks.onToast(`🚚 커피부릉 출발! ${GAME_CONFIG.truckCooldownSec}초 후 보너스를 싣고 돌아옵니다.`);
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+      return true;
+    },
+
+    completeTruckReturn(ts) {
+      const st = State.get();
+      st.truckDispatched = false;
+      st.truckReadyAt = 0;
       st.gold += GAME_CONFIG.truckRewardGold;
       st.beans += GAME_CONFIG.truckRewardBeans;
       State.save();
 
-      this.truckAnimStart = performance.now();
-      AudioFX.coin();
-      this.spawnFloat(515, 470, `🚚 +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D97214');
-      this.callbacks.onToast(`🚚 커피부릉 진안군 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}`);
+      this.truckAnimPhase = 'returning';
+      this.truckAnimStart = ts;
+      AudioFX.stageClear();
+      this.spawnFloat(435, 435, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
+      this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
-      return true;
     },
 
     handleCanvasClick(e) {
       const { x, y, r, c } = this.clientToLogical(e);
       const st = State.get();
 
-      // 우하단 도로변 커피부릉 트럭 클릭 감지
-      if (!this.decorateMode && st.buildingStage >= 4 && x > 430 && y > 435) {
+      // 정면 계단 아래 도로변 커피부릉 트럭 & 말풍선 버튼 클릭 감지
+      if (!this.decorateMode && st.buildingStage >= 4 && x > 330 && x < 580 && y > 400) {
         this.dispatchCoffeeTruck();
         return;
       }
@@ -462,7 +491,9 @@
         st.placedFurniture.push({ uid: st.nextFurnUid++, itemId: def.id, r, c });
         State.save();
         AudioFX.coin();
-        const pt = gridToIso(r + 0.5, c + 0.5);
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        const pt = gridToIso(r + sr / 2, c + sc / 2);
         this.spawnFloat(pt.x, pt.y - 24, `${def.icon} +${def.interiorScore}✨`, '#3B7D4E');
         this.pendingBuyItemId = null;
         this.callbacks.onToast(`${def.name}을(를) [${check.zone.name}]에 배치했어요!`);
@@ -500,8 +531,8 @@
         return;
       }
 
-      // 3) 기존 가구 선택
-      const hit = st.placedFurniture.find((p) => p.r === r && p.c === c);
+      // 3) 기존 가구 선택 (2x2 가구 어느 칸을 눌러도 선택됨)
+      const hit = State.findPlacedAtCell(r, c);
       if (hit) {
         this.movingFurnUid = hit.uid;
         AudioFX.click();
@@ -536,17 +567,31 @@
     findAvailableSeat() {
       const st = State.get();
       const used = new Set(
-        this.guests.filter((g) => g.seatTarget).map((g) => `${g.seatTarget.r},${g.seatTarget.c}`)
+        this.guests.filter((g) => g.seatTarget).map((g) => g.seatTarget.key)
       );
 
-      // 배치된 노란 파라솔 & 원목 테이블 좌석
+      // 배치된 좌석 가구 (2x2 노란 파라솔 = 2석, 원목 테이블 = 2석)
       const seatFurns = st.placedFurniture.filter((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         return def && def.seats > 0;
       });
       for (const pf of seatFurns) {
-        const key = `${pf.r},${pf.c}`;
-        if (!used.has(key)) return { r: pf.r + 0.15, c: pf.c + 0.15, key };
+        const def = FURNITURE_MAP[pf.itemId];
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        const slots =
+          sr >= 2
+            ? [
+                { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a` },
+                { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b` }
+              ]
+            : [
+                { r: pf.r + 0.1, c: pf.c + 0.1, key: `${pf.uid}_a` },
+                { r: pf.r + 0.45, c: pf.c + 0.45, key: `${pf.uid}_b` }
+              ];
+        for (const sl of slots) {
+          if (!used.has(sl.key)) return sl;
+        }
       }
 
       // Stage 3 우측 블랙 홀 기본 좌석 & Stage 4 좌측 브루커피연구소 내부 좌석
@@ -586,8 +631,49 @@
         orderC: 5.2 + Math.random() * 2.6,
         seatTarget: null,
         bubbleIcon: '',
-        bubbleSub: ''
+        bubbleSub: '',
+        photoChecked: false,
+        resumeState: ''
       });
+    },
+
+    // 힙망이 포토존 근처를 지날 때 '📸 찰칵!' 특수 효과 트리거 검사
+    tryTriggerHipmangiPhoto(g) {
+      if (g.photoChecked) return false;
+      const st = State.get();
+      const photoZones = st.placedFurniture
+        .filter((pf) => pf.itemId === 'hipmangi_standee')
+        .map((pf) => ({ r: pf.r, c: pf.c }));
+      if (st.buildingStage >= 4) {
+        photoZones.push({ r: 12.6, c: 11.4 });
+      }
+      if (photoZones.length === 0) return false;
+
+      const near = photoZones.find((pz) => Math.hypot(g.r - pz.r, g.c - pz.c) <= 2.5);
+      if (!near) return false;
+
+      g.photoChecked = true;
+      if (Math.random() > GAME_CONFIG.hipmangiPhotoChance) return false;
+
+      g.resumeState = g.state;
+      g.state = 'photo_pose';
+      g.stateTimer = 0;
+      g.bubbleIcon = '📸';
+      g.bubbleSub = '찰칵!';
+
+      // 2배 팁 골드 + 분홍 하트 즉시 드롭!
+      const tipGold = State.getMenuUnitPrice(g.menu.id, true);
+      const heartBonus = 4;
+      st.gold += tipGold;
+      st.hearts += heartBonus;
+      State.save();
+
+      const pt = gridToIso(g.r + 0.5, g.c + 0.5);
+      this.photoFlashes.push({ x: pt.x, y: pt.y - 22, life: 0, maxLife: 0.45 });
+      this.spawnFloat(pt.x, pt.y - 46, `📸 +${tipGold}G 2배 팁! ♥+${heartBonus}`, '#E04878');
+      if (this.active) AudioFX.coin();
+      if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+      return true;
     },
 
     completeGuestSale(guest) {
@@ -630,29 +716,63 @@
     },
 
     update(dt, ts) {
+      const st = State.get();
       const m = State.getMetrics();
       if (ts >= this.nextSpawnAt) {
         this.spawnGuest();
         this.nextSpawnAt = ts + m.guestSpawnMs;
       }
 
-      if (this.truckAnimStart > 0) {
-        const t = (ts - this.truckAnimStart) / 2200;
-        if (t >= 1) {
-          this.truckAnimStart = 0;
-          this.truckProgress = 0;
-        } else {
-          this.truckProgress = Math.sin(t * Math.PI);
+      // Stage 4 커피부릉 60초 출동·귀환 방치형 보너스 상태 머신
+      if (st.buildingStage >= 4) {
+        if (this.truckAnimPhase === 'departing') {
+          const t = (ts - this.truckAnimStart) / 2100;
+          if (t >= 1) {
+            this.truckAnimPhase = 'away';
+            this.truckOffset = 320;
+            this.truckRumble = 0;
+          } else {
+            this.truckRumble = Math.sin(ts * 0.06) * 2.2;
+            const ease = t * t;
+            this.truckOffset = ease * 320;
+          }
+        } else if (this.truckAnimPhase === 'away') {
+          this.truckOffset = 320;
+          this.truckRumble = 0;
+          if (st.truckDispatched && Date.now() >= st.truckReadyAt) {
+            this.completeTruckReturn(ts);
+          }
+        } else if (this.truckAnimPhase === 'returning') {
+          const t = (ts - this.truckAnimStart) / 1700;
+          if (t >= 1) {
+            this.truckAnimPhase = 'parked';
+            this.truckOffset = 0;
+            this.truckRumble = 0;
+          } else {
+            const easeOut = 1 - Math.pow(1 - t, 3);
+            this.truckOffset = (1 - easeOut) * 320;
+            this.truckRumble = Math.sin(ts * 0.05) * 1.4 * (1 - t);
+          }
+        } else if (st.truckDispatched && Date.now() >= st.truckReadyAt) {
+          this.completeTruckReturn(ts);
         }
       }
 
       for (let i = this.guests.length - 1; i >= 0; i--) {
         const g = this.guests[i];
-        if (g.state === 'entering_stairs') {
+        if (g.state === 'photo_pose') {
+          g.stateTimer += dt * 1000;
+          if (g.stateTimer >= 1200) {
+            g.state = g.resumeState || 'to_counter';
+            g.bubbleIcon = '';
+            g.bubbleSub = '';
+          }
+        } else if (g.state === 'entering_stairs') {
           if (this.moveToward(g, 11.4, 7.2, dt)) {
             g.state = 'to_counter';
           }
         } else if (g.state === 'to_counter') {
+          if (this.tryTriggerHipmangiPhoto(g)) continue;
           if (this.moveToward(g, 5.1, g.orderC, dt)) {
             g.state = 'ordering';
             g.stateTimer = 0;
@@ -676,6 +796,7 @@
             }
           }
         } else if (g.state === 'to_seat') {
+          if (this.tryTriggerHipmangiPhoto(g)) continue;
           if (this.moveToward(g, g.seatTarget.r, g.seatTarget.c, dt)) {
             g.state = 'drinking';
             g.stateTimer = 0;
@@ -693,10 +814,18 @@
           }
         } else if (g.state === 'exiting_stairs') {
           if (g.r < 11.6) {
-            this.moveToward(g, 11.8, 9.1, dt);
-          } else if (this.moveToward(g, 15.2, 9.5, dt)) {
+            if (this.tryTriggerHipmangiPhoto(g)) continue;
+            this.moveToward(g, 11.8, 7.6, dt);
+          } else if (this.moveToward(g, 15.2, 8.6, dt)) {
             this.guests.splice(i, 1);
           }
+        }
+      }
+
+      for (let i = this.photoFlashes.length - 1; i >= 0; i--) {
+        this.photoFlashes[i].life += dt;
+        if (this.photoFlashes[i].life >= this.photoFlashes[i].maxLife) {
+          this.photoFlashes.splice(i, 1);
         }
       }
 
@@ -773,10 +902,13 @@
         queue.push({ depth: 11.8 + 11.6, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, 11.8, 11.6, '#F59B6E') });
       }
 
-      // (E) 플레이어가 배치한 14x14 가구·설비
+      // (E) 플레이어가 배치한 14x14 가구·설비 (1x1 및 2x2 중심 깊이 정렬)
       st.placedFurniture.forEach((pf) => {
+        const def = FURNITURE_MAP[pf.itemId];
+        const sr = (def && def.spanR) || 1;
+        const sc = (def && def.spanC) || 1;
         queue.push({
-          depth: pf.r + pf.c + 0.5,
+          depth: (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
           sub: 3,
           draw: () => this.drawIsoFurniture(ctx, pf)
         });
@@ -818,12 +950,13 @@
         this.drawStringLights(ctx, ts);
       }
 
-      // 6. Stage 4 우하단 도로변 모바일 커피트럭 '커피부릉'
+      // 6. Stage 4 정면 계단 아래 도로변 모바일 커피트럭 '커피부릉' & 말풍선 버튼
       if (bStage >= 4) {
-        this.drawCoffeeVroomTruck(ctx);
+        this.drawCoffeeVroomTruck(ctx, ts);
       }
 
-      // 7. 건물 착지 먼지 & 플로팅 코인/하트
+      // 7. 힙망이 카메라 플래시 이펙트 & 건물 착지 먼지 & 플로팅 코인/하트
+      this.drawPhotoFlashes(ctx);
       this.drawBuildDust(ctx, ts);
       this.drawFloats(ctx);
 
@@ -999,21 +1132,31 @@
         ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
 
-      // 마우스/터치 호버 마름모 하이라이트 (배치 가능=연두, 불가=분홍)
+      // 마우스/터치 호버 마름모 하이라이트 (1x1 또는 2x2 크기 자동 반영, 배치 가능=연두, 불가=분홍)
       if (this.hoverCell) {
         const { r, c } = this.hoverCell;
         let valid = true;
+        let spanR = 1;
+        let spanC = 1;
         if (this.pendingBuyItemId) {
+          const def = FURNITURE_MAP[this.pendingBuyItemId];
+          spanR = (def && def.spanR) || 1;
+          spanC = (def && def.spanC) || 1;
           valid = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c).ok;
         } else if (this.movingFurnUid !== null) {
           const item = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
-          if (item) valid = State.canPlaceFurnitureAt(item.itemId, r, c, item.uid).ok;
+          if (item) {
+            const def = FURNITURE_MAP[item.itemId];
+            spanR = (def && def.spanR) || 1;
+            spanC = (def && def.spanC) || 1;
+            valid = State.canPlaceFurnitureAt(item.itemId, r, c, item.uid).ok;
+          }
         } else {
           const z = State.getZoneAt(r, c);
           valid = Boolean(z && bStage >= z.reqStage);
         }
 
-        traceDiamond(ctx, r, c, 1, 1);
+        traceDiamond(ctx, r, c, spanR, spanC);
         ctx.fillStyle = valid ? 'rgba(126, 224, 138, 0.62)' : 'rgba(247, 138, 162, 0.62)';
         ctx.fill();
         ctx.strokeStyle = valid ? '#2F8A44' : '#C93A5C';
@@ -1658,9 +1801,12 @@
       drawRailSegment(gridToIso(7.5, 0.1), gridToIso(14, 0.1), 3);
     },
 
-    // 아기자기한 배치 가구 아이소메트릭 미니어처 렌더링
+    // 아기자기한 배치 가구 아이소메트릭 미니어처 렌더링 (Step 2 PNG 스프라이트 + 2x2 지원)
     drawIsoFurniture(ctx, pf) {
-      const pt = gridToIso(pf.r + 0.5, pf.c + 0.5);
+      const def = FURNITURE_MAP[pf.itemId];
+      const sr = (def && def.spanR) || 1;
+      const sc = (def && def.spanC) || 1;
+      const pt = gridToIso(pf.r + sr / 2, pf.c + sc / 2);
       const isMoving = this.movingFurnUid === pf.uid;
 
       ctx.save();
@@ -1672,7 +1818,20 @@
       // 하이브리드 PNG 스프라이트 지원 (자동 누끼 전처리 포함)
       const png = SpriteLoader.get(ASSET_PATHS.furniture[pf.itemId]);
       if (png) {
-        ctx.drawImage(png, pt.x - 24, pt.y - 36, 48, 48);
+        let targetW = sr >= 2 ? 86 : 48;
+        let footOffset = 0.84;
+        if (pf.itemId === 'yellow_parasol') {
+          targetW = 88;
+          footOffset = 0.86;
+        } else if (pf.itemId === 'stand_sign') {
+          targetW = 48;
+          footOffset = 0.84;
+        } else if (pf.itemId === 'hipmangi_standee') {
+          targetW = 54;
+          footOffset = 0.84;
+        }
+        const targetH = Math.round((png.height / png.width) * targetW);
+        ctx.drawImage(png, Math.round(pt.x - targetW / 2), Math.round(pt.y - targetH * footOffset), targetW, targetH);
         ctx.restore();
         return;
       }
@@ -1995,43 +2154,113 @@
       drawStrand(p3.x, p3.y - 84, p2.x + 12, p2.y - 74, 24);
     },
 
-    // Stage 4 우하단 도로변 '커피부릉' 커피트럭
-    drawCoffeeVroomTruck(ctx) {
-      const offset = this.truckProgress * 110;
-      const tx = 486 + offset;
-      const ty = 468 - offset * 0.5;
+    // Stage 4 계단 아래 도로변 '커피부릉' 트럭 + [🚚 커피부릉 출동!] 말풍선 버튼
+    drawCoffeeVroomTruck(ctx, ts) {
+      const st = State.get();
+      const baseX = 448;
+      const baseY = 474;
+
+      // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선만 깔끔하게 표시
+      if (this.truckAnimPhase === 'away') {
+        const left = Math.max(0, Math.ceil((st.truckReadyAt - Date.now()) / 1000));
+        ctx.save();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(baseX - 78, baseY - 22, 156, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '800 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🚚 케이터링 중 (${left}초 후 귀환)`, baseX, baseY - 5);
+        ctx.restore();
+        return;
+      }
+
+      // 오른쪽 아래 대각선(아이소메트릭 도로 방향)으로 출발·귀환 + 부릉부릉 진동
+      const dx = this.truckOffset;
+      const dy = this.truckOffset * 0.42;
+      const tx = baseX + dx;
+      const ty = baseY + dy + this.truckRumble;
       const truckImg = SpriteLoader.get(ASSET_PATHS.truck);
 
       ctx.save();
       ctx.translate(tx, ty);
+
+      // 출발 시 부릉부릉 배기 구름 효과
+      if (this.truckAnimPhase === 'departing') {
+        const puff = (ts % 360) / 360;
+        ctx.fillStyle = `rgba(255, 250, 236, ${0.85 - puff * 0.8})`;
+        ctx.beginPath();
+        ctx.arc(-52 - puff * 26, 12 - puff * 10, 7 + puff * 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       if (truckImg) {
-        ctx.drawImage(truckImg, -46, -34, 92, 54);
+        const w = 122;
+        const h = Math.round((truckImg.height / truckImg.width) * w);
+        ctx.drawImage(truckImg, Math.round(-w * 0.5), Math.round(-h * 0.68), w, h);
       } else {
-        // 그림자
         ctx.fillStyle = 'rgba(74,49,35,0.22)';
         ctx.beginPath(); ctx.ellipse(0, 14, 42, 13, -0.25, 0, Math.PI * 2); ctx.fill();
-        // 노란 푸드트럭 바디
         ctx.fillStyle = '#FFD43B';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.roundRect(-36, -24, 52, 32, 7); ctx.fill(); ctx.stroke();
-        // 차콜 운전석
         ctx.fillStyle = '#3B3E45';
         ctx.beginPath(); ctx.roundRect(14, -14, 24, 22, 6); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#C9ECF5';
         ctx.beginPath(); ctx.roundRect(18, -10, 16, 10, 3); ctx.fill();
-        // 바퀴 2개
         ctx.fillStyle = '#25262B';
         ctx.beginPath(); ctx.arc(-20, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.arc(22, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        // 라벨
         ctx.fillStyle = OUTLINE;
         ctx.font = '900 10px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('☕ 커피부릉', -10, -4);
-        ctx.textAlign = 'left';
+      }
+
+      // 주차 대기 상태일 때 트럭 위 [🚚 커피부릉 출동!] 말풍선 버튼 표시
+      if (this.truckAnimPhase === 'parked' && !st.truckDispatched) {
+        const bob = Math.sin(ts * 0.006) * 2.5;
+        ctx.translate(0, -76 + bob);
+        ctx.fillStyle = '#FFD43B';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(-64, -14, 128, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        // 꼬리
+        ctx.beginPath();
+        ctx.moveTo(-5, 12); ctx.lineTo(0, 18); ctx.lineTo(5, 12);
+        ctx.fillStyle = '#FFD43B';
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '900 11.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🚚 커피부릉 출동!', 0, 3);
       }
       ctx.restore();
+    },
+
+    drawPhotoFlashes(ctx) {
+      this.photoFlashes.forEach((fl) => {
+        const p = fl.life / fl.maxLife;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 248, 196, ${1 - p})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - p) * 0.55})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, 10 + p * 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
     },
 
     drawBuildDust(ctx, ts) {

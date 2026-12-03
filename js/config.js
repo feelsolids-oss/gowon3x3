@@ -60,9 +60,10 @@
     tipBonusRatio: 0.5,             // 팁 당첨 시 추가 수익 비율
     idleTickMs: 5000,               // 방치 기본 매출 정산 주기
     idleBaseGoldPerTick: 6,         // 기본 아메리카노 방치 매출
-    truckCooldownSec: 90,           // Stage 4 커피부릉 케이터링 파견 쿨타임(초)
-    truckRewardGold: 420,           // 커피부릉 파견 보너스 골드
-    truckRewardBeans: 35            // 커피부릉 파견 보너스 원두
+    hipmangiPhotoChance: 0.45,      // 힙망이 포토존 앞에서 손님이 멈춰 '📸 찰칵!' 찍을 확률
+    truckCooldownSec: 60,           // Stage 4 커피부릉 케이터링 왕복 시간(초, 테스트용 60초)
+    truckRewardGold: 480,           // 커피부릉 귀환 보너스 골드
+    truckRewardBeans: 45            // 커피부릉 귀환 보너스 원두
   };
 
   // 하이브리드 이미지 에셋 경로 (파일이 없거나 onerror 시 자동 내장 벡터로 대체)
@@ -76,17 +77,18 @@
       2: 'assets/building_stage2_yellow.png',
       3: 'assets/building_stage3_hall.png'
     },
-    truck: 'assets/coffee_vroom_truck.png',
-    mascot: 'assets/hipmangi_standee.png',
+    truck: 'assets/special_coffeebureung_truck.png',
+    mascot: 'assets/prop_hipmangi_standee.png',
     furniture: {
       brew_bar: 'assets/furn_brew_bar.png',
       espresso_machine: 'assets/furn_espresso.png',
       deli_showcase: 'assets/furn_showcase.png',
-      yellow_parasol: 'assets/furn_parasol.png',
+      yellow_parasol: 'assets/prop_yellow_parasol.png',
       wood_table: 'assets/furn_wood_table.png',
       planter_pot: 'assets/furn_plant.png',
       maisan_frame: 'assets/furn_maisan_frame.png',
-      stand_sign: 'assets/furn_stand_sign.png'
+      stand_sign: 'assets/prop_menu_plants.png',
+      hipmangi_standee: 'assets/prop_hipmangi_standee.png'
     },
     tiles: {
       americano: 'assets/tiles/americano.png',
@@ -278,24 +280,48 @@
     },
     {
       id: 'stand_sign',
-      name: 'A형 우드 입간판',
+      name: '메뉴 입간판 & 화분',
       icon: '🪧',
       season: 'basic',
-      allowedZones: ['plaza', 'terrace'],
+      spanR: 1,
+      spanC: 1,
+      allowedZones: ['plaza', 'terrace', 'counter', 'hall'],
       reqStage: 0,
-      beanCost: 45,
-      goldCost: 220,
-      interiorScore: 28,
-      tipBonus: 0.06,
+      beanCost: 40,
+      goldCost: 200,
+      interiorScore: 15,
+      tipBonus: 0.04,
+      spawnSpeedBonusMs: 220,
       seats: 0,
       salesBonus: 4,
-      desc: '계단 앞 손님을 이끄는 원목 메뉴 입간판. 방문 속도와 기본 객단가가 오릅니다.'
+      desc: '1×1 타일 점유. 계단 입구나 컨테이너 주변 자유 배치! 인테리어 +15 및 손님 방문 속도가 빨라집니다.'
+    },
+    {
+      id: 'hipmangi_standee',
+      name: '힙망이 포토존 입간판',
+      icon: '📸',
+      season: 'basic',
+      spanR: 1,
+      spanC: 1,
+      maxCount: 3,
+      allowedZones: ['plaza', 'terrace', 'counter'],
+      reqStage: 1,
+      beanCost: 55,
+      goldCost: 290,
+      interiorScore: 45,
+      tipBonus: 0.08,
+      seats: 0,
+      salesBonus: 0,
+      isPhotoZone: true,
+      desc: '1×1 타일 점유. 지나가는 손님이 멈춰 서서 "📸 찰칵!" 포즈를 취하며 분홍 하트와 2배 팁 골드를 드롭합니다!'
     },
     {
       id: 'brew_bar',
       name: '스페셜티 브루잉 바',
       icon: '🫖',
       season: 'basic',
+      spanR: 1,
+      spanC: 1,
       allowedZones: ['counter', 'plaza'],
       reqStage: 1,
       beanCost: 65,
@@ -311,6 +337,9 @@
       name: '노란 파라솔 테이블 세트',
       icon: '⛱️',
       season: 'basic',
+      spanR: 2,
+      spanC: 2,
+      maxCount: 4,
       allowedZones: ['terrace', 'plaza'],
       reqStage: 2,
       beanCost: 65,
@@ -318,8 +347,8 @@
       interiorScore: 48,
       tipBonus: 0.07,
       seats: 2,
-      salesBonus: 6,
-      desc: '커피브루 시그니처 노란 파라솔 야외 좌석! 손님 2명이 앉아 여유를 즐깁니다.'
+      salesBonus: 12,
+      desc: '2×2 타일 점유 (최대 4세트). 배치할 때마다 동시 착석 손님 +2명, 커피 판매 단가 +12G 보너스!'
     },
     {
       id: 'espresso_machine',

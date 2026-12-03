@@ -145,15 +145,15 @@
 
     const now = Date.now();
     const btn = $('dispatchTruckBtn');
-    if (now >= st.truckReadyAt) {
-      $('truckStatusText').textContent = '진안군 케이터링 출동 준비 완료!';
-      btn.disabled = false;
-      btn.textContent = `출동 (+${GAME_CONFIG.truckRewardGold}G)`;
-    } else {
+    if (st.truckDispatched && now < st.truckReadyAt) {
       const left = Math.ceil((st.truckReadyAt - now) / 1000);
-      $('truckStatusText').textContent = `다음 케이터링 준비 중 (${left}초)`;
+      $('truckStatusText').textContent = `진안군 케이터링 중! (${left}초 후 보너스 싣고 귀환)`;
       btn.disabled = true;
-      btn.textContent = `${left}초 대기`;
+      btn.textContent = `🚚 ${left}초`;
+    } else {
+      $('truckStatusText').textContent = `클릭 시 ${GAME_CONFIG.truckCooldownSec}초 후 +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘 귀환!`;
+      btn.disabled = false;
+      btn.textContent = `🚚 출동!`;
     }
   }
 
@@ -273,27 +273,36 @@
     });
   }
 
-  // 2) 꾸미기 상점 모달 (구매 후 데크 직접 배치)
+  // 2) 꾸미기 상점 모달 (구매 후 데크 직접 배치, 2x2 및 maxCount 표시)
   function renderFurnitureModal() {
     const st = State.get();
     $('furnitureShopList').innerHTML = FURNITURE_CATALOG.map((f) => {
       const unlocked = st.buildingStage >= f.reqStage;
-      const canAfford = unlocked && st.beans >= f.beanCost && st.gold >= f.goldCost;
       const ownedCount = st.placedFurniture.filter((p) => p.itemId === f.id).length;
+      const reachedMax = Boolean(f.maxCount && ownedCount >= f.maxCount);
+      const canAfford = unlocked && !reachedMax && st.beans >= f.beanCost && st.gold >= f.goldCost;
       const zoneNames = f.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
+      const sizeTxt = `${f.spanR || 1}×${f.spanC || 1}`;
+      const countBadge = f.maxCount ? `${ownedCount}/${f.maxCount}개` : `배치 ${ownedCount}개`;
+
+      const btnLabel = !unlocked
+        ? `🔒 ${f.reqStage}차 건축 후 해금`
+        : reachedMax
+          ? `✅ 최대 배치 완료 (${f.maxCount}개)`
+          : `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost}G)`;
 
       return `
-        <article class="list-card ${unlocked ? '' : 'locked'}">
+        <article class="list-card ${unlocked ? (reachedMax ? 'done' : '') : 'locked'}">
           <div class="lc-top">
             <span class="lc-title">${f.icon} ${f.name}</span>
-            <span class="lc-tag">배치 ${ownedCount}개 · ${f.season}</span>
+            <span class="lc-tag ${reachedMax ? 'ok' : ''}">${sizeTxt} · ${countBadge}</span>
           </div>
           <p class="lc-desc">${f.desc}</p>
-          <div class="lc-meta">분위기 +${f.interiorScore}✨ · 팁 +${Math.round(f.tipBonus * 100)}%${f.seats ? ` · 좌석 +${f.seats}` : ''}${f.salesBonus ? ` · 단가 +${f.salesBonus}G` : ''}</div>
+          <div class="lc-meta">분위기 +${f.interiorScore}✨ · 팁 +${Math.round((f.tipBonus || 0) * 100)}%${f.seats ? ` · 착석 +${f.seats}명` : ''}${f.salesBonus ? ` · 단가 +${f.salesBonus}G` : ''}${f.spawnSpeedBonusMs ? ' · 방문속도 UP' : ''}${f.isPhotoZone ? ' · 📸 2배 팁' : ''}</div>
           <div class="lc-desc">배치 구역: ${zoneNames}${unlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
           <div class="lc-btn-row">
             <button class="lc-btn" data-place-furn="${f.id}" ${canAfford ? '' : 'disabled'}>
-              ${unlocked ? `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost}G)` : `🔒 ${f.reqStage}차 건축 후 해금`}
+              ${btnLabel}
             </button>
           </div>
         </article>`;
