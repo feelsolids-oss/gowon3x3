@@ -49,6 +49,7 @@
   let selectedFranchiseId = 'maryeong';
   let menuModalTab = 'roast'; // 'roast' | 'signature'
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
+  let furnitureShopFilter = 'all'; // 'all' | 'new' | 'landscape' | 'camping' | 'signature' | 'basic'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
   let accountModalTab = 'register'; // 'register' | 'login'
@@ -1507,31 +1508,74 @@
       return;
     }
 
-    $('furnitureModalDesc').textContent = '원하는 가구를 고른 뒤 데크의 초록 구역에 직접 터치해 배치하세요!';
-    $('furnitureShopList').innerHTML = FURNITURE_CATALOG.map((f) => {
+    $('furnitureModalDesc').textContent = '원하는 가구·대형 구조물을 고른 뒤 데크의 초록 구역에 터치해 배치하세요!';
+    const filterDefs = [
+      { id: 'all', label: '전체' },
+      { id: 'new', label: '✨ 신규 대형 10종' },
+      { id: 'landscape', label: '🌿 조경·경계' },
+      { id: 'camping', label: '⛺ 캠핑·라운지' },
+      { id: 'signature', label: '📸 포토·시그니처' },
+      { id: 'basic', label: '🪑 기본 가구' }
+    ];
+    const filteredItems = FURNITURE_CATALOG.filter((f) => {
+      if (furnitureShopFilter === 'all') return true;
+      if (furnitureShopFilter === 'new') return f.id.startsWith('deco_zone_');
+      if (furnitureShopFilter === 'basic') return !f.theme;
+      return f.theme === furnitureShopFilter;
+    });
+
+    const filterBarHtml = `
+      <div class="furn-filter-bar" role="tablist" aria-label="가구 테마 필터">
+        ${filterDefs
+          .map(
+            (fd) => `
+          <button type="button" class="furn-filter-chip ${furnitureShopFilter === fd.id ? 'active' : ''}" data-furn-filter="${fd.id}">
+            ${fd.label}
+          </button>`
+          )
+          .join('')}
+      </div>`;
+
+    const cardsHtml = filteredItems.map((f) => {
       const unlocked = st.buildingStage >= f.reqStage;
       const ownedCount = st.placedFurniture.filter((p) => p.itemId === f.id).length;
       const reachedMax = Boolean(f.maxCount && ownedCount >= f.maxCount);
       const canAfford = unlocked && !reachedMax && st.beans >= f.beanCost && st.gold >= f.goldCost;
       const zoneNames = f.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
-      const sizeTxt = `${f.spanR || 1}×${f.spanC || 1}`;
+      const sr = f.spanR || 1;
+      const sc = f.spanC || 1;
+      const sizeTxt = `${sr}×${sc}`;
+      const isLarge = sr * sc >= 4;
       const countBadge = f.maxCount ? `${ownedCount}/${f.maxCount}개` : `배치 ${ownedCount}개`;
 
       const btnLabel = !unlocked
         ? `🔒 ${f.reqStage}차 건축 후 해금`
         : reachedMax
           ? `✅ 최대 배치 완료 (${f.maxCount}개)`
-          : `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost}G)`;
+          : `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost.toLocaleString()}G)`;
+
+      const statPills = [
+        `<span class="furn-stat-pill is-vibe">✨ 분위기 +${f.interiorScore}</span>`,
+        f.seats ? `<span class="furn-stat-pill is-seat">🪑 좌석 +${f.seats}명</span>` : '',
+        f.salesBonus ? `<span class="furn-stat-pill is-gold">💰 단가 +${f.salesBonus}G</span>` : '',
+        f.tipBonus ? `<span class="furn-stat-pill">💛 팁 +${Math.round(f.tipBonus * 100)}%</span>` : '',
+        f.spawnSpeedBonusMs ? `<span class="furn-stat-pill">⚡ 방문속도 UP</span>` : '',
+        f.effectTag ? `<span class="furn-stat-pill is-fx">${f.effectTag}</span>` : (f.isPhotoZone ? `<span class="furn-stat-pill is-fx">📸 2배 팁</span>` : '')
+      ].filter(Boolean).join('');
 
       return `
-        <article class="list-card ${unlocked ? (reachedMax ? 'done' : '') : 'locked'}">
+        <article class="list-card ${unlocked ? (reachedMax ? 'done' : '') : 'locked'} ${f.id.startsWith('deco_zone_') ? 'is-new-deco' : ''}">
           <div class="lc-top">
             <span class="lc-title">${f.icon} ${f.name}</span>
-            <span class="lc-tag ${reachedMax ? 'ok' : ''}">${sizeTxt} · ${countBadge}</span>
+            <div class="furn-badge-group">
+              <span class="furn-size-badge ${isLarge ? 'is-large' : ''}">📐 ${sizeTxt}</span>
+              ${f.themeLabel ? `<span class="furn-theme-badge">${f.themeLabel}</span>` : ''}
+              <span class="lc-tag ${reachedMax ? 'ok' : ''}">${countBadge}</span>
+            </div>
           </div>
           <p class="lc-desc">${f.desc}</p>
-          <div class="lc-meta">분위기 +${f.interiorScore}✨ · 팁 +${Math.round((f.tipBonus || 0) * 100)}%${f.seats ? ` · 착석 +${f.seats}명` : ''}${f.salesBonus ? ` · 단가 +${f.salesBonus}G` : ''}${f.spawnSpeedBonusMs ? ' · 방문속도 UP' : ''}${f.isPhotoZone ? ' · 📸 2배 팁' : ''}</div>
-          <div class="lc-desc">배치 구역: ${zoneNames}${unlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
+          <div class="furn-stat-row">${statPills}</div>
+          <div class="lc-desc">배치 구역: ${zoneNames} · 확장 데크${unlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
           <div class="lc-btn-row">
             <button class="lc-btn" data-place-furn="${f.id}" ${canAfford ? '' : 'disabled'}>
               ${btnLabel}
@@ -1539,6 +1583,16 @@
           </div>
         </article>`;
     }).join('');
+
+    $('furnitureShopList').innerHTML = filterBarHtml + cardsHtml;
+
+    $('furnitureShopList').querySelectorAll('[data-furn-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        furnitureShopFilter = btn.getAttribute('data-furn-filter') || 'all';
+        AudioFX.click();
+        renderFurnitureModal();
+      });
+    });
 
     $('furnitureShopList').querySelectorAll('[data-place-furn]').forEach((btn) => {
       btn.addEventListener('click', () => {

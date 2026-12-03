@@ -1211,6 +1211,24 @@
             { r: pf.r + 0.55, c: pf.c + 1.35, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 캠핑🔥' },
             { r: pf.r + 1.35, c: pf.c + 1.15, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '야외 불멍🔥' }
           ];
+        } else if (pf.itemId === 'deco_zone_04') {
+          slots = [
+            { r: pf.r + 0.85, c: pf.c + 0.55, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '고원 캠핑⛺' },
+            { r: pf.r + 1.85, c: pf.c + 0.85, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 피크닉☕' },
+            { r: pf.r + 1.45, c: pf.c + 1.95, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '바람 솔솔🌿' }
+          ];
+        } else if (pf.itemId === 'deco_zone_05') {
+          slots = [
+            { r: pf.r + 0.35, c: pf.c + 1.15, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
+            { r: pf.r + 1.25, c: pf.c + 0.35, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '따뜻하다🔥' }
+          ];
+        } else if (pf.itemId === 'deco_zone_06') {
+          slots = [
+            { r: pf.r + 0.75, c: pf.c + 0.75, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '평상 꿀쉼터🏡' },
+            { r: pf.r + 0.85, c: pf.c + 1.85, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '쿠션 푹신~' },
+            { r: pf.r + 1.85, c: pf.c + 0.85, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '퍼걸러 힐링🌿' },
+            { r: pf.r + 1.85, c: pf.c + 1.85, key: `${pf.uid}_d`, isOutdoorFurn: true, mood: '수다 한잔☕' }
+          ];
         } else if (pf.itemId === 'camping_chair_set') {
           slots = [
             { r: pf.r + 0.5, c: pf.c + 0.4, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '캠핑 꿀맛⛺' },
@@ -1294,31 +1312,69 @@
       });
     },
 
-    // 힙망이 & 황금 힙망이 포토존 근처를 지날 때 '📸 찰칵!' 특수 효과 트리거 검사
+    // 힙망이·시그니처 포토존 & 통기타 버스킹 무대 근처를 지날 때 '📸 찰칵! / 🎵 앙코르!' 특수 효과 트리거 검사
     tryTriggerHipmangiPhoto(g) {
       if (g.photoChecked) return false;
       const st = State.get();
       const N = State.getGridSize();
       const photoZones = st.placedFurniture
-        .filter((pf) => pf.itemId === 'hipmangi_standee' || pf.itemId === 'golden_hipmangi')
-        .map((pf) => ({ r: pf.r, c: pf.c, isGolden: pf.itemId === 'golden_hipmangi' }));
+        .filter((pf) => {
+          const def = FURNITURE_MAP[pf.itemId];
+          return (
+            pf.itemId === 'hipmangi_standee' ||
+            pf.itemId === 'golden_hipmangi' ||
+            (def && (def.isPhotoZone || def.isMusicStage))
+          );
+        })
+        .map((pf) => {
+          const def = FURNITURE_MAP[pf.itemId] || {};
+          const sr = def.spanR || 1;
+          const sc = def.spanC || 1;
+          return {
+            r: pf.r + sr / 2,
+            c: pf.c + sc / 2,
+            isGolden: pf.itemId === 'golden_hipmangi',
+            isMusic: Boolean(def.isMusicStage),
+            isHipmangiZone: pf.itemId === 'deco_zone_09',
+            isMiniTruck: pf.itemId === 'deco_zone_10',
+            radius: Math.max(sr, sc) >= 2 ? 3.2 : 2.5
+          };
+        });
       if (st.buildingStage >= 4) {
-        photoZones.push({ r: N - 1.4, c: N - 1.8, isGolden: false });
+        photoZones.push({ r: N - 1.4, c: N - 1.8, isGolden: false, isMusic: false, radius: 2.5 });
       }
       if (photoZones.length === 0) return false;
 
-      const near = photoZones.find((pz) => Math.hypot(g.r - pz.r, g.c - pz.c) <= (pz.isGolden ? 3.2 : 2.5));
+      const near = photoZones.find((pz) => Math.hypot(g.r - pz.r, g.c - pz.c) <= (pz.isGolden ? 3.2 : pz.radius));
       if (!near) return false;
 
       g.photoChecked = true;
-      const chance = near.isGolden ? Math.min(0.85, GAME_CONFIG.hipmangiPhotoChance + 0.2) : GAME_CONFIG.hipmangiPhotoChance;
+      const chance = near.isGolden
+        ? Math.min(0.85, GAME_CONFIG.hipmangiPhotoChance + 0.2)
+        : near.isHipmangiZone || near.isMusic
+          ? Math.min(0.75, GAME_CONFIG.hipmangiPhotoChance + 0.14)
+          : GAME_CONFIG.hipmangiPhotoChance;
       if (Math.random() > chance) return false;
 
       g.resumeState = g.state;
       g.state = 'photo_pose';
       g.stateTimer = 0;
-      g.bubbleIcon = near.isGolden ? '🏆' : '📸';
-      g.bubbleSub = near.isGolden ? '황금샷!' : '찰칵!';
+      if (near.isGolden) {
+        g.bubbleIcon = '🏆';
+        g.bubbleSub = '황금샷!';
+      } else if (near.isMusic) {
+        g.bubbleIcon = '🎵';
+        g.bubbleSub = '버스킹 최고♥';
+      } else if (near.isHipmangiZone) {
+        g.bubbleIcon = '📸';
+        g.bubbleSub = '힙망이♥♪';
+      } else if (near.isMiniTruck) {
+        g.bubbleIcon = '🚐';
+        g.bubbleSub = '인생샷!';
+      } else {
+        g.bubbleIcon = '📸';
+        g.bubbleSub = '찰칵!';
+      }
 
       // 2배 팁 골드 (황금 힙망이는 성급 배율까지 추가 적용!) + 분홍 하트 즉시 드롭
       let tipGold = State.getMenuUnitPrice(g.menu.id, true);
@@ -1326,19 +1382,28 @@
         const owned = State.getOwnedSpecial('golden_hipmangi');
         const mult = (owned ? owned.multiplier : 1.0) * 1.5;
         tipGold = Math.round(tipGold * mult);
+      } else if (near.isHipmangiZone || near.isMiniTruck) {
+        tipGold = Math.round(tipGold * 1.15);
       }
-      const heartBonus = near.isGolden ? 6 : 4;
+      const heartBonus = near.isGolden ? 6 : near.isHipmangiZone || near.isMusic ? 5 : 4;
       st.gold += tipGold;
       st.hearts += heartBonus;
       State.save();
 
       const pt = gridToIso(g.r + 0.5, g.c + 0.5);
       this.photoFlashes.push({ x: pt.x, y: pt.y - 22, life: 0, maxLife: 0.48 });
+      const floatMsg = near.isGolden
+        ? `🏆 황금샷 +${tipGold}G! ♥+${heartBonus}`
+        : near.isMusic
+          ? `🎵 버스킹 감동 +${tipGold}G! ♥+${heartBonus}`
+          : near.isHipmangiZone
+            ? `📸 힙망이 인생샷 +${tipGold}G! ♥♪+${heartBonus}`
+            : `📸 +${tipGold}G 2배 팁! ♥+${heartBonus}`;
       this.spawnFloat(
         pt.x,
         pt.y - 46,
-        near.isGolden ? `🏆 황금샷 +${tipGold}G! ♥+${heartBonus}` : `📸 +${tipGold}G 2배 팁! ♥+${heartBonus}`,
-        near.isGolden ? '#C98500' : '#E04878'
+        floatMsg,
+        near.isGolden ? '#C98500' : near.isMusic ? '#6D4AFF' : '#E04878'
       );
       if (this.active) AudioFX.coin();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
@@ -1685,14 +1750,15 @@
         queue.push({ depth: (N - 2.2) + (N - 2.4), sub: 2, draw: () => this.drawMiniFlowerPot(ctx, N - 2.2, N - 2.4, '#F59B6E') });
       }
 
-      // (E) 플레이어가 배치한 N×N 가구·설비 (1x1 및 2x2 중심 깊이 정렬)
+      // (E) 플레이어가 배치한 N×N 가구·설비 (1x1~3x3 중심 깊이 정렬, 바닥 러그는 손님 아래로 정렬)
       st.placedFurniture.forEach((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = (def && def.spanR) || 1;
         const sc = (def && def.spanC) || 1;
+        const isFlat = Boolean(def && def.isFloorFlat);
         queue.push({
-          depth: (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
-          sub: 3,
+          depth: isFlat ? pf.r + pf.c - 0.5 : (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
+          sub: isFlat ? 0 : 3,
           draw: () => this.drawIsoFurniture(ctx, pf, ts)
         });
       });
@@ -3866,6 +3932,13 @@
         ctx.shadowBlur = 14;
       }
 
+      // 신규 30×30 대형 조경·캠핑·포토존 구조물 10종 (deco_zone_01 ~ deco_zone_10) 전용 고밀도 2.5D 렌더러
+      if (pf.itemId && pf.itemId.startsWith('deco_zone_')) {
+        this.drawDecoZoneStructure(ctx, pf, pf.itemId, sr, sc, ts);
+        ctx.restore();
+        return;
+      }
+
       // 주간 한정 SSR 및 가챠 스페셜 구조물 렌더링 (★5 황금 오라 포함!)
       if (def && def.isSpecial) {
         const owned = State.getOwnedSpecial(pf.itemId);
@@ -4078,6 +4151,772 @@
       }
 
       ctx.restore();
+    },
+
+    // ==================== 30×30 대형 데크 조경·캠핑·포토존 신규 10종 고밀도 2.5D 렌더러 ====================
+    drawDecoZoneStructure(ctx, pf, id, sr, sc, ts = 0) {
+      const r = pf.r;
+      const c = pf.c;
+      const vs = this.getWeatherVisual();
+      const weather = vs.enabled ? vs.weather : 'CLEAR';
+      const phase = vs.enabled ? vs.timePhase : 'day';
+      const isWarmLit = phase === 'night' || phase === 'sunset' || weather === 'RAIN';
+      const isSnow = weather === 'SNOW';
+      const center = gridToIso(r + sr / 2, c + sc / 2);
+
+      // 공통 접지 그림자 (바닥 평면 러그 제외)
+      if (id !== 'deco_zone_03') {
+        ctx.save();
+        traceDiamond(ctx, r + 0.06, c + 0.06, sr - 0.12, sc - 0.12);
+        ctx.fillStyle = 'rgba(58, 36, 20, 0.18)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 1) 스트링 라이트 우드 펜스 (1×2)
+      if (id === 'deco_zone_01') {
+        const posts = [
+          gridToIso(r + 0.5, c + 0.15),
+          gridToIso(r + 0.5, c + 1.0),
+          gridToIso(r + 0.5, c + 1.85)
+        ];
+        // 가로 원목 레일 2단
+        [10, 19].forEach((hOff) => {
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 5.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(posts[0].x, posts[0].y - hOff);
+          ctx.lineTo(posts[2].x, posts[2].y - hOff);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#D99E62';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(posts[0].x, posts[0].y - hOff);
+          ctx.lineTo(posts[2].x, posts[2].y - hOff);
+          ctx.stroke();
+        });
+
+        // 3개 원목 기둥
+        posts.forEach((p, idx) => {
+          const ph = idx === 1 ? 34 : 36;
+          ctx.fillStyle = 'rgba(54, 32, 16, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y + 1, 6, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#B87C44';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(p.x - 3.5, p.y - ph, 7, ph, 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#E5B278';
+          ctx.fillRect(p.x - 2.3, p.y - ph + 1, 2.2, ph - 2);
+        });
+
+        // 전구 스트링 와이어 + 따뜻한 알전구 (야간/노을/비 날씨엔 밝게 발광!)
+        const glowBoost = phase === 'night' ? 1.35 : isWarmLit ? 1.1 : 0.72;
+        for (let seg = 0; seg < 2; seg++) {
+          const a = posts[seg];
+          const b = posts[seg + 1];
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2 - 26;
+          ctx.strokeStyle = '#3B2518';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y - 33);
+          ctx.quadraticCurveTo(mx, my, b.x, b.y - 33);
+          ctx.stroke();
+
+          for (let k = 1; k <= 4; k++) {
+            const t = k / 5;
+            const bx = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mx + t * t * b.x;
+            const by = (1 - t) * (1 - t) * (a.y - 33) + 2 * (1 - t) * t * my + t * t * (b.y - 33);
+            const tw = 0.78 + 0.22 * Math.sin(ts * 0.005 + seg * 2.1 + k * 0.9);
+            const rHalo = (isWarmLit ? 11.5 : 7.5) * glowBoost;
+            const halo = ctx.createRadialGradient(bx, by + 2, 1, bx, by + 2, rHalo);
+            halo.addColorStop(0, `rgba(255, 248, 185, ${(0.95 * tw).toFixed(2)})`);
+            halo.addColorStop(0.45, `rgba(255, 212, 92, ${(0.45 * tw).toFixed(2)})`);
+            halo.addColorStop(1, 'rgba(255, 190, 50, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(bx, by + 2, rHalo, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFF9C8';
+            ctx.strokeStyle = '#8C5B1A';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.arc(bx, by + 2, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+        return;
+      }
+
+      // 2) 진안 메타세콰이어 화단 (1×2)
+      if (id === 'deco_zone_02') {
+        drawIsoBox(ctx, r + 0.14, c + 0.08, 0.72, 1.84, 11, {
+          top: '#754D32',
+          left: '#C6884E',
+          right: '#A16834',
+          strokeWidth: 1.7
+        });
+        // 화단 흙 & 테두리 목재
+        traceDiamond(ctx, r + 0.22, c + 0.16, 0.56, 1.68);
+        ctx.save();
+        ctx.translate(0, -11);
+        ctx.fillStyle = '#5B3D28';
+        ctx.fill();
+        ctx.restore();
+
+        // 미니 메타세콰이어 가로수 3그루
+        const trees = [
+          { rr: r + 0.5, cc: c + 0.42, h: 36, w: 13 },
+          { rr: r + 0.5, cc: c + 1.0, h: 46, w: 15.5 },
+          { rr: r + 0.5, cc: c + 1.58, h: 38, w: 13.5 }
+        ];
+        trees.forEach((tr, idx) => {
+          const tp = gridToIso(tr.rr, tr.cc);
+          const sway = Math.sin(ts * 0.002 + idx * 1.4) * 1.2;
+          // 기둥
+          ctx.fillStyle = '#7A4C2C';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(tp.x - 2.5, tp.y - 20, 5, 11);
+          ctx.strokeRect(tp.x - 2.5, tp.y - 20, 5, 11);
+          // 3단 원뿔 수관
+          const tiers = [
+            { yOff: 18, h: tr.h * 0.48, w: tr.w, col: '#3B7A47' },
+            { yOff: 28, h: tr.h * 0.44, w: tr.w * 0.82, col: '#4E9456' },
+            { yOff: 38, h: tr.h * 0.36, w: tr.w * 0.58, col: '#69B368' }
+          ];
+          tiers.forEach((lv, ti) => {
+            ctx.fillStyle = lv.col;
+            ctx.beginPath();
+            ctx.moveTo(tp.x + sway * (ti + 1) * 0.4, tp.y - lv.yOff - lv.h);
+            ctx.lineTo(tp.x - lv.w, tp.y - lv.yOff);
+            ctx.quadraticCurveTo(tp.x, tp.y - lv.yOff + 4, tp.x + lv.w, tp.y - lv.yOff);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          });
+          // 함박눈 날씨 설경 포인트
+          if (isSnow) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+            ctx.beginPath();
+            ctx.moveTo(tp.x + sway * 1.2, tp.y - 38 - tr.h * 0.36);
+            ctx.lineTo(tp.x - tr.w * 0.36, tp.y - 38 - tr.h * 0.14);
+            ctx.quadraticCurveTo(tp.x, tp.y - 38 - tr.h * 0.08, tp.x + tr.w * 0.36, tp.y - 38 - tr.h * 0.14);
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+        return;
+      }
+
+      // 3) 인조잔디 피크닉 매트 (2×2 바닥 러그 + 체크 담요 + 피크닉 바구니 + 미니 화분 2개)
+      if (id === 'deco_zone_03') {
+        traceDiamond(ctx, r + 0.05, c + 0.05, 1.9, 1.9);
+        const turfG = ctx.createLinearGradient(center.x - 40, center.y - 22, center.x + 40, center.y + 22);
+        turfG.addColorStop(0, isSnow ? '#A6C9B0' : '#7BC46E');
+        turfG.addColorStop(1, isSnow ? '#8FB89A' : '#5EA853');
+        ctx.fillStyle = turfG;
+        ctx.fill();
+        ctx.strokeStyle = '#3B6E35';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 잔디 결 줄무늬
+        ctx.save();
+        traceDiamond(ctx, r + 0.05, c + 0.05, 1.9, 1.9);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        for (let i = 0; i < 4; i += 2) {
+          traceDiamond(ctx, r + 0.05 + i * 0.48, c + 0.05, 0.48, 1.9);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 아기자기한 크림-코랄 피크닉 매트
+        traceDiamond(ctx, r + 0.48, c + 0.42, 1.05, 1.12);
+        ctx.fillStyle = '#FFF5E1';
+        ctx.fill();
+        ctx.strokeStyle = '#D96B52';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // 체크 패턴 라인
+        const pA = gridToIso(r + 0.48, c + 0.98);
+        const pB = gridToIso(r + 1.53, c + 0.98);
+        const pC = gridToIso(r + 1.0, c + 0.42);
+        const pD = gridToIso(r + 1.0, c + 1.54);
+        ctx.strokeStyle = 'rgba(229, 115, 92, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y);
+        ctx.moveTo(pC.x, pC.y); ctx.lineTo(pD.x, pD.y);
+        ctx.stroke();
+
+        // 라탄 피크닉 바구니 + 미니 화분 2개
+        drawIsoBox(ctx, r + 0.72, c + 0.75, 0.42, 0.52, 8, {
+          top: '#E0AC69', left: '#C28A48', right: '#A16E32', strokeWidth: 1.4
+        });
+        this.drawMiniFlowerPot(ctx, r + 0.32, c + 0.34, '#FF8FA3', false);
+        this.drawMiniFlowerPot(ctx, r + 1.65, c + 1.65, '#FFD43B', false);
+        return;
+      }
+
+      // 4) 고원 감성 캠핑 피크닉 존 (3×3 — 우드 롤테이블 + 로우 체어 2 + 베이지 미니 타프 + 감성 랜턴)
+      if (id === 'deco_zone_04') {
+        // 캠핑 그라운드 매트
+        traceDiamond(ctx, r + 0.16, c + 0.16, 2.68, 2.68);
+        ctx.fillStyle = '#E8D9BE';
+        ctx.fill();
+        ctx.strokeStyle = '#9C7E58';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // 로우 캠핑 체어 2개 (좌상 & 우하)
+        const drawCampChair = (cr, cc, clothColor) => {
+          drawIsoBox(ctx, cr, cc, 0.52, 0.58, 7, {
+            top: clothColor, left: '#8E623B', right: '#6F4929', strokeWidth: 1.4
+          });
+          drawIsoBox(ctx, cr - 0.08, cc, 0.14, 0.58, 15, {
+            top: clothColor, left: clothColor, right: '#A8967A', strokeWidth: 1.4
+          });
+        };
+        drawCampChair(r + 0.62, c + 0.48, '#F4EAD2');
+        drawCampChair(r + 1.85, c + 1.72, '#8CA884');
+
+        // 중앙 우드 롤테이블 + 주전자·머그컵 2개
+        drawIsoBox(ctx, r + 1.15, c + 1.05, 0.75, 0.95, 11, {
+          top: '#E3AE72', left: '#BF8448', right: '#9C6631', strokeWidth: 1.6
+        });
+        const tblP = gridToIso(r + 1.5, c + 1.5);
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(tblP.x - 6, tblP.y - 13, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(tblP.x + 6, tblP.y - 11, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 드립 주전자
+        ctx.fillStyle = '#506470';
+        ctx.beginPath(); ctx.roundRect(tblP.x - 2, tblP.y - 18, 6, 6, 2); ctx.fill(); ctx.stroke();
+
+        // 타프 기둥 4개 + 베이지 미니 타프 캐노피 (아치형 천막)
+        const pNW = gridToIso(r + 0.25, c + 0.25);
+        const pNE = gridToIso(r + 0.25, c + 2.75);
+        const pSE = gridToIso(r + 2.75, c + 2.75);
+        const pSW = gridToIso(r + 2.75, c + 0.25);
+        const ridgeTop = gridToIso(r + 1.45, c + 1.45);
+        const tarpH = 44;
+
+        // 기둥
+        [pNW, pNE, pSW, pSE].forEach((p, idx) => {
+          const ph = idx < 2 ? tarpH + 6 : tarpH - 4;
+          ctx.strokeStyle = '#6B4423';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - ph); ctx.stroke();
+        });
+
+        // 타프 천막 본체 (부드러운 베이지-크림 캔버스)
+        ctx.fillStyle = 'rgba(246, 234, 206, 0.92)';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(pNW.x, pNW.y - tarpH - 6);
+        ctx.quadraticCurveTo(ridgeTop.x, ridgeTop.y - tarpH - 18, pNE.x, pNE.y - tarpH - 6);
+        ctx.quadraticCurveTo((pNE.x + pSE.x) / 2 - 4, (pNE.y + pSE.y) / 2 - tarpH + 6, pSE.x, pSE.y - tarpH + 4);
+        ctx.quadraticCurveTo(ridgeTop.x, ridgeTop.y - tarpH - 8, pSW.x, pSW.y - tarpH + 4);
+        ctx.quadraticCurveTo((pNW.x + pSW.x) / 2 + 4, (pNW.y + pSW.y) / 2 - tarpH + 6, pNW.x, pNW.y - tarpH - 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 타프 중앙 능선 라인 + 매달린 감성 랜턴
+        ctx.strokeStyle = 'rgba(138, 104, 68, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pNW.x, pNW.y - tarpH - 6);
+        ctx.lineTo(pSE.x, pSE.y - tarpH + 4);
+        ctx.stroke();
+
+        const lx = ridgeTop.x + Math.sin(ts * 0.003) * 1.5;
+        const ly = ridgeTop.y - tarpH + 4;
+        ctx.strokeStyle = '#4A3123';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(ridgeTop.x, ridgeTop.y - tarpH - 8); ctx.lineTo(lx, ly); ctx.stroke();
+        const lanGlow = ctx.createRadialGradient(lx, ly + 4, 2, lx, ly + 4, isWarmLit ? 26 : 14);
+        lanGlow.addColorStop(0, 'rgba(255, 245, 175, 0.92)');
+        lanGlow.addColorStop(0.5, 'rgba(255, 198, 84, 0.35)');
+        lanGlow.addColorStop(1, 'rgba(255, 180, 40, 0)');
+        ctx.fillStyle = lanGlow;
+        ctx.beginPath(); ctx.arc(lx, ly + 4, isWarmLit ? 26 : 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFE484';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.roundRect(lx - 3.5, ly, 7, 8, 2); ctx.fill(); ctx.stroke();
+        return;
+      }
+
+      // 5) 불멍 화로대 & 통나무 스툴 (2×2 — 모닥불 파티클·불빛 애니메이션 + 통나무 스툴 3개)
+      if (id === 'deco_zone_05') {
+        // 야간/노을 따뜻한 화로 바닥 불빛 풀
+        const pulse = 0.84 + 0.16 * Math.sin(ts * 0.008);
+        const fireR = isWarmLit ? 54 : 36;
+        const fGlow = ctx.createRadialGradient(center.x, center.y - 4, 4, center.x, center.y - 4, fireR);
+        fGlow.addColorStop(0, `rgba(255, 168, 56, ${(isWarmLit ? 0.55 : 0.28) * pulse})`);
+        fGlow.addColorStop(0.6, `rgba(255, 118, 32, ${(isWarmLit ? 0.22 : 0.1) * pulse})`);
+        fGlow.addColorStop(1, 'rgba(255, 90, 20, 0)');
+        ctx.fillStyle = fGlow;
+        ctx.beginPath(); ctx.ellipse(center.x, center.y - 2, fireR, fireR * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 통나무 스툴 3개
+        const drawLogStool = (lr, lc) => {
+          const lp = gridToIso(lr, lc);
+          ctx.fillStyle = '#7D4E2B';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(lp.x - 7.5, lp.y - 10, 15, 11, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#E8C594';
+          ctx.beginPath();
+          ctx.ellipse(lp.x, lp.y - 10, 7.5, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(130, 82, 42, 0.5)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(lp.x, lp.y - 10, 4, 2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        };
+        drawLogStool(r + 0.35, c + 1.15);
+        drawLogStool(r + 1.35, c + 0.35);
+        drawLogStool(r + 1.58, c + 1.55);
+
+        // 중앙 화강암 돌 화로대 링 + 장작
+        ctx.fillStyle = '#7B8085';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < 8; i++) {
+          const ang = (Math.PI * 2 * i) / 8;
+          const sx = center.x + Math.cos(ang) * 14;
+          const sy = center.y + Math.sin(ang) * 7.5;
+          ctx.beginPath(); ctx.ellipse(sx, sy, 5.2, 3.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        // 교차 장작
+        ctx.strokeStyle = '#543018';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(center.x - 9, center.y + 1); ctx.lineTo(center.x + 9, center.y - 4);
+        ctx.moveTo(center.x - 8, center.y - 4); ctx.lineTo(center.x + 8, center.y + 1);
+        ctx.stroke();
+
+        // 애니메이션 일렁이는 모닥불 불꽃 3겹
+        const sway1 = Math.sin(ts * 0.011) * 2.5;
+        const sway2 = Math.cos(ts * 0.014) * 2.0;
+        const fH = 21 + Math.sin(ts * 0.013) * 3;
+        ctx.fillStyle = '#FF6B2B';
+        ctx.beginPath();
+        ctx.moveTo(center.x - 9, center.y - 1);
+        ctx.quadraticCurveTo(center.x - 10, center.y - fH * 0.7, center.x + sway1, center.y - fH);
+        ctx.quadraticCurveTo(center.x + 10, center.y - fH * 0.7, center.x + 9, center.y - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#FFB627';
+        ctx.beginPath();
+        ctx.moveTo(center.x - 6, center.y - 1);
+        ctx.quadraticCurveTo(center.x - 6, center.y - fH * 0.55, center.x + sway2, center.y - fH * 0.78);
+        ctx.quadraticCurveTo(center.x + 6, center.y - fH * 0.55, center.x + 6, center.y - 1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#FFF5B8';
+        ctx.beginPath();
+        ctx.ellipse(center.x, center.y - 5, 3.8, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 위로 피어오르는 모닥불 불티 파티클 5개
+        for (let i = 0; i < 5; i++) {
+          const prog = ((ts * 0.00075 + i * 0.21) % 1);
+          const ex = center.x + Math.sin(prog * 7 + i * 2.1) * 8;
+          const ey = center.y - 14 - prog * 34;
+          ctx.fillStyle = `rgba(255, 220, 110, ${(1 - prog).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.8 * (1 - prog * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        return;
+      }
+
+      // 6) 우드 퍼걸러 평상 쉼터 (3×3 — 지붕형 원목 파고라 + 패브릭 쿠션 평상 + 찻상)
+      if (id === 'deco_zone_06') {
+        // 원목 평상 단상
+        drawIsoBox(ctx, r + 0.22, c + 0.22, 2.56, 2.56, 10, {
+          top: '#E5B47C', left: '#BD8148', right: '#9B6532', strokeWidth: 1.8
+        });
+        // 패브릭 방석 쿠션 4개 + 중앙 원목 찻상
+        const cushions = [
+          { cr: r + 0.72, cc: c + 0.72, col: '#F5E7CF' },
+          { cr: r + 0.72, cc: c + 1.88, col: '#E89B7C' },
+          { cr: r + 1.88, cc: c + 0.72, col: '#E89B7C' },
+          { cr: r + 1.88, cc: c + 1.88, col: '#F5E7CF' }
+        ];
+        cushions.forEach((cu) => {
+          const cp = gridToIso(cu.cr, cu.cc);
+          ctx.fillStyle = cu.col;
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(cp.x, cp.y - 11, 12, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+        // 중앙 낮은 원목 찻상
+        drawIsoBox(ctx, r + 1.15, c + 1.15, 0.7, 0.7, 15, {
+          top: '#B8763C', left: '#945B29', right: '#78481F', strokeWidth: 1.5
+        });
+
+        // 4개 모서리 원목 파고라 기둥
+        const corners = [
+          gridToIso(r + 0.28, c + 0.28),
+          gridToIso(r + 0.28, c + 2.72),
+          gridToIso(r + 2.72, c + 2.72),
+          gridToIso(r + 2.72, c + 0.28)
+        ];
+        const postH = 54;
+        corners.forEach((p) => {
+          ctx.fillStyle = '#9E6230';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(p.x - 3.5, p.y - postH, 7, postH - 8);
+          ctx.strokeRect(p.x - 3.5, p.y - postH, 7, postH - 8);
+        });
+
+        // 퍼걸러 상단 외곽 보 + 슬랫 지붕 서까래 6줄
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(corners[0].x, corners[0].y - postH);
+        ctx.lineTo(corners[1].x, corners[1].y - postH);
+        ctx.lineTo(corners[2].x, corners[2].y - postH);
+        ctx.lineTo(corners[3].x, corners[3].y - postH);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#C98A4E';
+        ctx.lineWidth = 3.6;
+        ctx.stroke();
+
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 6;
+          const aX = corners[0].x + (corners[3].x - corners[0].x) * t;
+          const aY = corners[0].y + (corners[3].y - corners[0].y) * t - postH;
+          const bX = corners[1].x + (corners[2].x - corners[1].x) * t;
+          const bY = corners[1].y + (corners[2].y - corners[1].y) * t - postH;
+          ctx.strokeStyle = '#8F5627';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(aX, aY); ctx.lineTo(bX, bY); ctx.stroke();
+        }
+        // 야간/노을 퍼걸러 앞보 은은한 꼬마전구
+        if (isWarmLit) {
+          for (let k = 1; k <= 5; k++) {
+            const t = k / 6;
+            const bx = corners[3].x + (corners[2].x - corners[3].x) * t;
+            const by = corners[3].y + (corners[2].y - corners[3].y) * t - postH + 3;
+            const tw = 0.78 + 0.22 * Math.sin(ts * 0.005 + k);
+            const g = ctx.createRadialGradient(bx, by, 1, bx, by, 10);
+            g.addColorStop(0, `rgba(255, 245, 180, ${(0.9 * tw).toFixed(2)})`);
+            g.addColorStop(1, 'rgba(255, 200, 80, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(bx, by, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#FFF7C2';
+            ctx.beginPath(); ctx.arc(bx, by, 2, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        return;
+      }
+
+      // 7) 로스터리 원두 오크통 진열대 (2×1 — 빈티지 오크통 2개 + 황마 원두 자루 + 핸드밀)
+      if (id === 'deco_zone_07') {
+        drawIsoBox(ctx, r + 0.08, c + 0.08, 1.84, 0.84, 5, {
+          top: '#D49A62', left: '#AE753E', right: '#8C5B2C', strokeWidth: 1.5
+        });
+        const drawBarrel = (br, bc) => {
+          const bp = gridToIso(br, bc);
+          ctx.fillStyle = '#9C5E31';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(bp.x - 10, bp.y - 25, 20, 22, 6);
+          ctx.fill();
+          ctx.stroke();
+          // 철제 띠 2줄
+          ctx.strokeStyle = '#3C3532';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bp.x - 9.5, bp.y - 19); ctx.lineTo(bp.x + 9.5, bp.y - 19);
+          ctx.moveTo(bp.x - 9.5, bp.y - 10); ctx.lineTo(bp.x + 9.5, bp.y - 10);
+          ctx.stroke();
+          // 오크통 상판
+          ctx.fillStyle = '#C98A52';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(bp.x, bp.y - 24, 9.5, 4.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          return bp;
+        };
+        const b1 = drawBarrel(r + 0.52, c + 0.5);
+        drawBarrel(r + 1.25, c + 0.48);
+
+        // 첫 번째 오크통 위 클래식 황동 핸드밀
+        ctx.fillStyle = '#7A4824';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.fillRect(b1.x - 4.5, b1.y - 31, 9, 7);
+        ctx.strokeRect(b1.x - 4.5, b1.y - 31, 9, 7);
+        ctx.fillStyle = '#E5B94E';
+        ctx.beginPath(); ctx.arc(b1.x, b1.y - 32, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 앞쪽 황마 원두 자루 (갈색 원두 가득!)
+        const sp = gridToIso(r + 1.66, c + 0.62);
+        ctx.fillStyle = '#C9A875';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y - 10, 9, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4B2B17';
+        ctx.beginPath();
+        ctx.ellipse(sp.x, sp.y - 17, 6.2, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+
+      // 8) 통기타 버스킹 미니 무대 (2×3 — 우드 단상 + 어쿠스틱 기타 + 빈티지 앰프 + 스탠드 마이크 + 음표)
+      if (id === 'deco_zone_08') {
+        drawIsoBox(ctx, r + 0.12, c + 0.1, 1.76, 2.8, 12, {
+          top: '#CFA06A', left: '#8E582C', right: '#6F421E', strokeWidth: 1.8
+        });
+        // 무대 앞쪽 따뜻한 풋라이트 4개
+        for (let k = 0; k < 4; k++) {
+          const fp = gridToIso(r + 1.84, c + 0.45 + k * 0.7);
+          const lg = ctx.createRadialGradient(fp.x, fp.y - 12, 1, fp.x, fp.y - 12, isWarmLit ? 12 : 7);
+          lg.addColorStop(0, 'rgba(255, 240, 165, 0.92)');
+          lg.addColorStop(1, 'rgba(255, 196, 80, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(fp.x, fp.y - 12, isWarmLit ? 12 : 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FFE484';
+          ctx.beginPath(); ctx.arc(fp.x, fp.y - 12, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 무대 뒷편 'LIVE' 간판 보드
+        const bkL = gridToIso(r + 0.25, c + 0.65);
+        const bkR = gridToIso(r + 0.25, c + 2.35);
+        ctx.strokeStyle = '#4A3123';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bkL.x, bkL.y - 12); ctx.lineTo(bkL.x, bkL.y - 42);
+        ctx.moveTo(bkR.x, bkR.y - 12); ctx.lineTo(bkR.x, bkR.y - 42);
+        ctx.stroke();
+        ctx.fillStyle = '#3B2820';
+        ctx.strokeStyle = '#D99E5B';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bkL.x - 2, bkL.y - 42);
+        ctx.lineTo(bkR.x + 2, bkR.y - 42);
+        ctx.lineTo(bkR.x + 2, bkR.y - 26);
+        ctx.lineTo(bkL.x - 2, bkL.y - 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 빈티지 트위드 기타 앰프 스피커 (우측 뒤)
+        drawIsoBox(ctx, r + 0.55, c + 2.05, 0.55, 0.55, 19, {
+          top: '#C78E48', left: '#A67236', right: '#855825', strokeWidth: 1.5
+        });
+
+        // 어쿠스틱 통기타 & 스탠드 (좌측)
+        const gp = gridToIso(r + 0.95, c + 0.78);
+        ctx.fillStyle = '#E0974A';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(gp.x, gp.y - 19, 6.5, 8.5, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#3B2416';
+        ctx.beginPath(); ctx.arc(gp.x, gp.y - 20, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#6B4223';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(gp.x - 2, gp.y - 26); ctx.lineTo(gp.x - 6, gp.y - 41); ctx.stroke();
+
+        // 중앙 스탠드 마이크
+        const mp = gridToIso(r + 1.25, c + 1.48);
+        ctx.strokeStyle = '#3A3A3A';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(mp.x, mp.y - 12); ctx.lineTo(mp.x, mp.y - 36); ctx.stroke();
+        ctx.fillStyle = '#CFD6DC';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y - 38, 3.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 떠다니는 애니메이션 음표 (♪ ♫)
+        for (let i = 0; i < 2; i++) {
+          const prog = ((ts * 0.00045 + i * 0.5) % 1);
+          const nx = mp.x + (i === 0 ? -10 : 12) + Math.sin(prog * 5) * 4;
+          const ny = mp.y - 42 - prog * 22;
+          ctx.fillStyle = `rgba(255, 212, 59, ${(1 - prog).toFixed(2)})`;
+          ctx.font = '900 12px "Noto Sans KR", sans-serif';
+          ctx.fillText(i === 0 ? '♪' : '♫', nx, ny);
+        }
+        return;
+      }
+
+      // 9) 힙망이 시그니처 포토존 (2×2 — 대형 힙망이 스태추 + 포토 스팟 아치 & 안내판)
+      if (id === 'deco_zone_09') {
+        // 포토존 원목 단상 + 핑크 레드카펫 러그
+        drawIsoBox(ctx, r + 0.15, c + 0.15, 1.7, 1.7, 6, {
+          top: '#FCE3EA', left: '#D48A9E', right: '#B56D82', strokeWidth: 1.6
+        });
+        // 뒷편 꽃 장식 아치 프레임
+        ctx.strokeStyle = '#8F5B34';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y - 24, 24, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ['#FF8FA3', '#FFD43B', '#A3D977', '#FF8FA3'].forEach((fc, idx) => {
+          const ang = Math.PI + (Math.PI * (idx + 0.5)) / 4;
+          ctx.fillStyle = fc;
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(center.x + Math.cos(ang) * 24, center.y - 24 + Math.sin(ang) * 24, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 대형 힙망이 스태추 (기존 힙망이 PNG가 있으면 대형 스태추로, 없으면 커스텀 마스코트 드로잉!)
+        const hipPng = SpriteLoader.get(ASSET_PATHS.furniture.hipmangi_standee);
+        if (hipPng) {
+          const tw = 56;
+          const th = Math.round((hipPng.height / hipPng.width) * tw);
+          ctx.drawImage(hipPng, Math.round(center.x - tw / 2), Math.round(center.y - th + 2), tw, th);
+        } else {
+          ctx.fillStyle = '#FFE394';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(center.x, center.y - 22, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FF8FA3';
+          ctx.beginPath(); ctx.arc(center.x - 6, center.y - 20, 2.5, 0, Math.PI * 2); ctx.arc(center.x + 6, center.y - 20, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = OUTLINE;
+          ctx.beginPath(); ctx.arc(center.x - 4, center.y - 24, 1.7, 0, Math.PI * 2); ctx.arc(center.x + 4, center.y - 24, 1.7, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 앞쪽 'PHOTO' 미니 안내판
+        const sp = gridToIso(r + 1.65, c + 1.55);
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(sp.x - 11, sp.y - 20, 22, 13, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#E04878';
+        ctx.font = '900 7.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PHOTO', sp.x, sp.y - 11);
+        ctx.textAlign = 'left';
+
+        // 반짝이는 하트/별 포인트
+        const spk = 0.5 + 0.5 * Math.sin(ts * 0.006);
+        ctx.fillStyle = `rgba(255, 110, 150, ${spk.toFixed(2)})`;
+        ctx.font = '900 11px "Noto Sans KR", sans-serif';
+        ctx.fillText('♥', center.x + 17, center.y - 40 - spk * 4);
+        return;
+      }
+
+      // 10) 미니 커피부릉 포토 부스 (2×3 — 옐로우/크림 미니 트레일러 픽업 오브제 & 입간판)
+      if (id === 'deco_zone_10') {
+        // 트레일러 본체 하부 (옐로우)
+        drawIsoBox(ctx, r + 0.22, c + 0.25, 1.38, 2.35, 18, {
+          top: '#FFF7DF', left: '#FFD43B', right: '#E5B21E', strokeWidth: 1.9
+        });
+        // 상단 크림색 루프 캐빈 (하부 본체 위로 정확히 적층!)
+        ctx.save();
+        ctx.translate(0, -18);
+        drawIsoBox(ctx, r + 0.28, c + 0.32, 1.26, 2.2, 10, {
+          top: '#FFFDF7', left: '#FFF3D6', right: '#EAD6B0', strokeWidth: 1.7
+        });
+        ctx.restore();
+
+        // 서빙 해치창 (야간/노을/비 날씨엔 내부 따뜻한 조명 점등 + 바닥 빛 퍼짐!)
+        const wL = gridToIso(r + 1.62, c + 0.65);
+        const wR = gridToIso(r + 1.62, c + 1.95);
+        if (isWarmLit) {
+          const wg = ctx.createRadialGradient((wL.x + wR.x) / 2, (wL.y + wR.y) / 2 - 4, 4, (wL.x + wR.x) / 2, (wL.y + wR.y) / 2 + 4, 34);
+          wg.addColorStop(0, 'rgba(255, 232, 145, 0.52)');
+          wg.addColorStop(1, 'rgba(255, 200, 80, 0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.ellipse((wL.x + wR.x) / 2, (wL.y + wR.y) / 2 + 2, 34, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = isWarmLit ? '#FFE27A' : '#4E392C';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(wL.x, wL.y - 23);
+        ctx.lineTo(wR.x, wR.y - 23);
+        ctx.lineTo(wR.x, wR.y - 10);
+        ctx.lineTo(wL.x, wL.y - 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 오픈 해치 줄무늬 어닝 차양
+        ctx.fillStyle = '#FF9F2E';
+        ctx.beginPath();
+        ctx.moveTo(wL.x - 2, wL.y - 25);
+        ctx.lineTo(wR.x + 2, wR.y - 25);
+        ctx.lineTo(wR.x + 9, wR.y - 18);
+        ctx.lineTo(wL.x + 5, wL.y - 18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 바퀴 2개 (앞면 하단)
+        [gridToIso(r + 1.62, c + 0.85), gridToIso(r + 1.62, c + 1.95)].forEach((wp) => {
+          ctx.fillStyle = '#332C2A';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(wp.x, wp.y - 2, 7.5, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FFF5D6';
+          ctx.beginPath(); ctx.ellipse(wp.x, wp.y - 2, 3.2, 2.3, 0, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // 루프탑 'BREW' 간판 + 앞쪽 미니 A형 입간판
+        const roofC = gridToIso(r + 0.9, c + 1.4);
+        ctx.fillStyle = '#4A3123';
+        ctx.strokeStyle = '#FFD43B';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(roofC.x - 22, roofC.y - 40, 44, 13, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE484';
+        ctx.font = '900 8px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('☕ VROOM', roofC.x, roofC.y - 31);
+        ctx.textAlign = 'left';
+
+        const signP = gridToIso(r + 1.72, c + 2.65);
+        ctx.fillStyle = '#3B3532';
+        ctx.strokeStyle = '#B57B45';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(signP.x - 7, signP.y - 18, 14, 16, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE48C';
+        ctx.fillRect(signP.x - 4, signP.y - 13, 8, 2);
+      }
     },
 
     drawMiniFlowerPot(ctx, row, col, flowerColor, big = false) {
