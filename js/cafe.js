@@ -437,7 +437,7 @@
       this.truckAnimPhase = 'departing';
       this.truckAnimStart = performance.now();
       AudioFX.shuffle();
-      this.spawnFloat(440, 445, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
+      this.spawnFloat(515, 400, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
       this.callbacks.onToast(`🚚 커피부릉 출발! ${GAME_CONFIG.truckCooldownSec}초 후 보너스를 싣고 돌아옵니다.`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
       return true;
@@ -454,7 +454,7 @@
       this.truckAnimPhase = 'returning';
       this.truckAnimStart = ts;
       AudioFX.stageClear();
-      this.spawnFloat(435, 435, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
+      this.spawnFloat(510, 395, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
       this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
@@ -463,8 +463,8 @@
       const { x, y, r, c } = this.clientToLogical(e);
       const st = State.get();
 
-      // 정면 계단 아래 도로변 커피부릉 트럭 & 말풍선 버튼 클릭 감지
-      if (!this.decorateMode && st.buildingStage >= 4 && x > 330 && x < 580 && y > 400) {
+      // 우측 도로변 주차된 커피부릉 트럭 & [🚚 커피부릉 출동!] 말풍선 클릭 감지
+      if (!this.decorateMode && st.buildingStage >= 4 && x > 435 && x < 630 && y > 335 && y < 525) {
         this.dispatchCoffeeTruck();
         return;
       }
@@ -723,35 +723,37 @@
         this.nextSpawnAt = ts + m.guestSpawnMs;
       }
 
-      // Stage 4 커피부릉 60초 출동·귀환 방치형 보너스 상태 머신
+      // Stage 4 커피부릉 60초 전진(↙) 출동·귀환 방치형 보너스 상태 머신
       if (st.buildingStage >= 4) {
         if (this.truckAnimPhase === 'departing') {
-          const t = (ts - this.truckAnimStart) / 2100;
+          const t = (ts - this.truckAnimStart) / 2200;
           if (t >= 1) {
             this.truckAnimPhase = 'away';
-            this.truckOffset = 320;
+            this.truckOffset = 580;
             this.truckRumble = 0;
           } else {
-            this.truckRumble = Math.sin(ts * 0.06) * 2.2;
+            this.truckRumble = Math.sin(ts * 0.06) * 2.0;
+            // 살짝 부릉 시동 후 앞으로 가속 전진 (0 -> +580)
             const ease = t * t;
-            this.truckOffset = ease * 320;
+            this.truckOffset = ease * 580;
           }
         } else if (this.truckAnimPhase === 'away') {
-          this.truckOffset = 320;
+          this.truckOffset = 580;
           this.truckRumble = 0;
           if (st.truckDispatched && Date.now() >= st.truckReadyAt) {
             this.completeTruckReturn(ts);
           }
         } else if (this.truckAnimPhase === 'returning') {
-          const t = (ts - this.truckAnimStart) / 1700;
+          const t = (ts - this.truckAnimStart) / 1800;
           if (t >= 1) {
             this.truckAnimPhase = 'parked';
             this.truckOffset = 0;
             this.truckRumble = 0;
           } else {
+            // 우측 뒤편(-220)에서 앞모습 그대로 전진(↙)해 주차 위치(0)로 감속 정차
             const easeOut = 1 - Math.pow(1 - t, 3);
-            this.truckOffset = (1 - easeOut) * 320;
-            this.truckRumble = Math.sin(ts * 0.05) * 1.4 * (1 - t);
+            this.truckOffset = -220 * (1 - easeOut);
+            this.truckRumble = Math.sin(ts * 0.05) * 1.3 * (1 - t);
           }
         } else if (st.truckDispatched && Date.now() >= st.truckReadyAt) {
           this.completeTruckReturn(ts);
@@ -2154,13 +2156,14 @@
       drawStrand(p3.x, p3.y - 84, p2.x + 12, p2.y - 74, 24);
     },
 
-    // Stage 4 계단 아래 도로변 '커피부릉' 트럭 + [🚚 커피부릉 출동!] 말풍선 버튼
+    // Stage 4 우측 도로 조금 뒤쪽에 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 트럭
     drawCoffeeVroomTruck(ctx, ts) {
       const st = State.get();
-      const baseX = 448;
-      const baseY = 474;
+      // 우측 도로 뒤쪽 대기 위치 (앞방향 ↙으로 시원하게 주행할 공간 확보)
+      const baseX = 528;
+      const baseY = 434;
 
-      // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선만 깔끔하게 표시
+      // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선 표시
       if (this.truckAnimPhase === 'away') {
         const left = Math.max(0, Math.ceil((st.truckReadyAt - Date.now()) / 1000));
         ctx.save();
@@ -2168,7 +2171,7 @@
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(baseX - 78, baseY - 22, 156, 26, 13);
+        ctx.roundRect(baseX - 84, baseY - 22, 168, 26, 13);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = OUTLINE;
@@ -2179,9 +2182,9 @@
         return;
       }
 
-      // 오른쪽 아래 대각선(아이소메트릭 도로 방향)으로 출발·귀환 + 부릉부릉 진동
-      const dx = this.truckOffset;
-      const dy = this.truckOffset * 0.42;
+      // 트럭 앞유리가 바라보는 정면 방향(↙, 2:1 아이소메트릭 도로 각도: dx=-1, dy=+0.5)으로 전진!
+      const dx = -this.truckOffset;
+      const dy = this.truckOffset * 0.5;
       const tx = baseX + dx;
       const ty = baseY + dy + this.truckRumble;
       const truckImg = SpriteLoader.get(ASSET_PATHS.truck);
@@ -2189,12 +2192,12 @@
       ctx.save();
       ctx.translate(tx, ty);
 
-      // 출발 시 부릉부릉 배기 구름 효과
+      // 출발 시 트럭 뒤쪽(우상단 배기구)에서 부릉부릉 구름 효과
       if (this.truckAnimPhase === 'departing') {
         const puff = (ts % 360) / 360;
-        ctx.fillStyle = `rgba(255, 250, 236, ${0.85 - puff * 0.8})`;
+        ctx.fillStyle = `rgba(255, 250, 236, ${0.88 - puff * 0.82})`;
         ctx.beginPath();
-        ctx.arc(-52 - puff * 26, 12 - puff * 10, 7 + puff * 6, 0, Math.PI * 2);
+        ctx.arc(46 + puff * 28, -10 - puff * 14, 7 + puff * 6, 0, Math.PI * 2);
         ctx.fill();
       }
 
