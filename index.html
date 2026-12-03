@@ -105,7 +105,7 @@
           <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
         </div>
 
-        <!-- 5대 핵심 경영 버튼 (건축 / 땅 확장 / 꾸미기 / 메뉴 / 랭킹) -->
+        <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
         <div class="cafe-action-grid">
           <button id="openBuildModalBtn" class="action-tile-btn">
             <span class="act-ico">🏗️</span>
@@ -116,6 +116,11 @@
             <span class="act-ico">📐</span>
             <span class="act-lbl">땅 확장</span>
             <span id="expandReadyBadge" class="act-dot act-dot-gold hidden">확장</span>
+          </button>
+          <button id="openGachaModalBtn" class="action-tile-btn action-gacha-btn">
+            <span class="act-ico">🎰</span>
+            <span class="act-lbl">주간 뽑기</span>
+            <span id="gachaReadyBadge" class="act-dot act-dot-pink">SSR</span>
           </button>
           <button id="openFurnitureModalBtn" class="action-tile-btn">
             <span class="act-ico">🪑</span>
@@ -244,15 +249,125 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 2: 가구·설비 꾸미기 상점 ==================== -->
+  <!-- ==================== 모달 2: 가구·설비 꾸미기 상점 & 한정판 보관함 ==================== -->
   <div id="furnitureModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2>🪑 가구·설비 꾸미기 상점</h2>
+        <h2>🪑 가구 꾸미기 &amp; 한정판 보관함</h2>
         <button class="modal-close" data-close-modal="furnitureModal" aria-label="닫기">✕</button>
       </div>
-      <p class="modal-desc">원하는 가구를 고른 뒤 14×14 데크의 초록 구역에 직접 터치해 배치하세요! (season: basic)</p>
+      <div class="modal-tabs" role="tablist">
+        <button id="furnTabShopBtn" class="modal-tab-btn active" role="tab">🪑 일반 가구 상점</button>
+        <button id="furnTabSpecialBtn" class="modal-tab-btn" role="tab">✨ 한정판 보관함 <span id="specialOwnedBadge" class="tab-count-pill">0</span></button>
+      </div>
+      <p id="furnitureModalDesc" class="modal-desc">원하는 가구를 고른 뒤 데크의 초록 구역에 직접 터치해 배치하세요!</p>
       <div id="furnitureShopList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2-B: 주간 한정 로테이션 럭키 캡슐 가챠 ==================== -->
+  <div id="gachaModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet gacha-sheet">
+      <div class="modal-head">
+        <h2>🎰 주간 럭키 캡슐 뽑기</h2>
+        <button class="modal-close" data-close-modal="gachaModal" aria-label="닫기">✕</button>
+      </div>
+
+      <!-- 실시간 KST 마감 카운트다운 배너 -->
+      <div class="gacha-timer-banner">
+        <span>⏰ 이번 주 한정 픽업 마감까지</span>
+        <strong id="gachaCountdownText">0일 00:00:00</strong>
+      </div>
+
+      <!-- 탭: 캡슐 뽑기 / 스탬프 교환소 -->
+      <div class="modal-tabs" role="tablist">
+        <button id="gachaTabPullBtn" class="modal-tab-btn active" role="tab">🎰 주간 캡슐 뽑기</button>
+        <button id="gachaTabStampBtn" class="modal-tab-btn" role="tab">🏅 스탬프 교환소 <span id="gachaStampPill" class="tab-count-pill">0</span></button>
+      </div>
+
+      <!-- 탭 1: 주간 캡슐 머신 & 픽업 -->
+      <div id="gachaPullView" class="gacha-body">
+        <!-- 이번 주 한정 SSR 픽업 쇼케이스 -->
+        <div class="gacha-pickup-card">
+          <div class="gacha-preview-box">
+            <canvas id="gachaPickupCanvas" width="120" height="104"></canvas>
+            <span id="gachaPickupStarTag" class="pickup-star-tag">SSR 한정</span>
+          </div>
+          <div class="gacha-pickup-info">
+            <span class="pickup-week-badge" id="gachaWeekLabel">이번 주 픽업 SSR · 3.5%</span>
+            <h3 id="gachaPickupName">마이산 소원 돌탑 분수대</h3>
+            <p id="gachaPickupBuff" class="pickup-buff"></p>
+            <p id="gachaPickupOwned" class="pickup-owned"></p>
+          </div>
+        </div>
+
+        <!-- 아이러브커피 감성 캡슐 토이 머신 -->
+        <div id="capsuleMachine" class="capsule-machine">
+          <div class="capsule-dome">
+            <span class="cap-ball c1">☕</span>
+            <span class="cap-ball c2">✨</span>
+            <span class="cap-ball c3">🏆</span>
+            <span class="cap-ball c4">🫘</span>
+            <span class="cap-ball c5">💛</span>
+            <span class="cap-ball c6">🌸</span>
+          </div>
+          <div class="capsule-base">
+            <div class="capsule-chute">
+              <div id="capsuleDropBall" class="capsule-drop-ball">🎁</div>
+            </div>
+            <div class="capsule-crank-wrap">
+              <div id="capsuleCrank" class="capsule-crank" aria-hidden="true"><span></span></div>
+              <small>TURN!</small>
+            </div>
+            <div class="capsule-rates">
+              <span><strong>SSR</strong> 3.5%</span>
+              <span><strong>SR</strong> 16.5%</span>
+              <span><strong>R</strong> 80%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 천장(Pity 30회) 게이지 & 보유 골드 -->
+        <div class="gacha-pity-box">
+          <div class="pity-row">
+            <span id="gachaPityText">🎯 확정 획득까지 <strong>30회</strong></span>
+            <span class="pity-gold">보유 <strong id="gachaMyGold">0G</strong></span>
+          </div>
+          <div class="bar-track">
+            <div id="gachaPityFill" class="bar-fill pity-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 1회 / 10회 연속 뽑기 버튼 -->
+        <div class="gacha-pull-btns">
+          <button id="gachaPull1Btn" class="gacha-btn gacha-btn-1">
+            <span>🎰 1회 뽑기</span>
+            <strong>🪙 1,500G</strong>
+          </button>
+          <button id="gachaPull10Btn" class="gacha-btn gacha-btn-10">
+            <span>✨ 10회 연속 뽑기 <small>(10%↓ · SR+ 확정)</small></span>
+            <strong>🪙 13,500G</strong>
+          </button>
+        </div>
+
+        <!-- 뽑기 결과 1~10 슬롯 표시 영역 -->
+        <div id="gachaResultArea" class="gacha-result-area hidden">
+          <div class="gacha-result-head">
+            <strong id="gachaResultTitle">🎉 캡슐 개봉 결과!</strong>
+            <button id="gachaGoStorageBtn" class="btn-xs-cream">✨ 보관함 가기</button>
+          </div>
+          <div id="gachaResultGrid" class="gacha-result-grid"></div>
+        </div>
+      </div>
+
+      <!-- 탭 2: 황금 스탬프 복각 교환소 -->
+      <div id="gachaStampView" class="modal-list hidden">
+        <div class="stamp-info-bar">
+          <span>🏅 보유 황금 스탬프: <strong id="stampCountBig">0개</strong></span>
+          <small>★5 만렙 구조물 중복 획득 시 +3개 자동 적립! (15개로 복각 SSR 교환)</small>
+        </div>
+        <div id="stampShopList" class="modal-list"></div>
+      </div>
     </div>
   </div>
 
@@ -324,6 +439,7 @@
     </div>
   </div>
 
+  <canvas id="confettiCanvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
   <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 

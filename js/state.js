@@ -11,6 +11,11 @@
     ASSET_PATHS,
     BUILDING_STAGES,
     FURNITURE_MAP,
+    WEEKLY_GACHA_POOL,
+    COMMON_GACHA_POOL,
+    SPECIAL_MAP,
+    ALL_FURNITURE_MAP,
+    getWeeklyPickupInfo,
     MENU_CATALOG,
     MENU_MAP,
     CAFE_LEVELS,
@@ -64,6 +69,15 @@
       // Stage 4 커피부릉 60초 케이터링 파견 상태
       truckDispatched: false,
       truckReadyAt: 0,
+      // 주간 한정 로테이션 럭키 캡슐 가챠 상태 (천장, 황금 스탬프, 보유 한정판 ★1~★5, 퍼즐 티켓)
+      gachaState: {
+        pityCount: 0,
+        stamps: 0,
+        totalPulls: 0,
+        hintTickets: 0,
+        shuffleTickets: 0,
+        ownedSpecials: {}
+      },
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -89,6 +103,16 @@
         c: Number.isFinite(Number(saved && saved.c)) ? Number(saved.c) : fallback.c
       });
 
+      const pg = parsed.gachaState || {};
+      const mergedGacha = {
+        pityCount: Math.max(0, Number(pg.pityCount) || 0),
+        stamps: Math.max(0, Number(pg.stamps) || 0),
+        totalPulls: Math.max(0, Number(pg.totalPulls) || 0),
+        hintTickets: Math.max(0, Number(pg.hintTickets) || 0),
+        shuffleTickets: Math.max(0, Number(pg.shuffleTickets) || 0),
+        ownedSpecials: pg.ownedSpecials && typeof pg.ownedSpecials === 'object' ? { ...pg.ownedSpecials } : {}
+      };
+
       state = {
         ...def,
         ...parsed,
@@ -98,6 +122,7 @@
           hall: sanitizePos(pPos.hall, def.buildingPositions.hall),
           leftCabin: sanitizePos(pPos.leftCabin, def.buildingPositions.leftCabin)
         },
+        gachaState: mergedGacha,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -142,7 +167,228 @@
     return state;
   }
 
-  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산
+  // ==================== 주간 가챠 ★1~★5 성급·천장·스탬프 엔진 ====================
+  function calcStarFromCount(count) {
+    const th = GAME_CONFIG.GACHA.starThresholds; // [1, 2, 4, 7, 10]
+    let stars = 0;
+    for (let i = 0; i < th.length; i++) {
+      if (count >= th[i]) stars = i + 1;
+    }
+    return stars;
+  }
+
+  function getNextStarThreshold(stars) {
+    const th = GAME_CONFIG.GACHA.starThresholds;
+    if (stars >= 5) return null;
+    return th[stars] || null;
+  }
+
+  function getStarMultiplier(stars) {
+    const mults = GAME_CONFIG.GACHA.starMultipliers;
+    const idx = Math.max(0, Math.min(mults.length - 1, (Number(stars) || 1) - 1));
+    return mults[idx];
+  }
+
+  function getOwnedSpecial(itemId) {
+    const gs = state.gachaState || {};
+    const entry = gs.ownedSpecials && gs.ownedSpecials[itemId];
+    if (!entry || !entry.count) return null;
+    const stars = Math.max(1, Math.min(5, entry.stars || calcStarFromCount(entry.count)));
+    return {
+      count: entry.count,
+      stars,
+      multiplier: getStarMultiplier(stars),
+      nextThreshold: getNextStarThreshold(stars)
+    };
+  }
+
+  function grantSpecialCopy(item) {
+    const gs = state.gachaState;
+    const prev = gs.ownedSpecials[item.id];
+    const prevCount = prev ? prev.count : 0;
+    const prevStars = prev ? prev.stars : 0;
+
+    // 이미 ★5 만렙이면 황금 스탬프로 자동 전환!
+    if (prevStars >= 5) {
+      const bonusStamps = GAME_CONFIG.GACHA.maxStarStampReward || 3;
+      gs.stamps += bonusStamps;
+      return {
+        isNew: false,
+        prevStars: 5,
+        newStars: 5,
+        count: prevCount,
+        upgradedStar: false,
+        convertedStamps: bonusStamps
+      };
+    }
+
+    const newCount = prevCount + 1;
+    const newStars = calcStarFromCount(newCount);
+    gs.ownedSpecials[item.id] = { count: newCount, stars: newStars };
+    return {
+      isNew: prevCount === 0,
+      prevStars,
+      newStars,
+      count: newCount,
+      upgradedStar: prevStars > 0 && newStars > prevStars,
+      convertedStamps: 0
+    };
+  }
+
+  function pullGacha(times = 1) {
+    const cfg = GAME_CONFIG.GACHA;
+    const count = times === 10 ? 10 : 1;
+    const cost = count === 10 ? cfg.tenCost : cfg.singleCost;
+
+    if (state.gold < cost) {
+      return {
+        ok: false,
+        reason: `골드가 부족해요! (필요: ${cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
+      };
+    }
+
+    state.gold -= cost;
+    const gs = state.gachaState;
+    const pickupInfo = getWeeklyPickupInfo();
+    const pickupSsr = pickupInfo.item;
+    const results = [];
+    let gotSrOrHigher = false;
+    let hasSsr = false;
+    let hasSr = false;
+
+    for (let i = 0; i < count; i++) {
+      gs.pityCount += 1;
+      gs.totalPulls += 1;
+
+      let rarity = 'R';
+      if (gs.pityCount >= cfg.pityLimit) {
+        rarity = 'SSR';
+      } else {
+        const roll = Math.random();
+        if (roll < cfg.ssrRate) {
+          rarity = 'SSR';
+        } else if (roll < cfg.ssrRate + cfg.srRate) {
+          rarity = 'SR';
+        } else if (count === 10 && i === count - 1 && !gotSrOrHigher) {
+          // 10회 연속 뽑기 시 희귀 SR 이상 1개 확정
+          rarity = 'SR';
+        }
+      }
+
+      if (rarity === 'SSR') {
+        gotSrOrHigher = true;
+        hasSsr = true;
+        gs.pityCount = 0;
+        const grant = grantSpecialCopy(pickupSsr);
+        results.push({
+          rarity: 'SSR',
+          item: pickupSsr,
+          ...grant,
+          detailText: grant.convertedStamps
+            ? `★5 만렙 중복 → 황금 스탬프 +${grant.convertedStamps}개!`
+            : grant.isNew
+              ? `NEW! ★1 해금 (한정판 보관함 지급)`
+              : grant.upgradedStar
+                ? `★${grant.prevStars} → ★${grant.newStars} 성급 돌파! (효과 ${getStarMultiplier(grant.newStars)}x)`
+                : `조각 합산 (${grant.count}개 · 현재 ★${grant.newStars})`
+        });
+      } else if (rarity === 'SR') {
+        gotSrOrHigher = true;
+        hasSr = true;
+        const srPool = COMMON_GACHA_POOL.SR;
+        const item = srPool[Math.floor(Math.random() * srPool.length)];
+        if (item.rewardType === 'recipe_boost') {
+          const unlockedMenus = MENU_CATALOG.filter((m) => state.menus[m.id] && state.menus[m.id].unlocked);
+          const targetMenu = unlockedMenus[Math.floor(Math.random() * unlockedMenus.length)] || MENU_CATALOG[0];
+          state.menus[targetMenu.id].level += 1;
+          results.push({
+            rarity: 'SR',
+            item,
+            detailText: `[${targetMenu.shortName}] 레시피 Lv.${state.menus[targetMenu.id].level} 상승!`
+          });
+        } else {
+          const grant = grantSpecialCopy(item);
+          results.push({
+            rarity: 'SR',
+            item,
+            ...grant,
+            detailText: grant.convertedStamps
+              ? `★5 만렙 중복 → 황금 스탬프 +${grant.convertedStamps}개!`
+              : grant.isNew
+                ? `NEW! ★1 획득 (한정판 보관함)`
+                : grant.upgradedStar
+                  ? `★${grant.prevStars} → ★${grant.newStars} 돌파!`
+                  : `보유 ${grant.count}개 (★${grant.newStars})`
+          });
+        }
+      } else {
+        const rPool = COMMON_GACHA_POOL.R;
+        const item = rPool[Math.floor(Math.random() * rPool.length)];
+        if (item.rewardType === 'beans') {
+          state.beans += item.amount;
+          results.push({ rarity: 'R', item, detailText: `원두 +${item.amount}개 획득` });
+        } else if (item.rewardType === 'hint_ticket') {
+          gs.hintTickets += item.amount;
+          results.push({ rarity: 'R', item, detailText: `사천성 힌트권 +1 (보유 ${gs.hintTickets}장)` });
+        } else if (item.rewardType === 'shuffle_ticket') {
+          gs.shuffleTickets += item.amount;
+          results.push({ rarity: 'R', item, detailText: `사천성 패섞기권 +1 (보유 ${gs.shuffleTickets}장)` });
+        } else {
+          const grant = grantSpecialCopy(item);
+          results.push({
+            rarity: 'R',
+            item,
+            ...grant,
+            detailText: grant.convertedStamps
+              ? `★5 중복 → 황금 스탬프 +${grant.convertedStamps}개!`
+              : `한정판 보관함 지급 (★${grant.newStars})`
+          });
+        }
+      }
+    }
+
+    save();
+    return {
+      ok: true,
+      cost,
+      count,
+      results,
+      hasSsr,
+      hasSr,
+      pityCount: gs.pityCount,
+      stamps: gs.stamps
+    };
+  }
+
+  function exchangeStampForSpecial(specialId) {
+    const cfg = GAME_CONFIG.GACHA;
+    const item = WEEKLY_GACHA_POOL.find((x) => x.id === specialId);
+    if (!item) return { ok: false, reason: '존재하지 않는 한정 구조물입니다.' };
+    if (state.gachaState.stamps < cfg.stampExchangeCost) {
+      return {
+        ok: false,
+        reason: `황금 스탬프가 부족해요! (필요: ${cfg.stampExchangeCost}개 / 보유: ${state.gachaState.stamps}개)`
+      };
+    }
+    const existing = getOwnedSpecial(specialId);
+    if (existing && existing.stars >= 5) {
+      return { ok: false, reason: '이미 ★5 만렙을 달성한 구조물입니다!' };
+    }
+    state.gachaState.stamps -= cfg.stampExchangeCost;
+    const grant = grantSpecialCopy(item);
+    save();
+    return { ok: true, item, grant };
+  }
+
+  function recallPlacedFurniture(uid) {
+    const idx = state.placedFurniture.findIndex((p) => p.uid === uid);
+    if (idx < 0) return false;
+    state.placedFurniture.splice(idx, 1);
+    save();
+    return true;
+  }
+
+  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 배율 반영)
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     let interiorScore = bStage.interiorBonus;
@@ -150,15 +396,22 @@
     let extraSeats = 0;
     let salesBonus = 0;
     let spawnSpeedBonusMs = 0;
+    let idleGoldBonus = 0;
+    let extraDropGold = 0;
 
     state.placedFurniture.forEach((pf) => {
-      const def = FURNITURE_MAP[pf.itemId];
+      const def = ALL_FURNITURE_MAP[pf.itemId];
       if (!def) return;
-      interiorScore += def.interiorScore;
-      tipChance += def.tipBonus || 0;
+      const owned = def.isSpecial ? getOwnedSpecial(pf.itemId) : null;
+      const mult = owned ? owned.multiplier : 1.0;
+
+      interiorScore += Math.round((def.interiorScore || 0) * mult);
+      tipChance += (def.tipBonus || 0) * mult;
       extraSeats += def.seats || 0;
-      salesBonus += def.salesBonus || 0;
-      spawnSpeedBonusMs += def.spawnSpeedBonusMs || 0;
+      salesBonus += Math.round((def.salesBonus || 0) * mult);
+      spawnSpeedBonusMs += Math.round((def.spawnSpeedBonusMs || 0) * mult);
+      idleGoldBonus += Math.round((def.idleGoldBonus || 0) * mult);
+      extraDropGold += Math.round((def.extraDropGold || 0) * mult);
     });
 
     // ♥ 하트 경험치도 인테리어 점수에 소량 가산 (10하트당 +1점)
@@ -173,9 +426,9 @@
       }
     }
 
-    // 분위기 점수 + 메뉴 입간판 보너스만큼 손님 방문 주기 단축
+    // 분위기 점수 + 메뉴 입간판/황금 힙망이 보너스만큼 손님 방문 주기 단축
     const guestSpawnMs = Math.max(
-      GAME_CONFIG.minGuestSpawnMs,
+      GAME_CONFIG.minGuestSpawnMs - 450,
       Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5 - spawnSpeedBonusMs)
     );
 
@@ -187,10 +440,12 @@
       interiorScore,
       cafeLevel,
       nextCafeLevel,
-      tipChance: Math.min(0.8, tipChance),
+      tipChance: Math.min(0.88, tipChance),
       guestSpawnMs,
       maxGuests,
       salesBonus,
+      idleGoldBonus,
+      extraDropGold,
       unlockedZones
     };
   }
@@ -258,7 +513,7 @@
     };
 
     oldList.forEach((pf) => {
-      const def = FURNITURE_MAP[pf.itemId];
+      const def = ALL_FURNITURE_MAP[pf.itemId];
       const sr = (def && def.spanR) || 1;
       const sc = (def && def.spanC) || 1;
       const baseR = Math.max(1, Math.min(N - 1 - sr, pf.r + dR));
@@ -398,24 +653,35 @@
     return null;
   }
 
-  // 특정 칸 (r, c)를 점유하고 있는 가구 찾기 (2x2 가구 지원)
+  // 특정 칸 (r, c)를 점유하고 있는 가구/한정 구조물 찾기 (2x2 지원)
   function findPlacedAtCell(r, c, ignoreUid = null) {
     return state.placedFurniture.find((pf) => {
       if (pf.uid === ignoreUid) return false;
-      const def = FURNITURE_MAP[pf.itemId];
+      const def = ALL_FURNITURE_MAP[pf.itemId];
       const sr = (def && def.spanR) || 1;
       const sc = (def && def.spanC) || 1;
       return r >= pf.r && r < pf.r + sr && c >= pf.c && c < pf.c + sc;
     }) || null;
   }
 
-  // 해당 칸에 특정 가구(1x1 또는 2x2)를 배치/이동 가능한지 검사
+  // 해당 칸에 특정 가구 또는 한정판 구조물(1x1 또는 2x2)을 배치/이동 가능한지 검사
   function canPlaceFurnitureAt(itemId, r, c, ignoreUid = null) {
-    const def = FURNITURE_MAP[itemId];
+    const def = ALL_FURNITURE_MAP[itemId];
     if (!def) return { ok: false, reason: '존재하지 않는 가구입니다.' };
 
-    // 신규 구매 시 최대 배치 개수(maxCount) 검사
-    if (ignoreUid === null && def.maxCount) {
+    // 한정판 보관함 구조물 배치 시 보유 여부 및 최대 배치 수량 검사
+    if (ignoreUid === null && def.isSpecial) {
+      const owned = getOwnedSpecial(itemId);
+      if (!owned) {
+        return { ok: false, reason: '먼저 주간 뽑기에서 획득해야 배치할 수 있어요.' };
+      }
+      const placedCount = state.placedFurniture.filter((p) => p.itemId === itemId).length;
+      const limit = def.isLimited ? (def.maxPlaceCount || 1) : Math.min(def.maxPlaceCount || 3, owned.count);
+      if (placedCount >= limit) {
+        return { ok: false, reason: `${def.name}은(는) 데크에 최대 ${limit}개까지 배치할 수 있어요.` };
+      }
+    } else if (ignoreUid === null && def.maxCount) {
+      // 일반 가구 신규 구매 시 최대 배치 개수(maxCount) 검사
       const ownedCount = state.placedFurniture.filter((p) => p.itemId === itemId).length;
       if (ownedCount >= def.maxCount) {
         return { ok: false, reason: `${def.name}은(는) 최대 ${def.maxCount}개까지 배치할 수 있어요.` };
@@ -732,6 +998,13 @@
     canPlaceFurnitureAt,
     getMenuUnitPrice,
     getActiveQuest,
+    calcStarFromCount,
+    getNextStarThreshold,
+    getStarMultiplier,
+    getOwnedSpecial,
+    pullGacha,
+    exchangeStampForSpecial,
+    recallPlacedFurniture,
     ImageCache,
     TileAtlas
   };

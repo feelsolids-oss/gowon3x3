@@ -568,13 +568,19 @@
       if (!this.board || this.paused || this.isLocked || this.board.remainingTiles <= 0) return;
       const st = State.get();
       if (this.hintsLeft <= 0) {
-        if (st.gold < GAME_CONFIG.extraHintGoldCost) {
-          this.callbacks.onToast(`추가 힌트는 ${GAME_CONFIG.extraHintGoldCost}G가 필요해요.`);
-          return;
+        if (st.gachaState && st.gachaState.hintTickets > 0) {
+          st.gachaState.hintTickets -= 1;
+          State.save();
+          this.callbacks.onToast(`💡 뽑기 힌트권 사용! (남은 티켓 ${st.gachaState.hintTickets}장)`);
+        } else {
+          if (st.gold < GAME_CONFIG.extraHintGoldCost) {
+            this.callbacks.onToast(`추가 힌트는 ${GAME_CONFIG.extraHintGoldCost}G가 필요해요.`);
+            return;
+          }
+          st.gold -= GAME_CONFIG.extraHintGoldCost;
+          State.save();
+          this.callbacks.onToast(`🪙 ${GAME_CONFIG.extraHintGoldCost}G로 힌트를 사용했어요!`);
         }
-        st.gold -= GAME_CONFIG.extraHintGoldCost;
-        State.save();
-        this.callbacks.onToast(`🪙 ${GAME_CONFIG.extraHintGoldCost}G로 힌트를 사용했어요!`);
       } else {
         this.hintsLeft -= 1;
       }
@@ -600,13 +606,19 @@
       if (!this.board || this.paused || this.isLocked || this.board.remainingTiles <= 2) return;
       const st = State.get();
       if (this.shufflesLeft <= 0) {
-        if (st.gold < GAME_CONFIG.extraShuffleGoldCost) {
-          this.callbacks.onToast(`추가 섞기는 ${GAME_CONFIG.extraShuffleGoldCost}G가 필요해요.`);
-          return;
+        if (st.gachaState && st.gachaState.shuffleTickets > 0) {
+          st.gachaState.shuffleTickets -= 1;
+          State.save();
+          this.callbacks.onToast(`🔀 뽑기 패섞기권 사용! (남은 티켓 ${st.gachaState.shuffleTickets}장)`);
+        } else {
+          if (st.gold < GAME_CONFIG.extraShuffleGoldCost) {
+            this.callbacks.onToast(`추가 섞기는 ${GAME_CONFIG.extraShuffleGoldCost}G가 필요해요.`);
+            return;
+          }
+          st.gold -= GAME_CONFIG.extraShuffleGoldCost;
+          State.save();
+          this.callbacks.onToast(`🪙 ${GAME_CONFIG.extraShuffleGoldCost}G로 패를 섞었어요!`);
         }
-        st.gold -= GAME_CONFIG.extraShuffleGoldCost;
-        State.save();
-        this.callbacks.onToast(`🪙 ${GAME_CONFIG.extraShuffleGoldCost}G로 패를 섞었어요!`);
       } else {
         this.shufflesLeft -= 1;
       }
@@ -671,8 +683,12 @@
       this.dom.remainText.textContent = `${this.board.remainingTiles}장`;
       this.dom.comboText.textContent = `x${Math.max(1, this.combo)}`;
 
-      this.dom.hintCount.textContent = this.hintsLeft > 0 ? `${this.hintsLeft}회` : `${GAME_CONFIG.extraHintGoldCost}G`;
-      this.dom.shuffleCount.textContent = this.shufflesLeft > 0 ? `${this.shufflesLeft}회` : `${GAME_CONFIG.extraShuffleGoldCost}G`;
+      const hintTix = (st.gachaState && st.gachaState.hintTickets) || 0;
+      const shufTix = (st.gachaState && st.gachaState.shuffleTickets) || 0;
+      this.dom.hintCount.textContent =
+        this.hintsLeft > 0 ? `${this.hintsLeft}회` : hintTix > 0 ? `🎟️${hintTix}장` : `${GAME_CONFIG.extraHintGoldCost}G`;
+      this.dom.shuffleCount.textContent =
+        this.shufflesLeft > 0 ? `${this.shufflesLeft}회` : shufTix > 0 ? `🎟️${shufTix}장` : `${GAME_CONFIG.extraShuffleGoldCost}G`;
 
       this.dom.modeRelaxBtn.classList.toggle('active', isRelax);
       this.dom.modeOpenRunBtn.classList.toggle('active', !isRelax);

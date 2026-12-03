@@ -95,7 +95,21 @@
     wifeBrunchBonusGold: 18,        // Stage 3 사모님 합류 시 브런치/델리 추가 단가 보너스
     truckCooldownSec: 60,           // Stage 4 커피부릉 케이터링 왕복 시간(초, 테스트용 60초)
     truckRewardGold: 480,           // 커피부릉 귀환 보너스 골드
-    truckRewardBeans: 45            // 커피부릉 귀환 보너스 원두
+    truckRewardBeans: 45,           // 커피부릉 귀환 보너스 원두
+
+    // 주간 한정 로테이션 럭키 캡슐 가챠 (오직 게임머니 골드 전용)
+    GACHA: {
+      singleCost: 1500,
+      tenCost: 13500,               // 10% 할인 + SR 이상 1개 확정
+      ssrRate: 0.035,               // 이번 주 한정 SSR 3.5%
+      srRate: 0.165,                // 희귀 SR 16.5%
+      rRate: 0.80,                  // 일반 R 80.0%
+      pityLimit: 30,                // 30회 천장 100% 확정
+      starThresholds: [1, 2, 4, 7, 10], // ★1(1) -> ★2(2) -> ★3(4) -> ★4(7) -> ★5(10)
+      starMultipliers: [1.0, 1.35, 1.7, 2.1, 2.5], // 성급별 고유 버프 배율 (최대 2.5배)
+      maxStarStampReward: 3,        // ★5 만렙 중복 획득 시 지급 황금 스탬프
+      stampExchangeCost: 15         // 스탬프 교환소 복각 SSR 교환 비용
+    }
   };
 
   // 하이브리드 이미지 에셋 경로 (파일이 없거나 onerror 시 자동 내장 벡터로 대체)
@@ -127,6 +141,16 @@
       maisan_frame: 'assets/furn_maisan_frame.png',
       stand_sign: 'assets/prop_menu_plants.png',
       hipmangi_standee: 'assets/prop_hipmangi_standee.png'
+    },
+    // 주간 한정 SSR & 가챠 스페셜 구조물 하이브리드 PNG 경로 (없으면 고퀄리티 Canvas 커스텀 일러스트 자동 사용)
+    specials: {
+      maisan_fountain: 'assets/special_maisan_fountain.png',
+      golden_roaster: 'assets/special_golden_roaster.png',
+      golden_hipmangi: 'assets/special_golden_hipmangi.png',
+      yongdam_campfire: 'assets/special_yongdam_campfire.png',
+      sr_neon_sign: 'assets/special_sr_neon_sign.png',
+      sr_oak_sofa: 'assets/special_sr_oak_sofa.png',
+      r_mini_pot: 'assets/special_r_mini_pot.png'
     },
     tileSheets: [
       { path: 'assets/tiles_sheet_1.png', ids: ['americano', 'latte', 'sandwich', 'salad'] },
@@ -459,6 +483,256 @@
 
   const FURNITURE_MAP = Object.fromEntries(FURNITURE_CATALOG.map((f) => [f.id, f]));
 
+  // ==================== 주간 한정 로테이션 럭키 캡슐 가챠 풀 (항목 추가 시 자동 순환 확장) ====================
+  const WEEKLY_GACHA_POOL = [
+    {
+      id: 'maisan_fountain',
+      weekOrder: 0,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      name: '마이산 소원 돌탑 분수대',
+      shortName: '마이산 분수대',
+      icon: '⛲',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 140,
+      tipBonus: 0.14,
+      salesBonus: 12,
+      seats: 0,
+      accent: '#4FB3D9',
+      buffLabel: '손님 팁 확률 +14% · 분위기 +140✨ · 단가 +12G',
+      desc: '마이산 탑사의 신비로운 돌탑을 본뜬 에메랄드 소원 분수대! 손님들의 팁 확률이 대폭 상승합니다.'
+    },
+    {
+      id: 'golden_roaster',
+      weekOrder: 1,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      name: '황금 클래식 로스터기',
+      shortName: '황금 로스터기',
+      icon: '⚙️',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 150,
+      tipBonus: 0.05,
+      salesBonus: 36,
+      idleGoldBonus: 22,
+      seats: 0,
+      accent: '#E6A817',
+      buffLabel: '메뉴 단가 +36G · 방치 수익 +22G/틱 · 분위기 +150✨',
+      desc: '진안고원 스페셜티 원두를 황금 드럼으로 볶아내는 마스터 로스터기! 판매 단가와 방치 수익이 급상승합니다.'
+    },
+    {
+      id: 'golden_hipmangi',
+      weekOrder: 2,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      name: '황금 힙망이 트로피 동상',
+      shortName: '황금 힙망이',
+      icon: '🏆',
+      spanR: 1,
+      spanC: 1,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 135,
+      tipBonus: 0.08,
+      spawnSpeedBonusMs: 420,
+      isPhotoZone: true,
+      photoTipMult: 1.5,
+      seats: 0,
+      accent: '#F5BD26',
+      buffLabel: '손님 방문 속도 대폭 단축 · 황금 포토존 1.5배 보너스',
+      desc: '선글라스를 낀 24K 황금 힙망이 기념 동상! 손님 방문이 훨씬 빨라지고 촬영 시 황금 포토 팁이 터집니다.'
+    },
+    {
+      id: 'yongdam_campfire',
+      weekOrder: 3,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      name: '용담호 감성 불멍 화로존',
+      shortName: '용담호 불멍존',
+      icon: '🔥',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 220,
+      tipBonus: 0.08,
+      extraDropGold: 28,
+      seats: 2,
+      accent: '#EE6D38',
+      buffLabel: '분위기 +220✨ · 착석 +2명 · 손님마다 추가 +28G 드롭',
+      desc: '용담호 물안개를 바라보며 타닥타닥 불멍을 즐기는 감성 화로존! 인테리어 점수와 추가 골드 드롭이 폭발합니다.'
+    }
+  ];
+
+  // 상시 하위 보상 풀 (SR 희귀 16.5% / R 일반 80.0%)
+  const COMMON_GACHA_POOL = {
+    SR: [
+      {
+        id: 'sr_oak_sofa',
+        rarity: 'SR',
+        rewardType: 'furniture',
+        isSpecial: true,
+        name: '프리미엄 호두나무 소파석',
+        shortName: '호두나무 소파',
+        icon: '🛋️',
+        spanR: 2,
+        spanC: 2,
+        maxPlaceCount: 3,
+        allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+        reqStage: 0,
+        interiorScore: 75,
+        tipBonus: 0.06,
+        salesBonus: 14,
+        seats: 2,
+        accent: '#9B6CF0',
+        buffLabel: '착석 +2명 · 분위기 +75✨ · 단가 +14G',
+        desc: '고급 원목과 크림 쿠션으로 만든 희귀 SR 라운지 소파! 한정판 보관함에서 바로 배치할 수 있어요.'
+      },
+      {
+        id: 'sr_neon_sign',
+        rarity: 'SR',
+        rewardType: 'furniture',
+        isSpecial: true,
+        name: 'BREW 감성 네온사인 스탠드',
+        shortName: '브루 네온사인',
+        icon: '💡',
+        spanR: 1,
+        spanC: 1,
+        maxPlaceCount: 3,
+        allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+        reqStage: 0,
+        interiorScore: 68,
+        tipBonus: 0.07,
+        spawnSpeedBonusMs: 180,
+        seats: 0,
+        accent: '#E062A8',
+        buffLabel: '분위기 +68✨ · 팁 +7% · 방문 속도 UP',
+        desc: '밤에도 은은하게 빛나는 커피브루 감성 네온사인! 손님 발길을 끌어당깁니다.'
+      },
+      {
+        id: 'sr_recipe_card',
+        rarity: 'SR',
+        rewardType: 'recipe_boost',
+        name: '스페셜 메뉴 단가 강화 카드',
+        shortName: '레시피 강화 카드',
+        icon: '📜',
+        accent: '#7D6BF2',
+        buffLabel: '해금된 메뉴 레시피 즉시 Lv.+1 강화!',
+        desc: '바리스타 비법 노트! 보유 중인 메뉴 1종의 레시피 레벨이 즉시 +1 올라 판매 단가가 영구 상승합니다.'
+      }
+    ],
+    R: [
+      {
+        id: 'r_mini_pot',
+        rarity: 'R',
+        rewardType: 'furniture',
+        isSpecial: true,
+        name: '미니 도자기 편백 화분',
+        shortName: '미니 편백 화분',
+        icon: '🪴',
+        spanR: 1,
+        spanC: 1,
+        maxPlaceCount: 5,
+        allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+        reqStage: 0,
+        interiorScore: 26,
+        tipBonus: 0.03,
+        seats: 0,
+        accent: '#63B374',
+        buffLabel: '분위기 +26✨ · 팁 +3% (한정판 보관함)',
+        desc: '아기자기한 크림 도자기 미니 화분! 보관함에서 데크 빈 곳에 예쁘게 장식해 보세요.'
+      },
+      {
+        id: 'r_bean_bundle',
+        rarity: 'R',
+        rewardType: 'beans',
+        amount: 95,
+        name: '고급 진안 원두 꾸러미',
+        shortName: '원두 +95',
+        icon: '🫘',
+        accent: '#B57445',
+        buffLabel: '로스팅용 원두 +95개 즉시 지급',
+        desc: '향긋하게 선별된 진안고원 생두 꾸러미입니다.'
+      },
+      {
+        id: 'r_hint_ticket',
+        rarity: 'R',
+        rewardType: 'hint_ticket',
+        amount: 1,
+        name: '사천성 힌트 +1권',
+        shortName: '힌트 +1권',
+        icon: '💡',
+        accent: '#E8B325',
+        buffLabel: '사천성 무료 힌트 티켓 +1장',
+        desc: '사천성 퍼즐에서 기본 힌트 소진 시 골드 대신 자동 사용되는 힌트 이용권입니다.'
+      },
+      {
+        id: 'r_shuffle_ticket',
+        rarity: 'R',
+        rewardType: 'shuffle_ticket',
+        amount: 1,
+        name: '사천성 패섞기 +1권',
+        shortName: '패섞기 +1권',
+        icon: '🔀',
+        accent: '#4FA886',
+        buffLabel: '사천성 무료 패섞기 티켓 +1장',
+        desc: '사천성 퍼즐에서 기본 패섞기 소진 시 골드 대신 자동 사용되는 셔플 이용권입니다.'
+      }
+    ]
+  };
+
+  // 전체 가구·스페셜 구조물 통합 조회 맵
+  const SPECIAL_ITEMS_LIST = [
+    ...WEEKLY_GACHA_POOL,
+    ...COMMON_GACHA_POOL.SR.filter((x) => x.isSpecial),
+    ...COMMON_GACHA_POOL.R.filter((x) => x.isSpecial)
+  ];
+  const SPECIAL_MAP = Object.fromEntries(SPECIAL_ITEMS_LIST.map((s) => [s.id, s]));
+  const ALL_FURNITURE_MAP = { ...FURNITURE_MAP, ...SPECIAL_MAP };
+
+  // 한국 표준시(KST, 월요일 00:00 기준) 주차 인덱스 계산 (기준: 2024-01-01 00:00:00 KST = 월요일)
+  const KST_MONDAY_EPOCH_UTC = Date.UTC(2023, 11, 31, 15, 0, 0);
+  const WEEK_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function getCurrentWeekIndex(nowMs = Date.now()) {
+    return Math.floor((nowMs - KST_MONDAY_EPOCH_UTC) / WEEK_DURATION_MS);
+  }
+
+  function getWeeklyPickupInfo(nowMs = Date.now()) {
+    const weekIndex = getCurrentWeekIndex(nowMs);
+    const len = WEEKLY_GACHA_POOL.length;
+    const poolIndex = ((weekIndex % len) + len) % len;
+    const nextResetUtc = KST_MONDAY_EPOCH_UTC + (weekIndex + 1) * WEEK_DURATION_MS;
+    const remainMs = Math.max(0, nextResetUtc - nowMs);
+    const totalSec = Math.floor(remainMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const countdownText = `${days}일 ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    return {
+      weekIndex,
+      poolIndex,
+      item: WEEKLY_GACHA_POOL[poolIndex],
+      remainMs,
+      countdownText
+    };
+  }
+
   // 카페 메뉴 카탈로그 (원두로 재고 로스팅/제조 -> 재고 있을 때 판매 단가 2배!)
   const MENU_CATALOG = [
     {
@@ -663,6 +937,13 @@
     DECK_ZONES,
     FURNITURE_CATALOG,
     FURNITURE_MAP,
+    WEEKLY_GACHA_POOL,
+    COMMON_GACHA_POOL,
+    SPECIAL_ITEMS_LIST,
+    SPECIAL_MAP,
+    ALL_FURNITURE_MAP,
+    getCurrentWeekIndex,
+    getWeeklyPickupInfo,
     MENU_CATALOG,
     MENU_MAP,
     QUEST_LIST,

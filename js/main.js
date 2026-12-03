@@ -11,6 +11,10 @@
     DECK_ZONES,
     FURNITURE_CATALOG,
     FURNITURE_MAP,
+    WEEKLY_GACHA_POOL,
+    SPECIAL_ITEMS_LIST,
+    ALL_FURNITURE_MAP,
+    getWeeklyPickupInfo,
     MENU_CATALOG,
     getStageSpec
   } = window.CBConfig;
@@ -23,6 +27,10 @@
   const $ = (id) => document.getElementById(id);
 
   let activeTab = 'cafe';
+  let furnitureModalTab = 'shop'; // 'shop' | 'special'
+  let gachaModalTab = 'pull'; // 'pull' | 'stamp'
+  let gachaSpinning = false;
+  let confettiRaf = null;
 
   // ==================== 토스트 & 날아가는 재화 ====================
   function showToast(msg) {
@@ -169,8 +177,8 @@
     toggleBtn.textContent = Cafe.decorateMode ? '✅ 이동 완료' : '📐 건물·가구 이동';
 
     if (Cafe.pendingBuyItemId) {
-      const def = FURNITURE_MAP[Cafe.pendingBuyItemId];
-      $('decorateHintText').textContent = `${def.icon} [${def.name}] 배치할 초록 칸을 터치하세요!`;
+      const def = ALL_FURNITURE_MAP[Cafe.pendingBuyItemId];
+      $('decorateHintText').textContent = `${def ? def.icon : '✨'} [${def ? def.name : '아이템'}] 배치할 초록 칸을 터치하세요!`;
     } else if (Cafe.movingBuildingKey !== null) {
       const fp = State.getBuildingFootprint(Cafe.movingBuildingKey);
       $('decorateHintText').textContent = `🏗️ [${fp ? fp.name : '건물'}] 옮길 초록 칸을 터치하거나 드래그하세요!`;
@@ -322,9 +330,383 @@
     });
   }
 
-  // 2) 꾸미기 상점 모달 (구매 후 데크 직접 배치, 2x2 및 maxCount 표시)
+  // ==================== SSR 당첨 전체 화면 황금 폭죽 컨페티 ====================
+  function launchGoldenConfetti() {
+    const canvas = $('confettiCanvas');
+    if (!canvas) return;
+    canvas.classList.remove('hidden');
+    const dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext('2d');
+
+    const colors = ['#FFD43B', '#FFE885', '#FF7BA9', '#FFFDF7', '#FFA94D', '#74C0FC'];
+    const parts = Array.from({ length: 105 }, () => {
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.45;
+      const spd = 280 + Math.random() * 440;
+      return {
+        x: w * (0.2 + Math.random() * 0.6),
+        y: h * 0.68,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 120,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 10,
+        sw: 7 + Math.random() * 7,
+        sh: 4 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      };
+    });
+
+    const start = performance.now();
+    const duration = 2600;
+    let prev = start;
+
+    if (confettiRaf) cancelAnimationFrame(confettiRaf);
+    const frame = (now) => {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      const t = (now - start) / duration;
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      parts.forEach((p) => {
+        p.vy += 680 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vRot * dt;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 0.65) / 0.35);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.sw / 2, -p.sh / 2, p.sw, p.sh);
+        ctx.restore();
+      });
+      ctx.restore();
+
+      if (t < 1) {
+        confettiRaf = requestAnimationFrame(frame);
+      } else {
+        canvas.classList.add('hidden');
+        confettiRaf = null;
+      }
+    };
+    confettiRaf = requestAnimationFrame(frame);
+  }
+
+  function renderStarString(stars) {
+    const filled = Math.max(0, Math.min(5, Number(stars) || 0));
+    return '★'.repeat(filled) + '☆'.repeat(5 - filled);
+  }
+
+  // ==================== 주간 한정 캡슐 가챠 & 스탬프 교환소 ====================
+  function syncGachaCountdown() {
+    const el = $('gachaCountdownText');
+    if (!el) return;
+    const info = getWeeklyPickupInfo();
+    el.textContent = info.countdownText;
+  }
+
+  function setGachaTab(tab) {
+    gachaModalTab = tab;
+    const isPull = tab === 'pull';
+    $('gachaTabPullBtn').classList.toggle('active', isPull);
+    $('gachaTabStampBtn').classList.toggle('active', !isPull);
+    $('gachaPullView').classList.toggle('hidden', !isPull);
+    $('gachaStampView').classList.toggle('hidden', isPull);
+    if (!isPull) renderStampShop();
+  }
+
+  function renderGachaModal() {
+    const st = State.get();
+    const gs = st.gachaState;
+    const cfg = GAME_CONFIG.GACHA;
+    const pickup = getWeeklyPickupInfo();
+    const item = pickup.item;
+    const owned = State.getOwnedSpecial(item.id);
+
+    syncGachaCountdown();
+
+    $('gachaWeekLabel').textContent = `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
+    $('gachaPickupName').textContent = `${item.name} (${item.spanR}×${item.spanC})`;
+    $('gachaPickupBuff').textContent = item.buffLabel;
+    $('gachaPickupOwned').innerHTML = owned
+      ? `<span class="star-badge-gold">${renderStarString(owned.stars)}</span> 보유 중 (${owned.count}개 · 효과 <strong>${owned.multiplier}x</strong>${owned.nextThreshold ? ` · 다음 성급 ${owned.count}/${owned.nextThreshold}` : ' · MAX 황금 오라!'})`
+      : '미보유 · 첫 획득 시 ★1 해금 → 중복 시 ★5(2.5배 + 황금 오라) 승급!';
+    $('gachaPickupStarTag').textContent = owned ? `★${owned.stars} 보유` : 'SSR 한정';
+
+    // 픽업 구조물 실시간 아이소메트릭 프리뷰 렌더
+    Cafe.renderSpecialPreview($('gachaPickupCanvas'), item.id, owned ? owned.stars : 1);
+
+    const remainPity = Math.max(1, cfg.pityLimit - gs.pityCount);
+    $('gachaPityText').innerHTML = `🎯 확정 획득까지 <strong>${remainPity}회</strong> (${gs.pityCount}/${cfg.pityLimit})`;
+    $('gachaPityFill').style.width = `${Math.min(100, (gs.pityCount / cfg.pityLimit) * 100)}%`;
+    $('gachaMyGold').textContent = `${Math.floor(st.gold).toLocaleString()}G`;
+    $('gachaStampPill').textContent = gs.stamps;
+
+    $('gachaPull1Btn').disabled = gachaSpinning || st.gold < cfg.singleCost;
+    $('gachaPull10Btn').disabled = gachaSpinning || st.gold < cfg.tenCost;
+
+    setGachaTab(gachaModalTab);
+  }
+
+  function runGachaPull(times) {
+    if (gachaSpinning) return;
+    const res = State.pullGacha(times);
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      return;
+    }
+
+    gachaSpinning = true;
+    const machine = $('capsuleMachine');
+    machine.classList.add('is-spinning');
+    $('gachaPull1Btn').disabled = true;
+    $('gachaPull10Btn').disabled = true;
+    $('gachaResultArea').classList.add('hidden');
+    AudioFX.gachaRoll();
+    syncHud();
+
+    setTimeout(() => {
+      gachaSpinning = false;
+      machine.classList.remove('is-spinning');
+      renderGachaModal();
+      syncHud();
+
+      if (res.hasSsr) {
+        AudioFX.gachaSsrFanfare();
+        launchGoldenConfetti();
+        showToast('🎉 대박!! 이번 주 한정 SSR 구조물 당첨!! ✨ 한정판 보관함에서 배치해 보세요!');
+      } else if (res.hasSr) {
+        AudioFX.gachaSrPop();
+        showToast('✨ 희귀 SR 보상을 획득했어요!');
+      } else {
+        AudioFX.coin();
+      }
+
+      $('gachaResultTitle').textContent =
+        res.count === 10
+          ? (res.hasSsr ? '🌟 10회 뽑기 결과 — 한정 SSR 대박 당첨!' : '🎉 10회 연속 뽑기 결과!')
+          : (res.hasSsr ? '🌟 한정 SSR 당첨!' : '🎁 캡슐 개봉 결과!');
+
+      const grid = $('gachaResultGrid');
+      grid.innerHTML = res.results
+        .map((entry, idx) => {
+          const it = entry.item;
+          const isSpecialPreview = Boolean(it.isSpecial);
+          return `
+            <div class="gacha-slot rarity-${entry.rarity}" style="animation-delay: ${idx * 85}ms">
+              <div class="gacha-slot-ico">
+                ${isSpecialPreview ? `<canvas data-slot-preview="${it.id}" data-slot-stars="${entry.newStars || 1}" width="54" height="50"></canvas>` : it.icon}
+              </div>
+              <div class="gacha-slot-meta">
+                <span class="gacha-rarity-pill ${entry.rarity}">${entry.rarity}</span>
+                <strong class="gacha-slot-name">${it.shortName || it.name}</strong>
+                <span class="gacha-slot-sub">${entry.detailText}</span>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      // 결과 카드 안의 한정판/가구 미니 캔버스 프리뷰 즉시 렌더
+      grid.querySelectorAll('canvas[data-slot-preview]').forEach((cv) => {
+        Cafe.renderSpecialPreview(
+          cv,
+          cv.getAttribute('data-slot-preview'),
+          Number(cv.getAttribute('data-slot-stars')) || 1
+        );
+      });
+
+      $('gachaResultArea').classList.remove('hidden');
+      $('gachaResultArea').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 860);
+  }
+
+  function renderStampShop() {
+    const st = State.get();
+    const gs = st.gachaState;
+    const cost = GAME_CONFIG.GACHA.stampExchangeCost;
+    const pickupId = getWeeklyPickupInfo().item.id;
+
+    $('stampCountBig').textContent = `${gs.stamps}개`;
+    $('gachaStampPill').textContent = gs.stamps;
+
+    $('stampShopList').innerHTML = WEEKLY_GACHA_POOL.map((item) => {
+      const owned = State.getOwnedSpecial(item.id);
+      const isMax = Boolean(owned && owned.stars >= 5);
+      const canBuy = !isMax && gs.stamps >= cost;
+      const isThisWeek = item.id === pickupId;
+
+      return `
+        <article class="list-card ${isMax ? 'done' : ''}">
+          <div class="special-card-row">
+            <div class="special-thumb-box">
+              <canvas data-stamp-preview="${item.id}" data-stamp-stars="${owned ? owned.stars : 1}" width="84" height="76"></canvas>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div class="lc-top">
+                <span class="lc-title">${item.name}</span>
+                <span class="lc-tag ${isThisWeek ? 'ok' : ''}">${isThisWeek ? '이번 주' : '복각 SSR'}</span>
+              </div>
+              <p class="lc-desc">${item.buffLabel}</p>
+              <div class="lc-meta">${owned ? `<span class="star-badge-gold">${renderStarString(owned.stars)}</span> 보유 (${owned.count}개 · ${owned.multiplier}x)` : '미보유 · 명함 교환 시 즉시 ★1 해금'}</div>
+            </div>
+          </div>
+          <div class="lc-btn-row">
+            <button class="lc-btn" data-exchange-stamp="${item.id}" ${canBuy ? '' : 'disabled'}>
+              ${isMax ? '🌟 ★5 만렙 달성 완료!' : `🏅 황금 스탬프 ${cost}개로 교환`}
+            </button>
+          </div>
+        </article>`;
+    }).join('');
+
+    $('stampShopList').querySelectorAll('canvas[data-stamp-preview]').forEach((cv) => {
+      Cafe.renderSpecialPreview(
+        cv,
+        cv.getAttribute('data-stamp-preview'),
+        Number(cv.getAttribute('data-stamp-stars')) || 1
+      );
+    });
+
+    $('stampShopList').querySelectorAll('[data-exchange-stamp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-exchange-stamp');
+        const res = State.exchangeStampForSpecial(sid);
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.gachaSsrFanfare();
+        launchGoldenConfetti();
+        showToast(`🏅 스탬프 교환 완료! [${res.item.name}] ★${res.grant.newStars} 획득!`);
+        renderGachaModal();
+        renderStampShop();
+        syncHud();
+      });
+    });
+  }
+
+  // 2) 꾸미기 상점 & ✨ 한정판 보관함 듀얼 탭 모달
+  function setFurnitureModalTab(tab) {
+    furnitureModalTab = tab;
+    $('furnTabShopBtn').classList.toggle('active', tab === 'shop');
+    $('furnTabSpecialBtn').classList.toggle('active', tab === 'special');
+    renderFurnitureModal();
+  }
+
   function renderFurnitureModal() {
     const st = State.get();
+    const ownedSpecialCount = Object.keys((st.gachaState && st.gachaState.ownedSpecials) || {}).length;
+    if ($('specialOwnedBadge')) $('specialOwnedBadge').textContent = ownedSpecialCount;
+
+    if (furnitureModalTab === 'special') {
+      $('furnitureModalDesc').textContent =
+        '주간 뽑기·스탬프 교환소에서 획득한 한정판 구조물 보관함입니다! 넓어진 데크에 자유롭게 배치·회수해 보세요.';
+
+      const ownedItems = SPECIAL_ITEMS_LIST.filter((sp) => Boolean(State.getOwnedSpecial(sp.id)));
+      if (ownedItems.length === 0) {
+        $('furnitureShopList').innerHTML = `
+          <article class="list-card">
+            <div class="lc-top">
+              <span class="lc-title">✨ 보유 중인 한정판 구조물이 아직 없어요</span>
+            </div>
+            <p class="lc-desc">하단 [🎰 주간 뽑기]에서 이번 주 한정 SSR 구조물과 희귀 SR 가구를 뽑아보세요!</p>
+            <div class="lc-btn-row">
+              <button class="lc-btn" id="emptyGoGachaBtn">🎰 주간 럭키 캡슐 뽑기 가기</button>
+            </div>
+          </article>`;
+        const goBtn = $('emptyGoGachaBtn');
+        if (goBtn) {
+          goBtn.addEventListener('click', () => {
+            closeModal('furnitureModal');
+            AudioFX.click();
+            renderGachaModal();
+            openModal('gachaModal');
+          });
+        }
+        return;
+      }
+
+      $('furnitureShopList').innerHTML = ownedItems.map((sp) => {
+        const owned = State.getOwnedSpecial(sp.id);
+        const placedList = st.placedFurniture.filter((p) => p.itemId === sp.id);
+        const placedCount = placedList.length;
+        const limit = sp.isLimited ? (sp.maxPlaceCount || 1) : Math.min(sp.maxPlaceCount || 3, owned.count);
+        const canPlaceMore = placedCount < limit;
+        const sizeTxt = `${sp.spanR || 1}×${sp.spanC || 1}`;
+        const multTxt = `${owned.multiplier}x`;
+
+        return `
+          <article class="list-card ${placedCount > 0 ? 'done' : ''}">
+            <div class="special-card-row">
+              <div class="special-thumb-box">
+                <canvas data-storage-preview="${sp.id}" data-storage-stars="${owned.stars}" width="84" height="76"></canvas>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div class="lc-top">
+                  <span class="lc-title">${sp.name}</span>
+                  <span class="lc-tag ${placedCount > 0 ? 'ok' : ''}">${sp.rarity} · ${sizeTxt}</span>
+                </div>
+                <div class="lc-meta">
+                  <span class="star-badge-gold">${renderStarString(owned.stars)}</span>
+                  (${owned.count}개 · 버프 <strong>${multTxt}</strong>${owned.stars >= 5 ? ' · ✨황금 오라!' : ''})
+                </div>
+                <p class="lc-desc">${sp.buffLabel}</p>
+                <p class="lc-desc">배치 현황: ${placedCount}/${limit}개</p>
+              </div>
+            </div>
+            <div class="lc-btn-row">
+              <button class="lc-btn" data-place-special="${sp.id}" ${canPlaceMore ? '' : 'disabled'}>
+                ${canPlaceMore ? '🟩 데크에 배치하기 (무료)' : '✅ 데크 배치 중'}
+              </button>
+              ${
+                placedCount > 0
+                  ? `<button class="lc-btn alt" data-recall-uid="${placedList[placedList.length - 1].uid}">📦 보관함으로 회수</button>`
+                  : ''
+              }
+            </div>
+          </article>`;
+      }).join('');
+
+      $('furnitureShopList').querySelectorAll('canvas[data-storage-preview]').forEach((cv) => {
+        Cafe.renderSpecialPreview(
+          cv,
+          cv.getAttribute('data-storage-preview'),
+          Number(cv.getAttribute('data-storage-stars')) || 1
+        );
+      });
+
+      $('furnitureShopList').querySelectorAll('[data-place-special]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-place-special');
+          closeModal('furnitureModal');
+          switchTab('cafe');
+          Cafe.startPlaceNewFurniture(sid);
+          AudioFX.click();
+          showToast('🟩 데크의 원하는 초록 칸을 눌러 한정판 구조물을 배치하세요!');
+        });
+      });
+
+      $('furnitureShopList').querySelectorAll('[data-recall-uid]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const uid = Number(btn.getAttribute('data-recall-uid'));
+          if (State.recallPlacedFurniture(uid)) {
+            AudioFX.click();
+            renderFurnitureModal();
+            syncHud();
+            showToast('📦 한정판 구조물을 보관함으로 회수했어요!');
+          }
+        });
+      });
+      return;
+    }
+
+    $('furnitureModalDesc').textContent = '원하는 가구를 고른 뒤 데크의 초록 구역에 직접 터치해 배치하세요!';
     $('furnitureShopList').innerHTML = FURNITURE_CATALOG.map((f) => {
       const unlocked = st.buildingStage >= f.reqStage;
       const ownedCount = st.placedFurniture.filter((p) => p.itemId === f.id).length;
@@ -545,12 +927,35 @@
       }
     });
 
-    // 매장 액션 모달 오픈 & 카메라 원터치 컨트롤
+    // 매장 액션 모달 오픈 & 주간 가챠 & 카메라 원터치 컨트롤
     $('openBuildModalBtn').addEventListener('click', () => { AudioFX.click(); renderBuildModal(); openModal('buildModal'); });
     $('openExpandModalBtn').addEventListener('click', () => { AudioFX.click(); renderExpandModal(); openModal('expandModal'); });
+    $('openGachaModalBtn').addEventListener('click', () => {
+      AudioFX.click();
+      gachaModalTab = 'pull';
+      $('gachaResultArea').classList.add('hidden');
+      renderGachaModal();
+      openModal('gachaModal');
+    });
     $('openFurnitureModalBtn').addEventListener('click', () => { AudioFX.click(); renderFurnitureModal(); openModal('furnitureModal'); });
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
+
+    // 꾸미기 모달 탭 전환 (일반 상점 / ✨ 한정판 보관함)
+    $('furnTabShopBtn').addEventListener('click', () => { AudioFX.click(); setFurnitureModalTab('shop'); });
+    $('furnTabSpecialBtn').addEventListener('click', () => { AudioFX.click(); setFurnitureModalTab('special'); });
+
+    // 주간 가챠 탭·뽑기·보관함 바로가기
+    $('gachaTabPullBtn').addEventListener('click', () => { AudioFX.click(); setGachaTab('pull'); });
+    $('gachaTabStampBtn').addEventListener('click', () => { AudioFX.click(); setGachaTab('stamp'); });
+    $('gachaPull1Btn').addEventListener('click', () => runGachaPull(1));
+    $('gachaPull10Btn').addEventListener('click', () => runGachaPull(10));
+    $('gachaGoStorageBtn').addEventListener('click', () => {
+      AudioFX.click();
+      closeModal('gachaModal');
+      setFurnitureModalTab('special');
+      openModal('furnitureModal');
+    });
 
     $('camZoomInBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomIn(); });
     $('camZoomOutBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomOut(); });
@@ -770,8 +1175,14 @@
     syncHud();
     syncDecorateBanner();
 
-    // 커피부릉 쿨타임 1초마다 UI 갱신
-    setInterval(syncTruckBar, 1000);
+    // 커피부릉 쿨타임 & 주간 가챠 KST 카운트다운 1초마다 갱신
+    setInterval(() => {
+      syncTruckBar();
+      const gm = $('gachaModal');
+      if (gm && !gm.classList.contains('hidden')) {
+        syncGachaCountdown();
+      }
+    }, 1000);
   }
 
   init();

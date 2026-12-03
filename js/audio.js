@@ -96,6 +96,38 @@
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         this.tone(f, 0.26, 'triangle', 0.09, i * 0.085);
       });
+    },
+
+    // 주간 캡슐 뽑기 손잡이 회전 + 드럼롤 효과음
+    gachaRoll() {
+      // 손잡이 딸깍딸깍 3회
+      [260, 310, 370].forEach((f, i) => {
+        this.tone(f, 0.06, 'square', 0.04, i * 0.09, f * 1.15);
+      });
+      // 경쾌한 상승 드럼롤 타다다닥
+      const steps = 12;
+      for (let i = 0; i < steps; i++) {
+        const delay = 0.26 + i * 0.045;
+        const freq = 220 + i * 32;
+        this.tone(freq, 0.055, 'triangle', 0.055 + i * 0.003, delay, freq * 1.08);
+      }
+    },
+
+    // 희귀 SR 당첨 팝 사운드
+    gachaSrPop() {
+      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+        this.tone(f, 0.2, 'sine', 0.08, i * 0.055);
+      });
+    },
+
+    // 한정 SSR 당첨 황금 특별 팡파르!
+    gachaSsrFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5, 1567.98];
+      notes.forEach((f, i) => {
+        const delay = i * 0.075;
+        this.tone(f, 0.32, 'triangle', 0.1, delay);
+        this.tone(f * 1.5, 0.24, 'sine', 0.05, delay + 0.02);
+      });
     }
   };
 

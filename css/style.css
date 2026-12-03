@@ -437,11 +437,11 @@ button, select {
 
 .btn-truck:disabled { opacity: 0.52; cursor: not-allowed; }
 
-/* 5대 경영 액션 버튼 (건축 / 땅 확장 / 꾸미기 / 메뉴 / 기록) */
+/* 6대 경영 액션 버튼 (3열 × 2행 넉넉한 터치 타겟) */
 .cafe-action-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
   margin-top: 10px;
 }
 
@@ -450,17 +450,22 @@ button, select {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 9px 2px;
+  gap: 2px;
+  padding: 8px 4px;
   border-radius: 17px;
   border: 2.3px solid var(--espresso);
   background: var(--cream);
   color: var(--espresso);
-  font-size: 0.74rem;
+  font-size: 0.77rem;
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 3.5px 0 var(--espresso);
   transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.action-gacha-btn {
+  background: linear-gradient(135deg, #fff3a1 0%, #ffd559 48%, #ffb8d0 100%);
+  animation: gachaShimmer 2.4s ease-in-out infinite;
 }
 
 .action-tile-btn:active {
@@ -468,7 +473,7 @@ button, select {
   box-shadow: 0 1px 0 var(--espresso);
 }
 
-.act-ico { font-size: 1.32rem; }
+.act-ico { font-size: 1.28rem; }
 
 .act-dot {
   position: absolute;
@@ -486,6 +491,10 @@ button, select {
 
 .act-dot-gold {
   background: #2f9e53;
+}
+
+.act-dot-pink {
+  background: linear-gradient(90deg, #ff5e8a, #f59f00);
 }
 
 .cafe-bottom-controls {
@@ -1132,6 +1141,503 @@ button, select {
   animation: fadeIn 0.2s ease;
 }
 
+/* ==================== 주간 한정 캡슐 가챠 & 한정판 보관함 ==================== */
+.modal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.modal-tab-btn {
+  padding: 8px 6px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: var(--cream-warm);
+  color: var(--espresso-soft);
+  font-size: 0.79rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.modal-tab-btn.active {
+  background: linear-gradient(180deg, #ffe573, var(--yellow));
+  color: var(--espresso);
+  box-shadow: 0 2.5px 0 var(--espresso);
+}
+
+.tab-count-pill {
+  background: var(--espresso);
+  color: var(--yellow);
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.gacha-sheet {
+  max-height: 90dvh;
+}
+
+.gacha-timer-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  margin-bottom: 9px;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(90deg, #4a3123, #6d4732);
+  color: #fffdf7;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.gacha-timer-banner strong {
+  color: #ffe266;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.gacha-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-right: 2px;
+}
+
+.gacha-pickup-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 18px;
+  border: 2.3px solid var(--espresso);
+  background: linear-gradient(135deg, #fff9dc 0%, #ffeec2 55%, #ffe3ec 100%);
+  box-shadow: 0 3px 0 rgba(74, 49, 35, 0.2);
+}
+
+.gacha-preview-box {
+  position: relative;
+  width: 96px;
+  height: 86px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  background: radial-gradient(circle at center, #ffffff, #fff4d1);
+  display: grid;
+  place-items: center;
+}
+
+.gacha-preview-box canvas {
+  width: 92px;
+  height: 80px;
+}
+
+.pickup-star-tag {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #f59f00, #ff6b6b);
+  color: #fff;
+  border: 1.6px solid var(--espresso);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.gacha-pickup-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pickup-week-badge {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: #a64b00;
+  background: #fffdf7;
+  border: 1.5px solid #d98600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-bottom: 3px;
+}
+
+.gacha-pickup-info h3 {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--espresso);
+  margin: 0 0 2px;
+}
+
+.pickup-buff {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #24683b;
+  margin: 0 0 2px;
+}
+
+.pickup-owned {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  margin: 0;
+}
+
+/* 아기자기한 캡슐 토이 머신 */
+.capsule-machine {
+  border-radius: 18px;
+  border: 2.3px solid var(--espresso);
+  background: linear-gradient(180deg, #ffe7a8 0%, #f5c35b 100%);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.capsule-dome {
+  height: 62px;
+  border-radius: 26px 26px 12px 12px;
+  border: 2.2px solid var(--espresso);
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.95), rgba(210, 240, 248, 0.85));
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: 5px 12px;
+}
+
+.cap-ball {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--espresso);
+  display: grid;
+  place-items: center;
+  font-size: 0.9rem;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.2s ease;
+}
+
+.cap-ball.c1 { background: #ffe066; }
+.cap-ball.c2 { background: #ff99b8; }
+.cap-ball.c3 { background: #8ce99a; }
+.cap-ball.c4 { background: #a5d8ff; }
+.cap-ball.c5 { background: #ffd8a8; }
+.cap-ball.c6 { background: #d0bfff; }
+
+.capsule-machine.is-spinning .cap-ball {
+  animation: capsuleBounce 0.24s ease-in-out infinite alternate;
+}
+.capsule-machine.is-spinning .cap-ball:nth-child(even) {
+  animation-delay: 0.11s;
+}
+
+.capsule-base {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  background: #fff9eb;
+  border: 2px solid var(--espresso);
+  border-radius: 14px;
+  padding: 6px 10px;
+}
+
+.capsule-chute {
+  height: 36px;
+  border-radius: 10px;
+  border: 2px solid var(--espresso);
+  background: #4a3123;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.capsule-drop-ball {
+  font-size: 1.25rem;
+  transition: transform 0.25s ease;
+}
+
+.capsule-machine.is-spinning .capsule-drop-ball {
+  animation: dropPop 0.35s ease-in-out infinite;
+}
+
+.capsule-crank-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.capsule-crank-wrap small {
+  font-size: 0.6rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.capsule-crank {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.4px solid var(--espresso);
+  background: linear-gradient(180deg, #ffe266, #f5b427);
+  display: grid;
+  place-items: center;
+}
+
+.capsule-crank span {
+  width: 22px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--espresso);
+}
+
+.capsule-machine.is-spinning .capsule-crank {
+  animation: spinCrank 0.45s linear infinite;
+}
+
+.capsule-rates {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.67rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  line-height: 1.3;
+}
+
+/* 천장 게이지 */
+.gacha-pity-box {
+  background: var(--cream-warm);
+  border: 2px solid var(--espresso);
+  border-radius: 14px;
+  padding: 7px 10px;
+}
+
+.pity-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--espresso);
+  margin-bottom: 4px;
+}
+
+.pity-fill {
+  background: linear-gradient(90deg, #ffd43b, #ff7b54, #ff4d8d);
+}
+
+/* 1회 / 10회 뽑기 버튼 */
+.gacha-pull-btns {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 8px;
+}
+
+.gacha-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border-radius: 16px;
+  border: 2.4px solid var(--espresso);
+  box-shadow: 0 3.5px 0 var(--espresso);
+  cursor: pointer;
+  color: var(--espresso);
+  font-weight: 900;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.gacha-btn:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow: 0 1px 0 var(--espresso);
+}
+
+.gacha-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gacha-btn span { font-size: 0.77rem; }
+.gacha-btn span small { font-size: 0.65rem; display: block; color: #7a2e00; }
+.gacha-btn strong { font-size: 0.9rem; }
+
+.gacha-btn-1 {
+  background: linear-gradient(180deg, #fffdf7, #ffefc2);
+}
+
+.gacha-btn-10 {
+  background: linear-gradient(180deg, #ffe573 0%, #ffbe3b 65%, #ff9b54 100%);
+}
+
+/* 뽑기 결과 1~10 슬롯 카드 */
+.gacha-result-area {
+  border-radius: 16px;
+  border: 2.2px solid var(--espresso);
+  background: #fffdf7;
+  padding: 9px;
+}
+
+.gacha-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-size: 0.82rem;
+  color: var(--espresso);
+}
+
+.gacha-result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.gacha-slot {
+  border-radius: 13px;
+  border: 2px solid var(--espresso);
+  padding: 7px 6px;
+  background: var(--cream-warm);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  opacity: 0;
+  transform: scale(0.84) translateY(6px);
+  animation: slotFlipIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.gacha-slot.rarity-SSR {
+  background: linear-gradient(135deg, #fff5b8, #ffd447, #ffb5cc);
+  border-color: #c97a00;
+  box-shadow: 0 0 10px rgba(255, 198, 42, 0.68);
+}
+
+.gacha-slot.rarity-SR {
+  background: linear-gradient(135deg, #f3ebff, #e2d4ff);
+  border-color: #6b46c1;
+}
+
+.gacha-slot-ico {
+  width: 38px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1.6px solid rgba(74, 49, 35, 0.25);
+  background: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+}
+
+.gacha-slot-ico canvas {
+  width: 36px;
+  height: 34px;
+}
+
+.gacha-slot-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.gacha-rarity-pill {
+  display: inline-block;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 0 5px;
+  border-radius: 999px;
+  margin-bottom: 1px;
+}
+.gacha-rarity-pill.SSR { background: #e8590c; color: #fff; }
+.gacha-rarity-pill.SR { background: #7048e8; color: #fff; }
+.gacha-rarity-pill.R { background: #8c6b53; color: #fff; }
+
+.gacha-slot-name {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gacha-slot-sub {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+}
+
+/* 스탬프 교환소 & 한정판 보관함 카드 */
+.stamp-info-bar {
+  background: #fff4c7;
+  border: 2px solid var(--espresso);
+  border-radius: 14px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.stamp-info-bar small {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.special-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.special-thumb-box {
+  width: 68px;
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid var(--espresso);
+  background: radial-gradient(circle, #fffdf7, #fff1c9);
+  display: grid;
+  place-items: center;
+}
+
+.special-thumb-box canvas {
+  width: 64px;
+  height: 58px;
+}
+
+.star-badge-gold {
+  color: #d98200;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+/* 전체 화면 황금 폭죽 컨페티 캔버스 */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 220;
+  pointer-events: none;
+}
+
 /* ==================== 키프레임 ==================== */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
@@ -1146,6 +1652,31 @@ button, select {
 @keyframes pulseSoft {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.03); }
+}
+
+@keyframes gachaShimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.07); }
+}
+
+@keyframes capsuleBounce {
+  from { transform: translateY(0) rotate(-8deg); }
+  to { transform: translateY(-14px) rotate(12deg); }
+}
+
+@keyframes spinCrank {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dropPop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(5px) scale(1.18); }
+}
+
+@keyframes slotFlipIn {
+  from { opacity: 0; transform: scale(0.84) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 @keyframes hintBlink {
