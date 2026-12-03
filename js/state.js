@@ -28,12 +28,21 @@
       };
     });
 
+    const fp = GAME_CONFIG.BUILDING_FOOTPRINTS;
     return {
       beans: GAME_CONFIG.startingBeans,
       gold: GAME_CONFIG.startingGold,
       hearts: 0,
       buildingStage: 0, // 0 ~ 4
-      // 14x14 데크 배치 가구: [{ uid, itemId, r, c }]
+      // 데크 부지 확장 단계 (1 ~ 5: 14x14 ~ 30x30)
+      deckLevel: 1,
+      // 본채·독채 건물 그리드 위치 (꾸미기 모드에서 재배치 가능)
+      buildingPositions: {
+        main: { r: fp.main.defaultR, c: fp.main.defaultC },
+        hall: { r: fp.hall.defaultR, c: fp.hall.defaultC },
+        leftCabin: { r: fp.leftCabin.defaultR, c: fp.leftCabin.defaultC }
+      },
+      // 데크 배치 가구: [{ uid, itemId, r, c }]
       placedFurniture: [],
       nextFurnUid: 1,
       menus,
@@ -72,9 +81,23 @@
       }
       const parsed = JSON.parse(raw);
       const def = createDefaultState();
+      const maxDeckLv = GAME_CONFIG.DECK_EXPANSIONS.length;
+      const migratedDeckLv = Math.max(1, Math.min(maxDeckLv, Number(parsed.deckLevel) || 1));
+      const pPos = parsed.buildingPositions || {};
+      const sanitizePos = (saved, fallback) => ({
+        r: Number.isFinite(Number(saved && saved.r)) ? Number(saved.r) : fallback.r,
+        c: Number.isFinite(Number(saved && saved.c)) ? Number(saved.c) : fallback.c
+      });
+
       state = {
         ...def,
         ...parsed,
+        deckLevel: migratedDeckLv,
+        buildingPositions: {
+          main: sanitizePos(pPos.main, def.buildingPositions.main),
+          hall: sanitizePos(pPos.hall, def.buildingPositions.hall),
+          leftCabin: sanitizePos(pPos.leftCabin, def.buildingPositions.leftCabin)
+        },
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -159,13 +182,131 @@
     };
   }
 
-  // 특정 14x14 칸이 어느 구역에 속하는지 판별
+  // 데크 부지 확장 단계 정보 조회 (Lv.1: 14x14 ~ Lv.5: 30x30)
+  function getDeckSpec(level = state.deckLevel) {
+    const list = GAME_CONFIG.DECK_EXPANSIONS;
+    const idx = Math.max(0, Math.min(list.length - 1, (Number(level) || 1) - 1));
+    return list[idx];
+  }
+
+  function getNextDeckSpec() {
+    const list = GAME_CONFIG.DECK_EXPANSIONS;
+    const nextIdx = (Number(state.deckLevel) || 1);
+    return nextIdx < list.length ? list[nextIdx] : null;
+  }
+
+  function getGridSize() {
+    return getDeckSpec().gridSize;
+  }
+
+  // 오직 게임머니(gold)만으로 데크 부지 확장 실행
+  function expandDeck() {
+    const prevSpec = getDeckSpec();
+    const nextSpec = getNextDeckSpec();
+    if (!nextSpec) {
+      return { ok: false, reason: '이미 최고 단계(30×30) 플래그십 대지까지 모두 확장했어요!' };
+    }
+    if (state.gold < nextSpec.cost) {
+      return {
+        ok: false,
+        reason: `골드가 부족해요! (필요: ${nextSpec.cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
+      };
+    }
+    state.gold -= nextSpec.cost;
+    state.deckLevel = nextSpec.level;
+    save();
+    return { ok: true, prevSpec, nextSpec };
+  }
+
+  // 본채·독채 건물 현재 점유 영역(footprint) 반환
+  function getBuildingFootprint(key) {
+    const def = GAME_CONFIG.BUILDING_FOOTPRINTS[key];
+    if (!def) return null;
+    const pos = (state.buildingPositions && state.buildingPositions[key]) || { r: def.defaultR, c: def.defaultC };
+    return {
+      key: def.key,
+      name: def.name,
+      reqStage: def.reqStage,
+      r: pos.r,
+      c: pos.c,
+      spanR: def.spanR,
+      spanC: def.spanC
+    };
+  }
+
+  function findBuildingAtCell(r, c) {
+    const keys = ['leftCabin', 'hall', 'main'];
+    for (const key of keys) {
+      const fp = getBuildingFootprint(key);
+      if (!fp || state.buildingStage < fp.reqStage) continue;
+      if (r >= fp.r && r < fp.r + fp.spanR && c >= fp.c && c < fp.c + fp.spanC) {
+        return fp;
+      }
+    }
+    return null;
+  }
+
+  function canPlaceBuildingAt(key, r, c) {
+    const fp = getBuildingFootprint(key);
+    if (!fp) return { ok: false, reason: '알 수 없는 건물입니다.' };
+    if (state.buildingStage < fp.reqStage) {
+      return { ok: false, reason: `${fp.reqStage}차 건축 후 배치할 수 있어요.` };
+    }
+
+    const N = getGridSize();
+    // 계단 앞 1칸 여백(N - 1) 유지하며 데크 내부 배치 검사
+    if (r < 0 || c < 0 || r + fp.spanR > N - 1 || c + fp.spanC > N - 1) {
+      return { ok: false, reason: `데크 안쪽(${N}×${N}, 전면 계단 제외)에 배치해 주세요.` };
+    }
+
+    // 다른 완공 건물과 겹침 검사
+    const allKeys = ['main', 'hall', 'leftCabin'];
+    for (const otherKey of allKeys) {
+      if (otherKey === key) continue;
+      const other = getBuildingFootprint(otherKey);
+      if (!other || state.buildingStage < other.reqStage) continue;
+      const overlapR = r < other.r + other.spanR && r + fp.spanR > other.r;
+      const overlapC = c < other.c + other.spanC && c + fp.spanC > other.c;
+      if (overlapR && overlapC) {
+        return { ok: false, reason: `[${other.name}]과(와) 겹치지 않는 빈 곳에 놓아주세요.` };
+      }
+    }
+
+    // 배치된 가구와 겹침 검사
+    for (let dr = 0; dr < fp.spanR; dr++) {
+      for (let dc = 0; dc < fp.spanC; dc++) {
+        if (findPlacedAtCell(r + dr, c + dc)) {
+          return { ok: false, reason: '가구와 겹치는 칸입니다. 가구를 먼저 옮겨주세요.' };
+        }
+      }
+    }
+
+    return { ok: true, fp };
+  }
+
+  // 특정 N×N 칸이 어느 구역에 속하는지 판별 (확장된 외곽 데크는 모두 자유 배치 광장)
   function getZoneAt(r, c) {
+    const N = getGridSize();
+    if (r < 0 || r >= N || c < 0 || c >= N) return null;
+
     for (const key of Object.keys(DECK_ZONES)) {
       const z = DECK_ZONES[key];
       if (r >= z.rMin && r <= z.rMax && c >= z.cMin && c <= z.cMax) {
         return z;
       }
+    }
+
+    // 확장된 데크(18x18~30x30) 또는 건물 이동 후 비워진 상단 데크 여백
+    if (r >= 1 && r <= N - 2 && c >= 1 && c <= N - 2) {
+      return {
+        id: 'expanded',
+        name: N > 14 ? '확장 데크 광장' : '데크 마당',
+        rMin: 1,
+        rMax: N - 2,
+        cMin: 1,
+        cMax: N - 2,
+        reqStage: 0
+      };
     }
     return null;
   }
@@ -194,6 +335,7 @@
       }
     }
 
+    const N = getGridSize();
     const sr = def.spanR || 1;
     const sc = def.spanC || 1;
     let primaryZone = null;
@@ -202,7 +344,7 @@
       for (let dc = 0; dc < sc; dc++) {
         const cr = r + dr;
         const cc = c + dc;
-        if (cr < 0 || cr >= GAME_CONFIG.gridRows || cc < 0 || cc >= GAME_CONFIG.gridCols) {
+        if (cr < 0 || cr >= N || cc < 0 || cc >= N) {
           return { ok: false, reason: `${sr}×${sc} 크기가 데크 밖으로 벗어납니다.` };
         }
         const zone = getZoneAt(cr, cc);
@@ -212,12 +354,16 @@
         if (state.buildingStage < zone.reqStage) {
           return { ok: false, reason: `${zone.name}은(는) ${zone.reqStage}차 건축 후 열립니다.` };
         }
-        if (!def.allowedZones.includes(zone.id)) {
+        if (zone.id !== 'expanded' && !def.allowedZones.includes(zone.id)) {
           const names = def.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
-          return { ok: false, reason: `이 가구는 [${names}]에 배치할 수 있어요.` };
+          return { ok: false, reason: `이 가구는 [${names}] 또는 확장 데크에 배치할 수 있어요.` };
         }
         if (findPlacedAtCell(cr, cc, ignoreUid)) {
           return { ok: false, reason: '이미 다른 가구와 겹치는 칸입니다.' };
+        }
+        const bld = findBuildingAtCell(cr, cc);
+        if (bld) {
+          return { ok: false, reason: `[${bld.name}] 자리에는 가구를 겹쳐 놓을 수 없어요.` };
         }
         if (!primaryZone) primaryZone = zone;
       }
@@ -485,6 +631,13 @@
     save,
     get,
     getMetrics,
+    getDeckSpec,
+    getNextDeckSpec,
+    getGridSize,
+    expandDeck,
+    getBuildingFootprint,
+    findBuildingAtCell,
+    canPlaceBuildingAt,
     getZoneAt,
     findPlacedAtCell,
     canPlaceFurnitureAt,

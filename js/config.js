@@ -11,9 +11,24 @@
   const GAME_CONFIG = {
     storageKey: 'coffeebrew_tycoon_v1',
 
-    // 14m x 14m 데크 논리 격자 크기 (1칸 = 1m x 1m)
+    // 14m x 14m 기본 데크 및 골드 단계별 부지 확장 (Lv.1 ~ Lv.5)
     gridCols: 14,
     gridRows: 14,
+    DECK_EXPANSIONS: [
+      { level: 1, gridSize: 14, cost: 0,     defaultZoom: 1.0,  desc: '기본 14×14 우드 데크' },
+      { level: 2, gridSize: 18, cost: 1500,  defaultZoom: 0.85, desc: '테라스 공간 확장' },
+      { level: 3, gridSize: 22, cost: 4000,  defaultZoom: 0.72, desc: '야외 광장 데크 확장' },
+      { level: 4, gridSize: 26, cost: 9000,  defaultZoom: 0.62, desc: '대형 브런치 가든 확장' },
+      { level: 5, gridSize: 30, cost: 18000, defaultZoom: 0.54, desc: '진안 플래그십 대지 완성' }
+    ],
+    cameraMinZoom: 0.45,
+    cameraMaxZoom: 1.45,
+    // 본채·독채 기본 배치 좌표 및 점유 타일 크기 (꾸미기 모드에서 자유 이동 가능)
+    BUILDING_FOOTPRINTS: {
+      main:      { key: 'main',      name: '본채 (노란 메인 컨테이너)',     reqStage: 1, defaultR: 1, defaultC: 3, spanR: 3, spanC: 6 },
+      hall:      { key: 'hall',      name: '독채 (우측 차콜 통유리 홀)',    reqStage: 3, defaultR: 4, defaultC: 9, spanR: 5, spanC: 4 },
+      leftCabin: { key: 'leftCabin', name: '좌측 독채 (브루커피연구소)',    reqStage: 4, defaultR: 6, defaultC: 1, spanR: 5, spanC: 3 }
+    },
 
     // 시작 재화 (1단계 1판 클리어 시 즉시 Stage 1 미니 컨테이너 건축 가능)
     startingBeans: 15,

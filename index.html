@@ -71,20 +71,26 @@
       <section id="viewCafe" class="view-panel active" aria-label="커피브루 매장">
         <div class="cafe-status-strip">
           <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
-          <span class="status-tag">🪑 최대 <strong id="cafeSeatsText">1명</strong></span>
-          <span class="status-tag">💛 팁 <strong id="cafeTipText">12%</strong></span>
+          <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
+          <span class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
+          <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
           <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
         </div>
 
         <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
         <div id="decorateBanner" class="decorate-banner hidden">
-          <span id="decorateHintText">🟩 14×14 데크의 초록 구역을 눌러 가구를 배치하거나 옮기세요.</span>
+          <span id="decorateHintText">🟩 가구 또는 본채·독채 건물을 눌러/드래그해 원하는 칸으로 옮기세요!</span>
           <button id="exitDecorateBtn" class="btn-xs-dark">완료</button>
         </div>
 
-        <!-- 14m × 14m 데크 캔버스 -->
+        <!-- 동적 확장 아이소메트릭 우드 데크 캔버스 + 원터치 카메라 컨트롤 -->
         <div class="deck-canvas-card" id="deckCanvasCard">
-          <canvas id="cafeCanvas" class="cafe-canvas" aria-label="14m x 14m 커피브루 우드 데크"></canvas>
+          <canvas id="cafeCanvas" class="cafe-canvas" aria-label="커피브루 확장형 우드 데크"></canvas>
+          <div class="cam-floating-controls" role="group" aria-label="화면 확대 축소 및 한눈에 보기">
+            <button id="camZoomInBtn" class="cam-mini-btn" title="화면 확대" aria-label="화면 확대">🔍+</button>
+            <button id="camZoomOutBtn" class="cam-mini-btn" title="화면 축소" aria-label="화면 축소">🔍-</button>
+            <button id="camResetBtn" class="cam-mini-btn cam-mini-wide" title="현재 데크 한눈에 보기" aria-label="한눈에 보기">🏠 한눈에</button>
+          </div>
         </div>
 
         <!-- Stage 4 커피부릉 파견 바 -->
@@ -96,12 +102,17 @@
           <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
         </div>
 
-        <!-- 4대 핵심 경영 버튼 (건축 / 꾸미기 / 메뉴 / 랭킹) -->
+        <!-- 5대 핵심 경영 버튼 (건축 / 땅 확장 / 꾸미기 / 메뉴 / 랭킹) -->
         <div class="cafe-action-grid">
           <button id="openBuildModalBtn" class="action-tile-btn">
             <span class="act-ico">🏗️</span>
             <span class="act-lbl">건축</span>
             <span id="buildReadyBadge" class="act-dot hidden">UP</span>
+          </button>
+          <button id="openExpandModalBtn" class="action-tile-btn">
+            <span class="act-ico">📐</span>
+            <span class="act-lbl">땅 확장</span>
+            <span id="expandReadyBadge" class="act-dot act-dot-gold hidden">확장</span>
           </button>
           <button id="openFurnitureModalBtn" class="action-tile-btn">
             <span class="act-ico">🪑</span>
@@ -109,18 +120,18 @@
           </button>
           <button id="openMenuModalBtn" class="action-tile-btn">
             <span class="act-ico">☕</span>
-            <span class="act-lbl">메뉴·로스팅</span>
+            <span class="act-lbl">메뉴</span>
           </button>
           <button id="openRankingModalBtn" class="action-tile-btn">
             <span class="act-ico">🏆</span>
-            <span class="act-lbl">기록·랭킹</span>
+            <span class="act-lbl">기록</span>
           </button>
         </div>
 
         <!-- 꾸미기 직접 이동 토글 & 퍼즐 바로가기 CTA -->
         <div class="cafe-bottom-controls">
           <button id="toggleGridMoveBtn" class="btn-secondary-wide">
-            📐 데크 가구 위치 이동
+            📐 건물·가구 이동
           </button>
           <button id="goPuzzleBigBtn" class="btn-primary-wide">
             🧩 사천성으로 원두 모으기 →
@@ -215,6 +226,18 @@
       </div>
       <p class="modal-desc">바닥 데크부터 시그니처 옐로우 컨테이너, 블랙 통유리 홀, 커피부릉 기지까지 단계별로 세워보세요!</p>
       <div id="buildStageList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 1-B: 골드 기반 데크 부지 확장 ==================== -->
+  <div id="expandModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>📐 우드 데크 부지 확장 (골드)</h2>
+        <button class="modal-close" data-close-modal="expandModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">오직 게임머니(<strong>골드</strong>)만으로 데크를 최대 <strong>30×30</strong>까지 넓히고, 꾸미기 모드에서 본채·독채 건물을 시원하게 배치해 보세요!</p>
+      <div id="expandStageList" class="modal-list"></div>
     </div>
   </div>
 

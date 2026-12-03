@@ -107,15 +107,20 @@
     $('muteBtn').textContent = st.muted ? '🔇' : '🔊';
 
     // 매장 상태 바
+    const deckSpec = State.getDeckSpec();
+    const nextDeck = State.getNextDeckSpec();
     $('buildingStageShort').textContent = m.bStage.shortName;
+    if ($('deckSizeText')) $('deckSizeText').textContent = `${deckSpec.gridSize}×${deckSpec.gridSize}`;
     $('cafeSeatsText').textContent = `${m.maxGuests}명`;
     $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
     $('cafeHeartsText').textContent = st.hearts;
 
-    // 건축 가능 배지
+    // 건축 가능 & 땅 확장 가능 배지
     const buildReady = canAffordNextBuilding();
+    const expandReady = Boolean(nextDeck && st.gold >= nextDeck.cost);
     $('buildReadyBadge').classList.toggle('hidden', !buildReady);
-    $('navBuildDot').classList.toggle('hidden', !buildReady);
+    if ($('expandReadyBadge')) $('expandReadyBadge').classList.toggle('hidden', !expandReady);
+    $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
     $('navStagePill').textContent = spec.isEndless ? `${stageNum}·무한` : `${stageNum}단계`;
 
     syncQuestBar();
@@ -161,15 +166,18 @@
     const banner = $('decorateBanner');
     const toggleBtn = $('toggleGridMoveBtn');
     banner.classList.toggle('hidden', !Cafe.decorateMode);
-    toggleBtn.textContent = Cafe.decorateMode ? '✅ 가구 이동 종료' : '📐 데크 가구 위치 이동';
+    toggleBtn.textContent = Cafe.decorateMode ? '✅ 이동 완료' : '📐 건물·가구 이동';
 
     if (Cafe.pendingBuyItemId) {
       const def = FURNITURE_MAP[Cafe.pendingBuyItemId];
       $('decorateHintText').textContent = `${def.icon} [${def.name}] 배치할 초록 칸을 터치하세요!`;
+    } else if (Cafe.movingBuildingKey !== null) {
+      const fp = State.getBuildingFootprint(Cafe.movingBuildingKey);
+      $('decorateHintText').textContent = `🏗️ [${fp ? fp.name : '건물'}] 옮길 초록 칸을 터치하거나 드래그하세요!`;
     } else if (Cafe.movingFurnUid !== null) {
-      $('decorateHintText').textContent = '✨ 선택한 가구를 옮길 빈 초록 칸을 터치하세요!';
+      $('decorateHintText').textContent = '✨ 선택한 가구를 옮길 빈 초록 칸을 터치하거나 드래그하세요!';
     } else {
-      $('decorateHintText').textContent = '🟩 배치된 가구를 눌러 원하는 칸으로 이동할 수 있어요.';
+      $('decorateHintText').textContent = '🟩 가구 또는 본채·독채 건물을 눌러/드래그해 자유롭게 옮기세요!';
     }
   }
 
@@ -268,6 +276,47 @@
         void card.offsetWidth;
         card.classList.add('building-thump');
         showToast(`🏗️ 쿵! [${b.name}] 완공을 축하합니다!`);
+        syncHud();
+      });
+    });
+  }
+
+  // 1-B) 골드 기반 데크 부지 확장 모달 (Lv.1: 14x14 ~ Lv.5: 30x30)
+  function renderExpandModal() {
+    const st = State.get();
+    const listEl = $('expandStageList');
+    if (!listEl) return;
+
+    listEl.innerHTML = GAME_CONFIG.DECK_EXPANSIONS.map((d) => {
+      const isDone = st.deckLevel >= d.level;
+      const isNext = st.deckLevel + 1 === d.level;
+      const canAfford = isNext && st.gold >= d.cost;
+
+      return `
+        <article class="list-card ${isDone ? 'done' : isNext ? '' : 'locked'}">
+          <div class="lc-top">
+            <span class="lc-title">Lv.${d.level} · ${d.gridSize}×${d.gridSize} 우드 데크</span>
+            <span class="lc-tag ${isDone ? 'ok' : ''}">${isDone ? (st.deckLevel === d.level ? '현재 크기' : '확장 완료') : isNext ? '다음 확장' : '잠금'}</span>
+          </div>
+          <p class="lc-desc">${d.desc}</p>
+          <div class="lc-meta">부지 면적 ${d.gridSize * d.gridSize}칸 · 권장 카메라 배율 ${Math.round(d.defaultZoom * 100)}%${d.cost > 0 ? ` · 골드 전용 ${d.cost.toLocaleString()}G` : ' · 기본 제공'}</div>
+          ${
+            isNext
+              ? `<div class="lc-btn-row">
+                   <button class="lc-btn" data-expand-level="${d.level}" ${canAfford ? '' : 'disabled'}>
+                     📐 ${d.gridSize}×${d.gridSize}로 땅 확장 (🪙 ${d.cost.toLocaleString()}G)
+                   </button>
+                 </div>`
+              : ''
+          }
+        </article>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-expand-level]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeModal('expandModal');
+        switchTab('cafe');
+        Cafe.tryExpandDeck();
         syncHud();
       });
     });
@@ -496,11 +545,16 @@
       }
     });
 
-    // 매장 액션 모달 오픈
+    // 매장 액션 모달 오픈 & 카메라 원터치 컨트롤
     $('openBuildModalBtn').addEventListener('click', () => { AudioFX.click(); renderBuildModal(); openModal('buildModal'); });
+    $('openExpandModalBtn').addEventListener('click', () => { AudioFX.click(); renderExpandModal(); openModal('expandModal'); });
     $('openFurnitureModalBtn').addEventListener('click', () => { AudioFX.click(); renderFurnitureModal(); openModal('furnitureModal'); });
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
+
+    $('camZoomInBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomIn(); });
+    $('camZoomOutBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomOut(); });
+    $('camResetBtn').addEventListener('click', () => { AudioFX.click(); Cafe.resetCameraView(false); });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -627,7 +681,20 @@
         syncHud();
         syncDecorateBanner();
       },
-      onDecorateChange: syncDecorateBanner
+      onDecorateChange: syncDecorateBanner,
+      onExpandSignClick: () => {
+        const nextSpec = State.getNextDeckSpec();
+        if (!nextSpec) return;
+        if (State.get().gold >= nextSpec.cost) {
+          Cafe.tryExpandDeck();
+          syncHud();
+        } else {
+          AudioFX.click();
+          renderExpandModal();
+          openModal('expandModal');
+          showToast(`🪙 ${nextSpec.gridSize}×${nextSpec.gridSize} 확장에 ${nextSpec.cost.toLocaleString()}G가 필요해요!`);
+        }
+      }
     });
 
     Puzzle.init(

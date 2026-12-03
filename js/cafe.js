@@ -19,9 +19,11 @@
   const AudioFX = global.CBAudio;
   const State = global.CBState;
 
-  // 2:1 아이소메트릭 논리 캔버스 좌표계 (반응형 스케일링)
+  // 2:1 아이소메트릭 논리 캔버스 좌표계 (반응형 스케일링 + 카메라 줌/팬 지원)
   const LOGICAL_W = 680;
   const LOGICAL_H = 540;
+  const VP_CX = LOGICAL_W / 2;
+  const VP_CY = LOGICAL_H / 2;
   const TILE_W = 44;
   const TILE_H = 22;
   const CENTER_X = 340;
@@ -229,7 +231,7 @@
     }
   };
 
-  // ==================== 2:1 아이소메트릭 좌표 변환 ====================
+  // ==================== 2:1 아이소메트릭 좌표 변환 (카메라 역변환 포함) ====================
   function gridToIso(row, col) {
     return {
       x: CENTER_X + (col - row) * (TILE_W / 2),
@@ -237,12 +239,20 @@
     };
   }
 
-  function isoToGrid(screenX, screenY) {
-    const dx = screenX - CENTER_X;
-    const dy = screenY - ORIGIN_Y;
+  function worldToGrid(wx, wy) {
+    const dx = wx - CENTER_X;
+    const dy = wy - ORIGIN_Y;
     const col = Math.floor((dx / (TILE_W / 2) + dy / (TILE_H / 2)) / 2);
     const row = Math.floor((dy / (TILE_H / 2) - dx / (TILE_W / 2)) / 2);
     return { row, col };
+  }
+
+  // 논리 캔버스 좌표(screenX, screenY) -> 현재 카메라(camX, camY, zoom) 역변환 -> 타일(row, col)
+  function isoToGrid(screenX, screenY) {
+    const z = CafeEngine.zoom || 1;
+    const wx = (screenX - VP_CX) / z + CafeEngine.camX;
+    const wy = (screenY - VP_CY) / z + CafeEngine.camY;
+    return worldToGrid(wx, wy);
   }
 
   // 마름모 타일 폴리곤 헬퍼
@@ -313,11 +323,29 @@
     lastTs: 0,
     active: true,
 
-    // 꾸미기 모드 상태
+    // 카메라 줌 & 팬 상태 (0.45x ~ 1.45x, 부드러운 lerp)
+    camX: CENTER_X,
+    camY: VP_CY,
+    targetCamX: CENTER_X,
+    targetCamY: VP_CY,
+    zoom: 1.0,
+    targetZoom: 1.0,
+    panDrag: null,
+    pinchState: null,
+    objectDrag: null,
+    lastTouchEndAt: 0,
+
+    // 꾸미기 모드 상태 (가구 + 본채·독채 건물 자유 이동)
     decorateMode: false,
     pendingBuyItemId: null,
     movingFurnUid: null,
+    movingBuildingKey: null,
     hoverCell: null,
+
+    // 데크 확장 물결 애니메이션 & 반짝이 파티클 & 클릭 가능한 나무 팻말 히트박스
+    expandAnim: null,
+    expandSparks: [],
+    expandSignWorldRect: null,
 
     // 건물 '쿵!' 스케일 바운스 애니메이션
     buildBounceStart: 0,
@@ -344,6 +372,135 @@
     gridToIso,
     isoToGrid,
 
+    // ==================== 동적 데크 & 건물 기준 좌표 헬퍼 ====================
+    getStairSpan(N = State.getGridSize()) {
+      const start = Math.max(4, Math.round(N * 0.52));
+      const width = 4.0;
+      return { start, width, center: start + width * 0.5 };
+    },
+
+    getMainAnchors() {
+      const fp = State.getBuildingFootprint('main');
+      const r = fp.r;
+      const c = fp.c;
+      return {
+        fp,
+        anchor: gridToIso(r + 1.9, c + 2.7),
+        miniAnchor: gridToIso(r + 1.7, c + 2.6),
+        baristaR: r + 3.5,
+        baristaC: c + 2.3,
+        orderR: r + 4.1,
+        orderCMin: c + 2.2,
+        orderCMax: c + 4.8,
+        depth: (r + 1.8) + (c + 2.8)
+      };
+    },
+
+    getHallAnchors() {
+      const fp = State.getBuildingFootprint('hall');
+      const r = fp.r;
+      const c = fp.c;
+      return {
+        fp,
+        anchor: gridToIso(r + 2.0, c + 2.4),
+        wifeR: r + 2.9,
+        wifeC: c + 0.1,
+        seats: [
+          { r: r + 2.2, c: c + 1.2, key: 'hall1' },
+          { r: r + 4.6, c: c + 1.6, key: 'hall2' }
+        ],
+        depth: (r + 2.2) + (c + 2.4)
+      };
+    },
+
+    getLeftCabinAnchors() {
+      const fp = State.getBuildingFootprint('leftCabin');
+      const r = fp.r;
+      const c = fp.c;
+      return {
+        fp,
+        anchor: gridToIso(r + 2.6, c + 1.4),
+        drawR: r + 0.2,
+        drawC: c - 0.3,
+        seats: [
+          { r: r + 1.8, c: c + 1.6, key: 'lab1' },
+          { r: r + 3.5, c: c + 1.8, key: 'lab2' }
+        ],
+        depth: (r + 2.6) + (c + 1.4)
+      };
+    },
+
+    getTruckBasePos() {
+      const N = State.getGridSize();
+      return gridToIso(N * 0.54, N + 1.85);
+    },
+
+    // ==================== 카메라 제어 (줌 / 팬 / 바운더리 클램핑) ====================
+    getDefaultCamera(gridSize = State.getGridSize()) {
+      const spec =
+        GAME_CONFIG.DECK_EXPANSIONS.find((d) => d.gridSize === gridSize) ||
+        State.getDeckSpec();
+      return {
+        x: CENTER_X,
+        y: VP_CY + (gridSize - 14) * (TILE_H / 2),
+        zoom: spec.defaultZoom
+      };
+    },
+
+    clampCamera(x, y, zoom) {
+      const minZ = GAME_CONFIG.cameraMinZoom || 0.45;
+      const maxZ = GAME_CONFIG.cameraMaxZoom || 1.45;
+      const z = Math.max(minZ, Math.min(maxZ, zoom));
+      const N = State.getGridSize();
+      const maxPanX = N * (TILE_W / 2) * 0.68 + 80;
+      const minY = ORIGIN_Y - 55;
+      const maxY = ORIGIN_Y + N * TILE_H + 65;
+      return {
+        x: Math.max(CENTER_X - maxPanX, Math.min(CENTER_X + maxPanX, x)),
+        y: Math.max(minY, Math.min(maxY, y)),
+        zoom: z
+      };
+    },
+
+    resetCameraView(instant = false) {
+      const def = this.getDefaultCamera();
+      this.targetCamX = def.x;
+      this.targetCamY = def.y;
+      this.targetZoom = def.zoom;
+      if (instant) {
+        this.camX = def.x;
+        this.camY = def.y;
+        this.zoom = def.zoom;
+      }
+    },
+
+    zoomIn() {
+      const c = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + 0.16);
+      this.targetZoom = c.zoom;
+    },
+
+    zoomOut() {
+      const c = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom - 0.16);
+      this.targetZoom = c.zoom;
+    },
+
+    screenToWorld(sx, sy) {
+      const z = this.zoom || 1;
+      return {
+        x: (sx - VP_CX) / z + this.camX,
+        y: (sy - VP_CY) / z + this.camY
+      };
+    },
+
+    clientToLogical(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const sy = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+      const world = this.screenToWorld(sx, sy);
+      const { row, col } = isoToGrid(sx, sy);
+      return { sx, sy, x: world.x, y: world.y, r: row, c: col };
+    },
+
     init(canvasEl, callbacks) {
       this.canvas = canvasEl;
       this.ctx = canvasEl.getContext('2d');
@@ -365,6 +522,9 @@
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersYoung, 'young_woman', 'kid');
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersLocal, 'hiker', 'senior');
 
+      // 현재 데크 크기에 맞는 기본 카메라 세팅
+      this.resetCameraView(true);
+
       // 저장된 커피부릉 파견 상태 복원
       const initSt = State.get();
       if (initSt.truckDispatched && Date.now() < initSt.truckReadyAt) {
@@ -374,13 +534,7 @@
       this.resizeCanvas();
       window.addEventListener('resize', () => this.resizeCanvas());
 
-      this.canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
-      this.canvas.addEventListener('mousemove', (e) => this.handlePointerMove(e));
-      this.canvas.addEventListener('touchmove', (e) => {
-        if (!this.decorateMode || !e.touches[0]) return;
-        this.handlePointerMove(e.touches[0]);
-      }, { passive: true });
-      this.canvas.addEventListener('mouseleave', () => { this.hoverCell = null; });
+      this.bindViewportInputs();
 
       this.idleHandle = setInterval(() => this.tickIdleRevenue(), GAME_CONFIG.idleTickMs);
       this.nextSpawnAt = performance.now() + 700;
@@ -394,6 +548,257 @@
         this.rafId = requestAnimationFrame(loop);
       };
       this.rafId = requestAnimationFrame(loop);
+    },
+
+    bindViewportInputs() {
+      const c = this.canvas;
+
+      // PC 마우스 휠 줌 (0.45x ~ 1.45x)
+      c.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.11 : -0.11;
+        const clamped = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + delta);
+        this.targetZoom = clamped.zoom;
+      }, { passive: false });
+
+      // 마우스 드래그 팬 & 꾸미기 건물/가구 드래그 이동
+      c.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (performance.now() - this.lastTouchEndAt < 450) return;
+        this.onPointerDown(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (this.panDrag || this.objectDrag) {
+          this.onPointerMove(e.clientX, e.clientY);
+        } else if (this.decorateMode) {
+          const rect = c.getBoundingClientRect();
+          if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+            this.updateHoverFromClient(e.clientX, e.clientY);
+          }
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (this.panDrag || this.objectDrag) {
+          this.onPointerUp(e.clientX, e.clientY);
+        }
+      });
+
+      c.addEventListener('mouseleave', () => {
+        if (!this.objectDrag) this.hoverCell = null;
+      });
+
+      // 모바일 터치: 1손가락 팬/배치 드래그, 2손가락 핀치 줌
+      c.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          this.panDrag = null;
+          this.objectDrag = null;
+          const [t1, t2] = [e.touches[0], e.touches[1]];
+          this.pinchState = {
+            dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+            midX: (t1.clientX + t2.clientX) / 2,
+            midY: (t1.clientY + t2.clientY) / 2,
+            startZoom: this.zoom,
+            startCamX: this.camX,
+            startCamY: this.camY
+          };
+          return;
+        }
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          const t = e.touches[0];
+          this.onPointerDown(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      c.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && this.pinchState) {
+          e.preventDefault();
+          const [t1, t2] = [e.touches[0], e.touches[1]];
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          const ratio = dist / Math.max(12, this.pinchState.dist);
+          const rect = c.getBoundingClientRect();
+          const dxLog = ((midX - this.pinchState.midX) / rect.width) * LOGICAL_W;
+          const dyLog = ((midY - this.pinchState.midY) / rect.height) * LOGICAL_H;
+          const nextZoom = this.pinchState.startZoom * ratio;
+          const clamped = this.clampCamera(
+            this.pinchState.startCamX - dxLog / Math.max(0.45, nextZoom),
+            this.pinchState.startCamY - dyLog / Math.max(0.45, nextZoom),
+            nextZoom
+          );
+          this.zoom = clamped.zoom;
+          this.targetZoom = clamped.zoom;
+          this.camX = clamped.x;
+          this.camY = clamped.y;
+          this.targetCamX = clamped.x;
+          this.targetCamY = clamped.y;
+          return;
+        }
+        if (e.touches.length === 1 && (this.panDrag || this.objectDrag)) {
+          e.preventDefault();
+          const t = e.touches[0];
+          this.onPointerMove(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      c.addEventListener('touchend', (e) => {
+        this.lastTouchEndAt = performance.now();
+        if (this.pinchState) {
+          if (e.touches.length < 2) this.pinchState = null;
+          return;
+        }
+        if (e.changedTouches && e.changedTouches[0] && (this.panDrag || this.objectDrag)) {
+          const t = e.changedTouches[0];
+          this.onPointerUp(t.clientX, t.clientY);
+        }
+      }, { passive: false });
+
+      c.addEventListener('touchcancel', () => {
+        this.panDrag = null;
+        this.objectDrag = null;
+        this.pinchState = null;
+      });
+    },
+
+    updateHoverFromClient(clientX, clientY) {
+      const N = State.getGridSize();
+      const { r, c } = this.clientToLogical({ clientX, clientY });
+      this.hoverCell = r >= 0 && r < N && c >= 0 && c < N ? { r, c } : null;
+    },
+
+    onPointerDown(clientX, clientY) {
+      const info = this.clientToLogical({ clientX, clientY });
+      const N = State.getGridSize();
+
+      if (this.decorateMode) {
+        this.hoverCell = info.r >= 0 && info.r < N && info.c >= 0 && info.c < N ? { r: info.r, c: info.c } : null;
+
+        // 이미 가구/건물을 들고 이동 중이거나 신규 배치 중이면 카메라 팬을 잠그고 바로 배치/드래그
+        if (this.pendingBuyItemId || this.movingFurnUid !== null || this.movingBuildingKey !== null) {
+          this.objectDrag = {
+            mode: this.pendingBuyItemId ? 'buy' : this.movingBuildingKey ? 'building' : 'furniture',
+            startX: clientX,
+            startY: clientY,
+            startR: info.r,
+            startC: info.c,
+            moved: false
+          };
+          return;
+        }
+
+        // 꾸미기 모드에서 가구 또는 본채/독채를 직접 눌러 드래그할 때도 카메라 팬 일시 잠금
+        if (info.r >= 0 && info.r < N && info.c >= 0 && info.c < N) {
+          const hitFurn = State.findPlacedAtCell(info.r, info.c);
+          if (hitFurn) {
+            this.movingFurnUid = hitFurn.uid;
+            this.objectDrag = {
+              mode: 'furniture',
+              justPicked: true,
+              startX: clientX,
+              startY: clientY,
+              startR: hitFurn.r,
+              startC: hitFurn.c,
+              moved: false
+            };
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+            return;
+          }
+          const hitBld = State.findBuildingAtCell(info.r, info.c);
+          if (hitBld) {
+            this.movingBuildingKey = hitBld.key;
+            this.objectDrag = {
+              mode: 'building',
+              justPicked: true,
+              startX: clientX,
+              startY: clientY,
+              startR: hitBld.r,
+              startC: hitBld.c,
+              moved: false
+            };
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+            return;
+          }
+        }
+      }
+
+      // 그 외 영역 드래그 -> 카메라 팬 (Pan)
+      this.panDrag = {
+        startX: clientX,
+        startY: clientY,
+        startCamX: this.camX,
+        startCamY: this.camY,
+        moved: false
+      };
+    },
+
+    onPointerMove(clientX, clientY) {
+      if (this.objectDrag) {
+        const dist = Math.hypot(clientX - this.objectDrag.startX, clientY - this.objectDrag.startY);
+        if (dist > 7) this.objectDrag.moved = true;
+        this.updateHoverFromClient(clientX, clientY);
+        return;
+      }
+
+      if (this.panDrag) {
+        const dxPx = clientX - this.panDrag.startX;
+        const dyPx = clientY - this.panDrag.startY;
+        if (Math.hypot(dxPx, dyPx) > 6) this.panDrag.moved = true;
+        if (!this.panDrag.moved) return;
+
+        const rect = this.canvas.getBoundingClientRect();
+        const dxLog = (dxPx / rect.width) * LOGICAL_W;
+        const dyLog = (dyPx / rect.height) * LOGICAL_H;
+        const clamped = this.clampCamera(
+          this.panDrag.startCamX - dxLog / this.zoom,
+          this.panDrag.startCamY - dyLog / this.zoom,
+          this.zoom
+        );
+        this.camX = clamped.x;
+        this.camY = clamped.y;
+        this.targetCamX = clamped.x;
+        this.targetCamY = clamped.y;
+      }
+    },
+
+    onPointerUp(clientX, clientY) {
+      if (this.objectDrag) {
+        const drag = this.objectDrag;
+        this.objectDrag = null;
+        const info = this.clientToLogical({ clientX, clientY });
+
+        // 드래그로 새 칸까지 직접 옮긴 경우 즉시 배치 확정!
+        if (drag.moved) {
+          this.handleDecorateDrop(info.r, info.c);
+        } else if (drag.justPicked) {
+          // 짧게 탭해 선택한 경우: 선택 상태 유지 + 안내 토스트
+          AudioFX.click();
+          if (this.movingBuildingKey) {
+            const fp = State.getBuildingFootprint(this.movingBuildingKey);
+            this.callbacks.onToast(`🏗️ [${fp.name}] 선택됨 — 옮길 데크 칸을 터치하거나 드래그하세요!`);
+          } else if (this.movingFurnUid !== null) {
+            const target = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
+            const def = target && FURNITURE_MAP[target.itemId];
+            if (def) this.callbacks.onToast(`${def.name} 선택됨 — 연두색 마름모 칸을 터치하거나 드래그하세요!`);
+          }
+          if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+        } else {
+          // 이미 들고 있던 상태에서 목적지 칸을 짧게 탭 -> 배치 확정
+          this.handleDecorateDrop(info.r, info.c);
+        }
+        return;
+      }
+
+      if (this.panDrag) {
+        const wasMoved = this.panDrag.moved;
+        this.panDrag = null;
+        if (!wasMoved) {
+          this.handleCanvasTap(clientX, clientY);
+        }
+      }
     },
 
     setActive(flag) {
@@ -413,28 +818,13 @@
       this.canvas.style.height = `${h}px`;
     },
 
-    clientToLogical(e) {
-      const rect = this.canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
-      const y = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
-      const { row, col } = isoToGrid(x, y);
-      return { x, y, r: row, c: col };
-    },
-
-    handlePointerMove(e) {
-      if (!this.decorateMode) {
-        this.hoverCell = null;
-        return;
-      }
-      const { r, c } = this.clientToLogical(e);
-      this.hoverCell = r >= 0 && r < 14 && c >= 0 && c < 14 ? { r, c } : null;
-    },
-
     setDecorateMode(flag) {
       this.decorateMode = Boolean(flag);
       if (!this.decorateMode) {
         this.pendingBuyItemId = null;
         this.movingFurnUid = null;
+        this.movingBuildingKey = null;
+        this.objectDrag = null;
       }
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
     },
@@ -442,14 +832,15 @@
     startPlaceNewFurniture(itemId) {
       this.decorateMode = true;
       this.movingFurnUid = null;
+      this.movingBuildingKey = null;
       this.pendingBuyItemId = itemId;
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
     },
 
-    triggerBuildBounce() {
+    triggerBuildBounce(anchorPoint = null) {
       this.buildBounceStart = performance.now();
       this.buildDust = [];
-      const anchor = gridToIso(3.5, 5.5);
+      const anchor = anchorPoint || this.getMainAnchors().anchor;
       for (let i = 0; i < 16; i++) {
         const ang = (Math.PI * 2 * i) / 16;
         this.buildDust.push({
@@ -460,6 +851,62 @@
           r: 6 + Math.random() * 7
         });
       }
+    },
+
+    // 골드 지불 데크 부지 확장 실행 + 물결 착지 애니메이션 + 반짝이 + 부드러운 카메라 줌아웃
+    tryExpandDeck() {
+      const res = State.expandDeck();
+      if (!res.ok) {
+        AudioFX.wrong();
+        if (this.callbacks.onToast) this.callbacks.onToast(res.reason);
+        return false;
+      }
+      this.triggerDeckExpandFx(res.prevSpec.gridSize, res.nextSpec);
+      return true;
+    },
+
+    triggerDeckExpandFx(prevSize, nextSpec) {
+      const newSize = nextSpec.gridSize;
+      const now = performance.now();
+      this.expandAnim = {
+        start: now,
+        prevSize,
+        newSize,
+        duration: 1200
+      };
+
+      // 외곽 확장 타일 전역에 반짝이 파티클 생성
+      this.expandSparks = [];
+      for (let i = 0; i < 42; i++) {
+        const onRightBand = i % 2 === 0;
+        const r = onRightBand ? Math.random() * newSize : prevSize + Math.random() * (newSize - prevSize);
+        const c = onRightBand ? prevSize + Math.random() * (newSize - prevSize) : Math.random() * prevSize;
+        const pt = gridToIso(r, c);
+        this.expandSparks.push({
+          x: pt.x,
+          y: pt.y - 10,
+          vx: (Math.random() - 0.5) * 44,
+          vy: -38 - Math.random() * 52,
+          size: 4 + Math.random() * 5,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.55,
+          color: i % 3 === 0 ? '#FFE266' : i % 3 === 1 ? '#FFFDF7' : '#8BE8A0'
+        });
+      }
+
+      // 부드럽게(lerp) 넓어진 데크 전체가 한눈에 들어오도록 줌아웃 & 중앙 정렬
+      const targetCam = this.getDefaultCamera(newSize);
+      this.targetCamX = targetCam.x;
+      this.targetCamY = targetCam.y;
+      this.targetZoom = nextSpec.defaultZoom;
+
+      AudioFX.buildFanfare();
+      const midPt = gridToIso(newSize * 0.65, newSize * 0.65);
+      this.spawnFloat(midPt.x, midPt.y - 24, `✨ ${newSize}×${newSize} 데크 확장 완료!`, '#2B7A4B');
+      if (this.callbacks.onToast) {
+        this.callbacks.onToast(`🎉 데크가 넓어졌습니다! (${newSize}x${newSize}) — ${nextSpec.desc}`);
+      }
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 
     dispatchCoffeeTruck() {
@@ -482,7 +929,8 @@
       this.truckAnimPhase = 'departing';
       this.truckAnimStart = performance.now();
       AudioFX.shuffle();
-      this.spawnFloat(515, 400, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
+      const base = this.getTruckBasePos();
+      this.spawnFloat(base.x - 10, base.y - 34, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
       this.callbacks.onToast(`🚚 커피부릉 출발! ${GAME_CONFIG.truckCooldownSec}초 후 보너스를 싣고 돌아옵니다.`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
       return true;
@@ -499,23 +947,46 @@
       this.truckAnimPhase = 'returning';
       this.truckAnimStart = ts;
       AudioFX.stageClear();
-      this.spawnFloat(510, 395, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
+      const base = this.getTruckBasePos();
+      this.spawnFloat(base.x - 12, base.y - 38, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
       this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 
-    handleCanvasClick(e) {
-      const { x, y, r, c } = this.clientToLogical(e);
+    handleCanvasTap(clientX, clientY) {
+      const { x, y, r, c } = this.clientToLogical({ clientX, clientY });
       const st = State.get();
 
-      // 우측 도로변 주차된 커피부릉 트럭 & [🚚 커피부릉 출동!] 말풍선 클릭 감지
-      if (!this.decorateMode && st.buildingStage >= 4 && x > 435 && x < 630 && y > 335 && y < 525) {
-        this.dispatchCoffeeTruck();
-        return;
+      // 1) 데크 외곽 [➕ 땅 확장] 나무 팻말 클릭 판정 (월드 좌표 기준 -> 줌/팬 완벽 동기화)
+      if (!this.decorateMode && this.expandSignWorldRect) {
+        const sr = this.expandSignWorldRect;
+        if (x >= sr.x1 && x <= sr.x2 && y >= sr.y1 && y <= sr.y2) {
+          if (this.callbacks.onExpandSignClick) {
+            this.callbacks.onExpandSignClick();
+          } else {
+            this.tryExpandDeck();
+          }
+          return;
+        }
+      }
+
+      // 2) Stage 4 커피부릉 트럭 & [🚚 커피부릉 출동!] 말풍선 클릭 판정 (월드 좌표 기준)
+      if (!this.decorateMode && st.buildingStage >= 4) {
+        const tb = this.getTruckBasePos();
+        if (x > tb.x - 90 && x < tb.x + 95 && y > tb.y - 105 && y < tb.y + 85) {
+          this.dispatchCoffeeTruck();
+          return;
+        }
       }
 
       if (!this.decorateMode) return;
-      if (r < 0 || r >= 14 || c < 0 || c >= 14) return;
+      this.handleDecorateDrop(r, c);
+    },
+
+    handleDecorateDrop(r, c) {
+      const st = State.get();
+      const N = State.getGridSize();
+      if (r < 0 || r >= N || c < 0 || c >= N) return;
 
       // 1) 신규 가구 구매 & 배치
       if (this.pendingBuyItemId) {
@@ -547,7 +1018,46 @@
         return;
       }
 
-      // 2) 기존 가구 이동 확정
+      // 2) 본채·독채 건물 위치 이동 확정 (스태프 & 손님 동선 자동 동기화)
+      if (this.movingBuildingKey !== null) {
+        const key = this.movingBuildingKey;
+        const fp = State.getBuildingFootprint(key);
+        if (!fp) {
+          this.movingBuildingKey = null;
+          return;
+        }
+        if (fp.r === r && fp.c === c) {
+          this.movingBuildingKey = null;
+          AudioFX.click();
+          if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+          return;
+        }
+        const check = State.canPlaceBuildingAt(key, r, c);
+        if (!check.ok) {
+          AudioFX.wrong();
+          this.callbacks.onToast(check.reason);
+          return;
+        }
+        st.buildingPositions[key] = { r, c };
+        State.save();
+        AudioFX.buildFanfare();
+        this.movingBuildingKey = null;
+        const centerPt = gridToIso(r + fp.spanR / 2, c + fp.spanC / 2);
+        this.triggerBuildBounce(centerPt);
+        this.spawnFloat(centerPt.x, centerPt.y - 36, `🏗️ ${fp.name} 이동 완료!`, '#3B7D4E');
+        // 기존 손님들의 주문 목표 열도 새 본채 위치 기준으로 부드럽게 재조정
+        if (key === 'main') {
+          const ma = this.getMainAnchors();
+          this.guests.forEach((g) => {
+            g.orderC = ma.orderCMin + Math.random() * (ma.orderCMax - ma.orderCMin);
+          });
+        }
+        this.callbacks.onToast(`🏗️ [${fp.name}] 위치를 새 데크 칸으로 옮겼어요! (직원·손님 동선 자동 반영)`);
+        if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+        return;
+      }
+
+      // 3) 기존 가구 이동 확정
       if (this.movingFurnUid !== null) {
         const target = st.placedFurniture.find((p) => p.uid === this.movingFurnUid);
         if (!target) {
@@ -576,13 +1086,22 @@
         return;
       }
 
-      // 3) 기존 가구 선택 (2x2 가구 어느 칸을 눌러도 선택됨)
-      const hit = State.findPlacedAtCell(r, c);
-      if (hit) {
-        this.movingFurnUid = hit.uid;
+      // 4) 기존 가구 또는 건물 선택
+      const hitFurn = State.findPlacedAtCell(r, c);
+      if (hitFurn) {
+        this.movingFurnUid = hitFurn.uid;
         AudioFX.click();
-        const def = FURNITURE_MAP[hit.itemId];
+        const def = FURNITURE_MAP[hitFurn.itemId];
         this.callbacks.onToast(`${def.name} 선택됨 — 연두색 마름모 칸을 눌러 이동하세요!`);
+        if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+        return;
+      }
+
+      const hitBld = State.findBuildingAtCell(r, c);
+      if (hitBld) {
+        this.movingBuildingKey = hitBld.key;
+        AudioFX.click();
+        this.callbacks.onToast(`🏗️ [${hitBld.name}] 선택됨 — 옮길 데크 칸을 눌러 이동하세요!`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
       }
     },
@@ -639,17 +1158,11 @@
         }
       }
 
-      // Stage 3 우측 블랙 홀 기본 좌석 & Stage 4 좌측 브루커피연구소 내부 좌석
+      // Stage 3 우측 블랙 홀 기본 좌석 & Stage 4 좌측 브루커피연구소 내부 좌석 (건물 이동 좌표 자동 연동!)
       if (st.buildingStage >= 3) {
-        const hallSpots = [
-          { r: 6.2, c: 10.2, key: 'hall1' },
-          { r: 8.6, c: 10.6, key: 'hall2' }
-        ];
+        const hallSpots = [...this.getHallAnchors().seats];
         if (st.buildingStage >= 4) {
-          hallSpots.push(
-            { r: 7.8, c: 2.6, key: 'lab1' },
-            { r: 9.5, c: 2.8, key: 'lab2' }
-          );
+          hallSpots.push(...this.getLeftCabinAnchors().seats);
         }
         for (const sp of hallSpots) {
           if (!used.has(sp.key)) return sp;
@@ -663,18 +1176,21 @@
       if (this.guests.length >= m.maxGuests) return;
       const look = CHIBI_GUESTS[Math.floor(Math.random() * CHIBI_GUESTS.length)];
       const menu = this.pickMenuForGuest();
+      const N = State.getGridSize();
+      const stair = this.getStairSpan(N);
+      const ma = this.getMainAnchors();
 
-      // 전면 2단 계단 (row=14.6, col=7.5~9.5)으로 중앙 마당을 따라 입장
+      // 전면 2단 계단 중앙에서 입장 -> 현재 본채 주문 창구로 이동
       this.guests.push({
         uid: this.guestSeq++,
         look,
         menu,
-        r: 14.9,
-        c: 8.2 + (Math.random() - 0.5) * 1.1,
+        r: N + 0.9,
+        c: stair.center + (Math.random() - 0.5) * 1.4,
         facing: 1, // 화면 가로 이동 방향 (+1=오른쪽, -1=왼쪽)
         state: 'entering_stairs',
         stateTimer: 0,
-        orderC: 5.2 + Math.random() * 2.6,
+        orderC: ma.orderCMin + Math.random() * (ma.orderCMax - ma.orderCMin),
         seatTarget: null,
         bubbleIcon: '',
         bubbleSub: '',
@@ -687,11 +1203,12 @@
     tryTriggerHipmangiPhoto(g) {
       if (g.photoChecked) return false;
       const st = State.get();
+      const N = State.getGridSize();
       const photoZones = st.placedFurniture
         .filter((pf) => pf.itemId === 'hipmangi_standee')
         .map((pf) => ({ r: pf.r, c: pf.c }));
       if (st.buildingStage >= 4) {
-        photoZones.push({ r: 12.6, c: 11.4 });
+        photoZones.push({ r: N - 1.4, c: N - 1.8 });
       }
       if (photoZones.length === 0) return false;
 
@@ -775,6 +1292,32 @@
     update(dt, ts) {
       const st = State.get();
       const m = State.getMetrics();
+      const N = State.getGridSize();
+      const stair = this.getStairSpan(N);
+      const ma = this.getMainAnchors();
+
+      // 카메라 부드러운 줌/팬 보간(lerp) & 경계 클램핑
+      if (!this.panDrag && !this.pinchState) {
+        const lerp = Math.min(1, dt * 8.5);
+        this.zoom += (this.targetZoom - this.zoom) * lerp;
+        this.camX += (this.targetCamX - this.camX) * lerp;
+        this.camY += (this.targetCamY - this.camY) * lerp;
+        const cl = this.clampCamera(this.camX, this.camY, this.zoom);
+        this.camX = cl.x;
+        this.camY = cl.y;
+        this.zoom = cl.zoom;
+      }
+
+      // 데크 확장 반짝이 파티클 업데이트
+      for (let i = this.expandSparks.length - 1; i >= 0; i--) {
+        const sp = this.expandSparks[i];
+        sp.life += dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 65 * dt;
+        if (sp.life >= sp.maxLife) this.expandSparks.splice(i, 1);
+      }
+
       if (ts >= this.nextSpawnAt) {
         this.spawnGuest();
         this.nextSpawnAt = ts + m.guestSpawnMs;
@@ -827,12 +1370,12 @@
             g.bubbleSub = '';
           }
         } else if (g.state === 'entering_stairs') {
-          if (this.moveToward(g, 11.4, 7.2, dt)) {
+          if (this.moveToward(g, N - 2.4, stair.center - 0.5, dt)) {
             g.state = 'to_counter';
           }
         } else if (g.state === 'to_counter') {
           if (this.tryTriggerHipmangiPhoto(g)) continue;
-          if (this.moveToward(g, 5.1, g.orderC, dt)) {
+          if (this.moveToward(g, ma.orderR, g.orderC, dt)) {
             g.state = 'ordering';
             g.stateTimer = 0;
             g.bubbleIcon = g.menu.icon;
@@ -878,10 +1421,10 @@
             g.state = 'exiting_stairs';
           }
         } else if (g.state === 'exiting_stairs') {
-          if (g.r < 11.6) {
+          if (g.r < N - 2.2) {
             if (this.tryTriggerHipmangiPhoto(g)) continue;
-            this.moveToward(g, 11.8, 7.6, dt);
-          } else if (this.moveToward(g, 15.2, 8.6, dt)) {
+            this.moveToward(g, N - 2.0, stair.center - 0.3, dt);
+          } else if (this.moveToward(g, N + 1.2, stair.center + 0.3, dt)) {
             this.guests.splice(i, 1);
           }
         }
@@ -912,71 +1455,86 @@
 
       const st = State.get();
       const bStage = st.buildingStage;
+      const N = State.getGridSize();
 
-      // 1. 참고 일러스트 감성의 민트 하늘 -> 따뜻한 크림 파스텔 배경
+      // 1. 참고 일러스트 감성의 민트 하늘 -> 따뜻한 크림 파스텔 배경 (화면 고정)
       this.drawPastelBackdrop(ctx);
 
-      // 2. 14x14 아이소메트릭 우드 데크 + 14px 입체 옆면 + 전면 2단 계단
-      this.drawIsometricDeckAndStairs(ctx);
+      // ===== 카메라 월드 변환 적용 (줌 & 팬) =====
+      ctx.save();
+      ctx.translate(VP_CX, VP_CY);
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-this.camX, -this.camY);
 
-      // 3. [꾸미기 모드] 반투명 흰색 마름모 가이드 선 & 연두/분홍 하이라이트
+      // 1.5. 다음 단계 확장 예정 부지 반투명 점선 마름모 가이드 (아이러브커피 스타일)
+      this.drawNextExpansionGuide(ctx, N, ts);
+
+      // 2. 동적 N×N 아이소메트릭 우드 데크 + 14px 입체 옆면 + 전면 중앙 2단 계단 (+ 확장 물결 애니)
+      this.drawIsometricDeckAndStairs(ctx, N, ts);
+
+      // 3. [꾸미기 모드] 반투명 흰색 N×N 마름모 가이드 선 & 건물/가구 하이라이트
       if (this.decorateMode) {
-        this.drawIsoDecorateOverlay(ctx, bStage);
+        this.drawIsoDecorateOverlay(ctx, bStage, N);
       }
 
       // 4. Painter's Algorithm 깊이 정렬 큐 (depth = row + col 오름차순)
       const queue = [];
+      const ma = this.getMainAnchors();
+      const ha = this.getHallAnchors();
+      const la = this.getLeftCabinAnchors();
 
-      // (A) 뒤쪽 정면 중앙 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab')
+      // (A) 뒤쪽 메인 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab' — 자유 이동 연동)
       queue.push({
-        depth: 2.8 + 5.8,
+        depth: ma.depth,
         sub: 0,
         draw: () => this.drawRearBuilding(ctx, bStage, ts)
       });
 
-      // (B) Stage 4: 좌측 날개 블랙 독채 ('브루커피연구소 7-9' — 실제 사진 ㄷ자 좌측 동!)
+      // (B) Stage 4: 좌측 블랙 독채 ('브루커피연구소 7-9' — 자유 이동 연동)
       if (bStage >= 4) {
         queue.push({
-          depth: 8.6 + 2.4,
+          depth: la.depth,
           sub: 1,
           draw: () => this.drawLeftBlackCabin(ctx, ts)
         });
       }
 
-      // (C) Stage 3+: 우측 날개 블랙 통유리 독채 홀 (실제 사진 ㄷ자 우측 동!)
+      // (C) Stage 3+: 우측 블랙 통유리 독채 홀 (자유 이동 연동)
       if (bStage >= 3) {
         queue.push({
-          depth: 6.2 + 11.4,
+          depth: ha.depth,
           sub: 1,
           draw: () => this.drawRightBlackHall(ctx, ts)
         });
       }
 
-      // (D) 바리스타 부부 스태프 배치
+      // (D) 바리스타 부부 스태프 배치 (건물 새 위치에 자동 연동!)
       // Stage 1+: 노란 컨테이너 픽업 창구 앞 커피 담당 대표 (남편 바리스타)
       if (bStage >= 1) {
         queue.push({
-          depth: 4.5 + 5.3,
+          depth: ma.baristaR + ma.baristaC,
           sub: 2,
-          draw: () => this.drawChibiBarista(ctx, 4.5, 5.3, ts)
+          draw: () => this.drawChibiBarista(ctx, ma.baristaR, ma.baristaC, ts)
         });
       }
       // Stage 3+: 우측 블랙 통유리 홀 입구 브런치·델리 담당 사모님 (아내 바리스타)
       if (bStage >= 3) {
         queue.push({
-          depth: 6.9 + 9.1,
+          depth: ha.wifeR + ha.wifeC,
           sub: 2,
-          draw: () => this.drawBaristaWife(ctx, 6.9, 9.1, ts)
+          draw: () => this.drawBaristaWife(ctx, ha.wifeR, ha.wifeC, ts)
         });
       }
 
-      // (D) Stage 2+ 아기자기한 기본 꽃화분 데코 (건물 입구 & 계단 옆)
+      // (D-2) Stage 2+ 아기자기한 기본 꽃화분 데코 (본채 입구 & 우측 계단 앞)
       if (bStage >= 2) {
-        queue.push({ depth: 4.2 + 8.1, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, 4.2, 8.1, '#F6A6B2') });
-        queue.push({ depth: 11.8 + 11.6, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, 11.8, 11.6, '#F59B6E') });
+        const p1r = ma.fp.r + 3.2;
+        const p1c = ma.fp.c + 5.1;
+        queue.push({ depth: p1r + p1c, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, p1r, p1c, '#F6A6B2') });
+        queue.push({ depth: (N - 2.2) + (N - 2.4), sub: 2, draw: () => this.drawMiniFlowerPot(ctx, N - 2.2, N - 2.4, '#F59B6E') });
       }
 
-      // (E) 플레이어가 배치한 14x14 가구·설비 (1x1 및 2x2 중심 깊이 정렬)
+      // (E) 플레이어가 배치한 N×N 가구·설비 (1x1 및 2x2 중심 깊이 정렬)
       st.placedFurniture.forEach((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = (def && def.spanR) || 1;
@@ -997,21 +1555,19 @@
         });
       });
 
-      // (G) 좌측 앞쪽 검정 철제 난간 (deck_iso_base.png에 이미 난간이 그려져 있으면 중복 생략)
-      if (!SpriteLoader.get(ASSET_PATHS.deckBase)) {
-        queue.push({
-          depth: 13.8 + 3.5,
-          sub: 5,
-          draw: () => this.drawLeftBlackRailing(ctx)
-        });
-      }
+      // (G) 좌측 앞쪽 검정 철제 난간 (동적 데크 크기에 맞춰 자동 확장 렌더링)
+      queue.push({
+        depth: (N - 0.2) + 3.5,
+        sub: 5,
+        draw: () => this.drawLeftBlackRailing(ctx, N)
+      });
 
       // (H) Stage 4 계단 옆 '힙망이' 포토존 입간판
       if (bStage >= 4) {
         queue.push({
-          depth: 13.4 + 12.2,
+          depth: (N - 0.6) + (N - 1.8),
           sub: 6,
-          draw: () => this.drawHipmangiStandee(ctx, 13.2, 12.2)
+          draw: () => this.drawHipmangiStandee(ctx, N - 0.8, N - 1.8)
         });
       }
 
@@ -1019,21 +1575,26 @@
       queue.sort((a, b) => (a.depth !== b.depth ? a.depth - b.depth : a.sub - b.sub));
       queue.forEach((item) => item.draw());
 
-      // 5. Stage 4 데크 상공 감성 스트링 라이트 (최상위 레이어)
+      // 5. Stage 4 데크 상공 감성 스트링 라이트 (본채 <-> 독채 자동 연결)
       if (bStage >= 4) {
         this.drawStringLights(ctx, ts);
       }
+
+      // 5.5. 데크 가장자리 클릭 가능한 [➕ 땅 확장 (비용 G)] 나무 팻말 버튼
+      this.drawExpandSignpost(ctx, N, ts);
 
       // 6. Stage 4 정면 계단 아래 도로변 모바일 커피트럭 '커피부릉' & 말풍선 버튼
       if (bStage >= 4) {
         this.drawCoffeeVroomTruck(ctx, ts);
       }
 
-      // 7. 힙망이 카메라 플래시 이펙트 & 건물 착지 먼지 & 플로팅 코인/하트
+      // 7. 반짝이 파티클, 힙망이 카메라 플래시, 건물 착지 먼지, 플로팅 코인/하트
+      this.drawExpandSparks(ctx);
       this.drawPhotoFlashes(ctx);
       this.drawBuildDust(ctx, ts);
       this.drawFloats(ctx);
 
+      ctx.restore(); // 카메라 변환 종료
       ctx.restore();
     },
 
@@ -1065,31 +1626,62 @@
       ctx.restore();
     },
 
-    drawIsometricDeckAndStairs(ctx) {
-      // 하이브리드 1순위: assets/deck_iso_base.png (누끼+트림 완료된 14x14 쿼터뷰 데크)
-      const deckSprite = SpriteLoader.get(ASSET_PATHS.deckBase);
-      if (deckSprite) {
-        const targetW = 626;
-        const targetH = Math.round((deckSprite.height / deckSprite.width) * targetW);
-        const drawX = Math.round((LOGICAL_W - targetW) / 2);
-        const drawY = Math.round(ORIGIN_Y + 320 - targetH);
-        ctx.drawImage(deckSprite, drawX, drawY, targetW, targetH);
-        return;
-      }
+    // 다음 단계로 넓어질 외곽 부지 반투명 점선 마름모 가이드
+    drawNextExpansionGuide(ctx, N, ts) {
+      const nextSpec = State.getNextDeckSpec();
+      if (!nextSpec) return;
+      const nextN = nextSpec.gridSize;
+      const pulse = 0.22 + Math.sin(ts * 0.0035) * 0.06;
 
+      ctx.save();
+      traceDiamond(ctx, 0, 0, nextN, nextN);
+      ctx.fillStyle = `rgba(255, 250, 232, ${pulse + 0.14})`;
+      ctx.fill();
+
+      // 확장 예정 외곽 점선 테두리
+      ctx.setLineDash([9, 6]);
+      ctx.strokeStyle = 'rgba(104, 78, 54, 0.55)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // 확장 영역 내부 은은한 2칸 간격 점선 가이드
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(122, 92, 64, 0.22)';
+      ctx.lineWidth = 1.1;
+      for (let i = N; i < nextN; i += 2) {
+        const a = gridToIso(i, 0);
+        const b = gridToIso(i, nextN);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const c = gridToIso(0, i);
+        const d = gridToIso(nextN, i);
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 확장 예정 치수 은은한 라벨
+      const lblPt = gridToIso(nextN - 1.2, nextN - 2.2);
+      ctx.fillStyle = 'rgba(92, 66, 44, 0.58)';
+      ctx.font = '800 11px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`확장 예정 ${nextN}×${nextN}`, lblPt.x, lblPt.y + 4);
+      ctx.restore();
+    },
+
+    // N×N 동적 오크 우드 데크 + 14px 입체 옆면 + 전면 중앙 2단 나무 계단 (+ 확장 물결 애니)
+    drawOakDeckBlock(ctx, size) {
       const pTop = gridToIso(0, 0);
-      const pRight = gridToIso(0, 14);
-      const pBot = gridToIso(14, 14);
-      const pLeft = gridToIso(14, 0);
+      const pRight = gridToIso(0, size);
+      const pBot = gridToIso(size, size);
+      const pLeft = gridToIso(size, 0);
 
       // 부드러운 전체 데크 바닥 그림자
       ctx.save();
       ctx.fillStyle = 'rgba(130, 92, 58, 0.16)';
       ctx.beginPath();
       ctx.moveTo(pTop.x, pTop.y + 18);
-      ctx.lineTo(pRight.x + 8, pRight.y + 22);
+      ctx.lineTo(pRight.x + 10, pRight.y + 22);
       ctx.lineTo(pBot.x, pBot.y + 28);
-      ctx.lineTo(pLeft.x - 8, pLeft.y + 22);
+      ctx.lineTo(pLeft.x - 10, pLeft.y + 22);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -1122,38 +1714,49 @@
       // 옆면 세로 나무판자 결
       ctx.strokeStyle = 'rgba(74, 49, 35, 0.35)';
       ctx.lineWidth = 1.2;
-      for (let i = 1; i < 14; i++) {
-        const sw = gridToIso(14, i);
+      for (let i = 1; i < size; i++) {
+        const sw = gridToIso(size, i);
         ctx.beginPath(); ctx.moveTo(sw.x, sw.y); ctx.lineTo(sw.x, sw.y + DECK_DEPTH_PX); ctx.stroke();
-        const se = gridToIso(i, 14);
+        const se = gridToIso(i, size);
         ctx.beginPath(); ctx.moveTo(se.x, se.y); ctx.lineTo(se.x, se.y + DECK_DEPTH_PX); ctx.stroke();
       }
 
-      // 데크 윗면 (폴백 절차적 오크/메이플 나무판자 마름모)
+      // 데크 윗면 (따뜻한 오크 우드 판자 마름모)
       ctx.save();
-      traceDiamond(ctx, 0, 0, 14, 14);
+      traceDiamond(ctx, 0, 0, size, size);
       ctx.clip();
 
       const woodGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-      woodGrad.addColorStop(0, '#E9C494');
+      woodGrad.addColorStop(0, '#ECC796');
       woodGrad.addColorStop(0.5, '#E2B681');
-      woodGrad.addColorStop(1, '#D5A26B');
+      woodGrad.addColorStop(1, '#D39E66');
       ctx.fillStyle = woodGrad;
       ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
 
-      ctx.strokeStyle = 'rgba(122, 74, 38, 0.25)';
+      // 교대 판자 은은한 명암 줄무늬
+      for (let r = 0; r < size; r += 1) {
+        if (r % 2 === 0) {
+          traceDiamond(ctx, r, 0, 0.5, size);
+          ctx.fillStyle = 'rgba(255, 245, 224, 0.14)';
+          ctx.fill();
+        }
+      }
+
+      // 오크 우드 판자 결(Plank 라인)
+      ctx.strokeStyle = 'rgba(122, 74, 38, 0.28)';
       ctx.lineWidth = 1.15;
-      for (let r = 0.5; r < 14; r += 0.5) {
+      for (let r = 0.5; r < size; r += 0.5) {
         const a = gridToIso(r, 0);
-        const b = gridToIso(r, 14);
+        const b = gridToIso(r, size);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(122, 74, 38, 0.16)';
-      for (let r = 0; r < 14; r++) {
-        for (let c = (r % 2) + 2; c < 14; c += 3) {
+      // 어긋난 판자 세로 이음매
+      ctx.strokeStyle = 'rgba(122, 74, 38, 0.18)';
+      for (let r = 0; r < size; r++) {
+        for (let c = (r % 2) + 2; c < size; c += 3) {
           const a = gridToIso(r, c);
           const b = gridToIso(r + 0.5, c);
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -1161,29 +1764,219 @@
       }
       ctx.restore();
 
-      // 데크 테두리 둥근 에스프레소 외곽선
-      traceDiamond(ctx, 0, 0, 14, 14);
+      // 데크 테두리 에스프레소 브라운 외곽선
+      traceDiamond(ctx, 0, 0, size, size);
       ctx.strokeStyle = OUTLINE;
       ctx.lineWidth = 2.4;
       ctx.stroke();
-
-      // 전면 중앙 2단 나무 계단
-      const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
-      drawIsoBox(ctx, 14, 7.6, 1.5, 4.0, 5, stairColor);
-      drawIsoBox(ctx, 14, 7.6, 0.78, 4.0, 10, stairColor);
     },
 
-    drawIsoDecorateOverlay(ctx, bStage) {
-      // 구역별 반투명 가이드
+    drawIsometricDeckAndStairs(ctx, N, ts) {
+      const stair = this.getStairSpan(N);
+
+      // 확장 직후 물결 착지 애니메이션 진행 중
+      if (this.expandAnim) {
+        const elapsed = ts - this.expandAnim.start;
+        if (elapsed >= this.expandAnim.duration) {
+          this.expandAnim = null;
+        } else {
+          const prevN = this.expandAnim.prevSize;
+          const newN = this.expandAnim.newSize;
+          this.drawOakDeckBlock(ctx, prevN);
+
+          // 새로 추가된 외곽 타일들이 위에서 '통통!' 물결치듯 내려앉음
+          const tiles = [];
+          for (let r = 0; r < newN; r++) {
+            for (let c = 0; c < newN; c++) {
+              if (r >= prevN || c >= prevN) tiles.push({ r, c });
+            }
+          }
+          tiles.sort((a, b) => (a.r + a.c) - (b.r + b.c));
+
+          const maxWave = Math.max(1, newN * 2 - prevN);
+          tiles.forEach(({ r, c }) => {
+            const delay = ((r + c - prevN * 0.5) / maxWave) * 520;
+            const localT = (elapsed - delay) / 420;
+            if (localT <= 0) return;
+            const p = Math.min(1, localT);
+            const dy =
+              p < 0.62
+                ? -56 * (1 - Math.pow(p / 0.62, 2))
+                : -Math.abs(Math.sin(((p - 0.62) / 0.38) * Math.PI)) * 10 * (1 - p);
+
+            const pTop = gridToIso(r, c);
+            const pRight = gridToIso(r, c + 1);
+            const pBot = gridToIso(r + 1, c + 1);
+            const pLeft = gridToIso(r + 1, c);
+
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, p * 1.6);
+            ctx.translate(0, dy);
+
+            // 타일 14px 입체 옆면
+            ctx.fillStyle = '#B87B4B';
+            ctx.beginPath();
+            ctx.moveTo(pLeft.x, pLeft.y);
+            ctx.lineTo(pBot.x, pBot.y);
+            ctx.lineTo(pBot.x, pBot.y + DECK_DEPTH_PX);
+            ctx.lineTo(pLeft.x, pLeft.y + DECK_DEPTH_PX);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#9F653A';
+            ctx.beginPath();
+            ctx.moveTo(pBot.x, pBot.y);
+            ctx.lineTo(pRight.x, pRight.y);
+            ctx.lineTo(pRight.x, pRight.y + DECK_DEPTH_PX);
+            ctx.lineTo(pBot.x, pBot.y + DECK_DEPTH_PX);
+            ctx.closePath();
+            ctx.fill();
+
+            // 오크 타일 윗면
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#E8BE8A' : '#DFB27A';
+            ctx.beginPath();
+            ctx.moveTo(pTop.x, pTop.y);
+            ctx.lineTo(pRight.x, pRight.y);
+            ctx.lineTo(pBot.x, pBot.y);
+            ctx.lineTo(pLeft.x, pLeft.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(74, 49, 35, 0.45)';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+            ctx.restore();
+          });
+
+          // 전면 중앙 2단 계단
+          const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
+          drawIsoBox(ctx, N, stair.start, 1.5, stair.width, 5, stairColor);
+          drawIsoBox(ctx, N, stair.start, 0.78, stair.width, 10, stairColor);
+          return;
+        }
+      }
+
+      // 기본 상태: 동적 N×N 오크 우드 데크 전체 렌더링
+      this.drawOakDeckBlock(ctx, N);
+
+      // 전면 중앙 2단 나무 계단 (격자 크기에 따라 항상 정중앙 정렬)
+      const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
+      drawIsoBox(ctx, N, stair.start, 1.5, stair.width, 5, stairColor);
+      drawIsoBox(ctx, N, stair.start, 0.78, stair.width, 10, stairColor);
+    },
+
+    // 데크 앞쪽 가장자리에 띄우는 클릭 가능한 나무 팻말 [➕ 땅 확장 (비용 G)]
+    drawExpandSignpost(ctx, N, ts) {
+      const nextSpec = State.getNextDeckSpec();
+      if (!nextSpec) {
+        this.expandSignWorldRect = null;
+        return;
+      }
+
+      const st = State.get();
+      const affordable = st.gold >= nextSpec.cost;
+      const stair = this.getStairSpan(N);
+      const anchor = gridToIso(N + 1.55, Math.max(1.8, stair.start - 2.6));
+      const bob = affordable ? Math.sin(ts * 0.0065) * 3 : 0;
+
+      const bw = 136;
+      const bh = 46;
+      const sx = anchor.x - bw / 2;
+      const sy = anchor.y - bh - 14 + bob;
+
+      // 월드 좌표 클릭 히트박스 기록 (줌/팬 후에도 100% 정확 판정)
+      this.expandSignWorldRect = {
+        x1: sx - 8,
+        y1: sy - 8,
+        x2: sx + bw + 8,
+        y2: anchor.y + 10
+      };
+
+      ctx.save();
+      // 바닥 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(anchor.x, anchor.y + 2, 34, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 나무 팻말 다리 2개
+      ctx.fillStyle = '#9C6235';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.fillRect(anchor.x - 24, sy + bh - 2, 7, 18 - bob * 0.5);
+      ctx.strokeRect(anchor.x - 24, sy + bh - 2, 7, 18 - bob * 0.5);
+      ctx.fillRect(anchor.x + 17, sy + bh - 2, 7, 18 - bob * 0.5);
+      ctx.strokeRect(anchor.x + 17, sy + bh - 2, 7, 18 - bob * 0.5);
+
+      // 나무 팻말 본판
+      ctx.fillStyle = affordable ? '#FFE169' : '#FFF7E4';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, bw, bh, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // 내부 나무 프레임 라인
+      ctx.strokeStyle = affordable ? '#C98A12' : '#CFA87A';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(sx + 4, sy + 4, bw - 8, bh - 8, 8);
+      ctx.stroke();
+
+      // 텍스트: ➕ 땅 확장 / 비용 G
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 11.5px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`➕ 땅 확장 (${nextSpec.gridSize}×${nextSpec.gridSize})`, anchor.x, sy + 19);
+
+      ctx.fillStyle = affordable ? '#266B3B' : '#965A38';
+      ctx.font = '900 11px "Noto Sans KR", sans-serif';
+      ctx.fillText(`🪙 ${nextSpec.cost.toLocaleString()}G${affordable ? ' · 가능!' : ''}`, anchor.x, sy + 36);
+      ctx.restore();
+    },
+
+    drawExpandSparks(ctx) {
+      this.expandSparks.forEach((sp) => {
+        const a = Math.max(0, 1 - sp.life / sp.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(sp.x, sp.y);
+        ctx.fillStyle = sp.color;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1;
+        // 4각 반짝이 별
+        const s = sp.size * (0.6 + a * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(0, 0, s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, s);
+        ctx.quadraticCurveTo(0, 0, -s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+    },
+
+    drawIsoDecorateOverlay(ctx, bStage, N) {
+      // 확장된 구역 전체 연한 초록 바탕 표시 (18x18 이상)
+      if (N > 14) {
+        traceDiamond(ctx, 1, 1, N - 2, N - 2);
+        ctx.fillStyle = 'rgba(139, 224, 152, 0.14)';
+        ctx.fill();
+      }
+
+      // 기본 14×14 구역별 반투명 가이드
       Object.values(DECK_ZONES).forEach((z) => {
         const unlocked = bStage >= z.reqStage;
         const sr = z.rMax - z.rMin + 1;
         const sc = z.cMax - z.cMin + 1;
         traceDiamond(ctx, z.rMin, z.cMin, sr, sc);
-        ctx.fillStyle = unlocked ? 'rgba(139, 224, 152, 0.22)' : 'rgba(90, 74, 68, 0.26)';
+        ctx.fillStyle = unlocked ? 'rgba(139, 224, 152, 0.2)' : 'rgba(90, 74, 68, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = unlocked ? 'rgba(65, 148, 82, 0.65)' : 'rgba(90, 74, 68, 0.5)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = unlocked ? 'rgba(65, 148, 82, 0.6)' : 'rgba(90, 74, 68, 0.45)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
         const mid = gridToIso((z.rMin + z.rMax + 1) / 2, (z.cMin + z.cMax + 1) / 2);
@@ -1194,19 +1987,35 @@
         ctx.textAlign = 'left';
       });
 
-      // 반투명 흰색 14×14 마름모 가이드 선
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
-      ctx.lineWidth = 0.9;
-      for (let i = 1; i < 14; i++) {
+      // 반투명 흰색 N×N 마름모 가이드 선
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.lineWidth = 0.85;
+      for (let i = 1; i < N; i++) {
         const a = gridToIso(i, 0);
-        const b = gridToIso(i, 14);
+        const b = gridToIso(i, N);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         const c = gridToIso(0, i);
-        const d = gridToIso(14, i);
+        const d = gridToIso(N, i);
         ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
 
-      // 마우스/터치 호버 마름모 하이라이트 (1x1 또는 2x2 크기 자동 반영, 배치 가능=연두, 불가=분홍)
+      // 이동 가능한 완공 건물(본채·독채) 테두리 가이드 표시
+      ['main', 'hall', 'leftCabin'].forEach((key) => {
+        const fp = State.getBuildingFootprint(key);
+        if (!fp || bStage < fp.reqStage) return;
+        const isSelected = this.movingBuildingKey === key;
+        traceDiamond(ctx, fp.r, fp.c, fp.spanR, fp.spanC);
+        ctx.fillStyle = isSelected ? 'rgba(255, 212, 59, 0.42)' : 'rgba(255, 232, 130, 0.16)';
+        ctx.fill();
+        ctx.save();
+        if (!isSelected) ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = isSelected ? '#D98600' : 'rgba(181, 120, 16, 0.72)';
+        ctx.lineWidth = isSelected ? 2.8 : 1.6;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 마우스/터치 호버 마름모 하이라이트 (가구 1x1·2x2 및 건물 footprint 자동 반영)
       if (this.hoverCell) {
         const { r, c } = this.hoverCell;
         let valid = true;
@@ -1217,6 +2026,13 @@
           spanR = (def && def.spanR) || 1;
           spanC = (def && def.spanC) || 1;
           valid = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c).ok;
+        } else if (this.movingBuildingKey !== null) {
+          const fp = State.getBuildingFootprint(this.movingBuildingKey);
+          if (fp) {
+            spanR = fp.spanR;
+            spanC = fp.spanC;
+            valid = State.canPlaceBuildingAt(this.movingBuildingKey, r, c).ok;
+          }
         } else if (this.movingFurnUid !== null) {
           const item = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
           if (item) {
@@ -1234,7 +2050,7 @@
         ctx.fillStyle = valid ? 'rgba(126, 224, 138, 0.62)' : 'rgba(247, 138, 162, 0.62)';
         ctx.fill();
         ctx.strokeStyle = valid ? '#2F8A44' : '#C93A5C';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
       }
     },
@@ -1256,18 +2072,21 @@
       return { dy: 0, sx: 1 + squash, sy: 1 - squash };
     },
 
-    // Stage 0~2+ 후면 건물 (Stage 0 빈 데크 -> Stage 1 미니 부스 -> Stage 2+ 시그니처 옐로우 컨테이너)
+    // Stage 0~2+ 후면 본채 건물 (buildingPositions.main 좌표에 동적 연동!)
     drawRearBuilding(ctx, bStage, ts) {
-      // Stage 0: deck_iso_base.png가 로드되었으면 빈 우드 데크만 깔끔하게 표시
-      if (bStage === 0 && SpriteLoader.get(ASSET_PATHS.deckBase)) {
-        return;
-      }
+      if (bStage === 0) return;
 
+      const ma = this.getMainAnchors();
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = bStage === 1 ? gridToIso(2.7, 5.6) : gridToIso(2.9, 5.7);
+      const isMoving = this.movingBuildingKey === 'main';
+      const anchor = bStage === 1 ? ma.miniAnchor : ma.anchor;
 
       ctx.save();
-      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      if (isMoving) {
+        ctx.shadowColor = '#FFD43B';
+        ctx.shadowBlur = 18;
+      }
+      ctx.translate(anchor.x, anchor.y + bounce.dy + (isMoving ? -6 : 0));
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
@@ -1277,7 +2096,6 @@
         if (miniSprite) {
           const w = 178;
           const h = Math.round((miniSprite.height / miniSprite.width) * w);
-          // 데크 뒤편 중앙 기준점에 발바닥 기준으로 안착
           ctx.drawImage(miniSprite, Math.round(anchor.x - w * 0.5), Math.round(anchor.y - h * 0.84), w, h);
           ctx.restore();
           return;
@@ -1287,30 +2105,18 @@
         if (yellowSprite) {
           const w = 252;
           const h = Math.round((yellowSprite.height / yellowSprite.width) * w);
-          // 실제 브루커피연구소 ㄷ자 배치를 위해 뒤쪽 중앙에 깔끔하게 정렬
           ctx.drawImage(yellowSprite, Math.round(anchor.x - w * 0.48), Math.round(anchor.y - h * 0.80), w, h);
           ctx.restore();
           return;
         }
       }
 
-      if (bStage === 0) {
-        // Stage 0: 귀퉁이 미니 핸드드립 가판대 + 지붕 위 '커피브루' 미니 간판
-        drawIsoBox(ctx, 2.2, 4.0, 1.5, 2.8, 26, {
-          top: '#FFF6E6',
-          left: '#C78954',
-          right: '#A86E3E'
-        });
-        drawIsoBox(ctx, 2.0, 3.8, 1.8, 3.2, 7, {
-          top: '#FFD447',
-          left: '#F2B824',
-          right: '#D99E18'
-        });
-        this.drawRooftopSignboard(ctx, 3.55, 4.15, 6.65, 29, 20, '커피브루', 11);
-      } else if (bStage === 1) {
+      const offR = ma.fp.r - 1;
+      const offC = ma.fp.c - 3;
+      if (bStage === 1) {
         // Stage 1: 아담한 소형 크림·옐로우 컨테이너 부스 + 지붕 위 '커피브루' 간판
-        const r = 1.3;
-        const c = 3.2;
+        const r = 1.3 + offR;
+        const c = 3.2 + offC;
         const sr = 2.6;
         const sc = 4.2;
         const H = 66;
@@ -1348,8 +2154,8 @@
         this.drawRooftopSignboard(ctx, r + sr - 0.2, c + 0.45, c + sc - 0.45, H, 24, '커피브루', 12.5);
       } else {
         // Stage 2+: 참고 일러스트 스타일의 시그니처 옐로우 메인 컨테이너 ('커피브루')
-        const r = 0.6;
-        const c = 1.6;
+        const r = 0.6 + offR;
+        const c = 1.6 + offC;
         const sr = 3.2;
         const sc = 6.6;
         const H = 88;
@@ -1518,18 +2324,24 @@
       ctx.restore();
     },
 
-    // Stage 4: 실제 사진 좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 통유리 독채 (내부 테이블 투시!)
+    // Stage 4: 실제 사진 좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 통유리 독채 (자유 이동 연동!)
     drawLeftBlackCabin(ctx, ts) {
+      const la = this.getLeftCabinAnchors();
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(8.6, 2.4);
+      const isMoving = this.movingBuildingKey === 'leftCabin';
+      const anchor = la.anchor;
 
       ctx.save();
-      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      if (isMoving) {
+        ctx.shadowColor = '#FFD43B';
+        ctx.shadowBlur = 18;
+      }
+      ctx.translate(anchor.x, anchor.y + bounce.dy + (isMoving ? -6 : 0));
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      const r = 6.2;
-      const c = 0.7;
+      const r = la.drawR;
+      const c = la.drawC;
       const sr = 4.6;
       const sc = 3.2;
       const H = 72;
@@ -1759,17 +2571,23 @@
       ctx.restore();
     },
 
-    // Stage 3+: 실제 사진 우측 날개(중앙 마당을 마주보는 우측 구역) 블랙 통유리 독채 홀
+    // Stage 3+: 우측 블랙 통유리 독채 홀 (buildingPositions.hall 좌표에 동적 연동!)
     drawRightBlackHall(ctx, ts) {
+      const ha = this.getHallAnchors();
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(6.0, 11.4);
+      const isMoving = this.movingBuildingKey === 'hall';
+      const anchor = ha.anchor;
 
       ctx.save();
-      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      if (isMoving) {
+        ctx.shadowColor = '#FFD43B';
+        ctx.shadowBlur = 18;
+      }
+      ctx.translate(anchor.x, anchor.y + bounce.dy + (isMoving ? -6 : 0));
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      // 하이브리드 1순위: assets/building_stage3_hall.png (우측 날개에 중앙 마당 비워두고 밀착)
+      // 하이브리드 1순위: assets/building_stage3_hall.png
       const hallSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
       if (hallSprite) {
         const w = 192;
@@ -1779,8 +2597,8 @@
         return;
       }
 
-      const r = 3.2;
-      const c = 8.8;
+      const r = ha.fp.r - 0.8;
+      const c = ha.fp.c - 0.2;
       const sr = 5.4;
       const sc = 4.0;
       const H = 76;
@@ -1845,8 +2663,8 @@
       ctx.restore();
     },
 
-    // 좌측 앞쪽 검정 철제 난간 (참고 일러스트처럼 금색 기둥 캡 포함)
-    drawLeftBlackRailing(ctx) {
+    // 좌측 앞쪽 & 측면 검정 철제 난간 (동적 N×N 데크 크기에 맞춰 자동 확장)
+    drawLeftBlackRailing(ctx, N = State.getGridSize()) {
       const drawRailSegment = (p1, p2, posts) => {
         // 상단 & 중단 가로 바
         ctx.strokeStyle = '#2E3036';
@@ -1869,10 +2687,16 @@
         }
       };
 
-      // 좌측 앞면 난간 (row=14, col=0..7.4)
-      drawRailSegment(gridToIso(14, 0.1), gridToIso(14, 7.3), 4);
-      // 좌측 측면 난간 일부 (col=0, row=7.5..14)
-      drawRailSegment(gridToIso(7.5, 0.1), gridToIso(14, 0.1), 3);
+      const stair = this.getStairSpan(N);
+      const frontEndCol = Math.max(2, stair.start - 0.3);
+      const frontPosts = Math.max(4, Math.round(frontEndCol / 1.8));
+      const sideStartRow = Math.max(4.5, N * 0.45);
+      const sidePosts = Math.max(3, Math.round((N - sideStartRow) / 2.1));
+
+      // 좌측 앞면 난간 (row=N, col=0..계단 좌측)
+      drawRailSegment(gridToIso(N, 0.1), gridToIso(N, frontEndCol), frontPosts);
+      // 좌측 측면 난간 (col=0, row=중간..N)
+      drawRailSegment(gridToIso(sideStartRow, 0.1), gridToIso(N, 0.1), sidePosts);
     },
 
     // 아기자기한 배치 가구 아이소메트릭 미니어처 렌더링 (Step 2 PNG 스프라이트 + 2x2 지원)
@@ -2291,11 +3115,13 @@
       ctx.restore();
     },
 
-    // Stage 4 노란 컨테이너 ↔ 블랙 홀을 잇는 따뜻한 전구 스트링 라이트
+    // Stage 4 노란 컨테이너 ↔ 블랙 홀을 잇는 따뜻한 전구 스트링 라이트 (건물 위치 이동 시 자동 연결)
     drawStringLights(ctx, ts) {
-      const p1 = gridToIso(3.5, 7.6);
-      const p2 = gridToIso(4.6, 10.6);
-      const p3 = gridToIso(1.6, 8.2);
+      const ma = this.getMainAnchors();
+      const ha = this.getHallAnchors();
+      const p1 = gridToIso(ma.fp.r + 2.5, ma.fp.c + 4.6);
+      const p2 = gridToIso(ha.fp.r + 0.6, ha.fp.c + 1.6);
+      const p3 = gridToIso(ma.fp.r + 0.6, ma.fp.c + 5.2);
       const glow = 0.78 + Math.sin(ts * 0.006) * 0.22;
 
       const drawStrand = (ax, ay, bx, by, sag) => {
@@ -2321,12 +3147,12 @@
       drawStrand(p3.x, p3.y - 84, p2.x + 12, p2.y - 74, 24);
     },
 
-    // Stage 4 우측 도로 조금 뒤쪽에 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 트럭
+    // Stage 4 우측 도로 조금 뒤쪽에 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 트럭 (동적 데크 좌표 연동)
     drawCoffeeVroomTruck(ctx, ts) {
       const st = State.get();
-      // 우측 도로 뒤쪽 대기 위치 (앞방향 ↙으로 시원하게 주행할 공간 확보)
-      const baseX = 528;
-      const baseY = 434;
+      const base = this.getTruckBasePos();
+      const baseX = base.x;
+      const baseY = base.y;
 
       // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선 표시
       if (this.truckAnimPhase === 'away') {
