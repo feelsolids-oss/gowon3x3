@@ -30,6 +30,8 @@ html,
 body {
   width: 100%;
   overflow-x: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   word-break: keep-all;
 }
 
@@ -65,6 +67,7 @@ button, select, input, textarea {
   padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   position: relative;
   overflow-x: hidden;
+  overscroll-behavior-y: contain;
 }
 
 /* ==================== 상단 고정 HUD (파스텔 SNG 캡슐 스타일) ==================== */
@@ -6332,4 +6335,15 @@ body.has-golden-aura .brand-badge {
 .nv-back-btn {
   background: #fff4d6;
   color: var(--espresso);
+}
+
+/* 모바일 당겨서 새로고침(Pull-to-Refresh) 차단 & 확인 모달 줄바꿈 지원 */
+.modal-backdrop,
+.modal-sheet,
+.modal-list {
+  overscroll-behavior-y: contain;
+}
+
+.confirm-modal-desc {
+  white-space: pre-line;
 }

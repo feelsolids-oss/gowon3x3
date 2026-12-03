@@ -4665,6 +4665,8 @@
       syncWeatherUI();
     }
     registerPwaServiceWorker();
+    initMobilePullToRefreshGuard();
+    initMobileBackButtonGuard();
     initRegionSelectOptions();
     renderStageSelect();
     syncHud();
@@ -4744,6 +4746,234 @@
         if (el) el.textContent = getWeeklyPickupInfo().countdownText;
       }
     }, 1000);
+  }
+
+  // ==================== 스마트폰 당겨서 새로고침(Pull-to-Refresh) 차단 ====================
+  function initMobilePullToRefreshGuard() {
+    let touchStartY = 0;
+    let activeScroller = null;
+
+    const findScrollableParent = (node) => {
+      let cur = node && node.nodeType === 1 ? node : node && node.parentElement;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        try {
+          const style = window.getComputedStyle(cur);
+          const oy = style.overflowY;
+          if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && cur.scrollHeight > cur.clientHeight + 2) {
+            return cur;
+          }
+        } catch {
+          // ignore
+        }
+        cur = cur.parentElement;
+      }
+      return null;
+    };
+
+    window.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        touchStartY = ev.touches[0].clientY;
+        activeScroller = findScrollableParent(ev.target);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        const dy = ev.touches[0].clientY - touchStartY;
+        if (dy <= 0) return; // 위로 스크롤(콘텐츠 내리기)은 항상 허용
+
+        const pageScrollTop =
+          window.scrollY ||
+          window.pageYOffset ||
+          (document.documentElement && document.documentElement.scrollTop) ||
+          (document.body && document.body.scrollTop) ||
+          0;
+
+        if (activeScroller) {
+          // 내부 스크롤 영역이 맨 위일 때만 아래로 당기는 새로고침 제스처 차단
+          if (activeScroller.scrollTop <= 0 && pageScrollTop <= 0 && ev.cancelable) {
+            ev.preventDefault();
+          }
+        } else if (pageScrollTop <= 0 && ev.cancelable) {
+          ev.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+  }
+
+  // ==================== 스마트폰 하드웨어/제스처 뒤로가기 방어 & 귀여운 종료 확인 ====================
+  function initMobileBackButtonGuard() {
+    if (!window.history || typeof window.history.pushState !== 'function') return;
+
+    let backGuardArmed = false;
+    let allowRealExit = false;
+
+    const armBackGuard = () => {
+      if (allowRealExit || backGuardArmed) return;
+      try {
+        window.history.pushState({ cbBackGuard: true, ts: Date.now() }, '', window.location.href);
+        backGuardArmed = true;
+      } catch {
+        // ignore
+      }
+    };
+
+    // 초기 진입 시 1차 가드 적재 + 크롬 안드로이드 사용자 제스처(User Activation) 이후 보장
+    armBackGuard();
+    const ensureGuardOnGesture = () => {
+      if (!allowRealExit && !backGuardArmed) {
+        armBackGuard();
+      }
+    };
+    window.addEventListener('pointerdown', ensureGuardOnGesture, { passive: true });
+    window.addEventListener('touchstart', ensureGuardOnGesture, { passive: true });
+
+    const DISMISSIBLE_MODALS = [
+      'accountModal',
+      'iosInstallModal',
+      'photoCardModal',
+      'coffeeKingCelebrationModal',
+      'hallOfFameModal',
+      'urgentOrderModal',
+      'regularsModal',
+      'rankingModal',
+      'gachaModal',
+      'furnitureModal',
+      'menuModal',
+      'buildModal',
+      'expandModal',
+      'questModal',
+      'dailyMissionModal',
+      'settingsModal'
+    ];
+
+    window.addEventListener('popstate', () => {
+      if (allowRealExit) return;
+
+      // 다음 뒤로가기도 계속 잡을 수 있도록 즉시 가드 재장전
+      backGuardArmed = false;
+      armBackGuard();
+
+      // 1) 이미 2차 확인 모달이 열려 있으면 [취소]로 부드럽게 닫기
+      if (activeConfirmState) {
+        AudioFX.click();
+        closeConfirmModal(true);
+        return;
+      }
+
+      // 2) 이웃 카페 미리보기 모달이 열려 있으면 안전하게 닫기
+      const nvModal = $('neighborVisitModal');
+      if (nvModal && !nvModal.classList.contains('hidden')) {
+        AudioFX.click();
+        closeNeighborVisitModal(false);
+        return;
+      }
+
+      // 3) 열려 있는 일반 모달이 있으면 최상단 모달부터 닫기
+      for (let i = 0; i < DISMISSIBLE_MODALS.length; i++) {
+        const mid = DISMISSIBLE_MODALS[i];
+        const mEl = $(mid);
+        if (mEl && !mEl.classList.contains('hidden')) {
+          AudioFX.click();
+          closeModal(mid);
+          return;
+        }
+      }
+
+      // 4) 말풍선/팝오버 닫기
+      const heartTip = $('cafeHeartsTooltip');
+      if (heartTip && !heartTip.classList.contains('hidden')) {
+        heartTip.classList.add('hidden');
+        return;
+      }
+      const intPop = $('interiorBuffPopover');
+      if (intPop && !intPop.classList.contains('hidden')) {
+        intPop.classList.add('hidden');
+        return;
+      }
+
+      // 5) 가구 꾸미기(배치) 모드 중이면 모드 종료
+      if (Cafe && Cafe.decorateMode) {
+        AudioFX.click();
+        Cafe.setDecorateMode(false);
+        syncDecorateBanner();
+        showToast('🪑 가구 꾸미기 모드를 마쳤어요!');
+        return;
+      }
+
+      // 6) 사천성 퍼즐 진행 중이면 타이머 일시정지 후 매장으로 나가기 확인
+      if (isPuzzleInProgress()) {
+        AudioFX.click();
+        openConfirmModal({
+          icon: '🧩☕',
+          title: '퍼즐을 멈추고 매장으로 갈까요?',
+          message: '진행 중인 사천성 판이 잠시 중단돼요!\n계속 플레이하시려면 [취소]를 눌러주세요.',
+          cancelText: '취소 (계속하기)',
+          okText: '매장으로 가기',
+          pausePuzzle: true,
+          danger: true,
+          onConfirm: () => {
+            AudioFX.click();
+            settleOfflineBoostFallback('매장으로 이동');
+            switchTab('cafe');
+          }
+        });
+        return;
+      }
+
+      // 7) 본점 매장 또는 타이틀 화면에서 뒤로가기 -> 귀여운 2차 종료 확인 팝업!
+      AudioFX.click();
+      openConfirmModal({
+        icon: '☕💛',
+        title: '잠깐! 커피브루를 닫으실 건가요?',
+        message: '바리스타 부부와 진안 단골 손님들이 기다리고 있어요!\n지금까지 진행한 매장을 저장하고 종료할까요?',
+        cancelText: '취소 (더 놀기)',
+        okText: '종료하기',
+        danger: true,
+        onCancel: () => {
+          AudioFX.click();
+          showToast('☕ 돌아오신 걸 환영해요! 오늘도 향긋한 하루 보내세요!');
+        },
+        onConfirm: () => {
+          try {
+            if (State && State.touchLastActiveAt) State.touchLastActiveAt(Date.now(), true);
+            else if (State && State.save) State.save();
+            if (Account && Account.isLoggedIn()) Account.syncSave({ force: true });
+          } catch {
+            // ignore
+          }
+          allowRealExit = true;
+          setTimeout(() => {
+            try {
+              if (window.history.length > 2) {
+                window.history.go(-2);
+              } else {
+                window.history.back();
+              }
+            } catch {
+              // ignore
+            }
+            setTimeout(() => {
+              try {
+                window.close();
+              } catch {
+                // ignore
+              }
+              // 브라우저 정책상 탭 직접 닫기가 막힌 경우 친절히 저장 완료 안내
+              allowRealExit = false;
+              armBackGuard();
+              showToast('💾 안전하게 저장 완료! 이제 홈 버튼이나 뒤로가기로 앱을 닫으셔도 돼요 ☕');
+            }, 260);
+          }, 80);
+        }
+      });
+    });
   }
 
   init();
