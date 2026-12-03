@@ -399,7 +399,6 @@
             }
           : null;
 
-      const todayKst = getKstDateKey();
       const rawCheer = parsed.dailyCheer;
       const legacyLikes = readTodayLikedSet();
       let mergedLikedToday = [];
@@ -419,7 +418,6 @@
         allClearClaimed: mergedCheerAllClear
       };
 
-      const curWeekKey = getKstWeekKey();
       const rawSyncedLikes = parsed.syncedNeighborLikes;
       const mergedSyncedNeighborLikes =
         rawSyncedLikes && typeof rawSyncedLikes === 'object' && rawSyncedLikes.weekKey === curWeekKey

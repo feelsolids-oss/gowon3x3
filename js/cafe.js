@@ -6172,9 +6172,11 @@
       const N = Math.max(14, Math.min(30, Number(snapshot.size) || 14));
       const buildLv = Math.max(0, Math.min(4, Number(snapshot.buildLv) || 0));
       const defMainC = Math.max(0, Math.floor((N - 6) / 2));
+      const rawMainR = snapshot.mainPos && Number.isFinite(Number(snapshot.mainPos.r)) ? Number(snapshot.mainPos.r) : 1;
+      const rawMainC = snapshot.mainPos && Number.isFinite(Number(snapshot.mainPos.c)) ? Number(snapshot.mainPos.c) : defMainC;
       const mainFp = {
-        r: Math.max(0, Math.min(N - 3, Number(snapshot.mainPos && snapshot.mainPos.r) ?? 1)),
-        c: Math.max(0, Math.min(N - 6, Number(snapshot.mainPos && snapshot.mainPos.c) ?? defMainC)),
+        r: Math.max(0, Math.min(N - 3, Math.floor(rawMainR))),
+        c: Math.max(0, Math.min(N - 6, Math.floor(rawMainC))),
         spanR: 3,
         spanC: 6
       };

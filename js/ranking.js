@@ -725,9 +725,11 @@
       const size = getNormalizedDeckSize(raw.size || row.deck_size);
       const buildLv = Math.max(0, Math.min(4, Math.floor(Number(raw.buildLv ?? row.build_level) || 0)));
       const defMainC = Math.max(0, Math.floor((size - 6) / 2));
+      const mainR = raw.mainPos && Number.isFinite(Number(raw.mainPos.r)) ? Number(raw.mainPos.r) : 1;
+      const mainC = raw.mainPos && Number.isFinite(Number(raw.mainPos.c)) ? Number(raw.mainPos.c) : defMainC;
       const mainPos = {
-        r: Math.max(0, Math.min(size - 3, Math.floor(Number(raw.mainPos && raw.mainPos.r) ?? 1))),
-        c: Math.max(0, Math.min(size - 6, Math.floor(Number(raw.mainPos && raw.mainPos.c) ?? defMainC)))
+        r: Math.max(0, Math.min(size - 3, Math.floor(mainR))),
+        c: Math.max(0, Math.min(size - 6, Math.floor(mainC)))
       };
       const items = raw.items
         .filter((it) => it && it.id && ALL_FURNITURE_MAP[it.id])
