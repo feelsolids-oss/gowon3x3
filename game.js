@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'little_cafe_sichuan_v1';
+  const STORAGE_KEY = 'jinan_cafe_sichuan_v1';
   const { CAFE_SLOTS, SLOT_MAP, GUEST_QUOTES, PRESET_FRIENDS, calcTotalCharm, calcTotalLevel, getGradeInfo, renderCafeScene } = window.CafeArt;
   const { TILE_MAP, createBoard, findPath, findAnyValidPair, shuffleRemaining } = window.SichuanEngine;
 
@@ -80,8 +80,8 @@
     slots.bar.level = 1;
 
     return {
-      cafeName: '마음속 작은 카페',
-      motto: '오늘도 따뜻한 커피 향이 피어납니다 ☕',
+      cafeName: '진안고원 작은 카페',
+      motto: '마이산 바람과 홍삼라떼 향이 머무는 진안고원 쉼터 ☕',
       coins: 95,
       hearts: 3,
       hints: 3,
@@ -95,8 +95,8 @@
       cheeredFriends: {},
       friendGuestbooks: {},
       myGuestbook: [
-        { author: '동네 첫 단골', text: '오픈 축하드려요! 커피 향이 너무 좋아요 ☕', time: '오픈 날' },
-        { author: '치즈냥이', text: '냐옹~ 따뜻한 방석이 생기면 놀러올게요 🐱', time: '방금 전' }
+        { author: '진안읍 첫 단골', text: '오픈 축하드려요! 마이산 보며 마시는 홍삼라떼 최고예요 ☕', time: '오픈 날' },
+        { author: '진안 아기 흑돼지', text: '꿀꿀~ 따뜻한 방석이 생기면 마스코트로 놀러올게요 🐷', time: '방금 전' }
       ]
     };
   }
@@ -501,7 +501,7 @@
     if (st.level >= 5) return;
     const cost = slot.costs[st.level];
     if (state.coins < cost) {
-      showToast('원두 코인이 조금 부족해요. 사천성 한 판 더 즐겨보세요!');
+      showToast('고원 코인이 조금 부족해요. 마이산 사천성 한 판 더 즐겨보세요!');
       return;
     }
 
@@ -868,7 +868,7 @@
     saveState();
     updateHud();
     updatePuzzleStats();
-    showToast('🔀 남은 카페 타일을 산뜻하게 섞었어요!');
+    showToast('🔀 남은 진안 특산물 타일을 산뜻하게 섞었어요!');
   }
 
   function onStageClear() {
@@ -890,8 +890,8 @@
     saveState();
     updateHud();
 
-    el.clearModalTitle.textContent = `Stage ${boardState.stageNum} 영업 완료!`;
-    el.clearModalSub.textContent = `"${boardState.config.name}" 주문을 멋지게 마쳤어요.`;
+    el.clearModalTitle.textContent = `Stage ${boardState.stageNum} 진안 영업 완료!`;
+    el.clearModalSub.textContent = `"${boardState.config.name}" 여정을 멋지게 마쳤어요.`;
     el.rwBase.textContent = `+${base} 🪙`;
     el.rwCombo.textContent = `+${comboBonus} 🪙 (최대 x${maxCombo})`;
     el.rwSpeed.textContent = speedBonus > 0 ? `+${speedBonus} 🪙` : '+0 🪙 (여유 완료)';

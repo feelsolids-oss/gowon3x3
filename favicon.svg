@@ -1,8 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#3B281E"/>
-  <ellipse cx="30" cy="48" rx="18" ry="4.5" fill="#D9B38C"/>
-  <path d="M16 25h24v13c0 6.5-5.4 10.5-12 10.5S16 44.5 16 38V25z" fill="#FFF7EB"/>
-  <path d="M40 28h4.5c3.2 0 5.5 2.2 5.5 5.2s-2.3 5.2-5.5 5.2H40" fill="none" stroke="#FFF7EB" stroke-width="4" stroke-linecap="round"/>
-  <ellipse cx="28" cy="25" rx="12" ry="3.2" fill="#B96E38"/>
-  <path d="M23 17c0-2.8 2-3.8 2-5.8M31 18c0-2.8 2-3.8 2-5.8" stroke="#F6D5A8" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  <rect width="64" height="64" rx="16" fill="#2F4A36"/>
+  <circle cx="48" cy="15" r="5.5" fill="#FFD972"/>
+  <!-- 마이산 쌍봉 실루엣 -->
+  <path d="M6 46 L21 17 Q24 12 27 17 L37 46 Z" fill="#6F9E78"/>
+  <path d="M25 46 L39 19 Q42 14 45 19 L58 46 Z" fill="#558460"/>
+  <!-- 하단 따뜻한 커피잔 포인트 -->
+  <path d="M22 38h18v9c0 4.5-4 7.5-9 7.5s-9-3-9-7.5V38z" fill="#FFF7EB"/>
+  <path d="M40 40h3.2c2.2 0 3.8 1.5 3.8 3.6s-1.6 3.6-3.8 3.6H40" fill="none" stroke="#FFF7EB" stroke-width="2.8" stroke-linecap="round"/>
+  <ellipse cx="31" cy="38" rx="9" ry="2.4" fill="#C9563A"/>
 </svg>
