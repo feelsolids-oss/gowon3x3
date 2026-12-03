@@ -2996,3 +2996,537 @@ body.is-puzzle-mode {
 .app-viewport.is-puzzle-mode .tile-btn {
   touch-action: manipulation;
 }
+
+/* ==================== 풀스크린 오프닝 타이틀(로비) 화면 (#title-screen) ==================== */
+body.is-title-open {
+  overflow: hidden !important;
+  height: 100dvh;
+}
+
+.title-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  z-index: 85;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    #182040 0%,
+    #2d315e 28%,
+    #6e4363 50%,
+    #d97d54 64%,
+    #f7be72 73%,
+    #36403a 75%,
+    #232b27 100%
+  );
+  color: #fffdf7;
+  transition: opacity 0.44s ease, transform 0.44s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.title-screen.is-fading-out {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.title-bg-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 반짝이는 진안고원 밤하늘 별빛 */
+.title-stars {
+  position: absolute;
+  inset: 0 0 42% 0;
+  background-image:
+    radial-gradient(2px 2px at 12% 18%, rgba(255, 252, 232, 0.9), transparent),
+    radial-gradient(1.5px 1.5px at 26% 12%, rgba(255, 240, 185, 0.8), transparent),
+    radial-gradient(2.2px 2.2px at 42% 22%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1.6px 1.6px at 64% 14%, rgba(255, 245, 200, 0.85), transparent),
+    radial-gradient(2px 2px at 78% 26%, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1.5px 1.5px at 88% 15%, rgba(255, 235, 175, 0.85), transparent),
+    radial-gradient(1.8px 1.8px at 18% 36%, rgba(255, 248, 220, 0.7), transparent),
+    radial-gradient(1.6px 1.6px at 72% 38%, rgba(255, 248, 220, 0.7), transparent),
+    radial-gradient(2px 2px at 54% 9%, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(1.5px 1.5px at 93% 32%, rgba(255, 240, 190, 0.75), transparent);
+  animation: starTwinkle 3.4s ease-in-out infinite alternate;
+}
+
+.title-sunset-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 140%;
+  height: 46%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at 38% 58%, rgba(255, 212, 118, 0.42) 0%, rgba(255, 146, 84, 0.16) 44%, transparent 72%);
+}
+
+.title-scenery-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 전경 안전 영역 컨테이너 */
+.title-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 640px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding:
+    calc(12px + env(safe-area-inset-top, 0px))
+    14px
+    calc(16px + env(safe-area-inset-bottom, 0px));
+  gap: 6px;
+}
+
+/* 1) 상단 유틸리티 바 */
+.title-top-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.title-top-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.title-ver-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(20, 26, 48, 0.56);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(8px);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: rgba(255, 253, 247, 0.88);
+}
+
+.title-server-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(20, 28, 52, 0.62);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(8px);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fffdf7;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+  white-space: nowrap;
+}
+
+.title-server-badge.is-online {
+  border-color: rgba(139, 232, 152, 0.68);
+  background: rgba(18, 52, 36, 0.66);
+}
+
+.title-top-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.title-glass-ico {
+  width: 48px;
+  height: 50px;
+  border-radius: 14px;
+  border: 1.8px solid rgba(255, 255, 255, 0.42);
+  background: rgba(28, 36, 62, 0.54);
+  backdrop-filter: blur(10px);
+  color: #fffdf7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.title-glass-ico:active {
+  transform: scale(0.94);
+  background: rgba(255, 212, 59, 0.28);
+}
+
+.tgi-em {
+  font-size: 1.22rem;
+  line-height: 1.1;
+}
+
+.tgi-lbl {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(255, 253, 247, 0.94);
+}
+
+/* 2) 중앙 상단 메인 로고 & 이번 주 1등 읍·면 전광판 */
+.title-hero-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.title-sub-chip {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 212, 59, 0.18);
+  border: 1.4px solid rgba(255, 224, 102, 0.55);
+  color: #ffe899;
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+}
+
+.title-logo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  animation: titleLogoFloat 3.1s ease-in-out infinite;
+  filter: drop-shadow(0 6px 14px rgba(18, 12, 8, 0.52));
+}
+
+.title-logo-line1,
+.title-logo-line2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1.14;
+}
+
+.tl-main-text {
+  font-size: clamp(1.85rem, 8.2vw, 2.75rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #fff9d6 0%, #ffe066 48%, #f59f00 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 2px #3b2214;
+  text-shadow: 0 3px 0 #3b2214;
+}
+
+.tl-x {
+  font-size: clamp(1.2rem, 5vw, 1.75rem);
+  font-weight: 900;
+  color: #fffdf7;
+  -webkit-text-stroke: 1.5px #3b2214;
+}
+
+.tl-jinan {
+  font-size: clamp(1.42rem, 6.2vw, 2.15rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #d8ffe0 0%, #69db7c 55%, #2b8a3e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.8px #2c1c12;
+}
+
+.tl-sichuan {
+  font-size: clamp(1.42rem, 6.2vw, 2.15rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffe3ec 0%, #ff8787 55%, #e64980 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.8px #2c1c12;
+}
+
+.tl-deco-bean,
+.tl-deco-cup,
+.tl-deco-puz {
+  font-size: clamp(1.25rem, 5.2vw, 1.8rem);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+/* 이번 주 1등 읍·면 실시간 전광판 */
+.title-town-ticker {
+  margin-top: 3px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.8px solid rgba(255, 212, 59, 0.76);
+  background: linear-gradient(90deg, rgba(42, 27, 18, 0.78), rgba(64, 41, 24, 0.76));
+  backdrop-filter: blur(8px);
+  color: #fff8dc;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34), inset 0 0 12px rgba(255, 212, 59, 0.16);
+  transition: transform 0.1s ease;
+}
+
+.title-town-ticker:active {
+  transform: scale(0.97);
+}
+
+.ticker-crown {
+  font-size: 0.95rem;
+  animation: pulseSoft 1.8s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.ticker-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticker-text strong {
+  color: #ffd43b;
+}
+
+.ticker-arrow {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #ffd43b;
+  flex-shrink: 0;
+}
+
+/* 3) 중앙 라이브 아트워크 캔버스 영역 */
+.title-art-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.title-art-canvas {
+  width: 100%;
+  height: 100%;
+  max-height: 310px;
+  display: block;
+}
+
+/* 4) 하단 계정 상태 카드 & 입장 CTA 버튼 */
+.title-bottom-cta {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+
+.title-cta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.title-account-card {
+  background: rgba(24, 22, 32, 0.68);
+  border: 1.8px solid rgba(255, 232, 160, 0.48);
+  backdrop-filter: blur(10px);
+  border-radius: 18px;
+  padding: 9px 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+
+.tac-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tac-row strong {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #fffdf7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tac-sub {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffe8a3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-mini-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fffdf7;
+  font-size: 0.69rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.title-mini-btn:active {
+  background: rgba(255, 212, 59, 0.32);
+}
+
+/* 상용 게임 스타일 반짝이는 황금/앰버 대형 메인 입장 버튼 */
+.title-enter-btn {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  padding: 15px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #fff3b0;
+  background: linear-gradient(180deg, #ffd447 0%, #f09d18 52%, #d47908 100%);
+  color: #2f1b0d;
+  font-size: clamp(0.95rem, 4.1vw, 1.08rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow:
+    0 5px 0 #5e3307,
+    0 0 24px rgba(255, 198, 56, 0.65),
+    inset 0 2px 1px rgba(255, 255, 255, 0.65);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.title-enter-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -65%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.52) 50%, transparent 100%);
+  animation: sheenSweep 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.title-enter-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #5e3307, 0 0 14px rgba(255, 198, 56, 0.55);
+}
+
+.title-guest-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 999px;
+  border: 1.6px solid rgba(255, 255, 255, 0.38);
+  background: rgba(20, 26, 36, 0.56);
+  backdrop-filter: blur(8px);
+  color: #f3f7f4;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.title-guest-btn:active {
+  transform: scale(0.98);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 매장 문 여는 중 전환 오버레이 */
+.title-entering-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(20, 15, 12, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title-entering-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  border: 2.5px solid #ffd43b;
+  background: #2f1e14;
+  color: #fffdf7;
+  font-size: 0.94rem;
+  font-weight: 900;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.entering-cup {
+  font-size: 1.35rem;
+  animation: pulseSoft 0.7s ease-in-out infinite;
+}
+
+@keyframes starTwinkle {
+  0% { opacity: 0.62; }
+  100% { opacity: 1; }
+}
+
+@keyframes titleLogoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes sheenSweep {
+  0% { left: -65%; }
+  45%, 100% { left: 130%; }
+}
+
+/* 소형/접힌 화면(갤럭시 폴드 커버 · 360px 이하) 오프닝 로비 여백 보정 */
+@media (max-width: 380px), (max-height: 690px) {
+  .title-inner {
+    padding:
+      calc(8px + env(safe-area-inset-top, 0px))
+      10px
+      calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 4px;
+  }
+
+  .title-glass-ico {
+    width: 42px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .tgi-em { font-size: 1.05rem; }
+  .tgi-lbl { font-size: 0.58rem; }
+
+  .title-sub-chip { font-size: 0.58rem; padding: 2px 9px; }
+  .title-town-ticker { font-size: 0.69rem; padding: 5px 10px; }
+  .title-enter-btn { padding: 12px 14px; font-size: 0.92rem; }
+  .title-guest-btn { padding: 9px 12px; font-size: 0.78rem; }
+  .title-account-card { padding: 7px 10px; }
+}

@@ -520,8 +520,10 @@
       const loop = (ts) => {
         const dt = Math.min(0.08, (ts - this.lastTs) / 1000);
         this.lastTs = ts;
-        this.update(dt, ts);
-        if (this.active) this.render(ts);
+        if (!this.lobbyPaused) {
+          this.update(dt, ts);
+          if (this.active) this.render(ts);
+        }
         this.rafId = requestAnimationFrame(loop);
       };
       this.rafId = requestAnimationFrame(loop);
@@ -1152,7 +1154,19 @@
       this.floats.push({ x, y, text, color, life: 0, maxLife: 1.55 });
     },
 
+    lobbyPaused: true,
+
+    setLobbyPaused(flag) {
+      this.lobbyPaused = Boolean(flag);
+      if (!this.lobbyPaused) {
+        this.lastTs = performance.now();
+        this.nextSpawnAt = performance.now() + 900;
+        this.resizeCanvas();
+      }
+    },
+
     tickIdleRevenue() {
+      if (this.lobbyPaused) return;
       const st = State.get();
       const m = State.getMetrics();
       const gain = GAME_CONFIG.idleBaseGoldPerTick + Math.round(m.interiorScore * 0.08) + st.buildingStage * 4 + (m.idleGoldBonus || 0);
@@ -4302,6 +4316,234 @@
       ctx.restore();
 
       return out;
+    },
+
+    // ==================== 오프닝 타이틀(로비) 라이브 노을 카페 아트워크 렌더러 ====================
+    // - 흰 배경 자동 투명화(SpriteLoader)가 적용된 실제 게임 에셋 조합으로 박스 깨짐 없이 감성 연출!
+    renderTitleScene(canvasEl, ts = performance.now()) {
+      if (!canvasEl) return;
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+        canvasEl.width = targetW;
+        canvasEl.height = targetH;
+      }
+
+      const ctx = canvasEl.getContext('2d');
+      const W = 560;
+      const H = 290;
+      const scale = Math.min(targetW / W, targetH / H);
+      const ox = (targetW - W * scale) / 2;
+      const oy = (targetH - H * scale) / 2;
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.translate(ox, oy);
+      ctx.scale(scale, scale);
+
+      const cx = W * 0.45;
+      const deckY = H * 0.67;
+
+      // 1) 부드러운 노을 바닥 빛 반사
+      const floorGlow = ctx.createRadialGradient(cx + 12, deckY + 10, 20, cx + 12, deckY + 10, 225);
+      floorGlow.addColorStop(0, 'rgba(255, 212, 110, 0.36)');
+      floorGlow.addColorStop(0.55, 'rgba(240, 152, 72, 0.14)');
+      floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = floorGlow;
+      ctx.beginPath();
+      ctx.ellipse(cx + 12, deckY + 12, 230, 88, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 2) 아이소메트릭 우드 데크 무대 (입체 옆면 + 오크 판자결)
+      const dx = 152;
+      const dy = 68;
+      const dTop = { x: cx, y: deckY - dy };
+      const dRight = { x: cx + dx, y: deckY };
+      const dBot = { x: cx, y: deckY + dy };
+      const dLeft = { x: cx - dx, y: deckY };
+      const sideH = 14;
+
+      // 좌/우 입체 옆면
+      ctx.fillStyle = '#9D6238';
+      ctx.strokeStyle = '#382012';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(dLeft.x, dLeft.y);
+      ctx.lineTo(dBot.x, dBot.y);
+      ctx.lineTo(dBot.x, dBot.y + sideH);
+      ctx.lineTo(dLeft.x, dLeft.y + sideH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#7E4B28';
+      ctx.beginPath();
+      ctx.moveTo(dBot.x, dBot.y);
+      ctx.lineTo(dRight.x, dRight.y);
+      ctx.lineTo(dRight.x, dRight.y + sideH);
+      ctx.lineTo(dBot.x, dBot.y + sideH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 우드 데크 상판
+      const deckGrad = ctx.createLinearGradient(dTop.x, dTop.y, dBot.x, dBot.y);
+      deckGrad.addColorStop(0, '#DFAB72');
+      deckGrad.addColorStop(1, '#BE824C');
+      ctx.fillStyle = deckGrad;
+      ctx.beginPath();
+      ctx.moveTo(dTop.x, dTop.y);
+      ctx.lineTo(dRight.x, dRight.y);
+      ctx.lineTo(dBot.x, dBot.y);
+      ctx.lineTo(dLeft.x, dLeft.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 우드 판자선
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(74, 42, 22, 0.25)';
+      ctx.lineWidth = 1.2;
+      for (let i = 1; i < 10; i++) {
+        const t = i / 10;
+        const ax = dTop.x + (dLeft.x - dTop.x) * t;
+        const ay = dTop.y + (dLeft.y - dTop.y) * t;
+        const bx = dRight.x + (dBot.x - dRight.x) * t;
+        const by = dRight.y + (dBot.y - dRight.y) * t;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#382012';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(dTop.x, dTop.y);
+      ctx.lineTo(dRight.x, dRight.y);
+      ctx.lineTo(dBot.x, dBot.y);
+      ctx.lineTo(dLeft.x, dLeft.y);
+      ctx.closePath();
+      ctx.stroke();
+
+      // 3) 실제 투명화 게임 에셋 배치 (노란 메인 컨테이너 + 노란 파라솔 + 바리스타 부부 + 커피부릉 트럭)
+      const yellowCafe = SpriteLoader.get(ASSET_PATHS.buildings.stage2Yellow);
+      const parasol = SpriteLoader.get(ASSET_PATHS.furniture.yellow_parasol);
+      const truck = SpriteLoader.get(ASSET_PATHS.truck);
+      const husband = SpriteLoader.get(ASSET_PATHS.characters.baristaHusband);
+      const wife = SpriteLoader.get(ASSET_PATHS.characters.baristaWife);
+
+      // 따뜻한 카페 창문 조명 후광
+      const cafeGlow = ctx.createRadialGradient(cx - 4, deckY - 56, 12, cx - 4, deckY - 56, 115);
+      cafeGlow.addColorStop(0, 'rgba(255, 232, 130, 0.44)');
+      cafeGlow.addColorStop(1, 'rgba(255, 212, 80, 0)');
+      ctx.fillStyle = cafeGlow;
+      ctx.beginPath();
+      ctx.arc(cx - 4, deckY - 56, 115, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 좌측·우측 우드 라이트 기둥
+      const poleL = { x: dLeft.x + 18, y: dLeft.y - 4 };
+      const poleR = { x: dRight.x - 16, y: dRight.y - 4 };
+      [poleL, poleR].forEach((p) => {
+        ctx.strokeStyle = '#382012';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 62); ctx.stroke();
+        ctx.strokeStyle = '#8F5A36';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 62); ctx.stroke();
+      });
+
+      // 메인 노란 컨테이너 카페
+      if (yellowCafe) {
+        const cw = 212;
+        const ch = Math.round((yellowCafe.height / yellowCafe.width) * cw);
+        ctx.drawImage(yellowCafe, Math.round(cx - cw * 0.50), Math.round(deckY - ch * 0.84), cw, ch);
+      }
+
+      // 바리스타 부부 (부드럽게 까딱까딱 반기는 모션)
+      const bob1 = Math.sin(ts * 0.0045) * 2.2;
+      const bob2 = Math.sin(ts * 0.0045 + 1.4) * 2.2;
+      if (husband) {
+        const hh = 52;
+        const hw = Math.round((husband.width / husband.height) * hh);
+        ctx.drawImage(husband, Math.round(cx - 46 - hw / 2), Math.round(deckY + 12 - hh - bob1), hw, hh);
+      }
+      if (wife) {
+        const wh = 50;
+        const ww = Math.round((wife.width / wife.height) * wh);
+        ctx.drawImage(wife, Math.round(cx + 16 - ww / 2), Math.round(deckY + 18 - wh - bob2), ww, wh);
+      }
+
+      // 야외 노란 파라솔 세트
+      if (parasol) {
+        const pw = 88;
+        const ph = Math.round((parasol.height / parasol.width) * pw);
+        ctx.drawImage(parasol, Math.round(cx - 92 - pw / 2), Math.round(deckY + 36 - ph * 0.84), pw, ph);
+      }
+
+      // 우측 도로변 모바일 커피트럭 '커피부릉' (살짝 부릉 리듬)
+      if (truck) {
+        const tw = 152;
+        const th = Math.round((truck.height / truck.width) * tw);
+        const rumble = Math.sin(ts * 0.008) * 1.1;
+        ctx.drawImage(truck, Math.round(cx + 122), Math.round(deckY + 50 - th * 0.78 + rumble), tw, th);
+      }
+
+      // 4) 따뜻한 전구 스트링 라이트 (좌측 기둥 <-> 본채 지붕 <-> 우측 기둥)
+      const lightGlow = 0.78 + Math.sin(ts * 0.005) * 0.22;
+      const drawFairyStrand = (ax, ay, bx, by, sag) => {
+        ctx.strokeStyle = 'rgba(56, 32, 18, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag, bx, by);
+        ctx.stroke();
+        for (let i = 1; i <= 6; i++) {
+          const t = i / 7;
+          const x = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * ((ax + bx) / 2) + t * t * bx;
+          const y = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * ((ay + by) / 2 + sag) + t * t * by;
+          ctx.fillStyle = `rgba(255, 224, 110, ${lightGlow * 0.38})`;
+          ctx.beginPath(); ctx.arc(x, y + 2, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = `rgba(255, 246, 178, ${lightGlow})`;
+          ctx.beginPath(); ctx.arc(x, y + 2, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+      drawFairyStrand(poleL.x, poleL.y - 58, cx - 72, deckY - 82, 16);
+      drawFairyStrand(cx + 76, deckY - 82, poleR.x, poleR.y - 58, 16);
+
+      // 5) 은은하게 떠오르는 커피 향기 김(스팀) + 황금 반딧불이 파티클
+      for (let i = 0; i < 3; i++) {
+        const sp = ((ts * 0.00055) + i * 0.33) % 1;
+        const sx = cx - 18 + i * 16 + Math.sin(sp * Math.PI * 2) * 5;
+        const sy = deckY - 96 - sp * 42;
+        ctx.strokeStyle = `rgba(255, 248, 224, ${(1 - sp) * 0.42})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(sx + 4, sy - 7, sx - 2, sy - 14);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 16; i++) {
+        const phase = (ts * 0.00042 + i * 0.27) % 1;
+        const fx = 36 + ((i * 73) % (W - 72)) + Math.sin(ts * 0.0018 + i) * 14;
+        const fy = H - 28 - phase * (H - 46);
+        const alpha = Math.sin(phase * Math.PI) * 0.88;
+        const r = 1.8 + (i % 3) * 0.9;
+        ctx.fillStyle = `rgba(255, 226, 128, ${alpha * 0.35})`;
+        ctx.beginPath(); ctx.arc(fx, fy, r * 3.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(255, 248, 195, ${alpha})`;
+        ctx.beginPath(); ctx.arc(fx, fy, r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.restore();
     }
   };
 

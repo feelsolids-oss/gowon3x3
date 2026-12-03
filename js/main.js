@@ -39,6 +39,9 @@
   let deferredInstallPrompt = null;
   let gachaSpinning = false;
   let confettiRaf = null;
+  let inTitleScreen = true;
+  let enteringGame = false;
+  let titleArtRaf = null;
 
   // ==================== 토스트 & 날아가는 재화 ====================
   function showToast(msg) {
@@ -1108,6 +1111,167 @@
       }
       fillTownSelect($('accountTownChangeSelect'), sess.town);
     }
+
+    // 5) 풀스크린 오프닝 타이틀(로비) 계정 상태 카드 & 버튼 동기화
+    syncTitleScreenUI();
+  }
+
+  // ==================== 4-B) 풀스크린 오프닝 타이틀(로비) & 이번 주 1등 읍·면 전광판 ====================
+  function syncTitleScreenUI() {
+    const sess = Account ? Account.getSession() : null;
+    const loggedIn = Boolean(sess);
+    const st = State.get();
+    const m = State.getMetrics();
+
+    const inArea = $('titleLoggedInArea');
+    const guestArea = $('titleGuestArea');
+    if (inArea) inArea.classList.toggle('hidden', !loggedIn);
+    if (guestArea) guestArea.classList.toggle('hidden', loggedIn);
+
+    if (loggedIn) {
+      const wEl = $('titleWelcomeText');
+      if (wEl) wEl.textContent = `🟢 [${sess.town}] ${sess.nickname} 바리스타님 환영합니다!`;
+      const sumEl = $('titleCafeSummaryText');
+      if (sumEl) {
+        sumEl.textContent =
+          `${m.bStage.shortName} · 최고 Stage ${st.highestStage} · 🪙 ${Math.floor(st.gold).toLocaleString()}G · ☁️ 자동 저장됨`;
+      }
+    } else {
+      const gBtnTxt = $('titleGuestBtnText');
+      if (gBtnTxt) {
+        gBtnTxt.textContent = State.hasMeaningfulGuestProgress()
+          ? `🌿 게스트 매장 이어하기 (Stage ${st.highestStage})`
+          : '🌿 아이디 없이 게스트로 바로 시작';
+      }
+    }
+  }
+
+  async function refreshTitleLiveStatus() {
+    const badge = $('titleServerBadge');
+    const tickerTxt = $('titleTownTickerText');
+    try {
+      const data = await Ranking.loadBoards();
+      cachedRankingData = data;
+      if (badge) {
+        badge.textContent = data.isOnline ? '🟢 진안군 실시간 서버' : '⚪ 오프라인 모드';
+        badge.classList.toggle('is-online', Boolean(data.isOnline));
+      }
+      if (tickerTxt) {
+        const top = data.towns && data.towns[0];
+        if (top && top.top5_score > 0) {
+          tickerTxt.innerHTML =
+            `이번 주 1등 읍·면: <strong>${escapeHtml(top.town)}</strong> (${top.top5_score.toLocaleString()}점 · 에이스 ${escapeHtml(top.ace_nickname)})`;
+        } else {
+          tickerTxt.innerHTML =
+            `이번 주 1등 읍·면: <strong>진안군 11개 읍·면 대항전</strong> · 첫 1위에 도전하세요!`;
+        }
+      }
+    } catch {
+      if (badge) {
+        badge.textContent = '⚪ 오프라인 모드';
+        badge.classList.remove('is-online');
+      }
+      if (tickerTxt) {
+        tickerTxt.textContent = '진안군 11개 읍·면 주간 대항전 · 터치해서 순위 보기';
+      }
+    }
+  }
+
+  function startTitleArtLoop() {
+    if (titleArtRaf) cancelAnimationFrame(titleArtRaf);
+    const canvas = $('titleArtCanvas');
+    if (!canvas) return;
+    const step = (ts) => {
+      if (!inTitleScreen) {
+        titleArtRaf = null;
+        return;
+      }
+      Cafe.renderTitleScene(canvas, ts);
+      titleArtRaf = requestAnimationFrame(step);
+    };
+    titleArtRaf = requestAnimationFrame(step);
+  }
+
+  function stopTitleArtLoop() {
+    if (titleArtRaf) {
+      cancelAnimationFrame(titleArtRaf);
+      titleArtRaf = null;
+    }
+  }
+
+  async function enterGameFromTitle(syncCloudFirst = false) {
+    if (enteringGame || !inTitleScreen) return;
+    enteringGame = true;
+    AudioFX.click();
+
+    const overlay = $('titleEnteringOverlay');
+    const titleEl = $('title-screen');
+    if ($('titleEnteringText')) {
+      $('titleEnteringText').textContent = '진안군 매장 문을 여는 중...';
+    }
+    if (overlay) overlay.classList.remove('hidden');
+
+    const minDelay = new Promise((r) => setTimeout(r, 460));
+    let restoreRes = null;
+    if (syncCloudFirst && Account && Account.isLoggedIn()) {
+      restoreRes = await Promise.all([minDelay, Account.autoRestoreSession()]).then((arr) => arr[1]);
+    } else {
+      await minDelay;
+    }
+
+    if (restoreRes && restoreRes.ok && restoreRes.hydratedFromCloud) {
+      hydrateGameAfterCloudLoad();
+    }
+
+    if (titleEl) titleEl.classList.add('is-fading-out');
+    setTimeout(() => {
+      inTitleScreen = false;
+      enteringGame = false;
+      stopTitleArtLoop();
+      if (overlay) overlay.classList.add('hidden');
+      if (titleEl) {
+        titleEl.classList.add('hidden');
+        titleEl.classList.remove('is-fading-out');
+      }
+      document.body.classList.remove('is-title-open');
+      // 인게임 진입 순간부터 카페 루프 안전 활성화 (사천성은 탭 진입 전까지 일시정지 유지)
+      Cafe.setLobbyPaused(false);
+      switchTab('cafe');
+      Cafe.resetCameraView(true);
+      syncHud();
+    }, 380);
+  }
+
+  async function returnToTitleScreen() {
+    AudioFX.click();
+    closeModal('settingsModal');
+
+    // 현재 진행도 로컬 + 클라우드 즉시 안전 저장
+    State.save();
+    if (Account && Account.isLoggedIn()) {
+      Account.syncSave({ force: true });
+    }
+
+    // 사천성 및 매장 타이머 완전 일시정지 (뒤에서 시간초과 방지)
+    inTitleScreen = true;
+    enteringGame = false;
+    Puzzle.setPaused(true);
+    Cafe.setLobbyPaused(true);
+    Cafe.setActive(false);
+    document.documentElement.classList.remove('is-puzzle-mode');
+    document.body.classList.remove('is-puzzle-mode');
+    const vp = document.querySelector('.app-viewport');
+    if (vp) vp.classList.remove('is-puzzle-mode');
+
+    const titleEl = $('title-screen');
+    if (titleEl) {
+      titleEl.classList.remove('hidden', 'is-fading-out');
+    }
+    document.body.classList.add('is-title-open');
+    syncTitleScreenUI();
+    startTitleArtLoop();
+    refreshTitleLiveStatus();
+    showToast('🏠 안전하게 저장하고 오프닝 로비로 나왔어요!');
   }
 
   function setAccountTab(tab) {
@@ -1154,6 +1318,9 @@
     if (!$('rankingModal').classList.contains('hidden')) {
       refreshRankingBoards(false);
     }
+    if (inTitleScreen) {
+      refreshTitleLiveStatus();
+    }
   }
 
   async function handleRegisterAccount() {
@@ -1187,6 +1354,9 @@
     showToast(`🎉 [${res.session.town}] ${res.session.nickname}님 환영해요! 현재 카페가 클라우드에 영구 보관되었어요!`);
     if (!$('rankingModal').classList.contains('hidden')) {
       refreshRankingBoards(false);
+    }
+    if (inTitleScreen) {
+      refreshTitleLiveStatus();
     }
   }
 
@@ -1489,6 +1659,11 @@
       instBtn.textContent = isStandalonePwa() ? '✅ 앱 설치 완료 (실행 중)' : '📲 홈 화면에 앱 설치';
       instBtn.disabled = isStandalonePwa();
     }
+    const backBtn = $('backToTitleBtn');
+    if (backBtn) {
+      backBtn.disabled = inTitleScreen;
+      backBtn.textContent = inTitleScreen ? '🏠 현재 타이틀 로비 화면입니다' : '🏠 타이틀 화면으로 나가기';
+    }
   }
 
   async function handleInstallAppClick() {
@@ -1739,6 +1914,36 @@
       pendingCloudLogin = null;
       await finishCloudLogin(accountData, pinHash);
     });
+
+    // 오프닝 타이틀(로비) 버튼 이벤트
+    $('titleRankingBtn').addEventListener('click', () => {
+      AudioFX.click();
+      renderRankingModal();
+      openModal('rankingModal');
+    });
+    $('titleTownTicker').addEventListener('click', () => {
+      AudioFX.click();
+      rankingModalTab = 'region';
+      renderRankingModal();
+      openModal('rankingModal');
+    });
+    $('titleInstallBtn').addEventListener('click', () => handleInstallAppClick());
+    $('titleSettingsBtn').addEventListener('click', () => {
+      AudioFX.click();
+      renderSettingsModal();
+      openModal('settingsModal');
+    });
+    $('titleSwitchAccountBtn').addEventListener('click', () => {
+      AudioFX.click();
+      openAccountModal('login');
+    });
+    $('titleEnterLoggedInBtn').addEventListener('click', () => enterGameFromTitle(true));
+    $('titleStartAccountBtn').addEventListener('click', () => {
+      AudioFX.click();
+      openAccountModal('register');
+    });
+    $('titleStartGuestBtn').addEventListener('click', () => enterGameFromTitle(false));
+    $('backToTitleBtn').addEventListener('click', () => returnToTitleScreen());
 
     // 설정 모달 · 클라우드 계정 · PWA 설치 · 사운드 · 세이브 코드 백업/복구
     $('openSettingsModalBtn').addEventListener('click', () => {
@@ -2056,14 +2261,21 @@
     syncDecorateBanner();
     syncAccountUI();
 
+    // 최초 실행 시 오프닝 타이틀(로비)에서 안전 대기 (인게임·퍼즐 타이머 일시정지)
+    Cafe.setLobbyPaused(true);
+    Cafe.setActive(false);
+    Puzzle.setPaused(true);
+    startTitleArtLoop();
+    refreshTitleLiveStatus();
+
     if (Account) {
       Account.onChange(syncAccountUI);
       Account.autoRestoreSession().then((res) => {
         syncAccountUI();
         if (res && res.ok && res.hydratedFromCloud) {
           hydrateGameAfterCloudLoad();
-          showToast(`☁️ [${res.session.town}] ${res.session.nickname}님 클라우드 최신 데이터를 불러왔어요!`);
         }
+        refreshTitleLiveStatus();
       });
     }
 

@@ -14,9 +14,135 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203g" />
+  <link rel="stylesheet" href="css/style.css?v=20261203i" />
 </head>
-<body>
+<body class="is-title-open">
+  <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
+  <section id="title-screen" class="title-screen" aria-label="커피브루 키우기 오프닝 로비">
+    <!-- 배경: 진안고원 노을·밤하늘 + 별빛 + 마이산 쌍봉·돌탑 실루엣 SVG + 수풀 프레임 -->
+    <div class="title-bg-layer" aria-hidden="true">
+      <div class="title-stars"></div>
+      <div class="title-sunset-glow"></div>
+      <svg class="title-scenery-svg" viewBox="0 0 800 520" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id="sunGlowGrad" cx="35%" cy="52%" r="36%">
+            <stop offset="0%" stop-color="#fff5b8" stop-opacity="0.95" />
+            <stop offset="45%" stop-color="#ffab5e" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#ff8a5c" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <!-- 노을빛 태양 무리 -->
+        <circle cx="280" cy="265" r="190" fill="url(#sunGlowGrad)" />
+        <!-- 먼 산맥 -->
+        <path d="M0,335 Q120,255 240,305 T500,280 Q650,235 800,295 L800,520 L0,520 Z" fill="#3e3959" opacity="0.88" />
+        <!-- 진안 마이산 쌍봉 실루엣 (암마이봉 & 수마이봉) -->
+        <path d="M-10,360 L75,212 Q92,188 108,214 L152,290 L196,178 Q216,144 236,178 L315,342 L410,335 Q560,260 675,275 L810,248 L810,520 L-10,520 Z" fill="#292842" />
+        <!-- 완만한 진안고원 언덕 -->
+        <path d="M0,348 Q220,315 430,338 T800,322 L800,520 L0,520 Z" fill="#3a4540" />
+        <path d="M0,382 Q280,350 530,376 T800,360 L800,520 L0,520 Z" fill="#2c3631" />
+        <!-- 좌측 마이산 돌탑 3기 실루엣 -->
+        <g fill="#453f4e" stroke="#221e2b" stroke-width="2">
+          <path d="M36,368 L44,335 L48,312 L52,335 L60,368 Z" />
+          <path d="M68,378 L80,326 L88,282 L94,258 L100,282 L108,326 L120,378 Z" />
+          <path d="M126,372 L134,338 L140,304 L146,338 L154,372 Z" />
+        </g>
+        <!-- 전경 좌/우 감성 나무 수풀 프레임 -->
+        <path d="M-10,520 L-10,415 Q26,408 42,438 Q72,428 96,464 Q128,468 148,520 Z" fill="#1b2621" />
+        <path d="M810,520 L810,410 Q770,404 752,438 Q722,426 696,465 Q666,472 644,520 Z" fill="#1b2621" />
+      </svg>
+    </div>
+
+    <!-- 전경 UI 콘텐츠 (모바일·PC 완전 반응형 Safe-Area) -->
+    <div class="title-inner">
+      <!-- 1) 상단 유틸리티 바 -->
+      <header class="title-top-bar">
+        <div class="title-top-left">
+          <span class="title-ver-pill">v1.0</span>
+          <span id="titleServerBadge" class="title-server-badge">⚪ 서버 연결 중...</span>
+        </div>
+        <div class="title-top-right">
+          <button id="titleRankingBtn" class="title-glass-ico" title="우리동네 랭킹전">
+            <span class="tgi-em">🏆</span>
+            <span class="tgi-lbl">랭킹</span>
+          </button>
+          <button id="titleInstallBtn" class="title-glass-ico" title="스마트폰 앱 설치">
+            <span class="tgi-em">📲</span>
+            <span class="tgi-lbl">앱설치</span>
+          </button>
+          <button id="titleSettingsBtn" class="title-glass-ico" title="설정 및 사운드">
+            <span class="tgi-em">⚙️</span>
+            <span class="tgi-lbl">설정</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2) 메인 타이틀 로고 & 이번 주 1등 읍·면 실시간 전광판 -->
+      <div class="title-hero-head">
+        <div class="title-sub-chip">JINAN SPECIALTY TYCOON &amp; PUZZLE</div>
+        <div class="title-logo-wrap" role="banner">
+          <div class="title-logo-line1">
+            <span class="tl-deco-bean" aria-hidden="true">🫘</span>
+            <span class="tl-main-text">커피브루 키우기</span>
+            <span class="tl-deco-cup" aria-hidden="true">☕</span>
+          </div>
+          <div class="title-logo-line2">
+            <span class="tl-deco-puz" aria-hidden="true">🧩</span>
+            <span class="tl-x">×</span>
+            <span class="tl-jinan">진안군</span>
+            <span class="tl-sichuan">사천성</span>
+          </div>
+        </div>
+
+        <!-- 이번 주 1등 읍·면 실시간 LED 전광판 (터치 시 11개 읍·면 랭킹 바로 열기) -->
+        <button id="titleTownTicker" class="title-town-ticker" type="button" title="터치해서 진안군 11개 읍·면 순위 보기">
+          <span class="ticker-crown">👑</span>
+          <span id="titleTownTickerText" class="ticker-text">이번 주 1등 읍·면 집계 불러오는 중...</span>
+          <span class="ticker-arrow">›</span>
+        </button>
+      </div>
+
+      <!-- 3) 중앙 라이브 아트워크 캔버스 (실제 투명화 에셋: 노란 컨테이너·파라솔·커피부릉·바리스타 부부·반딧불·커피향) -->
+      <div class="title-art-stage">
+        <canvas id="titleArtCanvas" class="title-art-canvas" aria-label="노을빛 진안군 커피브루 카페와 커피부릉"></canvas>
+      </div>
+
+      <!-- 4) 하단 계정 상태 카드 & 입장 버튼 -->
+      <footer class="title-bottom-cta">
+        <!-- 케이스 A: 로그인 완료 상태 -->
+        <div id="titleLoggedInArea" class="title-cta-stack hidden">
+          <div class="title-account-card">
+            <div class="tac-row">
+              <strong id="titleWelcomeText">🟢 [진안읍] 바리스타님 환영합니다!</strong>
+              <button id="titleSwitchAccountBtn" class="title-mini-btn" type="button">계정 전환</button>
+            </div>
+            <div id="titleCafeSummaryText" class="tac-sub">기초 데크 · 최고 Stage 1 · 🪙 80G · ☁️ 자동 저장됨</div>
+          </div>
+          <button id="titleEnterLoggedInBtn" class="title-enter-btn" type="button">
+            <span>☕ 터치하여 카페 오픈 (이어하기)</span>
+          </button>
+        </div>
+
+        <!-- 케이스 B: 미로그인(게스트/첫 방문) 상태 -->
+        <div id="titleGuestArea" class="title-cta-stack">
+          <button id="titleStartAccountBtn" class="title-enter-btn" type="button">
+            <span>✨ 3초 아이디 만들고 시작 / 로그인</span>
+          </button>
+          <button id="titleStartGuestBtn" class="title-guest-btn" type="button">
+            <span id="titleGuestBtnText">🌿 아이디 없이 게스트로 바로 시작</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 입장 로딩 페이드 전환 오버레이 -->
+    <div id="titleEnteringOverlay" class="title-entering-overlay hidden" aria-live="polite">
+      <div class="title-entering-pill">
+        <span class="entering-cup">☕</span>
+        <strong id="titleEnteringText">진안군 매장 문을 여는 중...</strong>
+      </div>
+    </div>
+  </section>
+
   <div class="app-viewport">
     <!-- ==================== 상단 고정 HUD ==================== -->
     <header class="top-hud">
@@ -551,6 +677,18 @@
             <button id="importBackupBtn" class="lc-btn alt">📂 백업 코드 불러오기</button>
           </div>
         </article>
+
+        <!-- 4. 타이틀 로비 화면으로 나가기 -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">🏠 오프닝 타이틀 로비</span>
+            <span class="lc-tag">자동 저장</span>
+          </div>
+          <p class="lc-desc">현재 매장 진행도를 안전하게 저장하고 오프닝 타이틀 화면으로 돌아갑니다.</p>
+          <div class="lc-btn-row">
+            <button id="backToTitleBtn" class="lc-btn alt">🏠 타이틀 화면으로 나가기</button>
+          </div>
+        </article>
       </div>
     </div>
   </div>
@@ -762,12 +900,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 7개 JS 모듈 -->
-  <script src="js/config.js?v=20261203g"></script>
-  <script src="js/audio.js?v=20261203g"></script>
-  <script src="js/state.js?v=20261203g"></script>
-  <script src="js/ranking.js?v=20261203h"></script>
-  <script src="js/puzzle.js?v=20261203g"></script>
-  <script src="js/cafe.js?v=20261203g"></script>
-  <script src="js/main.js?v=20261203h"></script>
+  <script src="js/config.js?v=20261203i"></script>
+  <script src="js/audio.js?v=20261203i"></script>
+  <script src="js/state.js?v=20261203i"></script>
+  <script src="js/ranking.js?v=20261203i"></script>
+  <script src="js/puzzle.js?v=20261203i"></script>
+  <script src="js/cafe.js?v=20261203i"></script>
+  <script src="js/main.js?v=20261203i"></script>
 </body>
 </html>
