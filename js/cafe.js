@@ -840,11 +840,11 @@
         if (this.callbacks.onToast) this.callbacks.onToast(res.reason);
         return false;
       }
-      this.triggerDeckExpandFx(res.prevSpec.gridSize, res.nextSpec);
+      this.triggerDeckExpandFx(res.prevSpec.gridSize, res.nextSpec, res.newlyUnlockedItems || []);
       return true;
     },
 
-    triggerDeckExpandFx(prevSize, nextSpec) {
+    triggerDeckExpandFx(prevSize, nextSpec, newlyUnlockedItems = []) {
       const newSize = nextSpec.gridSize;
       const now = performance.now();
       this.expandAnim = {
@@ -887,7 +887,12 @@
       const midPt = gridToIso(newSize * 0.65, newSize * 0.65);
       this.spawnFloat(midPt.x, midPt.y - 24, `✨ ${newSize}×${newSize} 데크 확장 완료!`, '#2B7A4B');
       if (this.callbacks.onToast) {
-        this.callbacks.onToast(`🎉 데크가 넓어졌습니다! (${newSize}x${newSize}) — 건물들도 넓어진 땅에 맞춰 자리 잡았어요!`);
+        if (newlyUnlockedItems && newlyUnlockedItems.length > 0) {
+          const names = newlyUnlockedItems.map((it) => `${it.icon} ${it.name}`).join(' · ');
+          this.callbacks.onToast(`🎉 ${newSize}×${newSize} 확장 완료! 신규 구조물 해금: ${names}`);
+        } else {
+          this.callbacks.onToast(`🎉 데크가 넓어졌습니다! (${newSize}x${newSize}) — 건물들도 넓어진 땅에 맞춰 자리 잡았어요!`);
+        }
       }
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
@@ -1436,11 +1441,19 @@
         earned = Math.round(earned * 2);
       }
       const isTip = Math.random() < m.tipChance;
-      if (isTip) earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
+      const ds = m.deckSynergy || {};
+      if (isTip) {
+        const tipMult = 1 + GAME_CONFIG.tipBonusRatio + (ds.tipPayoutMult || 0);
+        earned = Math.round(earned * tipMult);
+      }
       // 용담호 감성 불멍 화로존 추가 골드 드롭 보너스
       const campBonus = m.extraDropGold || 0;
       earned += campBonus;
-      const heartsGain = (isTip ? 3 : 1) + (ateOutdoors ? 1 : 0) + (isBrunchSet2x ? 1 : 0);
+      const heartsGain =
+        (isTip ? 3 : 1) +
+        (ateOutdoors ? 1 : 0) +
+        (isBrunchSet2x ? 1 : 0) +
+        (isTip && ds.heartBonus ? ds.heartBonus : 0);
 
       st.gold += earned;
       st.hearts += heartsGain;

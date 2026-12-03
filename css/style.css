@@ -5251,3 +5251,54 @@ body.has-golden-aura .brand-badge {
   border-color: rgba(214, 51, 108, 0.3);
   color: #9e1b52;
 }
+
+.status-tag-btn {
+  cursor: pointer;
+  font-family: inherit;
+  border: 1.6px solid rgba(180, 120, 42, 0.45);
+  background: #fff9e6;
+  color: #5c3310;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.status-tag-btn:active {
+  transform: scale(0.96);
+}
+
+.status-tag-btn.is-active {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fff3bf 0%, #ffd43b 100%);
+  color: #361e0c;
+  box-shadow: 0 2px 0 rgba(180, 110, 0, 0.28);
+}
+
+.status-tag-btn.has-warn {
+  border-color: #d9480f;
+  background: #fff4e6;
+  color: #9c3008;
+}
+
+.furn-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 2px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(120, 88, 60, 0.42);
+  background: #efe6d8;
+  color: #5c3d22;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.furn-dim-note {
+  margin: 3px 0 4px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1.4px solid rgba(217, 119, 6, 0.45);
+  background: #fff6db;
+  color: #8a4b00;
+  font-size: 0.71rem;
+  font-weight: 800;
+}

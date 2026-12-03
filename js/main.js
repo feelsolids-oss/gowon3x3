@@ -49,7 +49,7 @@
   let selectedFranchiseId = 'maryeong';
   let menuModalTab = 'roast'; // 'roast' | 'signature'
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
-  let furnitureShopFilter = 'all'; // 'all' | 'new' | 'landscape' | 'camping' | 'signature' | 'basic'
+  let furnitureShopFilter = 'all'; // 'all' | 'seating' | 'zone' | 'landscape' | 'signature'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
   let accountModalTab = 'register'; // 'register' | 'login'
@@ -160,6 +160,14 @@
     $('cafeSeatsText').textContent = `${m.maxGuests}명`;
     $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
     $('cafeHeartsText').textContent = st.hearts;
+    const ds = m.deckSynergy || (State.getDeckSynergyStatus ? State.getDeckSynergyStatus() : null);
+    if (ds && $('deckSynergyText') && $('deckSynergyBtn')) {
+      const hasAnyBonus = ds.activeSetCount > 0 || Boolean(ds.diversityTier);
+      $('deckSynergyText').textContent =
+        ds.vibeBonus > 0 ? `세트 ${ds.activeSetCount}/${ds.totalSets} (+${ds.vibeBonus}✨)` : `세트 ${ds.activeSetCount}/${ds.totalSets}`;
+      $('deckSynergyBtn').classList.toggle('is-active', hasAnyBonus);
+      $('deckSynergyBtn').classList.toggle('has-warn', ds.diminishedItems.length > 0 && !hasAnyBonus);
+    }
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
@@ -1508,24 +1516,33 @@
       return;
     }
 
-    $('furnitureModalDesc').textContent = '원하는 가구·대형 구조물을 고른 뒤 데크의 초록 구역에 터치해 배치하세요!';
+    const curGrid = State.getGridSize();
+    $('furnitureModalDesc').textContent = `현재 데크 ${curGrid}×${curGrid} · 원하는 가구를 골라 초록 구역에 배치하세요! (땅을 넓힐수록 대형 존 해금)`;
     const filterDefs = [
       { id: 'all', label: '전체' },
-      { id: 'new', label: '✨ 신규 대형 10종' },
-      { id: 'landscape', label: '🌿 조경·경계' },
-      { id: 'camping', label: '⛺ 캠핑·라운지' },
-      { id: 'signature', label: '📸 포토·시그니처' },
-      { id: 'basic', label: '🪑 기본 가구' }
+      { id: 'seating', label: '좌석·테이블' },
+      { id: 'zone', label: '대형 존(Zone)' },
+      { id: 'landscape', label: '조경·울타리' },
+      { id: 'signature', label: '포토·시그니처' }
     ];
     const filteredItems = FURNITURE_CATALOG.filter((f) => {
       if (furnitureShopFilter === 'all') return true;
-      if (furnitureShopFilter === 'new') return f.id.startsWith('deco_zone_');
-      if (furnitureShopFilter === 'basic') return !f.theme;
-      return f.theme === furnitureShopFilter;
+      return f.shopCat === furnitureShopFilter;
+    });
+
+    // 해금된 구조물을 위쪽에, 데크 확장/건축 미해금 구조물은 하단에 깔끔하게 정렬
+    const sortedItems = [...filteredItems].sort((a, b) => {
+      const aDeckOk = !a.reqDeckGrid || curGrid >= a.reqDeckGrid;
+      const bDeckOk = !b.reqDeckGrid || curGrid >= b.reqDeckGrid;
+      const aUnlocked = st.buildingStage >= a.reqStage && aDeckOk;
+      const bUnlocked = st.buildingStage >= b.reqStage && bDeckOk;
+      if (aUnlocked !== bUnlocked) return aUnlocked ? -1 : 1;
+      if (!aDeckOk && !bDeckOk) return (a.reqDeckGrid || 14) - (b.reqDeckGrid || 14);
+      return 0;
     });
 
     const filterBarHtml = `
-      <div class="furn-filter-bar" role="tablist" aria-label="가구 테마 필터">
+      <div class="furn-filter-bar" role="tablist" aria-label="가구 상점 카테고리 필터">
         ${filterDefs
           .map(
             (fd) => `
@@ -1536,8 +1553,10 @@
           .join('')}
       </div>`;
 
-    const cardsHtml = filteredItems.map((f) => {
-      const unlocked = st.buildingStage >= f.reqStage;
+    const cardsHtml = sortedItems.map((f) => {
+      const deckUnlocked = !f.reqDeckGrid || curGrid >= f.reqDeckGrid;
+      const stageUnlocked = st.buildingStage >= f.reqStage;
+      const unlocked = deckUnlocked && stageUnlocked;
       const ownedCount = st.placedFurniture.filter((p) => p.itemId === f.id).length;
       const reachedMax = Boolean(f.maxCount && ownedCount >= f.maxCount);
       const canAfford = unlocked && !reachedMax && st.beans >= f.beanCost && st.gold >= f.goldCost;
@@ -1547,12 +1566,15 @@
       const sizeTxt = `${sr}×${sc}`;
       const isLarge = sr * sc >= 4;
       const countBadge = f.maxCount ? `${ownedCount}/${f.maxCount}개` : `배치 ${ownedCount}개`;
+      const isSmallDiminishing = !f.isSpecial && !f.exemptDiminishing && sr === 1 && sc === 1 && ownedCount >= 10;
 
-      const btnLabel = !unlocked
-        ? `🔒 ${f.reqStage}차 건축 후 해금`
-        : reachedMax
-          ? `✅ 최대 배치 완료 (${f.maxCount}개)`
-          : `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost.toLocaleString()}G)`;
+      const btnLabel = !deckUnlocked
+        ? `🔒 데크 ${f.reqDeckGrid}×${f.reqDeckGrid} 확장 시 해금`
+        : !stageUnlocked
+          ? `🔒 ${f.reqStage}차 건축 후 해금`
+          : reachedMax
+            ? `✅ 최대 배치 완료 (${f.maxCount}개)`
+            : `구매 후 데크 배치 (🫘 ${f.beanCost} + 🪙 ${f.goldCost.toLocaleString()}G)`;
 
       const statPills = [
         `<span class="furn-stat-pill is-vibe">✨ 분위기 +${f.interiorScore}</span>`,
@@ -1573,9 +1595,11 @@
               <span class="lc-tag ${reachedMax ? 'ok' : ''}">${countBadge}</span>
             </div>
           </div>
+          ${!deckUnlocked ? `<div class="furn-lock-badge">🔒 데크 ${f.reqDeckGrid}×${f.reqDeckGrid} 확장 시 해금 (현재 ${curGrid}×${curGrid})</div>` : ''}
           <p class="lc-desc">${f.desc}</p>
           <div class="furn-stat-row">${statPills}</div>
-          <div class="lc-desc">배치 구역: ${zoneNames} · 확장 데크${unlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
+          ${isSmallDiminishing ? `<div class="furn-dim-note">⚠️ 동일 1×1 가구 10개 초과 배치 시, 11개째부터 분위기(✨) 효율이 50%로 감소합니다.</div>` : ''}
+          <div class="lc-desc">배치 구역: ${zoneNames} · 확장 데크${stageUnlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
           <div class="lc-btn-row">
             <button class="lc-btn" data-place-furn="${f.id}" ${canAfford ? '' : 'disabled'}>
               ${btnLabel}
@@ -1604,6 +1628,83 @@
         showToast('🟩 데크의 초록 구역 칸을 눌러 가구를 놓아보세요!');
       });
     });
+  }
+
+  // ==================== 데크 테마 시너지 & 도배 방지 밸런스 요약 모달 ====================
+  function renderDeckSynergyModal() {
+    if (!$('deckSynergyList') || !State.getDeckSynergyStatus) return;
+    const ds = State.getDeckSynergyStatus();
+    const activeParts = [];
+    if (ds.vibeBonus > 0) activeParts.push(`✨분위기 +${ds.vibeBonus}`);
+    if (ds.tipBonus > 0) activeParts.push(`💛팁 확률 +${Math.round(ds.tipBonus * 100)}%`);
+    if (ds.tipPayoutMult > 0) activeParts.push(`🪙팁 보너스 +${Math.round(ds.tipPayoutMult * 100)}%`);
+    if (ds.drinkPriceBonusPct > 0) activeParts.push(`☕음료 단가 +${Math.round(ds.drinkPriceBonusPct * 100)}%`);
+
+    if ($('deckSynergySummaryDesc')) {
+      $('deckSynergySummaryDesc').textContent = activeParts.length
+        ? `현재 적용 중인 데크 시너지 보너스: ${activeParts.join(' · ')}`
+        : '서로 다른 중·대형 구조물(2×2 이상)을 조합해 데크에 배치하면 영구 세트 보너스가 활성화됩니다!';
+    }
+
+    const setCardsHtml = ds.sets
+      .map(
+        (s) => `
+      <article class="list-card ${s.active ? 'done' : ''}">
+        <div class="lc-top">
+          <span class="lc-title">${s.icon} ${s.name}</span>
+          <span class="lc-tag ${s.active ? 'ok' : ''}">${s.active ? '✅ 시너지 발동 중!' : `${s.ownedCount}/${s.totalReq} 배치`}</span>
+        </div>
+        <div class="furn-stat-row">
+          ${s.itemStates
+            .map(
+              (it) => `<span class="furn-stat-pill ${it.placed ? 'is-seat' : ''}">${it.placed ? '✅' : '⬜'} ${it.icon} ${it.name}</span>`
+            )
+            .join('')}
+        </div>
+        <div class="lc-meta">세트 효과: ${s.bonusLabel}</div>
+      </article>`
+      )
+      .join('');
+
+    const divCardHtml = `
+      <article class="list-card ${ds.diversityTier ? 'done' : ''}">
+        <div class="lc-top">
+          <span class="lc-title">🌟 중·대형(2×2+) 구조물 컬렉터</span>
+          <span class="lc-tag ${ds.diversityTier ? 'ok' : ''}">현재 ${ds.distinctLargeCount}종 배치</span>
+        </div>
+        <p class="lc-desc">
+          서로 다른 2×2 이상 중·대형 구조물을 다양하게 배치할수록 영구 컬렉션 보너스가 누적됩니다!
+        </p>
+        <div class="lc-meta">
+          ${
+            ds.diversityTier
+              ? `✅ 적용 중: ✨분위기 +${ds.diversityTier.vibeBonus} · 💛팁 +${Math.round(ds.diversityTier.tipBonus * 100)}%`
+              : '3종 이상 배치 시 ✨분위기 +25 · 💛팁 +2% (5종 이상 시 ✨+65 · 💛+4%)'
+          }
+          ${ds.nextDiversityTier ? ` · 다음 목표: ${ds.nextDiversityTier.minTypes}종` : ''}
+        </div>
+      </article>`;
+
+    const dimCardHtml = `
+      <article class="list-card">
+        <div class="lc-top">
+          <span class="lc-title">⚖️ 소형 가구 다양성 밸런스</span>
+          <span class="lc-tag ${ds.diminishedItems.length === 0 ? 'ok' : ''}">${ds.diminishedItems.length === 0 ? '✅ 100% 효율' : `${ds.diminishedItems.length}종 점감 중`}</span>
+        </div>
+        <p class="lc-desc">
+          동일한 1×1 일반 가구를 10개 초과해 배치하면 11개째부터 분위기(✨) 추가 효율이 50%로 감소합니다.
+          <strong>(단, 울타리·화단·화분·잔디 매트 등 조경류와 주간 한정판 구조물은 점감 제외!)</strong>
+        </p>
+        ${
+          ds.diminishedItems.length > 0
+            ? `<div class="furn-stat-row">${ds.diminishedItems
+                .map((d) => `<span class="furn-stat-pill is-fx">${d.icon} ${d.name} ${d.count}개 (초과 ${d.reducedCopies}개 50%)</span>`)
+                .join('')}</div>`
+            : `<div class="lc-meta">현재 모든 배치 가구가 100% 최대 효율로 작동 중입니다!</div>`
+        }
+      </article>`;
+
+    $('deckSynergyList').innerHTML = setCardsHtml + divCardHtml + dimCardHtml;
   }
 
   // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
@@ -2954,6 +3055,13 @@
       openModal('gachaModal');
     });
     $('openFurnitureModalBtn').addEventListener('click', () => { AudioFX.click(); renderFurnitureModal(); openModal('furnitureModal'); });
+    if ($('deckSynergyBtn')) {
+      $('deckSynergyBtn').addEventListener('click', () => {
+        AudioFX.click();
+        renderDeckSynergyModal();
+        openModal('deckSynergyModal');
+      });
+    }
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
 

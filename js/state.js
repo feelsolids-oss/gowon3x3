@@ -10,7 +10,10 @@
     GAME_CONFIG,
     ASSET_PATHS,
     BUILDING_STAGES,
+    FURNITURE_CATALOG,
     FURNITURE_MAP,
+    DECK_THEME_SYNERGIES,
+    DECK_DIVERSITY_TIERS,
     WEEKLY_GACHA_POOL,
     COMMON_GACHA_POOL,
     SPECIAL_MAP,
@@ -1567,6 +1570,107 @@
   }
 
   // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 실시간 날씨 + 프랜차이즈/시그니처 + 마스터 명예 반영)
+  // 데크 테마 컬렉션 시너지 & 1×1 소형 가구 도배 방지(11개째부터 50% 점감) 상태 계산
+  function getDeckSynergyStatus() {
+    const counts = {};
+    const largeSet = new Set();
+    state.placedFurniture.forEach((pf) => {
+      counts[pf.itemId] = (counts[pf.itemId] || 0) + 1;
+      const def = ALL_FURNITURE_MAP[pf.itemId];
+      if (def) {
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        if (sr * sc >= 4) largeSet.add(pf.itemId);
+      }
+    });
+
+    let vibeBonus = 0;
+    let tipBonus = 0;
+    let tipPayoutMult = 0;
+    let heartBonus = 0;
+    let drinkPriceBonusPct = 0;
+
+    const sets = (DECK_THEME_SYNERGIES || []).map((s) => {
+      const itemStates = s.reqItems.map((id) => {
+        const def = ALL_FURNITURE_MAP[id];
+        return {
+          id,
+          name: def ? def.name : id,
+          icon: def ? def.icon : '✨',
+          placed: (counts[id] || 0) > 0
+        };
+      });
+      const ownedCount = itemStates.filter((x) => x.placed).length;
+      const active = ownedCount >= s.reqItems.length;
+      if (active) {
+        vibeBonus += s.vibeBonus || 0;
+        tipBonus += s.tipBonus || 0;
+        tipPayoutMult += s.tipPayoutMult || 0;
+        heartBonus += s.heartBonus || 0;
+        drinkPriceBonusPct += s.drinkPriceBonusPct || 0;
+      }
+      return {
+        ...s,
+        itemStates,
+        ownedCount,
+        totalReq: s.reqItems.length,
+        active
+      };
+    });
+
+    const distinctLargeCount = largeSet.size;
+    let diversityTier = null;
+    let nextDiversityTier = null;
+    const tiers = DECK_DIVERSITY_TIERS || [];
+    for (let i = 0; i < tiers.length; i++) {
+      if (distinctLargeCount >= tiers[i].minTypes) {
+        diversityTier = tiers[i];
+      } else if (!nextDiversityTier) {
+        nextDiversityTier = tiers[i];
+      }
+    }
+    if (diversityTier) {
+      vibeBonus += diversityTier.vibeBonus || 0;
+      tipBonus += diversityTier.tipBonus || 0;
+    }
+
+    // 1×1 일반 비조경 가구 10개 초과 배치 감지 (울타리·조경·주간 한정판 제외)
+    const diminishedItems = [];
+    Object.keys(counts).forEach((id) => {
+      const cnt = counts[id];
+      if (cnt <= 10) return;
+      const def = ALL_FURNITURE_MAP[id];
+      if (!def || def.isSpecial || def.exemptDiminishing) return;
+      const sr = def.spanR || 1;
+      const sc = def.spanC || 1;
+      if (sr === 1 && sc === 1) {
+        diminishedItems.push({
+          id,
+          name: def.name,
+          icon: def.icon || '🪑',
+          count: cnt,
+          reducedCopies: cnt - 10
+        });
+      }
+    });
+
+    const activeSetCount = sets.filter((s) => s.active).length;
+    return {
+      sets,
+      activeSetCount,
+      totalSets: sets.length,
+      distinctLargeCount,
+      diversityTier,
+      nextDiversityTier,
+      vibeBonus,
+      tipBonus,
+      tipPayoutMult,
+      heartBonus,
+      drinkPriceBonusPct,
+      diminishedItems
+    };
+  }
+
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
@@ -1574,27 +1678,39 @@
     const sb = getSignatureBuffs();
     const fm = getFranchiseMetrics();
     const ms = getMasterStatus();
+    const ds = getDeckSynergyStatus();
     let interiorScore =
       bStage.interiorBonus +
       ib.vibeBonus +
       (wb.vibeBonus || 0) +
       sb.vibeBonus +
       fm.franchiseVibeBonus +
-      ms.permanentVibeBonus;
-    let tipChance = GAME_CONFIG.baseTipChance;
+      ms.permanentVibeBonus +
+      ds.vibeBonus;
+    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus;
     let extraSeats = 0;
     let salesBonus = 0;
     let spawnSpeedBonusMs = 0;
     let idleGoldBonus = 0;
     let extraDropGold = 0;
 
+    // 1×1 일반 비조경 가구 동일 품목 11개째부터 분위기(✨) 효율 50% 점감 적용 (조경/울타리 & 한정판 제외)
+    const placedSeen = {};
     state.placedFurniture.forEach((pf) => {
       const def = ALL_FURNITURE_MAP[pf.itemId];
       if (!def) return;
+      placedSeen[pf.itemId] = (placedSeen[pf.itemId] || 0) + 1;
+      const copyIdx = placedSeen[pf.itemId];
+      const sr = def.spanR || 1;
+      const sc = def.spanC || 1;
+      const isDiminished =
+        !def.isSpecial && !def.exemptDiminishing && sr === 1 && sc === 1 && copyIdx > 10;
+
       const owned = def.isSpecial ? getOwnedSpecial(pf.itemId) : null;
       const mult = owned ? owned.multiplier : 1.0;
+      const vibeEfficiency = isDiminished ? 0.5 : 1.0;
 
-      interiorScore += Math.round((def.interiorScore || 0) * mult);
+      interiorScore += Math.round((def.interiorScore || 0) * mult * vibeEfficiency);
       tipChance += (def.tipBonus || 0) * mult;
       extraSeats += def.seats || 0;
       salesBonus += Math.round((def.salesBonus || 0) * mult);
@@ -1647,6 +1763,7 @@
       signatureBuffs: sb,
       franchiseMetrics: fm,
       masterStatus: ms,
+      deckSynergy: ds,
       unlockedZones
     };
   }
@@ -1676,21 +1793,22 @@
     };
   }
 
-  // 확장된 데크 크기에 알맞게 본채·독채를 여유로운 ㄷ자 구도로 재배치하고 기존 가구도 겹침 없이 중앙 마당으로 자연 이동
+  // 확장된 데크 크기에 알맞게 본채를 중앙 뒤편에 두고 대형 존(3×3/2×3)->울타리/조경->중형->소형 순으로 동선 방해 없이 자동 정렬
   function applyRecommendedLayout(targetLevel = state.deckLevel, prevMainPos = null) {
-    const prevMain = prevMainPos || { ...state.buildingPositions.main };
     const nextBld = getRecommendedBuildingPositions(targetLevel);
     const spec = getDeckSpec(targetLevel);
     const N = spec.gridSize;
+    void prevMainPos;
 
     state.buildingPositions = nextBld;
 
-    const dR = nextBld.main.r - prevMain.r;
-    const dC = nextBld.main.c - prevMain.c;
+    const mainFp = GAME_CONFIG.BUILDING_FOOTPRINTS.main;
+    const mainR = nextBld.main.r;
+    const mainC = nextBld.main.c;
+    const mainBottom = mainR + mainFp.spanR;
+    const mainCenterC = mainC + Math.floor(mainFp.spanC / 2);
 
-    // 기존 배치 가구도 본채 이동량만큼 부드럽게 따라가며 건물·다른 가구와 겹치지 않는 가장 가까운 빈 칸으로 정렬
-    const placed = state.placedFurniture;
-    const oldList = placed.map((pf) => ({ ...pf }));
+    const oldList = state.placedFurniture.map((pf) => ({ ...pf }));
     state.placedFurniture = [];
 
     const overlapsAnyBuilding = (r, c, sr, sc) => {
@@ -1711,34 +1829,112 @@
       return false;
     };
 
-    oldList.forEach((pf) => {
-      const def = ALL_FURNITURE_MAP[pf.itemId];
-      const sr = (def && def.spanR) || 1;
-      const sc = (def && def.spanC) || 1;
-      const baseR = Math.max(1, Math.min(N - 1 - sr, pf.r + dR));
-      const baseC = Math.max(1, Math.min(N - 1 - sc, pf.c + dC));
+    // 본채 정면 출입구 동선(2칸 폭, 2칸 깊이) 보호
+    const blocksMainEntrance = (r, c, sr, sc) => {
+      const entR1 = mainBottom;
+      const entR2 = mainBottom + 1;
+      const entC1 = mainCenterC - 1;
+      const entC2 = mainCenterC + 1;
+      return !(r + sr - 1 < entR1 || r > entR2 || c + sc - 1 < entC1 || c > entC2);
+    };
 
+    const tryPlaceAt = (pf, rr, cc, sr, sc, respectAisle = true) => {
+      if (rr < 1 || cc < 1 || rr + sr > N - 1 || cc + sc > N - 1) return false;
+      if (overlapsAnyBuilding(rr, cc, sr, sc)) return false;
+      if (overlapsPlaced(rr, cc, sr, sc)) return false;
+      if (respectAisle && blocksMainEntrance(rr, cc, sr, sc)) return false;
+      state.placedFurniture.push({ ...pf, r: rr, c: cc });
+      return true;
+    };
+
+    // 1) 대형 존(3×3, 2×3) -> 2) 울타리/조경 경계 -> 3) 중형(2×2) -> 4) 소형(1×1/2×1) 우선순위 정렬
+    const getPriority = (pf) => {
+      const def = ALL_FURNITURE_MAP[pf.itemId] || {};
+      const area = (def.spanR || 1) * (def.spanC || 1);
+      if (area >= 6) return 1;
+      if (def.shopCat === 'landscape' && !def.isFloorFlat) return 2;
+      if (area >= 4) return 3;
+      return 4;
+    };
+    const sortedList = [...oldList].sort((a, b) => {
+      const pa = getPriority(a);
+      const pb = getPriority(b);
+      if (pa !== pb) return pa - pb;
+      const da = ALL_FURNITURE_MAP[a.itemId] || {};
+      const db = ALL_FURNITURE_MAP[b.itemId] || {};
+      return ((db.spanR || 1) * (db.spanC || 1)) - ((da.spanR || 1) * (da.spanC || 1));
+    });
+
+    sortedList.forEach((pf) => {
+      const def = ALL_FURNITURE_MAP[pf.itemId] || {};
+      const sr = def.spanR || 1;
+      const sc = def.spanC || 1;
+      const prio = getPriority(pf);
       let placedOk = false;
-      for (let radius = 0; radius <= 12 && !placedOk; radius++) {
-        for (let rr = baseR - radius; rr <= baseR + radius && !placedOk; rr++) {
-          for (let cc = baseC - radius; cc <= baseC + radius && !placedOk; cc++) {
-            if (rr < 1 || cc < 1 || rr + sr > N - 1 || cc + sc > N - 1) continue;
-            if (overlapsAnyBuilding(rr, cc, sr, sc)) continue;
-            if (overlapsPlaced(rr, cc, sr, sc)) continue;
-            state.placedFurniture.push({ ...pf, r: rr, c: cc });
-            placedOk = true;
+
+      // 그룹 1: 대형 존(3×3, 2×3) -> 북쪽/서쪽/동쪽 가장자리 날개 구역 우선 배치
+      if (prio === 1) {
+        const candidates = [];
+        // 서쪽 날개 (위->아래) & 북쪽 좌우 날개 & 동쪽 날개
+        for (let rr = 1; rr <= N - 1 - sr; rr += 1) {
+          candidates.push([rr, 1]);
+          candidates.push([rr, Math.max(1, N - 1 - sc)]);
+        }
+        for (let cc = 1; cc <= N - 1 - sc; cc += 1) {
+          candidates.push([1, cc]);
+        }
+        for (let i = 0; i < candidates.length && !placedOk; i++) {
+          placedOk = tryPlaceAt(pf, candidates[i][0], candidates[i][1], sr, sc, true);
+        }
+      } else if (prio === 2) {
+        // 그룹 2: 울타리/메타세콰이어 화단 -> 외곽 경계선(좌/우/하단) 따라 깔끔하게 정렬
+        const edgeSpots = [];
+        for (let cc = 1; cc <= N - 1 - sc; cc += sc) {
+          edgeSpots.push([N - 1 - sr, cc]);
+          edgeSpots.push([1, cc]);
+        }
+        for (let rr = 1; rr <= N - 1 - sr; rr += sr) {
+          edgeSpots.push([rr, 1]);
+          edgeSpots.push([rr, N - 1 - sc]);
+        }
+        for (let i = 0; i < edgeSpots.length && !placedOk; i++) {
+          placedOk = tryPlaceAt(pf, edgeSpots[i][0], edgeSpots[i][1], sr, sc, true);
+        }
+      } else if (prio === 3) {
+        // 그룹 3: 중형 2×2 테이블·화로·포토존 -> 중앙 마당 여유 간격 배치
+        for (let rr = Math.min(N - 1 - sr, mainBottom + 2); rr <= N - 1 - sr && !placedOk; rr += 2) {
+          for (let cc = 2; cc <= N - 2 - sc && !placedOk; cc += 2) {
+            placedOk = tryPlaceAt(pf, rr, cc, sr, sc, true);
+          }
+        }
+      }
+
+      // 4) 소형 가구 및 잔여 항목: 동선을 가리지 않는 빈 칸부터 탐색 -> 마지막에 전체 빈 칸 폴백
+      if (!placedOk) {
+        for (let rr = Math.max(1, mainBottom + 1); rr <= N - 1 - sr && !placedOk; rr++) {
+          for (let cc = 1; cc <= N - 1 - sc && !placedOk; cc++) {
+            placedOk = tryPlaceAt(pf, rr, cc, sr, sc, true);
           }
         }
       }
       if (!placedOk) {
-        state.placedFurniture.push({ ...pf, r: baseR, c: baseC });
+        for (let rr = 1; rr <= N - 1 - sr && !placedOk; rr++) {
+          for (let cc = 1; cc <= N - 1 - sc && !placedOk; cc++) {
+            placedOk = tryPlaceAt(pf, rr, cc, sr, sc, false);
+          }
+        }
+      }
+      if (!placedOk) {
+        const fbR = Math.max(1, Math.min(N - 1 - sr, pf.r));
+        const fbC = Math.max(1, Math.min(N - 1 - sc, pf.c));
+        state.placedFurniture.push({ ...pf, r: fbR, c: fbC });
       }
     });
 
     return nextBld;
   }
 
-  // 오직 게임머니(gold)만으로 데크 부지 확장 실행 + 확장 크기에 맞춘 본채·독채 자동 배치
+  // 오직 게임머니(gold)만으로 데크 부지 확장 실행 + 확장 크기에 맞춘 본채·가구 자동 배치 + 신규 해금 구조물 반환
   function expandDeck() {
     const prevSpec = getDeckSpec();
     const nextSpec = getNextDeckSpec();
@@ -1756,7 +1952,10 @@
     state.deckLevel = nextSpec.level;
     applyRecommendedLayout(nextSpec.level, prevMain);
     save();
-    return { ok: true, prevSpec, nextSpec };
+    const newlyUnlockedItems = (FURNITURE_CATALOG || []).filter(
+      (f) => f.reqDeckGrid && f.reqDeckGrid > prevSpec.gridSize && f.reqDeckGrid <= nextSpec.gridSize
+    );
+    return { ok: true, prevSpec, nextSpec, newlyUnlockedItems };
   }
 
   // 본채·독채 건물 현재 점유 영역(footprint) 반환
@@ -1876,6 +2075,11 @@
       if (placedCount >= limit) {
         return { ok: false, reason: `${def.name}은(는) 데크에 최대 ${limit}개까지 배치할 수 있어요.` };
       }
+    } else if (ignoreUid === null && def.reqDeckGrid && getGridSize() < def.reqDeckGrid) {
+      return {
+        ok: false,
+        reason: `🔒 데크 ${def.reqDeckGrid}×${def.reqDeckGrid} 확장 시 해금되는 구조물이에요!`
+      };
     } else if (ignoreUid === null && def.maxCount) {
       // 일반 가구 신규 구매 시 최대 배치 개수(maxCount) 검사
       const ownedCount = state.placedFurniture.filter((p) => p.itemId === itemId).length;
@@ -1929,7 +2133,10 @@
     const interiorDrinkPct = m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0;
     const weatherDrinkPct = m.weatherBuffs ? m.weatherBuffs.drinkPriceBonusPct : 0;
     const sigDrinkPct = m.signatureBuffs ? m.signatureBuffs.drinkPriceBonusPct : 0;
-    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct) : 1;
+    const deckSynergyDrinkPct = m.deckSynergy ? m.deckSynergy.drinkPriceBonusPct : 0;
+    const machineMult = DRINK_MENU_IDS.has(def.id)
+      ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct + deckSynergyDrinkPct)
+      : 1;
     const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
@@ -2201,6 +2408,7 @@
     dispatchSupplyBoost,
     pickRandomOpenTown,
     getMasterStatus,
+    getDeckSynergyStatus,
     claimMasterReward,
     toggleGoldenAura,
     donateHonorCharity,
