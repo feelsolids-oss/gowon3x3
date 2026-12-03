@@ -181,6 +181,17 @@
       // 본점 오프라인 마감 정산 영수증 (최소 15분 ~ 최대 8시간, 기존 11개 지점 로열티와 완전 분리)
       lastActiveAt: Date.now(),
       pendingOfflineReceipt: null,
+      // 이웃 카페 일일 하트(♥) 응원 상태 (KST 매일 00:00 초기화, 하루 최대 5회 / 카페당 1회)
+      dailyCheer: {
+        dateKey: getKstDateKey(),
+        likedTargetsToday: [],
+        allClearClaimed: false
+      },
+      // 주간 서버에서 이웃들에게 받은 하트 동기화 워터마크 (중복 가산 방지)
+      syncedNeighborLikes: {
+        weekKey: getKstWeekKey(),
+        count: 0
+      },
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -388,6 +399,33 @@
             }
           : null;
 
+      const todayKst = getKstDateKey();
+      const rawCheer = parsed.dailyCheer;
+      const legacyLikes = readTodayLikedSet();
+      let mergedLikedToday = [];
+      let mergedCheerAllClear = false;
+      if (rawCheer && typeof rawCheer === 'object' && rawCheer.dateKey === todayKst) {
+        mergedLikedToday = Array.isArray(rawCheer.likedTargetsToday)
+          ? [...new Set(rawCheer.likedTargetsToday.map((id) => String(id)).filter(Boolean))]
+          : [];
+        mergedCheerAllClear = Boolean(rawCheer.allClearClaimed);
+      }
+      legacyLikes.forEach((id) => {
+        if (!mergedLikedToday.includes(id)) mergedLikedToday.push(id);
+      });
+      const mergedDailyCheer = {
+        dateKey: todayKst,
+        likedTargetsToday: mergedLikedToday.slice(0, 10),
+        allClearClaimed: mergedCheerAllClear
+      };
+
+      const curWeekKey = getKstWeekKey();
+      const rawSyncedLikes = parsed.syncedNeighborLikes;
+      const mergedSyncedNeighborLikes =
+        rawSyncedLikes && typeof rawSyncedLikes === 'object' && rawSyncedLikes.weekKey === curWeekKey
+          ? { weekKey: curWeekKey, count: Math.max(0, Math.floor(Number(rawSyncedLikes.count) || 0)) }
+          : { weekKey: curWeekKey, count: 0 };
+
       state = {
         ...def,
         ...parsed,
@@ -414,6 +452,8 @@
         cateringCount: mergedCateringCount,
         lastActiveAt: mergedLastActiveAt,
         pendingOfflineReceipt: mergedPendingReceipt,
+        dailyCheer: mergedDailyCheer,
+        syncedNeighborLikes: mergedSyncedNeighborLikes,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -855,7 +895,12 @@
     return wr;
   }
 
-  // 하루 1회(KST 기준) 같은 카페 중복 응원 방지 로컬 기록
+  // ==================== 이웃 카페 일일 하트(♥) 응원 (KST 00:00 초기화, 하루 최대 5회 / 카페당 1회) ====================
+  const DAILY_CHEER_MAX = 5;
+  const CHEER_REWARD_GOLD = 500;
+  const CHEER_REWARD_BEANS = 3;
+  const CHEER_ALLCLEAR_GOLD = 1000;
+
   function readTodayLikedSet() {
     const today = getKstDateKey();
     try {
@@ -863,7 +908,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.dateKey === today && Array.isArray(parsed.ids)) {
-          return new Set(parsed.ids);
+          return new Set(parsed.ids.map((id) => String(id)));
         }
       }
     } catch {
@@ -872,21 +917,147 @@
     return new Set();
   }
 
+  function ensureDailyCheer() {
+    const today = getKstDateKey();
+    if (!state.dailyCheer || state.dailyCheer.dateKey !== today) {
+      state.dailyCheer = {
+        dateKey: today,
+        likedTargetsToday: [],
+        allClearClaimed: false
+      };
+    }
+    if (!Array.isArray(state.dailyCheer.likedTargetsToday)) {
+      state.dailyCheer.likedTargetsToday = [];
+    }
+    // 로컬 CAFE_LIKES_KEY와 병합해 중복 응원 차단 일관성 유지
+    const legacySet = readTodayLikedSet();
+    legacySet.forEach((id) => {
+      if (!state.dailyCheer.likedTargetsToday.includes(id)) {
+        state.dailyCheer.likedTargetsToday.push(id);
+      }
+    });
+    return state.dailyCheer;
+  }
+
+  function getDailyCheerStatus() {
+    const dc = ensureDailyCheer();
+    const used = Math.min(DAILY_CHEER_MAX, dc.likedTargetsToday.length);
+    return {
+      dateKey: dc.dateKey,
+      used,
+      max: DAILY_CHEER_MAX,
+      remaining: Math.max(0, DAILY_CHEER_MAX - used),
+      likedTargetsToday: [...dc.likedTargetsToday],
+      allClearClaimed: Boolean(dc.allClearClaimed)
+    };
+  }
+
   function hasLikedCafeToday(targetPlayerId) {
     if (!targetPlayerId) return false;
-    return readTodayLikedSet().has(String(targetPlayerId));
+    const key = String(targetPlayerId);
+    const dc = ensureDailyCheer();
+    return dc.likedTargetsToday.includes(key) || readTodayLikedSet().has(key);
+  }
+
+  function canCheerCafeToday(targetPlayerId) {
+    if (!targetPlayerId) return { ok: false, reason: '대상 카페를 찾을 수 없어요.' };
+    const status = getDailyCheerStatus();
+    if (hasLikedCafeToday(targetPlayerId)) {
+      return { ok: false, reason: '오늘은 이미 응원한 카페예요! 내일 다시 응원해 주세요 ♥', remaining: status.remaining };
+    }
+    if (status.remaining <= 0) {
+      return {
+        ok: false,
+        reason: `오늘의 응원 횟수(${DAILY_CHEER_MAX}/${DAILY_CHEER_MAX})를 모두 사용했어요! 내일 자정(KST)에 초기화됩니다.`,
+        remaining: 0
+      };
+    }
+    return { ok: true, remaining: status.remaining };
   }
 
   function markCafeLikedToday(targetPlayerId) {
     if (!targetPlayerId) return;
+    const key = String(targetPlayerId);
     const today = getKstDateKey();
+    const dc = ensureDailyCheer();
+    if (!dc.likedTargetsToday.includes(key)) {
+      dc.likedTargetsToday.push(key);
+    }
     const set = readTodayLikedSet();
-    set.add(String(targetPlayerId));
+    set.add(key);
     try {
       localStorage.setItem(CAFE_LIKES_KEY, JSON.stringify({ dateKey: today, ids: [...set] }));
     } catch {
       // ignore
     }
+  }
+
+  function recordCafeCheerReward(targetPlayerId) {
+    const key = String(targetPlayerId || '');
+    if (!key) return { ok: false, reason: '대상 카페를 찾을 수 없어요.' };
+    const dc = ensureDailyCheer();
+    if (dc.likedTargetsToday.includes(key)) {
+      return { ok: false, reason: '오늘은 이미 응원한 카페예요!' };
+    }
+    if (dc.likedTargetsToday.length >= DAILY_CHEER_MAX) {
+      return { ok: false, reason: '오늘의 응원 횟수(5/5)를 모두 사용했어요!' };
+    }
+
+    markCafeLikedToday(key);
+    state.gold += CHEER_REWARD_GOLD;
+    state.beans += CHEER_REWARD_BEANS;
+
+    let allClearBonus = 0;
+    if (dc.likedTargetsToday.length >= DAILY_CHEER_MAX && !dc.allClearClaimed) {
+      dc.allClearClaimed = true;
+      allClearBonus = CHEER_ALLCLEAR_GOLD;
+      state.gold += allClearBonus;
+    }
+
+    save();
+    const nextStatus = getDailyCheerStatus();
+    return {
+      ok: true,
+      goldGain: CHEER_REWARD_GOLD,
+      beansGain: CHEER_REWARD_BEANS,
+      allClearBonus,
+      totalGoldGain: CHEER_REWARD_GOLD + allClearBonus,
+      used: nextStatus.used,
+      max: nextStatus.max,
+      remaining: nextStatus.remaining
+    };
+  }
+
+  function syncReceivedNeighborLikes(weekKey, remoteLikesCount) {
+    const wk = String(weekKey || getKstWeekKey());
+    const count = Math.max(0, Math.floor(Number(remoteLikesCount) || 0));
+    if (!state.syncedNeighborLikes || state.syncedNeighborLikes.weekKey !== wk) {
+      state.syncedNeighborLikes = { weekKey: wk, count: 0 };
+    }
+    const prev = Math.max(0, Number(state.syncedNeighborLikes.count) || 0);
+    if (count > prev) {
+      const delta = Math.min(200, count - prev);
+      state.syncedNeighborLikes.count = count;
+      state.hearts = (Number(state.hearts) || 0) + delta;
+      save();
+      return delta;
+    }
+    return 0;
+  }
+
+  function getRepresentativeSignatureMenu() {
+    let best = MENU_CATALOG[0];
+    let bestScore = -1;
+    MENU_CATALOG.forEach((m, idx) => {
+      const ms = state.menus && state.menus[m.id];
+      if (!ms || !ms.unlocked) return;
+      const score = (Number(ms.level) || 1) * 10 + idx * 3;
+      if (score >= bestScore) {
+        bestScore = score;
+        best = m;
+      }
+    });
+    return best ? `${best.icon || '☕'} ${best.name}` : '☕ 진안 아메리카노';
   }
 
   function getInteriorRankingScore() {
@@ -3152,8 +3323,13 @@
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,
+    getDailyCheerStatus,
     hasLikedCafeToday,
+    canCheerCafeToday,
     markCafeLikedToday,
+    recordCafeCheerReward,
+    syncReceivedNeighborLikes,
+    getRepresentativeSignatureMenu,
     getInteriorRankingScore,
     exportBackupCode,
     importBackupCode,

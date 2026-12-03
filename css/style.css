@@ -5976,3 +5976,360 @@ body.has-golden-aura .brand-badge {
 .pos-receipt-stamp.is-slam {
   animation: stampSlam 0.42s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
 }
+
+/* ==================== 매장 상단 ♥ 배지 클릭 안내 툴팁 ==================== */
+.status-tag-hearts {
+  border-color: rgba(214, 51, 108, 0.45);
+  background: #fff0f6;
+  color: #a61e4d;
+  cursor: pointer;
+}
+
+.status-tag-hearts:hover {
+  background: #ffdeeb;
+}
+
+.cafe-hearts-tooltip {
+  margin: 4px 2px 6px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 2px solid #d6336c;
+  background: linear-gradient(135deg, #fff5f8 0%, #ffe6ef 100%);
+  color: #6b1433;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  box-shadow: 0 4px 12px rgba(214, 51, 108, 0.16);
+}
+
+.cafe-hearts-tooltip.hidden {
+  display: none;
+}
+
+.cafe-hearts-tooltip .cht-ico {
+  font-size: 0.95rem;
+  line-height: 1.25;
+  flex-shrink: 0;
+}
+
+/* ==================== 우리동네 랭킹전 [🏡 구경하기] & NPC 쇼케이스 ==================== */
+.rank-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rank-indiv-bottom {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rank-visit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(180deg, #fff9db 0%, #ffe066 100%);
+  color: var(--espresso);
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--espresso);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.rank-visit-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+.rank-visit-btn.is-me {
+  background: linear-gradient(180deg, #f1f8e9 0%, #d8f5a2 100%);
+}
+
+.rank-showcase-divider {
+  margin: 14px 0 8px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  border: 2px dashed #c89d66;
+  background: linear-gradient(135deg, #fff9ec 0%, #fdf0d5 100%);
+  color: #6b4423;
+  font-size: 0.76rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rank-showcase-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffe8cc;
+  border: 1.5px solid #d9822b;
+  color: #8c4a08;
+  font-size: 0.68rem;
+  font-weight: 900;
+  margin-right: 4px;
+}
+
+/* ==================== 모달 8-D: 이웃 카페 방문(읽기 전용 미리보기) ==================== */
+.neighbor-visit-backdrop {
+  z-index: 1220;
+}
+
+.neighbor-visit-sheet {
+  width: min(96vw, 560px);
+  max-height: 92vh;
+  padding: 14px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+  background: #fffaf0;
+}
+
+.neighbor-visit-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2.5px solid var(--espresso);
+  background: linear-gradient(135deg, #fff4d6 0%, #fde6b4 100%);
+}
+
+.neighbor-visit-header.is-golden-aura {
+  border-color: #d48c00;
+  background: linear-gradient(135deg, #fff8cc 0%, #ffe066 52%, #ffd43b 100%);
+  box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.55), 0 6px 18px rgba(217, 146, 0, 0.34);
+  animation: nvGoldShimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes nvGoldShimmer {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(255, 224, 102, 0.45), 0 6px 16px rgba(217, 146, 0, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(255, 240, 148, 0.85), 0 8px 24px rgba(217, 146, 0, 0.5);
+  }
+}
+
+.nv-title-block {
+  min-width: 0;
+  flex: 1;
+}
+
+.nv-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nv-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.25;
+}
+
+.nv-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--espresso);
+  background: #ffffff;
+  color: var(--espresso);
+  font-size: 0.69rem;
+  font-weight: 900;
+}
+
+.nv-tag.hidden {
+  display: none;
+}
+
+.nv-sub {
+  margin: 3px 0 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6b4b34;
+}
+
+.nv-stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.nv-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: #ffffff;
+  color: var(--espresso);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.nv-stat-pill.is-vibe {
+  background: #fff9db;
+}
+
+.nv-stat-pill.is-hearts {
+  background: #fff0f6;
+  color: #a61e4d;
+  border-color: #d6336c;
+}
+
+.nv-stat-pill.is-menu {
+  background: #f4ece1;
+}
+
+.neighbor-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 680 / 500;
+  border-radius: 16px;
+  border: 3px solid var(--espresso);
+  overflow: hidden;
+  background: #e6f2fa;
+  box-shadow: inset 0 2px 10px rgba(74, 49, 35, 0.14);
+}
+
+.neighbor-cafe-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.nv-canvas-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(35, 22, 15, 0.78);
+  color: #fff6dc;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nv-struct-tooltip {
+  position: absolute;
+  z-index: 15;
+  transform: translate(-50%, -115%);
+  min-width: 150px;
+  max-width: 240px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 2.5px solid #ffd43b;
+  background: rgba(35, 22, 15, 0.94);
+  color: #fff8ea;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.nv-struct-tooltip.hidden {
+  display: none;
+}
+
+.nv-struct-tooltip .nv-tt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 900;
+  color: #ffe066;
+  margin-bottom: 2px;
+}
+
+.nv-struct-tooltip .nv-tt-star {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 212, 59, 0.22);
+  color: #ffd43b;
+  font-size: 0.7rem;
+}
+
+.nv-struct-tooltip .nv-tt-desc {
+  color: #f3e5d0;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.nv-cheer-reward-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  border: 2px solid #f5b8ce;
+  background: #fff5f8;
+  color: #7d193d;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.nv-allclear-hint {
+  color: #c2255c;
+  font-size: 0.72rem;
+}
+
+.nv-action-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nv-cheer-btn {
+  background: linear-gradient(180deg, #ff85b3 0%, #e64980 100%) !important;
+  color: #ffffff !important;
+  border-color: var(--espresso) !important;
+  text-shadow: 0 1px 2px rgba(74, 16, 36, 0.35);
+}
+
+.nv-cheer-btn:disabled {
+  background: #e9dce1 !important;
+  color: #8c6a77 !important;
+  text-shadow: none;
+  cursor: default;
+  opacity: 0.9;
+}
+
+.nv-back-btn {
+  background: #fff4d6;
+  color: var(--espresso);
+}

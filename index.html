@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203zg" />
+  <link rel="stylesheet" href="css/style.css?v=20261203zh" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -255,9 +255,13 @@
             <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
             <span class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
             <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
-            <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
+            <button id="cafeHeartsBtn" class="status-tag status-tag-btn status-tag-hearts" type="button" title="이웃 응원 하트 안내 보기">♥ <strong id="cafeHeartsText">0</strong></button>
             <button id="deckSynergyBtn" class="status-tag status-tag-btn" type="button" title="데크 테마 컬렉션 세트 & 도배 방지 밸런스 보기">✨ <strong id="deckSynergyText">세트 0/2</strong></button>
             <button id="openRegularsModalBtn" class="status-tag status-tag-btn status-tag-regulars" type="button" title="진안 특색 단골 손님 8종 도감 & 친밀도 영구 보너스">👥 <strong id="regularsCountText">단골 0/8</strong></button>
+          </div>
+          <div id="cafeHeartsTooltip" class="cafe-hearts-tooltip hidden" role="status">
+            <span class="cht-ico">💗</span>
+            <span class="cht-txt">이웃들에게 받은 응원 하트입니다! 하트가 쌓일수록 베스트 카페 랭킹 점수와 손님 방문 활기가 올라갑니다.</span>
           </div>
 
           <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
@@ -1289,6 +1293,49 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 8-D: 이웃 카페 방문(읽기 전용 미리보기) & 하트 응원 ==================== -->
+  <div id="neighborVisitModal" class="modal-backdrop hidden neighbor-visit-backdrop" role="dialog" aria-modal="true" aria-labelledby="neighborVisitTitle">
+    <div class="modal-sheet neighbor-visit-sheet">
+      <div id="neighborVisitHeader" class="neighbor-visit-header">
+        <div class="nv-title-block">
+          <div class="nv-title-row">
+            <h2 id="neighborVisitTitle" class="nv-title">🏘️ [진안읍] 이웃님의 커피브루</h2>
+            <span id="neighborVisitTag" class="nv-tag hidden"></span>
+          </div>
+          <p id="neighborVisitSub" class="nv-sub">읽기 전용 이웃 매장 구경 중 · 내 매장 데이터는 안전하게 유지됩니다</p>
+        </div>
+        <button id="neighborVisitCloseBtn" class="modal-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="nv-stats-strip">
+        <span class="nv-stat-pill is-vibe">✨ 분위기 <strong id="neighborVibeVal">0</strong></span>
+        <span class="nv-stat-pill is-hearts">♥ 받은 응원 <strong id="neighborHeartsVal">0</strong></span>
+        <span class="nv-stat-pill">📐 <strong id="neighborDeckSizeVal">14×14</strong></span>
+        <span class="nv-stat-pill is-menu" id="neighborSigMenuVal">☕ 진안 아메리카노</span>
+      </div>
+
+      <div class="neighbor-canvas-wrap">
+        <canvas id="neighborCafeCanvas" class="neighbor-cafe-canvas" aria-label="이웃 카페 데크 미리보기"></canvas>
+        <div id="neighborStructTooltip" class="nv-struct-tooltip hidden" role="status"></div>
+        <div class="nv-canvas-hint">✨ 한정판 구조물을 터치하면 애칭과 ★등급을 볼 수 있어요!</div>
+      </div>
+
+      <div class="nv-cheer-reward-bar">
+        <span>💗 응원 즉시 보상: <strong>🪙 500G + 🫘 원두 3개</strong></span>
+        <span class="nv-allclear-hint">5/5 완료 시 <strong>🪙 +1,000G</strong></span>
+      </div>
+
+      <div class="nv-action-bar">
+        <button id="neighborCheerBtn" class="btn-primary-wide nv-cheer-btn" type="button">
+          💗 멋져요! 응원하기 (오늘 남은 횟수: 5/5)
+        </button>
+        <button id="neighborBackToMyCafeBtn" class="btn-secondary-wide nv-back-btn" type="button">
+          ☕ 내 매장으로 돌아가기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1314,13 +1361,13 @@
   <script src="js/config.js?v=20261203zf"></script>
   <script src="js/audio.js?v=20261203t"></script>
   <script src="js/weather.js?v=20261203t"></script>
-  <script src="js/state.js?v=20261203zg"></script>
-  <script src="js/ranking.js?v=20261203t"></script>
+  <script src="js/state.js?v=20261203zh"></script>
+  <script src="js/ranking.js?v=20261203zh"></script>
   <script src="js/puzzle.js?v=20261203ze"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
-  <script src="js/cafe.js?v=20261203ze"></script>
+  <script src="js/cafe.js?v=20261203zh"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261203zg"></script>
+  <script src="js/main.js?v=20261203zh"></script>
 </body>
 </html>

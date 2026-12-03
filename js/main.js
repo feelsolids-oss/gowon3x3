@@ -62,6 +62,9 @@
   let enteringGame = false;
   let titleArtRaf = null;
   let activeConfirmState = null;
+  let currentVisitedCafe = null;
+  let heartsTooltipTimer = null;
+  let neighborStructTooltipTimer = null;
 
   function isPuzzleInProgress() {
     return (
@@ -1013,6 +1016,9 @@
     $(id).classList.remove('hidden');
   }
   function closeModal(id) {
+    if (id === 'neighborVisitModal' && Cafe && typeof Cafe.stopNeighborPreview === 'function') {
+      Cafe.stopNeighborPreview();
+    }
     $(id).classList.add('hidden');
   }
 
@@ -2882,7 +2888,7 @@
     syncRankingCountdownNow();
 
     if (rankingModalTab === 'indiv') {
-      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다.';
+      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다. [🏡 구경하기]로 이웃 매장도 방문해 보세요!';
       if (!data.individual || data.individual.length === 0) {
         el.innerHTML =
           '<article class="list-card"><p class="lc-desc">아직 이번 주 첫 번째 도전자가 없어요! 아이디를 만들고 사천성 1판을 클리어해 1등의 주인공이 되어보세요 🏆</p></article>';
@@ -2895,10 +2901,24 @@
                   <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
                   <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
                 </div>
-                <div class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</div>
+                <div class="rank-indiv-bottom">
+                  <span class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
+                  <button class="rank-visit-btn ${row.isMe ? 'is-me' : ''}" type="button" data-visit-list="indiv" data-visit-idx="${idx}">${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
+                </div>
               </article>`
           )
           .join('');
+
+        el.querySelectorAll('[data-visit-list="indiv"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-visit-idx'));
+            const row = data.individual[idx];
+            if (row) {
+              AudioFX.click();
+              openNeighborVisitModal(row);
+            }
+          });
+        });
       }
 
       // 목록 하단 고정 바: 로그인 시 내 순위/점수, 게스트 시 아이디 만들기 유도
@@ -2943,62 +2963,313 @@
         )
         .join('');
     } else {
+      const cheerSt = State.getDailyCheerStatus
+        ? State.getDailyCheerStatus()
+        : { remaining: 5, max: 5, used: 0 };
       $('rankingTabDesc').textContent =
-        '매장 분위기 점수 순위 TOP 30! 마음에 드는 이웃 카페에 하루 한 번 ♥ 응원을 보내보세요.';
+        `이웃 카페를 구경하고 응원해 보세요! (오늘 남은 응원 ${cheerSt.remaining}/${cheerSt.max} · 응원당 🪙500G+🫘3개, 5회 완료 +1,000G)`;
       if (footerEl) footerEl.classList.add('hidden');
 
-      if (!data.cafes || data.cafes.length === 0) {
-        el.innerHTML =
-          '<article class="list-card"><p class="lc-desc">등록된 카페가 아직 없어요! 3초 아이디를 만들고 내 카페를 뽐내보세요 ☕</p></article>';
-      } else {
-        el.innerHTML = data.cafes
-          .map((row, idx) => {
-            const likedToday = State.hasLikedCafeToday(row.player_id);
-            const stageLabel = Ranking.getBuildStageLabel(row.build_level);
-            const btnLabel = row.isMe
-              ? `♥ ${row.likes_count}`
-              : likedToday
-                ? `♥ 응원 완료 (${row.likes_count})`
-                : `♥ 응원 (${row.likes_count})`;
-            return `
-              <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
-                <div class="lc-top">
-                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (내 카페)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
-                  <span class="lc-tag ${row.isMe ? 'ok' : ''}">✨ ${row.cafe_vibe.toLocaleString()}</span>
-                </div>
-                <div class="rank-cafe-bottom">
-                  <span class="lc-desc">🏗️ ${escapeHtml(stageLabel)} · 📐 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
-                  <button
-                    class="rank-like-btn ${likedToday ? 'is-liked' : ''}"
-                    data-like-player="${escapeHtml(row.player_id)}"
-                    data-like-week="${escapeHtml(row.week_key)}"
-                    ${row.isMe || likedToday ? 'disabled' : ''}
-                  >${btnLabel}</button>
-                </div>
-              </article>`;
-          })
-          .join('');
+      const buildCafeCardHtml = (row, idx, listKey) => {
+        const likedToday = State.hasLikedCafeToday(row.player_id);
+        const stageLabel = Ranking.getBuildStageLabel(row.build_level);
+        const isOutOfCheers = !row.isMe && !likedToday && cheerSt.remaining <= 0;
+        const btnLabel = row.isMe
+          ? `♥ ${row.likes_count}`
+          : likedToday
+            ? `♥ 완료 (${row.likes_count})`
+            : `♥ ${row.likes_count}`;
+        const leadBadge = row.isNpcShowcase
+          ? '<span class="rank-showcase-badge">✨ 시범 매장</span>'
+          : medalBadgeHtml(idx);
 
-        el.querySelectorAll('[data-like-player]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const targetId = btn.getAttribute('data-like-player');
-            const targetWeek = btn.getAttribute('data-like-week');
-            btn.disabled = true;
-            const res = await Ranking.likeCafe(targetId, targetWeek);
-            if (!res.ok) {
-              AudioFX.wrong();
-              showToast(res.reason);
-              btn.disabled = State.hasLikedCafeToday(targetId);
-              return;
-            }
-            AudioFX.coin();
-            const targetRow = cachedRankingData && cachedRankingData.cafes.find((c) => c.player_id === targetId);
-            if (targetRow) targetRow.likes_count += 1;
-            drawRankingList(cachedRankingData);
-            showToast('💗 이웃 카페에 따뜻한 응원을 보냈어요!');
-          });
+        return `
+          <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
+            <div class="lc-top">
+              <span class="lc-title">${leadBadge}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (내 카페)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
+              <span class="lc-tag ${row.isMe ? 'ok' : ''}">✨ ${row.cafe_vibe.toLocaleString()}</span>
+            </div>
+            <div class="rank-cafe-bottom">
+              <span class="lc-desc">🏗️ ${escapeHtml(stageLabel)} · 📐 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
+              <div class="rank-row-actions">
+                <button
+                  class="rank-visit-btn ${row.isMe ? 'is-me' : ''}"
+                  type="button"
+                  data-visit-list="${listKey}"
+                  data-visit-idx="${idx}"
+                >${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
+                <button
+                  class="rank-like-btn ${likedToday ? 'is-liked' : ''}"
+                  type="button"
+                  data-like-player="${escapeHtml(row.player_id)}"
+                  data-like-week="${escapeHtml(row.week_key)}"
+                  ${row.isMe || likedToday || isOutOfCheers ? 'disabled' : ''}
+                >${btnLabel}</button>
+              </div>
+            </div>
+          </article>`;
+      };
+
+      const cafeCardsHtml =
+        data.cafes && data.cafes.length > 0
+          ? data.cafes.map((row, idx) => buildCafeCardHtml(row, idx, 'cafe')).join('')
+          : '<article class="list-card"><p class="lc-desc">등록된 이웃 카페가 아직 없어요! 아래 진안군 NPC 시범 쇼케이스 카페를 구경하고 응원해 보세요 ☕</p></article>';
+
+      const showcases = Array.isArray(data.showcases) ? data.showcases : [];
+      const showcaseHtml =
+        showcases.length > 0
+          ? `
+            <div class="rank-showcase-divider">
+              <span>🌟 진안군 NPC 시범 쇼케이스 카페</span>
+              <span>언제든 방문 &amp; 응원 가능!</span>
+            </div>
+            ${showcases.map((row, idx) => buildCafeCardHtml(row, idx, 'showcase')).join('')}
+          `
+          : '';
+
+      el.innerHTML = `${cafeCardsHtml}${showcaseHtml}`;
+
+      el.querySelectorAll('[data-visit-list]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const listKey = btn.getAttribute('data-visit-list');
+          const idx = Number(btn.getAttribute('data-visit-idx'));
+          const source = listKey === 'showcase' ? showcases : data.cafes || [];
+          const row = source[idx];
+          if (row) {
+            AudioFX.click();
+            openNeighborVisitModal(row);
+          }
         });
+      });
+
+      el.querySelectorAll('[data-like-player]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetId = btn.getAttribute('data-like-player');
+          const targetWeek = btn.getAttribute('data-like-week');
+          btn.disabled = true;
+          const res = await Ranking.likeCafe(targetId, targetWeek);
+          if (!res.ok) {
+            AudioFX.wrong();
+            showToast(res.reason);
+            drawRankingList(cachedRankingData);
+            return;
+          }
+          if (res.allClearBonus > 0) {
+            AudioFX.fanfare();
+          } else {
+            AudioFX.coin();
+          }
+          incrementCachedLikes(targetId);
+          syncUI();
+          if (Account) Account.scheduleAutoSave();
+          drawRankingList(cachedRankingData);
+          if (res.allClearBonus > 0) {
+            showToast(`🎉 오늘의 응원 5/5 올클리어! 🪙 +${res.totalGoldGain.toLocaleString()}G (보너스 +1,000G) · 🫘 원두 +${res.beansGain}개!`);
+          } else {
+            showToast(`💗 이웃 카페 응원 완료! 🪙 +${res.goldGain}G · 🫘 원두 +${res.beansGain}개 지급 (${res.used}/${res.max})`);
+          }
+        });
+      });
+    }
+  }
+
+  function incrementCachedLikes(targetPlayerId) {
+    if (!cachedRankingData || !targetPlayerId) return;
+    const bump = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((row) => {
+        if (row && row.player_id === targetPlayerId) {
+          row.likes_count = (Number(row.likes_count) || 0) + 1;
+          if (row.deck_snapshot && typeof row.deck_snapshot === 'object') {
+            row.deck_snapshot.hearts = row.likes_count;
+          }
+        }
+      });
+    };
+    bump(cachedRankingData.cafes);
+    bump(cachedRankingData.individual);
+    bump(cachedRankingData.showcases);
+  }
+
+  function updateNeighborCheerButton() {
+    const btn = $('neighborCheerBtn');
+    if (!btn || !currentVisitedCafe) return;
+    const { row } = currentVisitedCafe;
+    const st = State.getDailyCheerStatus
+      ? State.getDailyCheerStatus()
+      : { remaining: 5, max: 5, used: 0 };
+
+    if (row.isMe) {
+      btn.disabled = true;
+      btn.textContent = '🏠 내 카페 미리보기 (응원 불가)';
+      return;
+    }
+    if (State.hasLikedCafeToday(row.player_id)) {
+      btn.disabled = true;
+      btn.textContent = `💗 오늘 응원 완료! (남은 횟수: ${st.remaining}/${st.max})`;
+      return;
+    }
+    if (st.remaining <= 0) {
+      btn.disabled = true;
+      btn.textContent = `✨ 오늘의 응원 ${st.max}/${st.max} 모두 완료! (내일 00시 초기화)`;
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = `💗 멋져요! 응원하기 (오늘 남은 횟수: ${st.remaining}/${st.max})`;
+  }
+
+  function hideNeighborStructTooltip() {
+    if (neighborStructTooltipTimer) {
+      clearTimeout(neighborStructTooltipTimer);
+      neighborStructTooltipTimer = null;
+    }
+    const tt = $('neighborStructTooltip');
+    if (tt) tt.classList.add('hidden');
+  }
+
+  function showNeighborStructTooltip(hit) {
+    const tt = $('neighborStructTooltip');
+    if (!tt) return;
+    if (!hit) {
+      hideNeighborStructTooltip();
+      return;
+    }
+    AudioFX.click();
+    const def = hit.def || {};
+    const isLimited = Boolean(hit.isLimited);
+    const titleTag = isLimited && def.titleTag ? `[${escapeHtml(def.titleTag)}] ` : '';
+    const starBadge = isLimited ? `<span class="nv-tt-star">${hit.star >= 5 ? '👑 ' : ''}★${hit.star}</span>` : '';
+    const subDesc = isLimited
+      ? escapeHtml(def.desc || `${def.name} 한정판 구조물`)
+      : escapeHtml(def.desc || `${def.icon || '🪑'} 데크 꾸미기 구조물`);
+
+    tt.innerHTML = `
+      <div class="nv-tt-head">
+        <span>${titleTag}${escapeHtml(hit.displayName || def.name || '구조물')}</span>
+        ${starBadge}
+      </div>
+      <div class="nv-tt-desc">${subDesc}</div>
+    `;
+    tt.style.left = `${hit.xPct}%`;
+    tt.style.top = `${hit.yPct}%`;
+    tt.classList.remove('hidden');
+
+    if (neighborStructTooltipTimer) clearTimeout(neighborStructTooltipTimer);
+    neighborStructTooltipTimer = setTimeout(() => {
+      tt.classList.add('hidden');
+      neighborStructTooltipTimer = null;
+    }, 4000);
+  }
+
+  function openNeighborVisitModal(row) {
+    if (!row) return;
+    const snapshot = Ranking.resolveCafeSnapshot(row);
+    currentVisitedCafe = { row, snapshot };
+    hideNeighborStructTooltip();
+
+    const headerEl = $('neighborVisitHeader');
+    const titleEl = $('neighborVisitTitle');
+    const tagEl = $('neighborVisitTag');
+    const subEl = $('neighborVisitSub');
+
+    if (titleEl) {
+      titleEl.textContent = `🏘️ [${row.town}] ${row.nickname}님의 커피브루`;
+    }
+    const hasGoldenAura = Boolean(snapshot.goldenAura) || Number(row.master_tier || 0) >= 3;
+    if (headerEl) {
+      headerEl.classList.toggle('is-golden-aura', hasGoldenAura);
+    }
+    if (tagEl) {
+      if (row.isMe) {
+        tagEl.textContent = '🏠 내 카페 미리보기';
+        tagEl.classList.remove('hidden');
+      } else if (row.isNpcShowcase) {
+        tagEl.textContent = '✨ 진안 시범 쇼케이스';
+        tagEl.classList.remove('hidden');
+      } else if (hasGoldenAura) {
+        tagEl.textContent = '👑 황금 플래그십';
+        tagEl.classList.remove('hidden');
+      } else {
+        tagEl.classList.add('hidden');
       }
+    }
+    if (subEl) {
+      subEl.textContent = row.subtitle
+        ? row.subtitle
+        : snapshot.isSynthesized
+          ? '건축 단계와 분위기 점수를 바탕으로 재현된 이웃 매장 미리보기 (읽기 전용)'
+          : '이웃 바리스타가 직접 꾸민 최신 데크 미리보기 (읽기 전용 · 내 매장 안전 유지)';
+    }
+
+    if ($('neighborVibeVal')) $('neighborVibeVal').textContent = (snapshot.vibe || row.cafe_vibe || 0).toLocaleString();
+    if ($('neighborHeartsVal')) $('neighborHeartsVal').textContent = (row.likes_count || 0).toLocaleString();
+    if ($('neighborDeckSizeVal')) $('neighborDeckSizeVal').textContent = `${snapshot.size}×${snapshot.size}`;
+    if ($('neighborSigMenuVal')) $('neighborSigMenuVal').textContent = snapshot.signatureMenu || '☕ 진안 아메리카노';
+
+    updateNeighborCheerButton();
+    openModal('neighborVisitModal');
+
+    // 모달 표시 직후 레이아웃이 잡힌 상태에서 읽기 전용 프리뷰 캔버스 시작
+    requestAnimationFrame(() => {
+      const canvasEl = $('neighborCafeCanvas');
+      if (canvasEl && currentVisitedCafe && Cafe && typeof Cafe.startNeighborPreview === 'function') {
+        Cafe.startNeighborPreview(
+          canvasEl,
+          snapshot,
+          { town: row.town, nickname: row.nickname },
+          (hit) => showNeighborStructTooltip(hit)
+        );
+      }
+    });
+  }
+
+  function closeNeighborVisitModal(closeRankingToo = false) {
+    if (Cafe && typeof Cafe.stopNeighborPreview === 'function') {
+      Cafe.stopNeighborPreview();
+    }
+    hideNeighborStructTooltip();
+    currentVisitedCafe = null;
+    closeModal('neighborVisitModal');
+    if (closeRankingToo) {
+      closeModal('rankingModal');
+    }
+  }
+
+  async function handleNeighborCheerClick() {
+    if (!currentVisitedCafe) return;
+    const { row } = currentVisitedCafe;
+    const btn = $('neighborCheerBtn');
+    if (btn) btn.disabled = true;
+
+    const res = await Ranking.likeCafe(row.player_id, row.week_key);
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      updateNeighborCheerButton();
+      return;
+    }
+
+    if (Cafe && typeof Cafe.spawnNeighborCheerHearts === 'function') {
+      Cafe.spawnNeighborCheerHearts();
+    }
+    if (res.allClearBonus > 0) {
+      AudioFX.fanfare();
+    } else {
+      AudioFX.coin();
+    }
+
+    row.likes_count = (Number(row.likes_count) || 0) + 1;
+    incrementCachedLikes(row.player_id);
+    if ($('neighborHeartsVal')) $('neighborHeartsVal').textContent = row.likes_count.toLocaleString();
+    updateNeighborCheerButton();
+    if (cachedRankingData) drawRankingList(cachedRankingData);
+    syncUI();
+    if (Account) Account.scheduleAutoSave();
+
+    if (res.allClearBonus > 0) {
+      showToast(`🎉 오늘의 응원 5/5 올클리어! 🪙 +${res.totalGoldGain.toLocaleString()}G (올클리어 보너스 +1,000G) · 🫘 원두 +${res.beansGain}개!`);
+    } else {
+      showToast(`💗 [${row.town}] ${row.nickname}님 카페 응원 완료! 🪙 +${res.goldGain}G · 🫘 원두 +${res.beansGain}개 (${res.used}/${res.max})`);
     }
   }
 
@@ -3008,6 +3279,10 @@
       await Ranking.syncMyScore({ force: forceSync });
     }
     cachedRankingData = await Ranking.loadBoards();
+    if (cachedRankingData && cachedRankingData.receivedNewLikes > 0) {
+      syncUI();
+      showToast(`💗 이웃 바리스타들에게 응원 하트 ♥ +${cachedRankingData.receivedNewLikes}개를 받았어요!`);
+    }
     drawRankingList(cachedRankingData);
   }
 
@@ -3594,6 +3869,66 @@
     }
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
+
+    // 매장 상단 ♥ 응원 하트 배지 클릭 안내 툴팁
+    if ($('cafeHeartsBtn')) {
+      $('cafeHeartsBtn').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        AudioFX.click();
+        const tip = $('cafeHeartsTooltip');
+        if (!tip) return;
+        const willOpen = tip.classList.contains('hidden');
+        tip.classList.toggle('hidden', !willOpen);
+        if (heartsTooltipTimer) {
+          clearTimeout(heartsTooltipTimer);
+          heartsTooltipTimer = null;
+        }
+        if (willOpen) {
+          heartsTooltipTimer = setTimeout(() => {
+            tip.classList.add('hidden');
+            heartsTooltipTimer = null;
+          }, 4800);
+        }
+      });
+      document.addEventListener('click', (ev) => {
+        const tip = $('cafeHeartsTooltip');
+        const btn = $('cafeHeartsBtn');
+        if (!tip || tip.classList.contains('hidden')) return;
+        if (tip.contains(ev.target) || (btn && btn.contains(ev.target))) return;
+        tip.classList.add('hidden');
+        if (heartsTooltipTimer) {
+          clearTimeout(heartsTooltipTimer);
+          heartsTooltipTimer = null;
+        }
+      });
+    }
+
+    // 이웃 카페 방문(읽기 전용 미리보기) 모달 버튼 & 배경 클릭 닫기
+    if ($('neighborCheerBtn')) {
+      $('neighborCheerBtn').addEventListener('click', () => {
+        handleNeighborCheerClick();
+      });
+    }
+    if ($('neighborVisitCloseBtn')) {
+      $('neighborVisitCloseBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeNeighborVisitModal(false);
+      });
+    }
+    if ($('neighborBackToMyCafeBtn')) {
+      $('neighborBackToMyCafeBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeNeighborVisitModal(true);
+      });
+    }
+    if ($('neighborVisitModal')) {
+      $('neighborVisitModal').addEventListener('click', (ev) => {
+        if (ev.target === $('neighborVisitModal')) {
+          AudioFX.click();
+          closeNeighborVisitModal(false);
+        }
+      });
+    }
 
     // 진안군 실시간 날씨 배지 & 설정 모달 날씨 체험 모드 스위치
     if ($('toggleInteriorBuffBtn')) {

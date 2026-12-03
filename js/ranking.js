@@ -9,10 +9,13 @@
   'use strict';
 
   const {
+    GAME_CONFIG,
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
     JINAN_REGIONS,
     BUILDING_STAGES,
+    ALL_FURNITURE_MAP,
+    SPECIAL_MAP,
     getCurrentWeekIndex,
     getKstWeekKey,
     getWeeklyPickupInfo
@@ -248,6 +251,7 @@
           town: safeTown,
           registered: true
         },
+        deckSnapshot: buildMyDeckSnapshot(),
         lastSavedAt: Date.now()
       };
 
@@ -429,6 +433,7 @@
           town: sess.town,
           registered: true
         },
+        deckSnapshot: buildMyDeckSnapshot(),
         lastSavedAt: Date.now()
       };
 
@@ -500,6 +505,403 @@
     return st ? st.shortName : '기초 데크';
   }
 
+  // ==================== 경량 데크 스냅샷 직렬화 & 폴백 레이아웃 합성 ====================
+  function hashSeedStr(str) {
+    let h = 2166136261;
+    const s = String(str || 'jinan');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) % 100000;
+  }
+
+  function getNormalizedDeckSize(rawSize) {
+    const allowed = [14, 18, 22, 26, 30];
+    const n = Number(rawSize) || 14;
+    let best = 14;
+    for (let i = 0; i < allowed.length; i++) {
+      if (n >= allowed[i]) best = allowed[i];
+    }
+    return best;
+  }
+
+  function buildMyDeckSnapshot() {
+    const st = State.get();
+    const m = State.getMetrics();
+    const size = getNormalizedDeckSize(State.getGridSize ? State.getGridSize() : 14);
+    const buildLv = Math.max(0, Math.min(4, Math.floor(Number(st.buildingStage) || 0)));
+    const ms = State.getMasterStatus ? State.getMasterStatus() : null;
+    const mainFp = State.getBuildingFootprint ? State.getBuildingFootprint('main') : { r: 1, c: Math.floor((size - 6) / 2) };
+
+    const items = [];
+    const placed = Array.isArray(st.placedFurniture) ? st.placedFurniture : [];
+    for (let i = 0; i < placed.length && items.length < 90; i++) {
+      const pf = placed[i];
+      if (!pf || !pf.itemId || !ALL_FURNITURE_MAP[pf.itemId]) continue;
+      const def = ALL_FURNITURE_MAP[pf.itemId];
+      const entry = {
+        id: pf.itemId,
+        x: Math.max(0, Math.min(size - 1, Math.floor(Number(pf.c) || 0))),
+        y: Math.max(0, Math.min(size - 1, Math.floor(Number(pf.r) || 0)))
+      };
+      if (def.isSpecial || def.isLimited) {
+        const owned = State.getOwnedSpecial ? State.getOwnedSpecial(pf.itemId) : null;
+        entry.star = owned ? Math.max(1, Math.min(5, Number(owned.stars) || 1)) : 1;
+        const customNick = State.getSpecialDisplayName ? State.getSpecialDisplayName(pf.itemId) : def.name;
+        if (customNick && customNick !== def.name) {
+          entry.customName = String(customNick).slice(0, 14);
+        }
+      }
+      items.push(entry);
+    }
+
+    return {
+      v: 1,
+      size,
+      buildLv,
+      mainPos: {
+        r: Math.max(0, Math.min(size - 3, Math.floor(Number(mainFp.r) || 1))),
+        c: Math.max(0, Math.min(size - 6, Math.floor(Number(mainFp.c) || Math.floor((size - 6) / 2))))
+      },
+      goldenAura: Boolean(ms && ms.isGoldenAuraActive),
+      items,
+      signatureMenu: State.getRepresentativeSignatureMenu ? State.getRepresentativeSignatureMenu() : '☕ 진안 아메리카노',
+      vibe: Math.max(10, Math.round(m.interiorScore || 10)),
+      hearts: Math.max(0, Math.round(st.hearts || 0))
+    };
+  }
+
+  function placeItemsSafelyOnGrid(candidates, size, mainPos) {
+    const occ = new Set();
+    const mark = (r, c, sr, sc) => {
+      for (let dr = 0; dr < sr; dr++) {
+        for (let dc = 0; dc < sc; dc++) {
+          occ.add(`${r + dr},${c + dc}`);
+        }
+      }
+    };
+    const isFree = (r, c, sr, sc) => {
+      if (r < 0 || c < 0 || r + sr > size || c + sc > size) return false;
+      for (let dr = 0; dr < sr; dr++) {
+        for (let dc = 0; dc < sc; dc++) {
+          if (occ.has(`${r + dr},${c + dc}`)) return false;
+        }
+      }
+      return true;
+    };
+
+    // 본채 본관(3x6) + 정면 픽업 통로(1줄 여유) 보호
+    mark(mainPos.r, mainPos.c, 4, 6);
+    // 전면 계단 입구 2x2 통로 보호
+    mark(size - 2, Math.floor(size / 2) - 1, 2, 2);
+
+    const placed = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i];
+      const def = ALL_FURNITURE_MAP[cand.id];
+      if (!def) continue;
+      const sr = def.spanR || 1;
+      const sc = def.spanC || 1;
+      const r0 = Math.max(0, Math.min(size - sr, Math.floor(cand.y)));
+      const c0 = Math.max(0, Math.min(size - sc, Math.floor(cand.x)));
+
+      let placedPos = null;
+      if (isFree(r0, c0, sr, sc)) {
+        placedPos = { r: r0, c: c0 };
+      } else {
+        // 가까운 빈 칸 자동 탐색
+        outer: for (let rad = 1; rad <= 5; rad++) {
+          for (let dr = -rad; dr <= rad; dr++) {
+            for (let dc = -rad; dc <= rad; dc++) {
+              if (isFree(r0 + dr, c0 + dc, sr, sc)) {
+                placedPos = { r: r0 + dr, c: c0 + dc };
+                break outer;
+              }
+            }
+          }
+        }
+      }
+      if (!placedPos) continue;
+      if (!def.isFloorFlat) {
+        mark(placedPos.r, placedPos.c, sr, sc);
+      }
+      const out = { id: cand.id, x: placedPos.c, y: placedPos.r };
+      if (cand.star) out.star = Math.max(1, Math.min(5, Math.floor(cand.star)));
+      if (cand.customName) out.customName = String(cand.customName).slice(0, 14);
+      placed.push(out);
+    }
+    return placed;
+  }
+
+  function synthesizeFallbackDeckSnapshot(row) {
+    const size = getNormalizedDeckSize(row && row.deck_size);
+    const buildLv = Math.max(0, Math.min(4, Math.floor(Number(row && row.build_level) || 1)));
+    const vibe = Math.max(10, Math.round(Number(row && row.cafe_vibe) || 120));
+    const masterTier = Math.max(0, Math.floor(Number(row && row.master_tier) || 0));
+    const mainPos = { r: 1, c: Math.max(1, Math.floor((size - 6) / 2)) };
+    const seed = hashSeedStr((row && row.player_id) || (row && row.nickname) || 'jinan');
+    const rPick = (off) => seededRand(seed + off);
+
+    const candidates = [];
+    // 분위기/등급에 따른 대표 한정판 구조물 1종 배치
+    const specials = [
+      { id: 'maisan_fountain', nick: '마이산 축복' },
+      { id: 'golden_roaster', nick: '고원 황금 로스터' },
+      { id: 'golden_hipmangi', nick: '행운의 힙망이' },
+      { id: 'yongdam_campfire', nick: '호반 불멍 캠프' }
+    ];
+    if (vibe >= 220 || masterTier >= 2 || size >= 18) {
+      const sp = specials[seed % specials.length];
+      const stars = masterTier >= 4 ? 5 : masterTier >= 3 ? 4 : vibe >= 450 ? 3 : 2;
+      candidates.push({
+        id: sp.id,
+        y: Math.min(size - 4, 6),
+        x: Math.max(1, Math.floor(size * 0.65)),
+        star: stars,
+        customName: sp.nick
+      });
+    }
+
+    // 데크 크기에 맞춘 조경·캠핑·포토존 중·대형 구조물 구성
+    if (size >= 26) {
+      candidates.push({ id: 'deco_zone_06', y: 6, x: 2 }); // 우드 퍼걸러
+      candidates.push({ id: 'deco_zone_10', y: size - 5, x: size - 5 }); // 미니 커피부릉 포토 부스
+    }
+    if (size >= 22) {
+      candidates.push({ id: 'deco_zone_04', y: size - 6, x: 2 }); // 캠핑 피크닉 존
+      candidates.push({ id: 'deco_zone_08', y: 6, x: size - 5 }); // 버스킹 무대
+    }
+    if (size >= 18) {
+      candidates.push({ id: 'deco_zone_05', y: Math.floor(size * 0.56), x: Math.floor(size * 0.44) }); // 불멍 화로대
+      candidates.push({ id: 'deco_zone_09', y: 2, x: size - 3 }); // 힙망이 포토존
+      candidates.push({ id: 'deco_zone_02', y: 1, x: 1 }); // 메타세콰이어 화단
+    }
+
+    // 기본 감성 좌석 및 소품
+    candidates.push({ id: 'deco_zone_03', y: Math.floor(size * 0.52), x: 2 });
+    candidates.push({ id: 'deco_zone_07', y: 5, x: Math.max(1, mainPos.c - 2) });
+    candidates.push({ id: 'deco_zone_01', y: 2, x: 1 });
+    candidates.push({ id: 'yellow_parasol', y: 6, x: Math.max(2, mainPos.c) });
+    candidates.push({ id: 'yellow_parasol', y: 6, x: Math.min(size - 3, mainPos.c + 4) });
+    candidates.push({ id: 'wood_table', y: Math.min(size - 3, 9), x: Math.max(2, mainPos.c + 1) });
+    candidates.push({ id: 'wood_table', y: Math.min(size - 3, 9), x: Math.min(size - 3, mainPos.c + 3) });
+    candidates.push({ id: 'planter_pot', y: 5, x: Math.min(size - 2, mainPos.c + 6) });
+    if (rPick(9) > 0.35) {
+      candidates.push({ id: 'maisan_frame', y: Math.min(size - 3, 8), x: 1 });
+    }
+
+    const sigMenus = [
+      '☕ 진안 고원 아메리카노',
+      '🍯 마이산 꿀라떼',
+      '🍉 동향 수박 에이드',
+      '🍠 정천 홍삼 카푸치노',
+      '🍏 백운 사과 시나몬티'
+    ];
+
+    return {
+      v: 1,
+      size,
+      buildLv,
+      mainPos,
+      goldenAura: masterTier >= 3,
+      items: placeItemsSafelyOnGrid(candidates, size, mainPos),
+      signatureMenu: sigMenus[seed % sigMenus.length],
+      vibe,
+      hearts: Math.max(0, Math.round(Number(row && row.likes_count) || 0)),
+      isSynthesized: true
+    };
+  }
+
+  function resolveCafeSnapshot(row) {
+    if (!row) return synthesizeFallbackDeckSnapshot({});
+    if (row.isMe) {
+      const mine = buildMyDeckSnapshot();
+      mine.hearts = Math.max(mine.hearts, Number(row.likes_count) || 0);
+      return mine;
+    }
+    const raw = row.deck_snapshot;
+    if (raw && typeof raw === 'object' && Array.isArray(raw.items) && raw.items.length > 0) {
+      const size = getNormalizedDeckSize(raw.size || row.deck_size);
+      const buildLv = Math.max(0, Math.min(4, Math.floor(Number(raw.buildLv ?? row.build_level) || 0)));
+      const defMainC = Math.max(0, Math.floor((size - 6) / 2));
+      const mainPos = {
+        r: Math.max(0, Math.min(size - 3, Math.floor(Number(raw.mainPos && raw.mainPos.r) ?? 1))),
+        c: Math.max(0, Math.min(size - 6, Math.floor(Number(raw.mainPos && raw.mainPos.c) ?? defMainC)))
+      };
+      const items = raw.items
+        .filter((it) => it && it.id && ALL_FURNITURE_MAP[it.id])
+        .slice(0, 90)
+        .map((it) => {
+          const out = {
+            id: it.id,
+            x: Math.max(0, Math.min(size - 1, Math.floor(Number(it.x ?? it.c) || 0))),
+            y: Math.max(0, Math.min(size - 1, Math.floor(Number(it.y ?? it.r) || 0)))
+          };
+          if (it.star) out.star = Math.max(1, Math.min(5, Math.floor(Number(it.star) || 1)));
+          if (it.customName) out.customName = String(it.customName).slice(0, 14);
+          return out;
+        });
+
+      return {
+        v: 1,
+        size,
+        buildLv,
+        mainPos,
+        goldenAura: Boolean(raw.goldenAura) || Number(row.master_tier || 0) >= 3,
+        items,
+        signatureMenu: String(raw.signatureMenu || '☕ 진안 아메리카노').slice(0, 24),
+        vibe: Math.max(10, Math.round(Number(raw.vibe || row.cafe_vibe) || 10)),
+        hearts: Math.max(0, Math.round(Number(row.likes_count ?? raw.hearts) || 0)),
+        isSynthesized: false
+      };
+    }
+    return synthesizeFallbackDeckSnapshot(row);
+  }
+
+  // 언제든 방문 구경 & 일일 응원 연습이 가능한 진안군 공식 NPC 시범 쇼케이스 카페 3곳
+  function getNpcShowcaseCafes(weekKey) {
+    const wk = weekKey || getKstWeekKey();
+    const likesMap = readLocalLikesMap(wk);
+
+    const showcaseDefs = [
+      {
+        player_id: 'npc_showcase_maryeong',
+        nickname: '마이산탑사뷰맛집',
+        town: '마령면',
+        subtitle: '마이산 돌탑 분수대와 캠핑·퍼걸러가 어우러진 26×26 플래그십 정원',
+        weekly_score: 48200,
+        max_stage: 24,
+        cafe_vibe: 1480,
+        build_level: 4,
+        deck_size: 26,
+        branch_count: 11,
+        equip_total_lv: 25,
+        master_tier: 4,
+        baseLikes: 128,
+        signatureMenu: '🍯 마이산 꿀바닐라 라떼',
+        goldenAura: true,
+        items: [
+          { id: 'maisan_fountain', y: 7, x: 16, star: 5, customName: '탑사의 기적' },
+          { id: 'golden_roaster', y: 7, x: 5, star: 5, customName: '마령 골드 로스터' },
+          { id: 'deco_zone_06', y: 12, x: 3 },
+          { id: 'deco_zone_04', y: 18, x: 4 },
+          { id: 'deco_zone_05', y: 14, x: 11 },
+          { id: 'deco_zone_09', y: 12, x: 18 },
+          { id: 'deco_zone_10', y: 19, x: 17 },
+          { id: 'deco_zone_08', y: 19, x: 10 },
+          { id: 'deco_zone_02', y: 1, x: 2 },
+          { id: 'deco_zone_02', y: 1, x: 20 },
+          { id: 'deco_zone_01', y: 5, x: 2 },
+          { id: 'deco_zone_01', y: 5, x: 22 },
+          { id: 'deco_zone_07', y: 5, x: 8 },
+          { id: 'deco_zone_03', y: 10, x: 10 },
+          { id: 'yellow_parasol', y: 8, x: 10 },
+          { id: 'yellow_parasol', y: 8, x: 13 },
+          { id: 'wood_table', y: 15, x: 15 },
+          { id: 'planter_pot', y: 5, x: 16 }
+        ]
+      },
+      {
+        player_id: 'npc_showcase_yongdam',
+        nickname: '호수캠핑로스터리',
+        town: '용담면',
+        subtitle: '용담호 물안개와 불멍 모닥불 캠핑 감성을 담은 22×22 호반 로스터리',
+        weekly_score: 36500,
+        max_stage: 19,
+        cafe_vibe: 1120,
+        build_level: 4,
+        deck_size: 22,
+        branch_count: 8,
+        equip_total_lv: 20,
+        master_tier: 3,
+        baseLikes: 94,
+        signatureMenu: '☕ 용담 호반 핸드드립',
+        goldenAura: true,
+        items: [
+          { id: 'yongdam_campfire', y: 7, x: 14, star: 4, customName: '호반 불멍 성지' },
+          { id: 'deco_zone_04', y: 12, x: 3 },
+          { id: 'deco_zone_05', y: 12, x: 9 },
+          { id: 'deco_zone_07', y: 6, x: 5 },
+          { id: 'deco_zone_03', y: 8, x: 8 },
+          { id: 'deco_zone_02', y: 1, x: 2 },
+          { id: 'deco_zone_02', y: 1, x: 16 },
+          { id: 'deco_zone_01', y: 5, x: 2 },
+          { id: 'deco_zone_09', y: 15, x: 15 },
+          { id: 'yellow_parasol', y: 8, x: 11 },
+          { id: 'wood_table', y: 16, x: 8 },
+          { id: 'wood_table', y: 16, x: 11 },
+          { id: 'planter_pot', y: 6, x: 16 }
+        ]
+      },
+      {
+        player_id: 'npc_showcase_jucheon',
+        nickname: '운일암버스킹카페',
+        town: '주천면',
+        subtitle: '계곡 바람 속 통기타 버스킹과 황금 힙망이 포토존이 반겨주는 18×18 테라스',
+        weekly_score: 27400,
+        max_stage: 15,
+        cafe_vibe: 860,
+        build_level: 3,
+        deck_size: 18,
+        branch_count: 6,
+        equip_total_lv: 15,
+        master_tier: 2,
+        baseLikes: 76,
+        signatureMenu: '🍊 주천 곶감 시나몬 라떼',
+        goldenAura: false,
+        items: [
+          { id: 'golden_hipmangi', y: 7, x: 13, star: 3, customName: '주천 골든 힙망' },
+          { id: 'deco_zone_08', y: 10, x: 2 },
+          { id: 'deco_zone_09', y: 12, x: 12 },
+          { id: 'deco_zone_05', y: 7, x: 6 },
+          { id: 'deco_zone_02', y: 1, x: 1 },
+          { id: 'deco_zone_01', y: 5, x: 1 },
+          { id: 'deco_zone_07', y: 5, x: 13 },
+          { id: 'yellow_parasol', y: 11, x: 8 },
+          { id: 'wood_table', y: 14, x: 6 },
+          { id: 'planter_pot', y: 5, x: 11 }
+        ]
+      }
+    ];
+
+    return showcaseDefs.map((s) => {
+      const mainPos = { r: 1, c: Math.max(1, Math.floor((s.deck_size - 6) / 2)) };
+      const placed = placeItemsSafelyOnGrid(s.items, s.deck_size, mainPos);
+      const likes = s.baseLikes + (likesMap[s.player_id] || 0);
+      return {
+        player_id: s.player_id,
+        week_key: wk,
+        nickname: s.nickname,
+        town: s.town,
+        subtitle: s.subtitle,
+        weekly_score: s.weekly_score,
+        max_stage: s.max_stage,
+        cafe_vibe: s.cafe_vibe,
+        build_level: s.build_level,
+        deck_size: s.deck_size,
+        branch_count: s.branch_count,
+        equip_total_lv: s.equip_total_lv,
+        master_tier: s.master_tier,
+        likes_count: likes,
+        isMe: false,
+        isNpcShowcase: true,
+        deck_snapshot: {
+          v: 1,
+          size: s.deck_size,
+          buildLv: s.build_level,
+          mainPos,
+          goldenAura: s.goldenAura,
+          items: placed,
+          signatureMenu: s.signatureMenu,
+          vibe: s.cafe_vibe,
+          hearts: likes,
+          isSynthesized: false
+        }
+      };
+    });
+  }
+
   function buildMyRankingPayload() {
     const sess = loadSession();
     const st = State.get();
@@ -529,22 +931,31 @@
       branch_count: Math.max(1, Math.min(11, Number(fm.openTotalCount) || 1)),
       equip_total_lv: Math.max(0, Math.min(25, Number(ib.totalLevel) || 0)),
       master_tier: Math.max(0, Number(ms.rankingMasterTier) || 0),
+      deck_snapshot: buildMyDeckSnapshot(),
       updated_at: new Date().toISOString()
     };
   }
 
   function stripExtendedRankingCols(payload) {
-    const { branch_count, equip_total_lv, master_tier, ...base } = payload;
+    const { branch_count, equip_total_lv, master_tier, deck_snapshot, ...base } = payload;
     void branch_count;
     void equip_total_lv;
     void master_tier;
+    void deck_snapshot;
     return base;
   }
 
   function isMissingColumnError(err) {
     if (!err) return false;
     const msg = String(err.message || err.details || err.code || '').toLowerCase();
-    return msg.includes('column') || msg.includes('42703') || msg.includes('schema cache') || msg.includes('branch_count') || msg.includes('master_tier');
+    return (
+      msg.includes('column') ||
+      msg.includes('42703') ||
+      msg.includes('schema cache') ||
+      msg.includes('branch_count') ||
+      msg.includes('master_tier') ||
+      msg.includes('deck_snapshot')
+    );
   }
 
   function seededRand(seed) {
@@ -662,14 +1073,19 @@
       individual,
       towns,
       cafes,
+      showcases: getNpcShowcaseCafes(weekKey),
       myRow,
-      myIndivRank: myIndivIdx >= 0 ? myIndivIdx + 1 : null
+      myIndivRank: myIndivIdx >= 0 ? myIndivIdx + 1 : null,
+      receivedNewLikes: 0
     };
   }
 
   // ==================== 공개 랭킹 서비스 (window.CBRanking) ====================
   const RankingService = {
     getBuildStageLabel,
+    buildMyDeckSnapshot,
+    resolveCafeSnapshot,
+    getNpcShowcaseCafes,
 
     // 로그인 유저 전용: user_id를 player_id로 사용해 gowon_rankings 자동 upsert (게스트는 조회만)
     async syncMyScore(options = {}) {
@@ -729,7 +1145,8 @@
       const myPayload = buildMyRankingPayload();
       const myId = myPayload.player_id;
       const BASE_COLS = 'player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count';
-      const EXT_COLS = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
+      const EXT_COLS_NO_SNAP = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
+      const EXT_COLS = `${EXT_COLS_NO_SNAP}, deck_snapshot`;
 
       const fetchBoardsWithCols = async (selectCols) => {
         const queries = [
@@ -769,6 +1186,9 @@
       try {
         let [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(EXT_COLS);
         if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
+          [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(EXT_COLS_NO_SNAP);
+        }
+        if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
           [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(BASE_COLS);
         }
 
@@ -790,6 +1210,7 @@
           equip_total_lv: Math.max(0, Math.min(25, Number(r.equip_total_lv) || 0)),
           master_tier: Math.max(0, Number(r.master_tier) || 0),
           likes_count: Number(r.likes_count) || 0,
+          deck_snapshot: r.deck_snapshot && typeof r.deck_snapshot === 'object' ? r.deck_snapshot : null,
           isMe: Boolean(sess && r.player_id === myId)
         });
 
@@ -799,6 +1220,11 @@
           sess && myRes && myRes.data
             ? normalizeRow(myRes.data)
             : { ...myPayload, likes_count: 0, isMe: Boolean(sess) };
+
+        let receivedNewLikes = 0;
+        if (sess && myRow && myRow.likes_count > 0 && State.syncReceivedNeighborLikes) {
+          receivedNewLikes = State.syncReceivedNeighborLikes(weekKey, myRow.likes_count);
+        }
 
         let myIndivRank = null;
         if (sess) {
@@ -849,8 +1275,10 @@
           individual,
           towns,
           cafes,
+          showcases: getNpcShowcaseCafes(weekKey),
           myRow,
-          myIndivRank
+          myIndivRank,
+          receivedNewLikes
         };
       } catch (err) {
         console.warn('[Ranking] Falling back to offline practice league:', err && err.message);
@@ -858,7 +1286,7 @@
       }
     },
 
-    // 베스트 카페 [♥ 응원] RPC 호출 (하루 1회/카페 제한)
+    // 이웃 카페 [💗 응원하기(♥)] — KST 하루 최대 5회 / 같은 카페 1회 제한 + 즉시 보상(500G + 원두 3개, 5회 올클리어 +1,000G)
     async likeCafe(targetPlayerId, targetWeekKey) {
       const sess = loadSession();
       const myId = sess ? sess.user_id : State.getPlayerId();
@@ -866,34 +1294,61 @@
       if (targetPlayerId === myId) {
         return { ok: false, reason: '내 카페에는 직접 응원할 수 없어요! 이웃 카페를 응원해 주세요 ☕' };
       }
-      if (State.hasLikedCafeToday(targetPlayerId)) {
-        return { ok: false, reason: '오늘은 이미 응원한 카페예요! 내일 다시 응원해 주세요 ♥' };
+
+      const canCheck = State.canCheerCafeToday
+        ? State.canCheerCafeToday(targetPlayerId)
+        : { ok: !State.hasLikedCafeToday(targetPlayerId), reason: '오늘은 이미 응원한 카페예요! 내일 다시 응원해 주세요 ♥' };
+      if (!canCheck.ok) {
+        return { ok: false, reason: canCheck.reason };
       }
 
       const weekKey = targetWeekKey || getKstWeekKey();
       const client = getSupabaseClient();
+      const isLocalTarget =
+        String(targetPlayerId).startsWith('ai_') || String(targetPlayerId).startsWith('npc_showcase_');
 
-      if (client && !String(targetPlayerId).startsWith('ai_')) {
+      let online = false;
+      if (client && !isLocalTarget) {
         try {
           const { error } = await client.rpc('increment_cafe_like', {
             target_player_id: targetPlayerId,
             target_week_key: weekKey
           });
           if (error) {
-            return { ok: false, reason: `응원 전송에 실패했어요 (${error.message})` };
+            // 서버 RPC 권한/네트워크 일시 장애 시에도 응원 흐름이 깨지지 않도록 경고 후 안전 로컬 처리
+            console.warn('[Ranking] increment_cafe_like failed:', error.message);
+          } else {
+            online = true;
           }
-          State.markCafeLikedToday(targetPlayerId);
-          return { ok: true, online: true };
-        } catch {
-          return { ok: false, reason: '네트워크 연결을 확인한 뒤 다시 응원해 주세요.' };
+        } catch (err) {
+          console.warn('[Ranking] increment_cafe_like network error:', err && err.message);
         }
       }
 
-      const likesMap = readLocalLikesMap(weekKey);
-      likesMap[targetPlayerId] = (likesMap[targetPlayerId] || 0) + 1;
-      saveLocalLikesMap(weekKey, likesMap);
-      State.markCafeLikedToday(targetPlayerId);
-      return { ok: true, online: false };
+      if (!online) {
+        const likesMap = readLocalLikesMap(weekKey);
+        likesMap[targetPlayerId] = (likesMap[targetPlayerId] || 0) + 1;
+        saveLocalLikesMap(weekKey, likesMap);
+      }
+
+      const rewardRes = State.recordCafeCheerReward
+        ? State.recordCafeCheerReward(targetPlayerId)
+        : { ok: true, goldGain: 500, beansGain: 3, allClearBonus: 0, totalGoldGain: 500, used: 1, max: 5, remaining: 4 };
+      if (!rewardRes.ok) {
+        return { ok: false, reason: rewardRes.reason };
+      }
+
+      return {
+        ok: true,
+        online,
+        goldGain: rewardRes.goldGain,
+        beansGain: rewardRes.beansGain,
+        allClearBonus: rewardRes.allClearBonus,
+        totalGoldGain: rewardRes.totalGoldGain,
+        used: rewardRes.used,
+        max: rewardRes.max,
+        remaining: rewardRes.remaining
+      };
     }
   };
 

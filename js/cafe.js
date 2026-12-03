@@ -385,7 +385,9 @@
     },
 
     getMainAnchors() {
-      const fp = State.getBuildingFootprint('main');
+      const fp = this._previewOverride && this._previewOverride.mainFp
+        ? this._previewOverride.mainFp
+        : State.getBuildingFootprint('main');
       const r = fp.r;
       const c = fp.c;
       return {
@@ -2284,8 +2286,11 @@
       const Landmarks = global.CBLandmarks;
       if (!Landmarks || typeof Landmarks.drawTownBackdropImage !== 'function') return;
 
-      const st = State.get();
-      const townKey = (st && st.profile && (st.profile.town || st.profile.region)) || '진안읍';
+      const st = this._previewOverride ? null : State.get();
+      const townKey =
+        (this._previewOverride && this._previewOverride.town) ||
+        (st && st.profile && (st.profile.town || st.profile.region)) ||
+        '진안읍';
       const vs = this.getWeatherVisual();
 
       const deckHalfW = N * (TILE_W / 2);
@@ -3150,8 +3155,8 @@
       if (bStage === 0) return;
 
       const ma = this.getMainAnchors();
-      const bounce = this.getBuildBounceTransform(ts);
-      const isMoving = this.movingBuildingKey === 'main';
+      const bounce = this._previewOverride ? { sx: 1, sy: 1, dy: 0 } : this.getBuildBounceTransform(ts);
+      const isMoving = this._previewOverride ? false : this.movingBuildingKey === 'main';
       const anchor = bStage === 1 ? ma.miniAnchor : ma.anchor;
 
       ctx.save();
@@ -4190,7 +4195,7 @@
       const sr = (def && def.spanR) || 1;
       const sc = (def && def.spanC) || 1;
       const pt = gridToIso(pf.r + sr / 2, pf.c + sc / 2);
-      const isMoving = this.movingFurnUid === pf.uid;
+      const isMoving = this._previewOverride ? false : this.movingFurnUid === pf.uid;
 
       ctx.save();
       if (isMoving) {
@@ -4207,8 +4212,13 @@
 
       // 주간 한정 SSR 및 가챠 스페셜 구조물 렌더링 (★5 황금 오라 포함!)
       if (def && def.isSpecial) {
-        const owned = State.getOwnedSpecial(pf.itemId);
-        const stars = owned ? owned.stars : 1;
+        let stars = 1;
+        if (this._previewOverride) {
+          stars = Math.max(1, Math.min(5, Number(pf.star) || 1));
+        } else {
+          const owned = State.getOwnedSpecial(pf.itemId);
+          stars = owned ? owned.stars : 1;
+        }
         this.drawSpecialStructureArt(ctx, pf.itemId, pt.x, pt.y + 4, 1.0, ts, stars);
         ctx.restore();
         return;
@@ -5634,7 +5644,7 @@
     // Stage 4 본채 노란 컨테이너 ↔ 좌·우 야외 데크 우드 기둥을 잇는 감성 야외 스트링 라이트
     drawStringLights(ctx, ts) {
       const ma = this.getMainAnchors();
-      const N = State.getGridSize();
+      const N = (this._previewOverride && this._previewOverride.N) || State.getGridSize();
       const leftPoleBase = gridToIso(Math.min(N - 3, 8.2), 0.7);
       const rightPoleBase = gridToIso(Math.min(N - 3, 7.8), N - 0.8);
       const pMainLeft = gridToIso(ma.fp.r + 2.6, ma.fp.c + 0.5);
@@ -6149,6 +6159,475 @@
       }
 
       ctx.restore();
+    },
+
+    // ==================== 이웃 카페 읽기 전용 미리보기 뷰어 (내 세이브 State 절대 미변경!) ====================
+    _previewOverride: null,
+    _neighborPreview: null,
+
+    startNeighborPreview(canvasEl, snapshot, meta = {}, onSelectStructure = null) {
+      this.stopNeighborPreview();
+      if (!canvasEl || !snapshot) return;
+
+      const N = Math.max(14, Math.min(30, Number(snapshot.size) || 14));
+      const buildLv = Math.max(0, Math.min(4, Number(snapshot.buildLv) || 0));
+      const defMainC = Math.max(0, Math.floor((N - 6) / 2));
+      const mainFp = {
+        r: Math.max(0, Math.min(N - 3, Number(snapshot.mainPos && snapshot.mainPos.r) ?? 1)),
+        c: Math.max(0, Math.min(N - 6, Number(snapshot.mainPos && snapshot.mainPos.c) ?? defMainC)),
+        spanR: 3,
+        spanC: 6
+      };
+
+      const placed = Array.isArray(snapshot.items)
+        ? snapshot.items
+            .filter((it) => it && it.id && FURNITURE_MAP[it.id])
+            .map((it, idx) => ({
+              uid: `nb_${idx}`,
+              itemId: it.id,
+              r: Math.max(0, Math.min(N - 1, Number(it.y ?? it.r) || 0)),
+              c: Math.max(0, Math.min(N - 1, Number(it.x ?? it.c) || 0)),
+              star: Math.max(1, Math.min(5, Number(it.star) || 1)),
+              customName: it.customName ? String(it.customName).slice(0, 14) : ''
+            }))
+        : [];
+
+      // 데크 위를 산책할 치비 손님 4~6명 생성 (완전 독립 시뮬레이션)
+      const guestCount = N >= 26 ? 6 : N >= 22 ? 5 : 4;
+      const pickStrollPoint = () => {
+        for (let tries = 0; tries < 24; tries++) {
+          const r = 4.2 + Math.random() * Math.max(2, N - 5.4);
+          const c = 1.2 + Math.random() * Math.max(2, N - 2.4);
+          if (
+            r >= mainFp.r - 0.5 &&
+            r <= mainFp.r + mainFp.spanR + 0.6 &&
+            c >= mainFp.c - 0.5 &&
+            c <= mainFp.c + mainFp.spanC + 0.5
+          ) {
+            continue;
+          }
+          return { r, c };
+        }
+        return { r: Math.min(N - 1.5, 6), c: Math.min(N - 1.5, 4) };
+      };
+
+      const guests = [];
+      for (let i = 0; i < guestCount; i++) {
+        const p0 = pickStrollPoint();
+        const p1 = pickStrollPoint();
+        const look = CHIBI_GUESTS[i % CHIBI_GUESTS.length];
+        guests.push({
+          uid: 9000 + i,
+          r: p0.r,
+          c: p0.c,
+          targetR: p1.r,
+          targetC: p1.c,
+          state: 'walking',
+          waitMs: 0,
+          facing: 1,
+          look,
+          speed: 0.9 + (i % 3) * 0.22
+        });
+      }
+
+      // 데크 크기에 맞춘 한눈에 보기 고정 카메라
+      const zoomBySize = { 14: 0.94, 18: 0.78, 22: 0.65, 26: 0.56, 30: 0.49 };
+      const camZoom = zoomBySize[N] || Math.max(0.47, Math.min(0.95, 13.4 / N));
+      const camX = CENTER_X;
+      const camY = ORIGIN_Y + N * (TILE_H / 2) + (N >= 22 ? 6 : 12);
+
+      const handleClick = (ev) => {
+        const np = this._neighborPreview;
+        if (!np || typeof np.onSelectStructure !== 'function') return;
+        const rect = canvasEl.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        const lx = ((ev.clientX - rect.left) / rect.width) * LOGICAL_W;
+        const ly = ((ev.clientY - rect.top) / rect.height) * LOGICAL_H;
+
+        // 1순위: 한정판 구조물 네임플레이트 또는 한정판 구조물 본체 히트 판정
+        let hit = np.specialHits.find((h) => lx >= h.x1 && lx <= h.x2 && ly >= h.y1 && ly <= h.y2);
+        if (!hit) {
+          hit = np.furnHits.find((h) => lx >= h.x1 && lx <= h.x2 && ly >= h.y1 && ly <= h.y2);
+        }
+        if (hit) {
+          np.onSelectStructure({
+            def: hit.def,
+            item: hit.pf,
+            isLimited: Boolean(hit.def && (hit.def.isLimited || hit.def.isSpecial)),
+            displayName: hit.displayName,
+            star: hit.pf.star || 1,
+            xPct: Math.max(12, Math.min(88, (lx / LOGICAL_W) * 100)),
+            yPct: Math.max(14, Math.min(82, (ly / LOGICAL_H) * 100))
+          });
+        } else {
+          np.onSelectStructure(null);
+        }
+      };
+
+      canvasEl.addEventListener('click', handleClick);
+
+      this._neighborPreview = {
+        canvas: canvasEl,
+        ctx: canvasEl.getContext('2d'),
+        snapshot,
+        town: meta.town || '진안읍',
+        goldenAura: Boolean(snapshot.goldenAura),
+        N,
+        buildLv,
+        mainFp,
+        placed,
+        guests,
+        pickStrollPoint,
+        camX,
+        camY,
+        camZoom,
+        specialHits: [],
+        furnHits: [],
+        hearts: [],
+        onSelectStructure,
+        handleClick,
+        lastTs: performance.now(),
+        rafId: null
+      };
+
+      const step = (ts) => {
+        const np = this._neighborPreview;
+        if (!np) return;
+        const dt = Math.min(0.08, Math.max(0.008, (ts - np.lastTs) / 1000));
+        np.lastTs = ts;
+        this._updateNeighborPreview(np, dt);
+        this._renderNeighborPreviewFrame(np, ts);
+        np.rafId = requestAnimationFrame(step);
+      };
+      this._neighborPreview.rafId = requestAnimationFrame(step);
+    },
+
+    stopNeighborPreview() {
+      const np = this._neighborPreview;
+      if (!np) return;
+      if (np.rafId) cancelAnimationFrame(np.rafId);
+      if (np.canvas && np.handleClick) {
+        np.canvas.removeEventListener('click', np.handleClick);
+      }
+      this._neighborPreview = null;
+      this._previewOverride = null;
+    },
+
+    spawnNeighborCheerHearts() {
+      const np = this._neighborPreview;
+      if (!np) return;
+      const icons = ['💗', '💖', '♥', '💕', '✨'];
+      for (let i = 0; i < 22; i++) {
+        np.hearts.push({
+          x: LOGICAL_W * (0.2 + Math.random() * 0.6),
+          y: LOGICAL_H * (0.55 + Math.random() * 0.25),
+          vx: (Math.random() - 0.5) * 75,
+          vy: -(95 + Math.random() * 115),
+          size: 16 + Math.random() * 14,
+          life: 1.0 + Math.random() * 0.55,
+          maxLife: 1.55,
+          icon: icons[i % icons.length]
+        });
+      }
+    },
+
+    _updateNeighborPreview(np, dt) {
+      // 산책 손님 이동 시뮬레이션
+      np.guests.forEach((g) => {
+        if (g.waitMs > 0) {
+          g.waitMs -= dt * 1000;
+          if (g.waitMs <= 0) {
+            const nxt = np.pickStrollPoint();
+            g.targetR = nxt.r;
+            g.targetC = nxt.c;
+            g.state = 'walking';
+          }
+          return;
+        }
+        const dr = g.targetR - g.r;
+        const dc = g.targetC - g.c;
+        const dist = Math.hypot(dr, dc);
+        if (dist < 0.14) {
+          g.state = Math.random() < 0.45 ? 'photo_pose' : 'drinking';
+          g.waitMs = 1500 + Math.random() * 2200;
+          return;
+        }
+        const stepDist = g.speed * dt;
+        const prevIso = gridToIso(g.r, g.c);
+        g.r += (dr / dist) * stepDist;
+        g.c += (dc / dist) * stepDist;
+        const nextIso = gridToIso(g.r, g.c);
+        if (Math.abs(nextIso.x - prevIso.x) > 0.05) {
+          g.facing = nextIso.x >= prevIso.x ? 1 : -1;
+        }
+      });
+
+      // 응원 핑크 하트 파티클 업데이트
+      for (let i = np.hearts.length - 1; i >= 0; i--) {
+        const h = np.hearts[i];
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.vy += 32 * dt;
+        h.life -= dt;
+        if (h.life <= 0) np.hearts.splice(i, 1);
+      }
+    },
+
+    _renderNeighborPreviewFrame(np, ts) {
+      const canvasEl = np.canvas;
+      const ctx = np.ctx;
+      if (!canvasEl || !ctx) return;
+
+      const rect = canvasEl.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvasEl.width !== targetW || canvasEl.height !== targetH) {
+        canvasEl.width = targetW;
+        canvasEl.height = targetH;
+      }
+
+      const scaleX = targetW / LOGICAL_W;
+      const scaleY = targetH / LOGICAL_H;
+      const scale = Math.min(scaleX, scaleY);
+      const ox = (targetW - LOGICAL_W * scale) / 2;
+      const oy = (targetH - LOGICAL_H * scale) / 2;
+
+      this._previewOverride = {
+        N: np.N,
+        town: np.town,
+        mainFp: np.mainFp
+      };
+
+      try {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, targetW, targetH);
+        ctx.translate(ox, oy);
+        ctx.scale(scale, scale);
+
+        const N = np.N;
+        const bStage = np.buildLv;
+
+        // 1. 하늘 파스텔 배경
+        this.drawPastelBackdrop(ctx, ts);
+
+        // 2. 고정 한눈에 보기 카메라 적용
+        ctx.save();
+        ctx.translate(VP_CX, VP_CY);
+        ctx.scale(np.camZoom, np.camZoom);
+        ctx.translate(-np.camX, -np.camY);
+
+        // 2.1. 이웃 소속 읍·면 손그림 배경
+        this.drawWorldLockedTownBackdrop(ctx, N, ts);
+
+        // 2.2. N×N 우드 데크 & 입체 옆면/계단
+        this.drawIsometricDeckAndStairs(ctx, N, ts);
+        this.drawDeckWeatherTerrain(ctx, N, ts);
+
+        // 2.3. Painter's Algorithm 깊이 큐
+        const queue = [];
+        const ma = this.getMainAnchors();
+
+        if (bStage === 0) {
+          const br = ma.fp.r + 1.5;
+          const bc = ma.fp.c + 1.0;
+          const bSr = 1.25;
+          const bSc = 3.8;
+          queue.push({ depth: (br - 0.35) + (bc + 1.4), sub: 0, draw: () => this.drawStage0BoothBack(ctx, br, bc, bSr, bSc, ts) });
+          queue.push({
+            depth: (br + 0.15) + (bc + 1.6),
+            sub: 1,
+            draw: () => {
+              this.drawChibiBarista(ctx, br + 0.35, bc + 0.95, ts, true);
+              this.drawBaristaWife(ctx, br + 0.35, bc + 2.55, ts, true);
+            }
+          });
+          queue.push({ depth: (br + bSr + 0.15) + (bc + bSc * 0.55), sub: 2, draw: () => this.drawStage0BoothFront(ctx, br, bc, bSr, bSc, ts) });
+        } else {
+          queue.push({ depth: ma.depth, sub: 0, draw: () => this.drawRearBuilding(ctx, bStage, ts) });
+          if (bStage >= 1) {
+            queue.push({ depth: ma.baristaR + ma.baristaC, sub: 2, draw: () => this.drawChibiBarista(ctx, ma.baristaR, ma.baristaC, ts, false) });
+          }
+          if (bStage >= 3) {
+            queue.push({ depth: ma.wifeR + ma.wifeC, sub: 2, draw: () => this.drawBaristaWife(ctx, ma.wifeR, ma.wifeC, ts, false) });
+          }
+        }
+
+        if (bStage >= 2) {
+          const p1r = ma.fp.r + 3.2;
+          const p1c = ma.fp.c + 5.1;
+          queue.push({ depth: p1r + p1c, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, p1r, p1c, '#F6A6B2') });
+          queue.push({ depth: (N - 2.2) + (N - 2.4), sub: 2, draw: () => this.drawMiniFlowerPot(ctx, N - 2.2, N - 2.4, '#F59B6E') });
+        }
+
+        // 배치된 일반 가구 · 캠핑/포토존 대형 구조물 · 한정판 구조물
+        np.furnHits = [];
+        np.placed.forEach((pf) => {
+          const def = FURNITURE_MAP[pf.itemId];
+          if (!def) return;
+          const sr = def.spanR || 1;
+          const sc = def.spanC || 1;
+          const isFlat = Boolean(def.isFloorFlat);
+          queue.push({
+            depth: isFlat ? pf.r + pf.c - 0.5 : (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
+            sub: isFlat ? 0 : 3,
+            draw: () => this.drawIsoFurniture(ctx, pf, ts)
+          });
+
+          const cWorld = gridToIso(pf.r + sr / 2, pf.c + sc / 2);
+          const sx = VP_CX + (cWorld.x - np.camX) * np.camZoom;
+          const sy = VP_CY + (cWorld.y - np.camY) * np.camZoom;
+          const halfW = Math.max(22, (sr + sc) * 12 * np.camZoom);
+          const halfH = Math.max(20, (sr + sc) * 11 * np.camZoom);
+          const hitObj = {
+            pf,
+            def,
+            displayName: pf.customName || def.name,
+            x1: sx - halfW,
+            y1: sy - halfH * 1.4,
+            x2: sx + halfW,
+            y2: sy + halfH * 0.65
+          };
+          if (def.isLimited || def.isSpecial) {
+            np.furnHits.unshift(hitObj);
+          } else {
+            np.furnHits.push(hitObj);
+          }
+        });
+
+        // 산책 중인 치비 손님
+        np.guests.forEach((g) => {
+          queue.push({
+            depth: g.r + g.c + 0.6,
+            sub: 4,
+            draw: () => this.drawChibiGuest(ctx, g, ts)
+          });
+        });
+
+        queue.push({ depth: (N - 0.2) + 3.5, sub: 5, draw: () => this.drawLeftBlackRailing(ctx, N) });
+        if (bStage >= 4) {
+          queue.push({ depth: (N - 0.6) + (N - 1.8), sub: 6, draw: () => this.drawHipmangiStandee(ctx, N - 0.8, N - 1.8) });
+        }
+
+        queue.sort((a, b) => (a.depth !== b.depth ? a.depth - b.depth : a.sub - b.sub));
+        queue.forEach((item) => item.draw());
+
+        // 스트링 라이트
+        const wVis = this.getWeatherVisual();
+        if (bStage >= 4 || (bStage >= 2 && wVis.enabled && (wVis.weather === 'RAIN' || wVis.timePhase === 'night'))) {
+          this.drawStringLights(ctx, ts);
+        }
+
+        // 황금 플래그십 오라 (보유 유저 시 본채 위 황금 후광 & 별빛)
+        if (np.goldenAura) {
+          const centerPt = gridToIso(np.mainFp.r + np.mainFp.spanR * 0.5, np.mainFp.c + np.mainFp.spanC * 0.5);
+          const auraY = centerPt.y - (bStage >= 2 ? 96 : 62);
+          const pulse = 0.78 + 0.22 * Math.sin(ts * 0.004);
+          ctx.save();
+          const halo = ctx.createRadialGradient(centerPt.x, auraY, 8, centerPt.x, auraY, 108);
+          halo.addColorStop(0, `rgba(255, 240, 145, ${(0.55 * pulse).toFixed(2)})`);
+          halo.addColorStop(0.5, `rgba(255, 198, 56, ${(0.26 * pulse).toFixed(2)})`);
+          halo.addColorStop(1, 'rgba(255, 198, 56, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(centerPt.x, auraY, 108, 0, Math.PI * 2);
+          ctx.fill();
+          for (let i = 0; i < 8; i++) {
+            const ph = (ts * 0.00055 + i * 0.137) % 1;
+            const sx = centerPt.x + Math.sin(i * 1.9 + ph * 4) * 54;
+            const sy = auraY + 26 - ph * 64;
+            const a = Math.sin(ph * Math.PI);
+            const sz = 4 + (i % 3) * 1.8;
+            ctx.fillStyle = `rgba(255, 236, 128, ${(a * 0.95).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - sz);
+            ctx.lineTo(sx + sz * 0.35, sy - sz * 0.35);
+            ctx.lineTo(sx + sz, sy);
+            ctx.lineTo(sx + sz * 0.35, sy + sz * 0.35);
+            ctx.lineTo(sx, sy + sz);
+            ctx.lineTo(sx - sz * 0.35, sy + sz * 0.35);
+            ctx.lineTo(sx - sz, sy);
+            ctx.lineTo(sx - sz * 0.35, sy - sz * 0.35);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        ctx.restore(); // 카메라 종료
+
+        // 3. 한정판 구조물 전용 네임플레이트 오버레이 (애칭 + ★등급 + 클릭 히트박스)
+        np.specialHits = [];
+        const limitedList = np.placed.filter((pf) => {
+          const def = FURNITURE_MAP[pf.itemId];
+          return Boolean(def && (def.isLimited || def.isSpecial));
+        });
+        limitedList.forEach((pf) => {
+          const def = FURNITURE_MAP[pf.itemId];
+          const sr = def.spanR || 1;
+          const sc = def.spanC || 1;
+          const stars = Math.max(1, Math.min(5, Number(pf.star) || 1));
+          const isMax = stars >= 5;
+          const footWorld = gridToIso(pf.r + sr * 0.68, pf.c + sc * 0.68);
+          const sx = VP_CX + (footWorld.x - np.camX) * np.camZoom;
+          const sy = VP_CY + (footWorld.y - np.camY) * np.camZoom + 12;
+          if (sx < -80 || sx > LOGICAL_W + 80 || sy < -30 || sy > LOGICAL_H + 30) return;
+
+          const displayNick = pf.customName || def.name;
+          const label = `${isMax ? '👑 ' : ''}${displayNick} ★${stars}`;
+          ctx.save();
+          ctx.font = '900 11.5px "Noto Sans KR", sans-serif';
+          const tw = Math.ceil(ctx.measureText(label).width);
+          const bw = tw + 18;
+          const bh = 22;
+          const bx = Math.round(sx - bw / 2);
+          const by = Math.round(sy - bh / 2);
+
+          np.specialHits.push({
+            pf,
+            def,
+            displayName: displayNick,
+            x1: bx - 6,
+            y1: by - 28,
+            x2: bx + bw + 6,
+            y2: by + bh + 6
+          });
+
+          ctx.fillStyle = 'rgba(35, 22, 15, 0.88)';
+          ctx.strokeStyle = isMax ? '#FFD43B' : '#F3C669';
+          ctx.lineWidth = isMax ? 2 : 1.4;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, bw, bh, bh / 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isMax ? '#FFE57F' : '#FFF8EA';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, sx, sy + 0.5);
+          ctx.restore();
+        });
+
+        // 4. 응원하기 핑크빛 하트 파티클 연출
+        if (np.hearts.length > 0) {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          np.hearts.forEach((h) => {
+            const alpha = Math.max(0, Math.min(1, h.life / 0.85));
+            ctx.globalAlpha = alpha;
+            ctx.font = `900 ${Math.round(h.size)}px "Noto Sans KR", sans-serif`;
+            ctx.fillText(h.icon, h.x, h.y);
+          });
+          ctx.restore();
+        }
+
+        ctx.restore();
+      } finally {
+        this._previewOverride = null;
+      }
     }
   };
 
