@@ -1450,7 +1450,7 @@
     syncRankingCountdownNow();
 
     if (rankingModalTab === 'indiv') {
-      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안군 사천성 주간 누적 점수 TOP 50 순위입니다.';
+      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다.';
       if (!data.individual || data.individual.length === 0) {
         el.innerHTML =
           '<article class="list-card"><p class="lc-desc">아직 이번 주 첫 번째 도전자가 없어요! 아이디를 만들고 사천성 1판을 클리어해 1등의 주인공이 되어보세요 🏆</p></article>';
@@ -1613,8 +1613,8 @@
         const file = new File([blob], fileName, { type: 'image/png' });
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: `${ownerName}님의 커피브루 (${m.cafeLevel.title})`,
-            text: `☕ 전북 진안군 커피브루 키우기! 내 ${deckSize}×${deckSize} 카페를 구경해 보세요!`,
+            title: `진안고원사천성 — ${ownerName}님의 커피브루 (${m.cafeLevel.title})`,
+            text: `☕ 커피브루 & 진안고원 사천성! 내 ${deckSize}×${deckSize} 카페를 구경해 보세요!`,
             files: [file]
           });
           showToast('📸 포토카드를 공유했어요!');
@@ -1677,7 +1677,7 @@
       const choice = await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
       if (choice && choice.outcome === 'accepted') {
-        showToast('🎉 커피브루 앱 설치가 완료되었어요! 홈 화면에서 바로 실행하세요.');
+        showToast('🎉 진안고원사천성 앱 설치가 완료되었어요! 홈 화면에서 바로 실행하세요.');
       }
       renderSettingsModal();
       return;

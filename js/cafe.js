@@ -4290,7 +4290,7 @@
       ctx.fillStyle = OUTLINE;
       ctx.font = '900 22px "Gowun Batang", "Noto Sans KR", serif';
       ctx.textAlign = 'left';
-      ctx.fillText('BREWCOFFEE Lab · 진안군 사천성 타이쿤', 56, footY);
+      ctx.fillText('커피브루 & 진안고원 사천성', 56, footY);
 
       ctx.fillStyle = '#7C5A43';
       ctx.font = '800 18px "Noto Sans KR", sans-serif';
