@@ -734,10 +734,10 @@
         draw: () => this.drawRearBuilding(ctx, bStage, ts)
       });
 
-      // (B) Stage 3+ 우측 블랙 통유리 실내 홀 컨테이너
+      // (B) Stage 3+ 우측 블랙 통유리 실내 홀 컨테이너 (노란 컨테이너 옆 뒤쪽 벽 라인에 밀착)
       if (bStage >= 3) {
         queue.push({
-          depth: 6.2 + 11.4,
+          depth: 2.8 + 10.5,
           sub: 1,
           draw: () => this.drawRightBlackHall(ctx, ts)
         });
@@ -1286,10 +1286,10 @@
       ctx.restore();
     },
 
-    // Stage 3+: 우측 북동~남동쪽 라인에 추가되는 블랙 통유리 실내 홀 컨테이너 동
+    // Stage 3+: 우측 뒤쪽 벽 라인(노란 컨테이너와 나란히 정렬)에 세워지는 블랙 통유리 실내 홀 동
     drawRightBlackHall(ctx, ts) {
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(6.4, 10.6);
+      const anchor = gridToIso(2.7, 10.4);
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y + bounce.dy);
@@ -1299,9 +1299,9 @@
       // 하이브리드 1순위: assets/building_stage3_hall.png
       const hallSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
       if (hallSprite) {
-        const w = 238;
+        const w = 216;
         const h = Math.round((hallSprite.height / hallSprite.width) * w);
-        ctx.drawImage(hallSprite, Math.round(anchor.x - w * 0.52), Math.round(anchor.y - h * 0.72), w, h);
+        ctx.drawImage(hallSprite, Math.round(anchor.x - w * 0.45), Math.round(anchor.y - h * 0.72), w, h);
         ctx.restore();
         return;
       }
