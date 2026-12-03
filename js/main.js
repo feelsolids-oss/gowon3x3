@@ -39,6 +39,7 @@
   const Puzzle = window.CBPuzzle;
   const Cafe = window.CBCafe;
   const Interior = window.CBInterior;
+  const Landmarks = window.CBLandmarks;
   const FranchiseView = window.CBFranchiseView;
 
   const $ = (id) => document.getElementById(id);
@@ -492,7 +493,13 @@
       });
     }
 
-    // 2) 중앙 쿼터뷰 데크 캔버스 동기화 & 상단 오버레이 배지
+    // 2) 중앙 쿼터뷰 데크 캔버스 & 뒤쪽 고밀도 SVG 랜드마크 배경 동기화 + 상단 오버레이 배지
+    if (Landmarks && Landmarks.updateStageBackdrop) {
+      Landmarks.updateStageBackdrop($('franchiseBackdropLayer'), br.id);
+    }
+    if ($('frLandmarkViewBadge') && Landmarks && Landmarks.getViewBadgeText) {
+      $('frLandmarkViewBadge').textContent = Landmarks.getViewBadgeText(br.id);
+    }
     if (FranchiseView && FranchiseView.setBranch) {
       FranchiseView.setBranch(br.id);
     }
@@ -3469,6 +3476,9 @@
       Weather.onChange(() => {
         syncWeatherUI();
         syncHud();
+        if (Landmarks && Landmarks.updateStageBackdrop) {
+          Landmarks.updateStageBackdrop($('franchiseBackdropLayer'), selectedFranchiseId, true);
+        }
       });
       syncWeatherUI();
     }

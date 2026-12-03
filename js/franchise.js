@@ -399,8 +399,8 @@
       const isComplete = State.isBranchCompleteLandmark(br.id);
       const wv = getWeatherVisual();
 
-      // 1) 읍·면별 자연 배경 (마이산 / 벚꽃언덕 / 용담호 / 운일암 계곡 / 편백숲 등) + KST 하늘
-      this.drawTownBackdrop(ctx, theme, wv, ts);
+      // 1) 투명 클리어 — 뒤쪽 고밀도 SVG 파노라마 통창 & 11개 읍·면 랜드마크 배경이 선명하게 비침!
+      ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
 
       // 2) 14x14 감성의 아담한 고정 우드 데크
       this.drawBranchWoodDeck(ctx, isOpen, isComplete, bs.terraceLv >= 3, ts);
@@ -578,9 +578,9 @@
     // ==================== 2. 14x14 감성 고정 우드 데크 ====================
     drawBranchWoodDeck(ctx, isOpen, isComplete, hasStringLights, ts) {
       const cx = 320;
-      const cy = 236;
-      const hw = 248;
-      const hh = 104;
+      const cy = 248;
+      const hw = 246;
+      const hh = 96;
 
       // 데크 아래 그림자 & 측면 나무 두께
       ctx.save();

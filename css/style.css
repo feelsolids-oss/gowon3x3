@@ -4932,12 +4932,99 @@ body.has-golden-aura .brand-badge {
 }
 
 .franchise-deck-canvas {
+  position: relative;
+  z-index: 2;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   height: auto;
+  background: transparent;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+/* 11개 읍·면 고밀도 SVG 파노라마 통창 뒷배경 (부드러운 페이드 전환) */
+.fr-backdrop-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fr-bg-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.44s ease;
+}
+
+.fr-bg-layer.is-visible {
+  opacity: 1;
+}
+
+.fr-landmark-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lm-stars {
+  animation: lmStarTwinkle 3.2s ease-in-out infinite;
+}
+
+.lm-clouds {
+  animation: lmCloudDrift 18s ease-in-out infinite alternate;
+}
+
+.lm-fog-bands {
+  animation: lmCloudDrift 14s ease-in-out infinite alternate;
+}
+
+.lm-rain-streaks {
+  animation: lmRainShimmer 0.65s linear infinite;
+}
+
+@keyframes lmStarTwinkle {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+@keyframes lmCloudDrift {
+  0% { transform: translateX(-8px); }
+  100% { transform: translateX(10px); }
+}
+
+@keyframes lmRainShimmer {
+  0% { transform: translate(0, 0); opacity: 0.85; }
+  100% { transform: translate(-6px, 14px); opacity: 0.45; }
+}
+
+/* 창가 랜드마크 뷰 식별 간판 배지 */
+.fr-landmark-view-badge {
+  position: absolute;
+  left: 9px;
+  top: 39px;
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(255, 240, 200, 0.55);
+  background: rgba(38, 24, 15, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  color: #fff4d4;
+  font-size: 0.66rem;
+  font-weight: 800;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 420px) {
+  .fr-landmark-view-badge {
+    top: 35px;
+    font-size: 0.61rem;
+    padding: 2px 7px;
+  }
 }
 
 .fr-open-cta-overlay {
