@@ -296,6 +296,7 @@
           <div class="gacha-pickup-info">
             <span class="pickup-week-badge" id="gachaWeekLabel">이번 주 픽업 SSR · 3.5%</span>
             <h3 id="gachaPickupName">마이산 소원 돌탑 분수대</h3>
+            <div id="gachaPickupNameplate" class="pickup-nameplate-slot"></div>
             <p id="gachaPickupBuff" class="pickup-buff"></p>
             <p id="gachaPickupOwned" class="pickup-owned"></p>
           </div>
@@ -367,6 +368,31 @@
           <small>★5 만렙 구조물 중복 획득 시 +3개 자동 적립! (15개로 복각 SSR 교환)</small>
         </div>
         <div id="stampShopList" class="modal-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2-C: 한정판 구조물 정보 & 애칭 바꾸기 ==================== -->
+  <div id="specialInspectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card">
+      <div class="modal-head">
+        <h2 id="inspectModalTitle">✨ 한정판 구조물</h2>
+        <button class="modal-close" data-close-modal="specialInspectModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="inspect-preview-wrap">
+        <canvas id="inspectSpecialCanvas" width="160" height="140"></canvas>
+      </div>
+      <div id="inspectSpecialNameplate" class="inspect-nameplate-wrap"></div>
+      <p id="inspectSpecialStars" class="inspect-stars-meta"></p>
+      <p id="inspectSpecialBuff" class="modal-desc"></p>
+
+      <button id="inspectToggleRenameBtn" class="btn-xs-cream inspect-toggle-btn">✏️ 애칭 바꾸기</button>
+      <div id="inspectRenameBox" class="inspect-rename-box hidden">
+        <input id="inspectNicknameInput" type="text" maxlength="10" placeholder="나만의 애칭 입력 (최대 10자)" autocomplete="off" />
+        <div class="inspect-rename-actions">
+          <button id="inspectSaveNickBtn" class="lc-btn">💾 애칭 저장</button>
+          <button id="inspectResetNickBtn" class="lc-btn alt">기본 이름</button>
+        </div>
       </div>
     </div>
   </div>

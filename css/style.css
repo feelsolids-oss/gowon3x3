@@ -1628,6 +1628,140 @@ button, select {
   letter-spacing: -0.02em;
 }
 
+/* ==================== 한정판(SSR) 전용 네임플레이트 배지 (모달·보관함·결과 공용) ==================== */
+.pickup-nameplate-slot,
+.card-nameplate-slot {
+  margin: 3px 0 4px;
+}
+
+.nameplate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  background: rgba(35, 22, 15, 0.9);
+  border: 2px solid #ffd43b;
+  box-shadow: 0 2px 5px rgba(35, 22, 15, 0.28);
+  max-width: 100%;
+  line-height: 1.15;
+}
+
+.nameplate-badge.compact {
+  padding: 2px 6px 2px 3px;
+  gap: 4px;
+  border-width: 1.6px;
+}
+
+.nameplate-badge.is-max-star {
+  border-color: transparent;
+  background:
+    linear-gradient(rgba(35, 22, 15, 0.92), rgba(35, 22, 15, 0.92)) padding-box,
+    linear-gradient(90deg, #ff7eb3, #ffd43b, #74f2ce, #ffd43b, #ff7eb3) border-box;
+  background-size: 100% 100%, 240% 100%;
+  animation: rainbowBorder 2.6s linear infinite;
+  box-shadow: 0 0 10px rgba(255, 212, 59, 0.72);
+}
+
+.np-title {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.nameplate-badge.compact .np-title {
+  font-size: 0.58rem;
+  padding: 1px 5px;
+}
+
+.np-name {
+  color: #fffdf7;
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nameplate-badge.compact .np-name {
+  font-size: 0.66rem;
+}
+
+.np-star {
+  color: #ffd43b;
+  font-size: 0.7rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.nameplate-badge.is-max-star .np-star {
+  color: #fff07c;
+}
+
+/* 한정판 구조물 클릭 정보 & 애칭 변경 팝업 */
+.inspect-preview-wrap {
+  margin: 4px auto 6px;
+  width: 164px;
+  height: 142px;
+  border-radius: 18px;
+  border: 2.2px solid var(--espresso);
+  background: radial-gradient(circle, #ffffff, #fff2c6);
+  display: grid;
+  place-items: center;
+}
+
+.inspect-nameplate-wrap {
+  margin: 4px 0 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.inspect-stars-meta {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: var(--espresso);
+  margin: 0 0 5px;
+}
+
+.inspect-toggle-btn {
+  margin: 2px auto 6px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+}
+
+.inspect-rename-box {
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 15px;
+  border: 2px solid var(--espresso);
+  background: var(--cream-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.inspect-rename-box input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--espresso);
+  background: #fffdf7;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--espresso);
+  text-align: center;
+}
+
+.inspect-rename-actions {
+  display: flex;
+  gap: 7px;
+}
+
 /* 전체 화면 황금 폭죽 컨페티 캔버스 */
 .confetti-canvas {
   position: fixed;
@@ -1677,6 +1811,11 @@ button, select {
 @keyframes slotFlipIn {
   from { opacity: 0; transform: scale(0.84) translateY(6px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes rainbowBorder {
+  0% { background-position: 0% 0%, 0% 50%; }
+  100% { background-position: 0% 0%, 240% 50%; }
 }
 
 @keyframes hintBlink {

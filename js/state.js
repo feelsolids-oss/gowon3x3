@@ -194,12 +194,33 @@
     const entry = gs.ownedSpecials && gs.ownedSpecials[itemId];
     if (!entry || !entry.count) return null;
     const stars = Math.max(1, Math.min(5, entry.stars || calcStarFromCount(entry.count)));
+    const customNickname = typeof entry.customNickname === 'string' ? entry.customNickname.trim() : '';
     return {
       count: entry.count,
       stars,
+      customNickname,
       multiplier: getStarMultiplier(stars),
       nextThreshold: getNextStarThreshold(stars)
     };
+  }
+
+  function getSpecialDisplayName(itemId) {
+    const def = SPECIAL_MAP[itemId];
+    const owned = getOwnedSpecial(itemId);
+    if (owned && owned.customNickname) return owned.customNickname;
+    if (!def) return '';
+    return def.nickname || def.shortName || def.name;
+  }
+
+  function setSpecialCustomNickname(itemId, rawName) {
+    const gs = state.gachaState;
+    if (!gs || !gs.ownedSpecials || !gs.ownedSpecials[itemId]) {
+      return { ok: false, reason: '보유 중인 한정판 구조물만 애칭을 바꿀 수 있어요.' };
+    }
+    const cleaned = String(rawName || '').trim().slice(0, 10);
+    gs.ownedSpecials[itemId].customNickname = cleaned;
+    save();
+    return { ok: true, nickname: getSpecialDisplayName(itemId), isReset: cleaned.length === 0 };
   }
 
   function grantSpecialCopy(item) {
@@ -207,6 +228,7 @@
     const prev = gs.ownedSpecials[item.id];
     const prevCount = prev ? prev.count : 0;
     const prevStars = prev ? prev.stars : 0;
+    const keepNickname = prev && typeof prev.customNickname === 'string' ? prev.customNickname : '';
 
     // 이미 ★5 만렙이면 황금 스탬프로 자동 전환!
     if (prevStars >= 5) {
@@ -224,7 +246,7 @@
 
     const newCount = prevCount + 1;
     const newStars = calcStarFromCount(newCount);
-    gs.ownedSpecials[item.id] = { count: newCount, stars: newStars };
+    gs.ownedSpecials[item.id] = { count: newCount, stars: newStars, customNickname: keepNickname };
     return {
       isNew: prevCount === 0,
       prevStars,
@@ -1002,6 +1024,8 @@
     getNextStarThreshold,
     getStarMultiplier,
     getOwnedSpecial,
+    getSpecialDisplayName,
+    setSpecialCustomNickname,
     pullGacha,
     exchangeStampForSpecial,
     recallPlacedFurniture,

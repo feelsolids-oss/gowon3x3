@@ -402,6 +402,61 @@
     return '★'.repeat(filled) + '☆'.repeat(5 - filled);
   }
 
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // 주간 한정판(SSR) 전용 [칭호] 닉네임 ★N 네임플레이트 HTML 빌더 (모달·결과·보관함 공용)
+  function renderNameplateBadgeHtml(item, stars = 1, compact = false) {
+    if (!item || !item.isLimited) return '';
+    const stCount = Math.max(1, Math.min(5, Number(stars) || 1));
+    const isMax = stCount >= 5;
+    const title = escapeHtml(item.titleTag || '한정SSR');
+    const nick = escapeHtml(State.getSpecialDisplayName(item.id) || item.nickname || item.shortName);
+    const crown = isMax ? '👑 ' : '';
+    const color = item.badgeColor || '#D97706';
+    return `
+      <span class="nameplate-badge ${compact ? 'compact' : ''} ${isMax ? 'is-max-star' : ''}">
+        <span class="np-title" style="background:${color}">${title}</span>
+        <span class="np-name">${crown}${nick}</span>
+        <span class="np-star">★${stCount}</span>
+      </span>`;
+  }
+
+  let inspectingSpecialId = null;
+
+  function openSpecialInspectModal(itemId, openRenameImmediately = false) {
+    const item = ALL_FURNITURE_MAP[itemId];
+    if (!item || !item.isLimited) return;
+    inspectingSpecialId = itemId;
+    const owned = State.getOwnedSpecial(itemId);
+    const stars = owned ? owned.stars : 1;
+    const mult = owned ? owned.multiplier : 1.0;
+
+    $('inspectModalTitle').textContent = `${item.icon} ${item.name}`;
+    $('inspectSpecialNameplate').innerHTML = renderNameplateBadgeHtml(item, stars, false);
+    $('inspectSpecialStars').innerHTML = owned
+      ? `<span class="star-badge-gold">${renderStarString(stars)}</span> · 보유 ${owned.count}개 · 효과 <strong>${mult}x</strong>${stars >= 5 ? ' (👑 만렙 황금 오라!)' : ''}`
+      : '주간 한정 SSR 구조물';
+    $('inspectSpecialBuff').textContent = `${item.buffLabel} — ${item.desc}`;
+
+    const renameBox = $('inspectRenameBox');
+    const input = $('inspectNicknameInput');
+    input.value = (owned && owned.customNickname) || '';
+    input.placeholder = `${item.nickname || item.shortName} (최대 10자)`;
+    renameBox.classList.toggle('hidden', !openRenameImmediately);
+
+    openModal('specialInspectModal');
+    Cafe.renderSpecialPreview($('inspectSpecialCanvas'), itemId, stars);
+    if (openRenameImmediately) {
+      setTimeout(() => input.focus(), 60);
+    }
+  }
+
   // ==================== 주간 한정 캡슐 가챠 & 스탬프 교환소 ====================
   function syncGachaCountdown() {
     const el = $('gachaCountdownText');
@@ -432,6 +487,7 @@
 
     $('gachaWeekLabel').textContent = `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
     $('gachaPickupName').textContent = `${item.name} (${item.spanR}×${item.spanC})`;
+    $('gachaPickupNameplate').innerHTML = renderNameplateBadgeHtml(item, owned ? owned.stars : 1, true);
     $('gachaPickupBuff').textContent = item.buffLabel;
     $('gachaPickupOwned').innerHTML = owned
       ? `<span class="star-badge-gold">${renderStarString(owned.stars)}</span> 보유 중 (${owned.count}개 · 효과 <strong>${owned.multiplier}x</strong>${owned.nextThreshold ? ` · 다음 성급 ${owned.count}/${owned.nextThreshold}` : ' · MAX 황금 오라!'})`
@@ -498,6 +554,9 @@
         .map((entry, idx) => {
           const it = entry.item;
           const isSpecialPreview = Boolean(it.isSpecial);
+          const nameplateHtml = it.isLimited
+            ? `<div class="card-nameplate-slot">${renderNameplateBadgeHtml(it, entry.newStars || 1, true)}</div>`
+            : `<strong class="gacha-slot-name">${it.shortName || it.name}</strong>`;
           return `
             <div class="gacha-slot rarity-${entry.rarity}" style="animation-delay: ${idx * 85}ms">
               <div class="gacha-slot-ico">
@@ -505,7 +564,7 @@
               </div>
               <div class="gacha-slot-meta">
                 <span class="gacha-rarity-pill ${entry.rarity}">${entry.rarity}</span>
-                <strong class="gacha-slot-name">${it.shortName || it.name}</strong>
+                ${nameplateHtml}
                 <span class="gacha-slot-sub">${entry.detailText}</span>
               </div>
             </div>`;
@@ -552,6 +611,7 @@
                 <span class="lc-title">${item.name}</span>
                 <span class="lc-tag ${isThisWeek ? 'ok' : ''}">${isThisWeek ? '이번 주' : '복각 SSR'}</span>
               </div>
+              <div class="card-nameplate-slot">${renderNameplateBadgeHtml(item, owned ? owned.stars : 1, true)}</div>
               <p class="lc-desc">${item.buffLabel}</p>
               <div class="lc-meta">${owned ? `<span class="star-badge-gold">${renderStarString(owned.stars)}</span> 보유 (${owned.count}개 · ${owned.multiplier}x)` : '미보유 · 명함 교환 시 즉시 ★1 해금'}</div>
             </div>
@@ -652,6 +712,7 @@
                   <span class="lc-title">${sp.name}</span>
                   <span class="lc-tag ${placedCount > 0 ? 'ok' : ''}">${sp.rarity} · ${sizeTxt}</span>
                 </div>
+                ${sp.isLimited ? `<div class="card-nameplate-slot">${renderNameplateBadgeHtml(sp, owned.stars, true)}</div>` : ''}
                 <div class="lc-meta">
                   <span class="star-badge-gold">${renderStarString(owned.stars)}</span>
                   (${owned.count}개 · 버프 <strong>${multTxt}</strong>${owned.stars >= 5 ? ' · ✨황금 오라!' : ''})
@@ -662,11 +723,16 @@
             </div>
             <div class="lc-btn-row">
               <button class="lc-btn" data-place-special="${sp.id}" ${canPlaceMore ? '' : 'disabled'}>
-                ${canPlaceMore ? '🟩 데크에 배치하기 (무료)' : '✅ 데크 배치 중'}
+                ${canPlaceMore ? '🟩 데크에 배치 (무료)' : '✅ 배치 중'}
               </button>
               ${
+                sp.isLimited
+                  ? `<button class="lc-btn alt" data-rename-special="${sp.id}">✏️ 애칭</button>`
+                  : ''
+              }
+              ${
                 placedCount > 0
-                  ? `<button class="lc-btn alt" data-recall-uid="${placedList[placedList.length - 1].uid}">📦 보관함으로 회수</button>`
+                  ? `<button class="lc-btn alt" data-recall-uid="${placedList[placedList.length - 1].uid}">📦 회수</button>`
                   : ''
               }
             </div>
@@ -689,6 +755,14 @@
           Cafe.startPlaceNewFurniture(sid);
           AudioFX.click();
           showToast('🟩 데크의 원하는 초록 칸을 눌러 한정판 구조물을 배치하세요!');
+        });
+      });
+
+      $('furnitureShopList').querySelectorAll('[data-rename-special]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-rename-special');
+          AudioFX.click();
+          openSpecialInspectModal(sid, true);
         });
       });
 
@@ -957,6 +1031,40 @@
       openModal('furnitureModal');
     });
 
+    // 한정판 구조물 정보 & 애칭 변경 팝업 이벤트
+    $('inspectToggleRenameBtn').addEventListener('click', () => {
+      AudioFX.click();
+      const box = $('inspectRenameBox');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        $('inspectNicknameInput').focus();
+      }
+    });
+    const saveInspectNickname = () => {
+      if (!inspectingSpecialId) return;
+      const val = $('inspectNicknameInput').value;
+      const res = State.setSpecialCustomNickname(inspectingSpecialId, val);
+      if (!res.ok) {
+        AudioFX.wrong();
+        showToast(res.reason);
+        return;
+      }
+      AudioFX.coin();
+      openSpecialInspectModal(inspectingSpecialId, false);
+      if (!$('furnitureModal').classList.contains('hidden')) renderFurnitureModal();
+      if (!$('gachaModal').classList.contains('hidden')) renderGachaModal();
+      showToast(res.isReset ? `✨ 기본 이름 [${res.nickname}](으)로 복원했어요!` : `✏️ 애칭을 [${res.nickname}](으)로 바꿨어요!`);
+    };
+    $('inspectSaveNickBtn').addEventListener('click', saveInspectNickname);
+    $('inspectNicknameInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveInspectNickname();
+    });
+    $('inspectResetNickBtn').addEventListener('click', () => {
+      if (!inspectingSpecialId) return;
+      $('inspectNicknameInput').value = '';
+      saveInspectNickname();
+    });
+
     $('camZoomInBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomIn(); });
     $('camZoomOutBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomOut(); });
     $('camResetBtn').addEventListener('click', () => { AudioFX.click(); Cafe.resetCameraView(false); });
@@ -1102,6 +1210,11 @@
           openModal('expandModal');
           showToast(`🪙 ${nextSpec.gridSize}×${nextSpec.gridSize} 확장에 ${nextSpec.cost.toLocaleString()}G가 필요해요!`);
         }
+      },
+      onSpecialInspect: (pf, def) => {
+        AudioFX.click();
+        openSpecialInspectModal(def.id, false);
+        void pf;
       }
     });
 

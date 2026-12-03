@@ -342,10 +342,11 @@
     movingBuildingKey: null,
     hoverCell: null,
 
-    // 데크 확장 물결 애니메이션 & 반짝이 파티클 & 클릭 가능한 나무 팻말 히트박스
+    // 데크 확장 물결 애니메이션 & 반짝이 파티클 & 클릭 가능한 나무 팻말 / 한정판 이름표 히트박스
     expandAnim: null,
     expandSparks: [],
     expandSignWorldRect: null,
+    specialNameplateHits: [],
 
     // 건물 '쿵!' 스케일 바운스 애니메이션
     buildBounceStart: 0,
@@ -521,6 +522,14 @@
       SpriteLoader.get(ASSET_PATHS.characters.baristaWife);
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersYoung, 'young_woman', 'kid');
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersLocal, 'hiker', 'senior');
+
+      // 주간 한정 SSR 4종 에셋 프리로드 + 흰 배경 자동 투명화 전처리
+      if (ASSET_PATHS.specials) {
+        SpriteLoader.get(ASSET_PATHS.specials.maisan_fountain);
+        SpriteLoader.get(ASSET_PATHS.specials.golden_roaster);
+        SpriteLoader.get(ASSET_PATHS.specials.golden_hipmangi);
+        SpriteLoader.get(ASSET_PATHS.specials.yongdam_campfire);
+      }
 
       // 현재 데크 크기에 맞는 기본 카메라 세팅
       this.resetCameraView(true);
@@ -990,7 +999,7 @@
     },
 
     handleCanvasTap(clientX, clientY) {
-      const { x, y, r, c } = this.clientToLogical({ clientX, clientY });
+      const { sx, sy, x, y, r, c } = this.clientToLogical({ clientX, clientY });
       const st = State.get();
 
       // 1) 데크 외곽 [➕ 땅 확장] 나무 팻말 클릭 판정 (월드 좌표 기준 -> 줌/팬 완벽 동기화)
@@ -1015,7 +1024,31 @@
         }
       }
 
-      if (!this.decorateMode) return;
+      // 3) 평상시 데크 위 한정판 SSR 구조물 또는 전용 닉네임 배지 클릭 -> 정보 & [✏️ 애칭 바꾸기] 팝업
+      if (!this.decorateMode) {
+        if (this.specialNameplateHits && this.specialNameplateHits.length > 0) {
+          const plateHit = this.specialNameplateHits.find(
+            (h) => sx >= h.x1 && sx <= h.x2 && sy >= h.y1 && sy <= h.y2
+          );
+          if (plateHit && this.callbacks.onSpecialInspect) {
+            this.callbacks.onSpecialInspect(plateHit.pf, plateHit.def);
+            return;
+          }
+        }
+        const N = State.getGridSize();
+        if (r >= 0 && r < N && c >= 0 && c < N) {
+          const hitFurn = State.findPlacedAtCell(r, c);
+          if (hitFurn) {
+            const def = FURNITURE_MAP[hitFurn.itemId];
+            if (def && def.isLimited && this.callbacks.onSpecialInspect) {
+              this.callbacks.onSpecialInspect(hitFurn, def);
+              return;
+            }
+          }
+        }
+        return;
+      }
+
       this.handleDecorateDrop(r, c);
     },
 
@@ -1652,7 +1685,138 @@
       this.drawFloats(ctx);
 
       ctx.restore(); // 카메라 변환 종료
+
+      // 8. 최상단 오버레이 패스: 주간 한정판(SSR) 전용 [칭호] 닉네임 ★N 네임플레이트 (가림 없음 & 줌아웃 최소 폰트 보정)
+      this.drawSpecialNameplates(ctx, ts);
+
       ctx.restore();
+    },
+
+    // 주간 한정판(SSR) 구조물 하단 중앙 전용 네임플레이트(칭호 + 닉네임 + 성급 + ★5 무지개/순금 테두리 & 👑)
+    drawSpecialNameplates(ctx, ts) {
+      const st = State.get();
+      this.specialNameplateHits = [];
+
+      const placedSpecials = st.placedFurniture.filter((pf) => {
+        const def = FURNITURE_MAP[pf.itemId];
+        return Boolean(def && def.isLimited);
+      });
+      if (placedSpecials.length === 0) return;
+
+      // 줌아웃(zoom < 0.7) 시에도 글씨가 뭉개지지 않도록 최소 11px 가독성 보정
+      const fontSz = Math.max(11, Math.round(12 * Math.min(1.06, Math.max(0.92, this.zoom))));
+      const tagFontSz = Math.max(9.5, fontSz - 1.5);
+      const pillH = Math.round(fontSz + 11);
+
+      placedSpecials.forEach((pf) => {
+        const def = FURNITURE_MAP[pf.itemId];
+        const owned = State.getOwnedSpecial(pf.itemId);
+        const stars = owned ? owned.stars : 1;
+        const isMax = stars >= 5;
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+
+        // 구조물 발밑 중앙 바로 아래 월드 좌표를 스크린 논리 좌표로 변환
+        const footWorld = gridToIso(pf.r + sr * 0.68, pf.c + sc * 0.68);
+        const sx = VP_CX + (footWorld.x - this.camX) * this.zoom;
+        const sy = VP_CY + (footWorld.y - this.camY) * this.zoom + Math.max(10, 14 * this.zoom);
+
+        // 화면 밖으로 완전히 벗어난 배지는 스킵
+        if (sx < -120 || sx > LOGICAL_W + 120 || sy < -40 || sy > LOGICAL_H + 40) return;
+
+        const titleText = def.titleTag || '한정SSR';
+        const displayNick = State.getSpecialDisplayName(pf.itemId);
+        const nameWithCrown = isMax ? `👑 ${displayNick}` : displayNick;
+        const starText = `★${stars}`;
+
+        ctx.save();
+        ctx.font = `900 ${tagFontSz}px "Noto Sans KR", sans-serif`;
+        const tagTextW = Math.ceil(ctx.measureText(titleText).width);
+        const tagBoxW = tagTextW + 10;
+
+        ctx.font = `900 ${fontSz}px "Noto Sans KR", sans-serif`;
+        const nameW = Math.ceil(ctx.measureText(nameWithCrown).width);
+        const starW = Math.ceil(ctx.measureText(starText).width);
+
+        const padX = 8;
+        const gap = 5;
+        const totalW = padX + tagBoxW + gap + nameW + gap + starW + padX;
+        const bx = Math.round(sx - totalW / 2);
+        const by = Math.round(sy - pillH / 2);
+
+        // 클릭 히트박스 저장
+        this.specialNameplateHits.push({
+          pf,
+          def,
+          x1: bx - 4,
+          y1: by - 4,
+          x2: bx + totalW + 4,
+          y2: by + pillH + 4
+        });
+
+        // ★5 만렙 달성 시 황금/무지개 광택 글로우
+        if (isMax) {
+          ctx.shadowColor = 'rgba(255, 212, 59, 0.78)';
+          ctx.shadowBlur = 10;
+        } else {
+          ctx.shadowColor = 'rgba(20, 12, 8, 0.35)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetY = 2;
+        }
+
+        // 반투명 다크 브라운 캡슐 배경
+        ctx.fillStyle = 'rgba(35, 22, 15, 0.87)';
+        ctx.beginPath();
+        ctx.roundRect(bx, by, totalW, pillH, pillH / 2);
+        ctx.fill();
+
+        // 외곽선: 기본 황금(#FFD43B) / ★5 만렙 시 반짝이는 무지개·순금 광택 애니메이션!
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        if (isMax) {
+          const hueShift = (ts * 0.09) % 360;
+          const borderGrad = ctx.createLinearGradient(bx, by, bx + totalW, by + pillH);
+          borderGrad.addColorStop(0, `hsl(${hueShift}, 95%, 68%)`);
+          borderGrad.addColorStop(0.35, '#FFF5B8');
+          borderGrad.addColorStop(0.65, '#FFD43B');
+          borderGrad.addColorStop(1, `hsl(${(hueShift + 90) % 360}, 95%, 68%)`);
+          ctx.strokeStyle = borderGrad;
+          ctx.lineWidth = 2.4;
+        } else {
+          ctx.strokeStyle = '#FFD43B';
+          ctx.lineWidth = 1.9;
+        }
+        ctx.stroke();
+
+        // 1) 앞쪽 컬러 칭호 태그 ([소원명당] 등)
+        const tagH = pillH - 6;
+        const tagX = bx + padX - 2;
+        const tagY = by + 3;
+        ctx.fillStyle = def.badgeColor || '#D97706';
+        ctx.beginPath();
+        ctx.roundRect(tagX, tagY, tagBoxW, tagH, tagH / 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `900 ${tagFontSz}px "Noto Sans KR", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(titleText, tagX + tagBoxW / 2, by + pillH / 2 + 0.5);
+
+        // 2) 크림 화이트 닉네임 (+ ★5 왕관)
+        const nameX = tagX + tagBoxW + gap;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.font = `900 ${fontSz}px "Noto Sans KR", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(nameWithCrown, nameX, by + pillH / 2 + 0.5);
+
+        // 3) 황금 별 등급 (★N)
+        ctx.fillStyle = isMax ? '#FFF07C' : '#FFD43B';
+        ctx.font = `900 ${fontSz - 0.5}px "Noto Sans KR", sans-serif`;
+        ctx.fillText(starText, nameX + nameW + gap, by + pillH / 2 + 0.5);
+
+        ctx.restore();
+      });
     },
 
     drawPastelBackdrop(ctx) {
@@ -2816,9 +2980,9 @@
       const specialPng = specialPath ? SpriteLoader.get(specialPath) : null;
       if (specialPng) {
         const isSmall = itemId === 'golden_hipmangi' || itemId === 'sr_neon_sign' || itemId === 'r_mini_pot';
-        const targetW = isSmall ? 54 : 92;
+        const targetW = isSmall ? 64 : 108;
         const targetH = Math.round((specialPng.height / specialPng.width) * targetW);
-        ctx.drawImage(specialPng, Math.round(-targetW / 2), Math.round(-targetH * 0.85), targetW, targetH);
+        ctx.drawImage(specialPng, Math.round(-targetW / 2), Math.round(-targetH * 0.78), targetW, targetH);
         ctx.restore();
         return;
       }
@@ -3050,13 +3214,21 @@
     // 모달(가챠 픽업 배너, 결과 카드, 스탬프 교환소, 한정판 보관함)용 고화질 프리뷰 렌더러
     renderSpecialPreview(canvasEl, itemId, stars = 1) {
       if (!canvasEl) return;
-      const ctx = canvasEl.getContext('2d');
-      const w = canvasEl.width;
-      const h = canvasEl.height;
-      ctx.clearRect(0, 0, w, h);
-      const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa'].includes(itemId);
-      const sc = isBig ? (w / 96) : (w / 68);
-      this.drawSpecialStructureArt(ctx, itemId, w / 2, h * 0.76, sc, performance.now(), stars);
+      const drawOnce = () => {
+        const ctx = canvasEl.getContext('2d');
+        const w = canvasEl.width;
+        const h = canvasEl.height;
+        ctx.clearRect(0, 0, w, h);
+        const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa'].includes(itemId);
+        const sc = isBig ? (w / 122) : (w / 78);
+        this.drawSpecialStructureArt(ctx, itemId, w / 2, h * 0.74, sc, performance.now(), stars);
+      };
+      drawOnce();
+      // PNG 스프라이트가 막 로딩 중이라면 300ms 후 한 번 더 갱신해 고화질 PNG 즉시 반영
+      const specialPath = ASSET_PATHS.specials && ASSET_PATHS.specials[itemId];
+      if (specialPath && !SpriteLoader.get(specialPath)) {
+        setTimeout(drawOnce, 320);
+      }
     },
 
     // 아기자기한 배치 가구 & 주간 한정 구조물 아이소메트릭 렌더링 (PNG + 커스텀 Canvas 하이브리드)
