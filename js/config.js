@@ -1,0 +1,591 @@
+// ============================================================================
+// js/config.js — 커피브루 키우기 × 진안군 사천성 순수 데이터 및 밸런스 설정
+// ----------------------------------------------------------------------------
+// 모든 밸런스 수치(시간, 보상량, 건축비, 가구 가격, 손님 스폰 간격 등)를
+// 이 파일 상단에서 숫자만 수정하면 게임 전체에 즉시 반영됩니다.
+// ============================================================================
+
+(function (global) {
+  'use strict';
+
+  const GAME_CONFIG = {
+    storageKey: 'coffeebrew_tycoon_v1',
+
+    // 14m x 14m 데크 논리 격자 크기 (1칸 = 1m x 1m)
+    gridCols: 14,
+    gridRows: 14,
+
+    // 시작 재화 (1단계 1판 클리어 시 즉시 Stage 1 미니 컨테이너 건축 가능)
+    startingBeans: 15,
+    startingGold: 80,
+
+    // 퍼즐 스테이지 & 무한 모드 설정
+    basicStageCount: 10,
+    endlessCols: 6,
+    endlessRows: 8,
+    endlessMaxTileTypes: 16,
+    endlessMinTimeSec: 65,
+    endlessTimeDropPerStage: 2,
+    endlessComboWindowMs: 3000,
+    endlessBaseMultiplier: 2.5,
+    endlessMultiplierStep: 0.15,
+
+    // 전 세대 2트랙 모드 배율
+    relaxModeMultiplier: 1.0,
+    openRunModeMultiplier: 1.35,
+
+    // 퍼즐 기본 보상 (1단계 1.0x 기준: 약 원두 60개 + 골드 300G)
+    baseStageBeans: 60,
+    baseStageGold: 300,
+    openRunTimeBonusGoldPerSec: 1.5,
+    openRunTimeBonusBeansPer10Sec: 2,
+    comboBonusGoldPerStep: 12,
+
+    // 보조 아이템 (스테이지당 기본 횟수 + 소진 시 골드 추가 구매)
+    initialHints: 3,
+    initialShuffles: 2,
+    extraHintGoldCost: 80,
+    extraShuffleGoldCost: 100,
+
+    // 연속 실패 보정 (DDA: 동일 스테이지 2회 연속 시간초과 시 다음 도전 +15초)
+    ddaFailThreshold: 2,
+    ddaBonusSec: 15,
+
+    // 카페 운영 & 손님 AI 밸런스
+    baseGuestSpawnMs: 4200,         // 기본 손님 스폰 간격 (인테리어 점수로 단축)
+    minGuestSpawnMs: 1700,          // 최단 손님 스폰 간격
+    guestWalkSpeed: 3.4,            // 초당 이동 칸수
+    guestDrinkDurationMs: 3400,     // 착석 후 커피 음용 시간
+    baseTipChance: 0.12,            // 기본 팁 확률
+    tipBonusRatio: 0.5,             // 팁 당첨 시 추가 수익 비율
+    idleTickMs: 5000,               // 방치 기본 매출 정산 주기
+    idleBaseGoldPerTick: 6,         // 기본 아메리카노 방치 매출
+    truckCooldownSec: 90,           // Stage 4 커피부릉 케이터링 파견 쿨타임(초)
+    truckRewardGold: 420,           // 커피부릉 파견 보너스 골드
+    truckRewardBeans: 35            // 커피부릉 파견 보너스 원두
+  };
+
+  // 하이브리드 이미지 에셋 경로 (파일이 없거나 onerror 시 자동 내장 벡터로 대체)
+  const ASSET_PATHS = {
+    deckBase: 'assets/deck_base.jpg',
+    buildings: {
+      0: 'assets/building_stage0.png',
+      1: 'assets/building_stage1.png',
+      2: 'assets/building_stage2.png',
+      3: 'assets/building_stage3.png',
+      4: 'assets/building_stage4.png'
+    },
+    truck: 'assets/coffee_vroom_truck.png',
+    mascot: 'assets/hipmangi_standee.png',
+    furniture: {
+      brew_bar: 'assets/furn_brew_bar.png',
+      espresso_machine: 'assets/furn_espresso.png',
+      deli_showcase: 'assets/furn_showcase.png',
+      yellow_parasol: 'assets/furn_parasol.png',
+      wood_table: 'assets/furn_wood_table.png',
+      planter_pot: 'assets/furn_plant.png',
+      maisan_frame: 'assets/furn_maisan_frame.png',
+      stand_sign: 'assets/furn_stand_sign.png'
+    },
+    tiles: {
+      americano: 'assets/tiles/americano.png',
+      latte: 'assets/tiles/latte.png',
+      sandwich: 'assets/tiles/sandwich.png',
+      salad: 'assets/tiles/salad.png',
+      lemon_ade: 'assets/tiles/lemon_ade.png',
+      croissant: 'assets/tiles/croissant.png',
+      maisan: 'assets/tiles/maisan.png',
+      hongsam: 'assets/tiles/hongsam.png',
+      apple: 'assets/tiles/apple.png',
+      heukdwaeji: 'assets/tiles/heukdwaeji.png',
+      omija: 'assets/tiles/omija.png',
+      yongdam: 'assets/tiles/yongdam.png',
+      unilam: 'assets/tiles/unilam.png',
+      gotgam: 'assets/tiles/gotgam.png',
+      hipmangi: 'assets/tiles/hipmangi.png',
+      coffee_vroom: 'assets/tiles/coffee_vroom.png'
+    }
+  };
+
+  // 진안군 & 커피브루 사천성 타일 16종
+  const TILE_THEMES = [
+    {
+      id: 'americano', name: '아메리카노', shortName: '아메리카노', bg: '#F4EAE0', border: '#B98E68',
+      svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3.5 32h-17L20 20z" fill="#6B3E24" stroke="#3B2112" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 20c0-5.5 5.4-9 12-9s12 3.5 12 9" fill="#E6F4FA" stroke="#5B8EA8" stroke-width="2.2"/><rect x="25" y="26" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><rect x="34" y="31" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><path d="M35 7l-2 20" stroke="#2D6A8A" stroke-width="3.2" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'latte', name: '카페라떼', shortName: '카페라떼', bg: '#FDEEE2', border: '#D49E74',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="31" cy="34" r="19" fill="#F6DEC5" stroke="#9C6238" stroke-width="3.2"/><circle cx="31" cy="34" r="14" fill="#BA7B4A"/><path d="M31 43 C22 36 20 29 25 26 C28 24.5 30 27 31 29 C32 27 34 24.5 37 26 C42 29 40 36 31 43Z" fill="#FFF9F0"/><path d="M50 30h4c2 0 3.5 1.5 3.5 4s-1.5 4-3.5 4h-4" fill="none" stroke="#9C6238" stroke-width="3.2" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'sandwich', name: '샌드위치', shortName: '샌드위치', bg: '#FFF6DE', border: '#D9AC5E',
+      svg: `<svg viewBox="0 0 64 64"><path d="M10 42 L32 15 L54 42 Z" fill="#F2C88B" stroke="#9E6A2E" stroke-width="2.5" stroke-linejoin="round"/><rect x="12" y="42" width="40" height="5" rx="2" fill="#63A854"/><rect x="13" y="46" width="38" height="4" rx="2" fill="#E85858"/><rect x="12" y="49" width="40" height="5" rx="2.5" fill="#E8B872" stroke="#9E6A2E" stroke-width="2"/></svg>`
+    },
+    {
+      id: 'salad', name: '샐러드', shortName: '샐러드', bg: '#EAF8E8', border: '#75AD71',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="24" cy="29" r="10" fill="#64AD5B" stroke="#3B7534" stroke-width="2"/><circle cx="39" cy="28" r="10" fill="#7AC46A" stroke="#3B7534" stroke-width="2"/><circle cx="32" cy="24" r="9" fill="#89D177" stroke="#3B7534" stroke-width="2"/><circle cx="25" cy="27" r="4" fill="#EB4B55"/><circle cx="39" cy="29" r="3.8" fill="#F5C74C"/><path d="M12 35h40c-2 12-10 18-20 18S14 47 12 35z" fill="#FFF8EE" stroke="#9E7B58" stroke-width="2.5"/></svg>`
+    },
+    {
+      id: 'lemon_ade', name: '수제청레몬', shortName: '수제청', bg: '#FFFBE0', border: '#DFC245',
+      svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3 32H23L20 20z" fill="#FFE86E" stroke="#B89316" stroke-width="2.4" stroke-linejoin="round"/><circle cx="32" cy="34" r="9" fill="#FFF7C2" stroke="#D9A91A" stroke-width="2"/><path d="M32 25v18M23 34h18" stroke="#D9A91A" stroke-width="1.6"/><path d="M37 8l-3 22" stroke="#539E55" stroke-width="3.2" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'croissant', name: '크루아상', shortName: '크루아상', bg: '#FFF4D6', border: '#D99E48',
+      svg: `<svg viewBox="0 0 64 64"><path d="M11 41c2-11 11-21 21-21s19 10 21 21c1 4-3 7-7 5-5-2-9-3-14-3s-9 1-14 3c-4 2-8-1-7-5z" fill="#E59A3E" stroke="#995814" stroke-width="2.5"/><path d="M23 23c2 6 2 14 0 19M41 23c-2 6-2 14 0 19M32 20v23" stroke="#B56A1B" stroke-width="2.4" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'maisan', name: '마이산', shortName: '마이산', bg: '#E7F3FA', border: '#6EA3C4',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="48" cy="16" r="6.5" fill="#FFD66B"/><path d="M7 48 L22 18 Q25 13 28 18 L38 48 Z" fill="#5B8A66" stroke="#31543A" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 48 L40 20 Q43 15 46 20 L57 48 Z" fill="#467350" stroke="#28472F" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 48 Q32 42 55 48 L57 53 H7 Z" fill="#81AD75"/></svg>`
+    },
+    {
+      id: 'hongsam', name: '진안홍삼', shortName: '진안홍삼', bg: '#FFF0E6', border: '#D67B5A',
+      svg: `<svg viewBox="0 0 64 64"><path d="M32 22 C24 14 16 14 14 20 C19 22 25 22 32 22Z" fill="#5D9958"/><path d="M32 22 C40 14 48 14 50 20 C45 22 39 22 32 22Z" fill="#4B8547"/><circle cx="32" cy="14" r="3.5" fill="#E04343"/><path d="M27 24 C25 33 24 39 20 49 M37 24 C39 33 40 39 44 49" stroke="#B84B32" stroke-width="5.2" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="31" rx="8" ry="10" fill="#CC563B" stroke="#852E1A" stroke-width="2"/></svg>`
+    },
+    {
+      id: 'apple', name: '고원사과', shortName: '고원사과', bg: '#FFECEF', border: '#DE7C86',
+      svg: `<svg viewBox="0 0 64 64"><path d="M32 18c-8-4-18 2-18 14 0 12 8 21 15 21 2 0 3-1 3-1s1 1 3 1c7 0 15-9 15-21 0-12-10-18-18-14z" fill="#E3444B" stroke="#962328" stroke-width="2.4"/><path d="M32 18 V10" stroke="#6E4427" stroke-width="3" stroke-linecap="round"/><path d="M32 13 C38 8 45 10 46 15 C40 17 35 16 32 13Z" fill="#5CA357"/></svg>`
+    },
+    {
+      id: 'heukdwaeji', name: '흑돼지', shortName: '흑돼지', bg: '#F3EDF7', border: '#9C88AD',
+      svg: `<svg viewBox="0 0 64 64"><polygon points="15,24 19,11 28,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><polygon points="49,24 45,11 36,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><circle cx="32" cy="35" r="18" fill="#4A464F" stroke="#222026" stroke-width="2.4"/><circle cx="25" cy="31" r="2.3" fill="#FFF"/><circle cx="39" cy="31" r="2.3" fill="#FFF"/><ellipse cx="32" cy="40" rx="8.5" ry="6" fill="#F2A7B5" stroke="#B86B7B" stroke-width="1.8"/><circle cx="29" cy="40" r="1.6" fill="#6E3B47"/><circle cx="35" cy="40" r="1.6" fill="#6E3B47"/></svg>`
+    },
+    {
+      id: 'omija', name: '오미자', shortName: '오미자', bg: '#FFEBF3', border: '#D97398',
+      svg: `<svg viewBox="0 0 64 64"><path d="M32 11 C36 16 34 22 32 24" fill="none" stroke="#4D8547" stroke-width="3" stroke-linecap="round"/><path d="M32 15 C41 11 48 15 47 21 C41 22 36 20 32 15Z" fill="#5CA357"/><circle cx="25" cy="27" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="38" cy="27" r="6.2" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="22" cy="37" r="6" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="32" cy="36" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="42" cy="37" r="6" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="27" cy="46" r="5.8" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="37" cy="46" r="5.8" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/></svg>`
+    },
+    {
+      id: 'yongdam', name: '용담호', shortName: '용담호', bg: '#E6F6FA', border: '#5BA3C2',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#BCE3F5" stroke="#4C8EB3" stroke-width="2.4"/><path d="M12 35 Q24 23 36 35 T52 35" fill="#69A874"/><path d="M11 38 C18 35 26 41 34 38 C42 35 48 40 53 38 L50 47 A20 20 0 0 1 14 47 Z" fill="#4191BF"/><path d="M20 44 Q26 41 32 44 T44 44" fill="none" stroke="#E8F8FF" stroke-width="2.2" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'unilam', name: '운일암계곡', shortName: '운일암', bg: '#E6F5F4', border: '#5BA6A0',
+      svg: `<svg viewBox="0 0 64 64"><path d="M6 48 L18 16 L30 48 Z" fill="#6A7E78" stroke="#3E4E4A" stroke-width="2"/><path d="M34 48 L47 18 L58 48 Z" fill="#586C66" stroke="#354540" stroke-width="2"/><path d="M26 24 C30 32 24 40 28 52 H38 C34 40 40 32 34 24 Z" fill="#64C4DE"/><path d="M14 51 Q32 46 50 51" fill="none" stroke="#2F8BA8" stroke-width="4" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'gotgam', name: '곶감', shortName: '곶감', bg: '#FFF1E0', border: '#DC8743',
+      svg: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="15" fill="#E8772E" stroke="#9C4512" stroke-width="2.4"/><ellipse cx="32" cy="38" rx="10" ry="7" fill="#FFF7EB" opacity="0.32"/><path d="M23 23 L32 17 L41 23 L36 27 L32 24 L28 27 Z" fill="#5D442C" stroke="#3B2918" stroke-width="1.6"/><line x1="32" y1="11" x2="32" y2="18" stroke="#5D442C" stroke-width="3" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'hipmangi', name: '힙망이', shortName: '힙망이', bg: '#FFF8D6', border: '#E5B03B',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="18" fill="#FFD966" stroke="#8C5B14" stroke-width="2.4"/><path d="M18 22 L23 11 L30 19 M46 22 L41 11 L34 19" fill="#FFD966" stroke="#8C5B14" stroke-width="2.2" stroke-linejoin="round"/><rect x="19" y="28" width="11" height="7" rx="2.5" fill="#222"/><rect x="34" y="28" width="11" height="7" rx="2.5" fill="#222"/><line x1="30" y1="31" x2="34" y2="31" stroke="#222" stroke-width="2.5"/><path d="M27 42 Q32 46 37 42" fill="none" stroke="#8C5B14" stroke-width="2.4" stroke-linecap="round"/></svg>`
+    },
+    {
+      id: 'coffee_vroom', name: '커피부릉', shortName: '커피부릉', bg: '#FFF5CC', border: '#D99E26',
+      svg: `<svg viewBox="0 0 64 64"><rect x="10" y="21" width="32" height="24" rx="5" fill="#F5C43D" stroke="#6E4A10" stroke-width="2.4"/><path d="M42 27h10l5 8v10H42V27z" fill="#323438" stroke="#1E1F22" stroke-width="2.2" stroke-linejoin="round"/><rect x="15" y="26" width="21" height="11" rx="2" fill="#FFFDF6" stroke="#6E4A10" stroke-width="1.6"/><rect x="44" y="30" width="8" height="6" rx="1.5" fill="#BCE3F5"/><circle cx="21" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/><circle cx="48" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/></svg>`
+    }
+  ];
+
+  const TILE_MAP = Object.fromEntries(TILE_THEMES.map((t) => [t.id, t]));
+
+  // 1~10단계 정밀 밸런스 테이블
+  const STAGE_PRESETS = [
+    { stage: 1,  name: '14m 데크 첫 오픈',           cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 120, comboWindowMs: 4500, rewardMultiplier: 1.0 },
+    { stage: 2,  name: '마이산 아침 원두 로스팅',    cols: 4, rows: 6, tileTypes: 7,  timeLimitSec: 110, comboWindowMs: 4500, rewardMultiplier: 1.1 },
+    { stage: 3,  name: '진안읍 첫 손님 맞이',        cols: 6, rows: 6, tileTypes: 8,  timeLimitSec: 110, comboWindowMs: 4000, rewardMultiplier: 1.2 },
+    { stage: 4,  name: '노란 파라솔 테라스 오픈',    cols: 6, rows: 6, tileTypes: 9,  timeLimitSec: 100, comboWindowMs: 4000, rewardMultiplier: 1.3 },
+    { stage: 5,  name: '용담호 물안개 드라이브',     cols: 6, rows: 8, tileTypes: 10, timeLimitSec: 100, comboWindowMs: 4000, rewardMultiplier: 1.5 },
+    { stage: 6,  name: '수제청 브런치 피크타임',     cols: 6, rows: 8, tileTypes: 11, timeLimitSec: 95,  comboWindowMs: 3500, rewardMultiplier: 1.6 },
+    { stage: 7,  name: '운일암반일암 계곡 나들이',   cols: 6, rows: 8, tileTypes: 12, timeLimitSec: 95,  comboWindowMs: 3500, rewardMultiplier: 1.8 },
+    { stage: 8,  name: '진안고원 사과·곶감 장터',    cols: 6, rows: 8, tileTypes: 13, timeLimitSec: 90,  comboWindowMs: 3500, rewardMultiplier: 2.0 },
+    { stage: 9,  name: '힙망이와 주말 카페 만석',    cols: 6, rows: 8, tileTypes: 14, timeLimitSec: 90,  comboWindowMs: 3000, rewardMultiplier: 2.2 },
+    { stage: 10, name: 'BREWCOFFEE Lab 마스터전',    cols: 6, rows: 8, tileTypes: 15, timeLimitSec: 85,  comboWindowMs: 3000, rewardMultiplier: 2.5 }
+  ];
+
+  // 5단계 건축 로드맵 (Stage 0 -> Stage 4)
+  const BUILDING_STAGES = [
+    {
+      stage: 0,
+      name: '기초 부지 (14m×14m 우드 데크)',
+      shortName: '기초 데크',
+      beanCost: 0,
+      goldCost: 0,
+      interiorBonus: 10,
+      maxSeatsBase: 1,
+      unlockedZones: ['plaza'],
+      desc: '전면 중앙 계단과 14m×14m 우드 데크, 소박한 임시 핸드드립 가판대로 첫 손님을 맞이합니다.'
+    },
+    {
+      stage: 1,
+      name: '1차 건축 — 미니 브루 컨테이너',
+      shortName: '미니 컨테이너',
+      beanCost: 50,
+      goldCost: 250,
+      interiorBonus: 40,
+      maxSeatsBase: 2,
+      unlockedZones: ['plaza', 'counter'],
+      desc: '데크 후면에 아담한 미니 컨테이너 부스가 쿵! 내려앉으며 테이크아웃 창구와 카운터존이 열립니다.'
+    },
+    {
+      stage: 2,
+      name: '2차 증축 — 시그니처 옐로우 컨테이너 & 테라스',
+      shortName: '옐로우 컨테이너',
+      beanCost: 180,
+      goldCost: 1100,
+      interiorBonus: 110,
+      maxSeatsBase: 4,
+      unlockedZones: ['plaza', 'counter', 'terrace'],
+      desc: '노란 외벽·블랙 통유리·BREWCOFFEE Lab 간판 메인동 완공! 좌측 노란 파라솔 테라스 구역이 열립니다.'
+    },
+    {
+      stage: 3,
+      name: '3차 신축 — 우측 블랙 통유리 홀 & 델리존',
+      shortName: '블랙 실내 홀',
+      beanCost: 340,
+      goldCost: 2600,
+      interiorBonus: 220,
+      maxSeatsBase: 7,
+      unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
+      desc: '우측 차콜/블랙 대형 통유리 실내 홀 신축! 브런치·샌드위치·샐러드 쇼케이스와 실내 좌석이 열립니다.'
+    },
+    {
+      stage: 4,
+      name: '최종 완공 — 커피브루 플래그십 & 커피부릉 기지',
+      shortName: '플래그십 완공',
+      beanCost: 560,
+      goldCost: 5200,
+      interiorBonus: 400,
+      maxSeatsBase: 10,
+      unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
+      desc: '전체 스트링 라이트, 힙망이 포토존, 도로변 모바일 커피트럭 [커피부릉] 케이터링 파견 기능이 해금됩니다!'
+    }
+  ];
+
+  // 데크 논리 구역 (14x14 그리드 좌표 매핑)
+  const DECK_ZONES = {
+    counter: { id: 'counter', name: '후면 카운터존',   rMin: 2, rMax: 4,  cMin: 3,  cMax: 10, reqStage: 1 },
+    terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 5, rMax: 11, cMin: 1,  cMax: 4,  reqStage: 2 },
+    hall:    { id: 'hall',    name: '우측 실내 홀존',  rMin: 5, rMax: 11, cMin: 9,  cMax: 12, reqStage: 3 },
+    plaza:   { id: 'plaza',   name: '중앙 데크 광장',  rMin: 5, rMax: 11, cMin: 5,  cMax: 8,  reqStage: 0 }
+  };
+
+  // 가구 & 설비 카탈로그 (season: 'basic' 확장 준비 완료)
+  const FURNITURE_CATALOG = [
+    {
+      id: 'planter_pot',
+      name: '진안 편백 화분',
+      icon: '🌿',
+      season: 'basic',
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter'],
+      reqStage: 0,
+      beanCost: 35,
+      goldCost: 180,
+      interiorScore: 22,
+      tipBonus: 0.05,
+      seats: 0,
+      salesBonus: 0,
+      desc: '어디에나 어울리는 싱그러운 편백 화분. 팁 확률과 분위기 점수가 오릅니다.'
+    },
+    {
+      id: 'stand_sign',
+      name: 'A형 우드 입간판',
+      icon: '🪧',
+      season: 'basic',
+      allowedZones: ['plaza', 'terrace'],
+      reqStage: 0,
+      beanCost: 45,
+      goldCost: 220,
+      interiorScore: 28,
+      tipBonus: 0.06,
+      seats: 0,
+      salesBonus: 4,
+      desc: '계단 앞 손님을 이끄는 원목 메뉴 입간판. 방문 속도와 기본 객단가가 오릅니다.'
+    },
+    {
+      id: 'brew_bar',
+      name: '스페셜티 브루잉 바',
+      icon: '🫖',
+      season: 'basic',
+      allowedZones: ['counter', 'plaza'],
+      reqStage: 1,
+      beanCost: 65,
+      goldCost: 360,
+      interiorScore: 40,
+      tipBonus: 0.05,
+      seats: 0,
+      salesBonus: 14,
+      desc: '정성껏 원두를 내리는 핸드드립 바. 모든 음료 판매 단가가 +14G 상승합니다.'
+    },
+    {
+      id: 'yellow_parasol',
+      name: '노란 파라솔 테이블 세트',
+      icon: '⛱️',
+      season: 'basic',
+      allowedZones: ['terrace', 'plaza'],
+      reqStage: 2,
+      beanCost: 65,
+      goldCost: 340,
+      interiorScore: 48,
+      tipBonus: 0.07,
+      seats: 2,
+      salesBonus: 6,
+      desc: '커피브루 시그니처 노란 파라솔 야외 좌석! 손님 2명이 앉아 여유를 즐깁니다.'
+    },
+    {
+      id: 'espresso_machine',
+      name: '하이엔드 에스프레소 머신',
+      icon: '☕',
+      season: 'basic',
+      allowedZones: ['counter'],
+      reqStage: 2,
+      beanCost: 95,
+      goldCost: 580,
+      interiorScore: 60,
+      tipBonus: 0.06,
+      seats: 0,
+      salesBonus: 24,
+      desc: '2구 스페셜티 머신. 커피 판매 단가가 +24G 크게 증가합니다.'
+    },
+    {
+      id: 'maisan_frame',
+      name: '진안 마이산 수채화 액자',
+      icon: '🖼️',
+      season: 'basic',
+      allowedZones: ['counter', 'hall'],
+      reqStage: 1,
+      beanCost: 55,
+      goldCost: 280,
+      interiorScore: 36,
+      tipBonus: 0.08,
+      seats: 0,
+      salesBonus: 0,
+      desc: '마이산 암마이봉·수마이봉 작품 액자. 팁 확률이 +8% 상승합니다.'
+    },
+    {
+      id: 'wood_table',
+      name: '실내 원목 4인 테이블',
+      icon: '🪑',
+      season: 'basic',
+      allowedZones: ['hall', 'plaza'],
+      reqStage: 3,
+      beanCost: 90,
+      goldCost: 520,
+      interiorScore: 65,
+      tipBonus: 0.06,
+      seats: 2,
+      salesBonus: 10,
+      desc: '블랙 통유리 홀에 딱 맞는 따뜻한 원목 실내 좌석입니다.'
+    },
+    {
+      id: 'deli_showcase',
+      name: '샌드위치·샐러드 쇼케이스',
+      icon: '🥪',
+      season: 'basic',
+      allowedZones: ['hall', 'counter'],
+      reqStage: 3,
+      beanCost: 130,
+      goldCost: 780,
+      interiorScore: 85,
+      tipBonus: 0.08,
+      seats: 0,
+      salesBonus: 32,
+      desc: '브런치·수제청 진열 쇼케이스! 브런치 판매 단가가 대폭 상승합니다.'
+    }
+  ];
+
+  const FURNITURE_MAP = Object.fromEntries(FURNITURE_CATALOG.map((f) => [f.id, f]));
+
+  // 카페 메뉴 카탈로그 (원두로 재고 로스팅/제조 -> 재고 있을 때 판매 단가 2배!)
+  const MENU_CATALOG = [
+    {
+      id: 'brew_americano',
+      name: '브루 클래식 아메리카노',
+      shortName: '아메리카노',
+      icon: '☕',
+      reqStage: 0,
+      unlockGold: 0,
+      roastBeans: 15,
+      batchStock: 8,
+      basePrice: 24,
+      upgradeGoldBase: 160,
+      desc: '진안고원 물로 내린 깔끔한 기본 커피. 재고가 없어도 기본 단가로 자동 판매됩니다.'
+    },
+    {
+      id: 'creamy_latte',
+      name: '고소 카페라떼',
+      shortName: '카페라떼',
+      icon: '🥛',
+      reqStage: 1,
+      unlockGold: 180,
+      roastBeans: 20,
+      batchStock: 8,
+      basePrice: 34,
+      upgradeGoldBase: 240,
+      desc: '부드러운 우유 거품과 에스프레소의 조화. 재고 보유 시 2배 매출!'
+    },
+    {
+      id: 'lemon_ade',
+      name: '수제청 레몬·자몽 에이드',
+      shortName: '수제청에이드',
+      icon: '🍋',
+      reqStage: 2,
+      unlockGold: 360,
+      roastBeans: 25,
+      batchStock: 8,
+      basePrice: 46,
+      upgradeGoldBase: 360,
+      desc: '노란 파라솔 테라스에서 가장 인기 있는 상큼한 수제청 에이드.'
+    },
+    {
+      id: 'club_sandwich',
+      name: '신선 클럽 샌드위치',
+      shortName: '샌드위치',
+      icon: '🥪',
+      reqStage: 3,
+      unlockGold: 620,
+      roastBeans: 32,
+      batchStock: 6,
+      basePrice: 68,
+      upgradeGoldBase: 520,
+      desc: '우측 블랙 홀 브런치존 대표 메뉴. 객단가를 크게 끌어올립니다.'
+    },
+    {
+      id: 'ricotta_salad',
+      name: '고원 리코타 샐러드',
+      shortName: '리코타샐러드',
+      icon: '🥗',
+      reqStage: 3,
+      unlockGold: 820,
+      roastBeans: 35,
+      batchStock: 6,
+      basePrice: 76,
+      upgradeGoldBase: 640,
+      desc: '진안고원 채소와 수제 리코타 치즈가 어우러진 건강 브런치.'
+    },
+    {
+      id: 'jinan_hongsam_latte',
+      name: '진안 홍삼 라떼 (특선)',
+      shortName: '진안홍삼라떼',
+      icon: '🫖',
+      reqStage: 4,
+      unlockGold: 1200,
+      roastBeans: 45,
+      batchStock: 6,
+      basePrice: 110,
+      upgradeGoldBase: 900,
+      desc: '진안군 특산 홍삼청과 스페셜티 원두의 시그니처 최고급 메뉴!'
+    }
+  ];
+
+  const MENU_MAP = Object.fromEntries(MENU_CATALOG.map((m) => [m.id, m]));
+
+  // 상단 가이드 퀘스트 (어르신·아이도 단계별로 따라갈 수 있게 안내)
+  const QUEST_LIST = [
+    {
+      id: 'q1_puzzle1',
+      title: '사천성 1단계 클리어하기',
+      hint: '하단 [사천성 퍼즐] 탭에서 1단계를 1판 완료해 원두와 골드를 모아보세요.',
+      rewardBeans: 20,
+      rewardGold: 100,
+      check: (st) => st.clearedStages >= 1
+    },
+    {
+      id: 'q2_build1',
+      title: '1차 미니 브루 컨테이너 세우기',
+      hint: '매장 상단 [🏗️ 건축] 버튼을 눌러 첫 컨테이너를 데크에 올려보세요!',
+      rewardBeans: 25,
+      rewardGold: 150,
+      check: (st) => st.buildingStage >= 1
+    },
+    {
+      id: 'q3_roast',
+      title: '원두로 메뉴 재고 준비하기',
+      hint: '[☕ 메뉴] 버튼에서 아메리카노 재고를 로스팅해 판매 단가 2배를 경험하세요.',
+      rewardBeans: 25,
+      rewardGold: 180,
+      check: (st) => st.totalRoasts >= 1
+    },
+    {
+      id: 'q4_place_furn',
+      title: '데크에 가구·소품 1개 배치하기',
+      hint: '[🪑 꾸미기] 버튼으로 화분이나 입간판을 구매해 14×14 데크에 직접 놓아보세요.',
+      rewardBeans: 35,
+      rewardGold: 220,
+      check: (st) => st.placedFurniture.length >= 1
+    },
+    {
+      id: 'q5_build2',
+      title: '2차 시그니처 옐로우 컨테이너 증축',
+      hint: 'BREWCOFFEE Lab 간판이 달린 노란 메인 컨테이너와 좌측 테라스를 열어보세요!',
+      rewardBeans: 50,
+      rewardGold: 400,
+      check: (st) => st.buildingStage >= 2
+    },
+    {
+      id: 'q6_parasol',
+      title: '노란 파라솔 테이블 세트 배치하기',
+      hint: '좌측 야외 테라스존에 [노란 파라솔 테이블 세트]를 배치해 야외 손님을 맞으세요.',
+      rewardBeans: 55,
+      rewardGold: 450,
+      check: (st) => st.placedFurniture.some((p) => p.itemId === 'yellow_parasol')
+    },
+    {
+      id: 'q7_build3',
+      title: '3차 우측 블랙 통유리 홀 신축하기',
+      hint: '브런치·샐러드존과 실내 홀 좌석이 열리는 3차 신축에 도전해 보세요!',
+      rewardBeans: 80,
+      rewardGold: 700,
+      check: (st) => st.buildingStage >= 3
+    },
+    {
+      id: 'q8_build4',
+      title: '최종 플래그십 & 커피부릉 기지 완공',
+      hint: '힙망이 포토존과 도로변 커피부릉 케이터링 트럭까지 최종 완공하세요!',
+      rewardBeans: 120,
+      rewardGold: 1200,
+      check: (st) => st.buildingStage >= 4
+    },
+    {
+      id: 'q9_stage10',
+      title: '사천성 10단계 돌파 & 무한 모드 개방',
+      hint: '10단계를 클리어해 진안고원 무한 모드를 열어보세요!',
+      rewardBeans: 150,
+      rewardGold: 1500,
+      check: (st) => st.endlessUnlocked
+    }
+  ];
+
+  const CAFE_LEVELS = [
+    { level: 1, title: 'Lv.1 데크 스타터', minScore: 0 },
+    { level: 2, title: 'Lv.2 진안읍 루키 카페', minScore: 70 },
+    { level: 3, title: 'Lv.3 마이산 테라스 명소', minScore: 180 },
+    { level: 4, title: 'Lv.4 용담호 브런치 카페', minScore: 340 },
+    { level: 5, title: 'Lv.5 BREWCOFFEE 플래그십', minScore: 560 },
+    { level: 6, title: 'Lv.6 진안고원 전설의 카페', minScore: 820 }
+  ];
+
+  function getStageSpec(stageNum) {
+    if (stageNum <= GAME_CONFIG.basicStageCount) {
+      const idx = Math.max(0, Math.min(stageNum - 1, STAGE_PRESETS.length - 1));
+      return { ...STAGE_PRESETS[idx], stage: stageNum, isEndless: false };
+    }
+    const step = stageNum - GAME_CONFIG.basicStageCount;
+    return {
+      stage: stageNum,
+      name: `진안고원 무한 챌린지 #${step}`,
+      cols: GAME_CONFIG.endlessCols,
+      rows: GAME_CONFIG.endlessRows,
+      tileTypes: Math.min(GAME_CONFIG.endlessMaxTileTypes, TILE_THEMES.length),
+      timeLimitSec: Math.max(GAME_CONFIG.endlessMinTimeSec, 85 - step * GAME_CONFIG.endlessTimeDropPerStage),
+      comboWindowMs: GAME_CONFIG.endlessComboWindowMs,
+      rewardMultiplier: Math.round((GAME_CONFIG.endlessBaseMultiplier + step * GAME_CONFIG.endlessMultiplierStep) * 100) / 100,
+      isEndless: true
+    };
+  }
+
+  global.CBConfig = {
+    GAME_CONFIG,
+    ASSET_PATHS,
+    TILE_THEMES,
+    TILE_MAP,
+    STAGE_PRESETS,
+    BUILDING_STAGES,
+    DECK_ZONES,
+    FURNITURE_CATALOG,
+    FURNITURE_MAP,
+    MENU_CATALOG,
+    MENU_MAP,
+    QUEST_LIST,
+    CAFE_LEVELS,
+    getStageSpec
+  };
+})(window);

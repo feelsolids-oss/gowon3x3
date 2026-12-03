@@ -8,298 +8,305 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="app-frame">
+  <div class="app-viewport">
     <!-- ==================== 상단 고정 HUD ==================== -->
     <header class="top-hud">
-      <div class="hud-top-row">
-        <div class="hud-brand">
-          <span class="hud-logo">☕</span>
+      <div class="hud-row-top">
+        <div class="brand-lockup">
+          <div class="brand-badge">☕</div>
           <div>
-            <h1 class="hud-title">커피브루 키우기</h1>
-            <p id="cafeLevelLabel" class="hud-subtitle">Lv.1 첫 오픈 10평 카페 · 진안군</p>
+            <h1 class="app-title">커피브루 키우기</h1>
+            <p id="hudCafeSubtitle" class="app-sub">Lv.1 데크 스타터 · 진안군</p>
           </div>
         </div>
-        <div class="hud-right-tools">
-          <div class="hud-stage-pill" id="hudStagePill" title="현재 사천성 스테이지 및 보상 배율">
-            <span id="hudStageBadge" class="hud-stage-txt">Stage 1</span>
-            <span id="hudMultBadge" class="hud-mult-txt">1.0x</span>
+        <div class="hud-top-right">
+          <div id="hudStageChip" class="stage-chip">
+            <span id="hudStageTxt">Stage 1</span>
+            <span id="hudMultTxt" class="mult-pill">1.0x</span>
           </div>
-          <button id="soundToggleBtn" class="sound-btn" aria-label="효과음 켜기/끄기" title="효과음 켜기/끄기">🔊</button>
+          <button id="muteBtn" class="icon-circle-btn" aria-label="음소거 토글" title="효과음 켜기/끄기">🔊</button>
         </div>
       </div>
 
-      <div class="hud-stats-grid">
-        <div class="hud-chip beans-chip" id="hudBeansChip" title="사천성 퍼즐에서 획득하는 원두 재화">
-          <span class="chip-ico">🫘</span>
-          <div class="chip-body">
-            <span class="chip-lbl">보유 원두</span>
-            <strong id="hudBeansVal">25</strong>
+      <div class="hud-resource-row">
+        <div id="chipBeans" class="res-box res-beans" title="사천성 퍼즐에서 얻는 원두">
+          <span class="res-ico">🫘</span>
+          <div class="res-col">
+            <span class="res-lbl">원두</span>
+            <strong id="hudBeans">15</strong>
           </div>
         </div>
-        <div class="hud-chip gold-chip" id="hudGoldChip" title="카페 매출 및 퍼즐 보상으로 쌓이는 골드">
-          <span class="chip-ico">🪙</span>
-          <div class="chip-body">
-            <span class="chip-lbl">카페 골드</span>
-            <strong id="hudGoldVal">150</strong>
+        <div id="chipGold" class="res-box res-gold" title="카페 매출 및 퍼즐 보상 골드">
+          <span class="res-ico">🪙</span>
+          <div class="res-col">
+            <span class="res-lbl">골드</span>
+            <strong id="hudGold">80G</strong>
           </div>
         </div>
-        <div class="hud-chip score-chip" id="hudScoreChip" title="설비·인테리어 점수와 카페 등급">
-          <span class="chip-ico">✨</span>
-          <div class="chip-body">
-            <span class="chip-lbl">인테리어</span>
-            <strong><span id="hudScoreVal">40</span> <small id="hudLevelShort">Lv.1</small></strong>
+        <div id="chipScore" class="res-box res-score" title="인테리어 분위기 점수 & 카페 레벨">
+          <span class="res-ico">✨</span>
+          <div class="res-col">
+            <span class="res-lbl">분위기</span>
+            <strong><span id="hudScore">10</span> <small id="hudLvShort">Lv.1</small></strong>
           </div>
         </div>
+      </div>
+
+      <!-- 상단 가이드 퀘스트 바 -->
+      <div id="questBar" class="quest-bar" role="button" tabindex="0">
+        <div class="quest-left">
+          <span class="quest-tag">목표</span>
+          <span id="questTitle" class="quest-title">사천성 1단계 클리어하기</span>
+        </div>
+        <span id="questActionPill" class="quest-pill">진행 중</span>
       </div>
     </header>
 
-    <!-- ==================== 메인 컨텐츠 영역 ==================== -->
-    <main class="main-stage">
-      <!-- 1) 커피브루 매장 타이쿤 뷰 -->
-      <section id="viewCafe" class="tab-view active" aria-label="커피브루 매장">
-        <div class="cafe-responsive-grid">
-          <!-- 좌측/상단: 10평형 스페셜티 카페 실시간 디오라마 -->
-          <div class="cafe-scene-card">
-            <div class="scene-meta-bar">
-              <div class="meta-pill">
-                <span class="live-dot"></span>
-                <span>분당 기본 매출 <strong id="idleRateText">+36 🪙</strong></span>
-              </div>
-              <div class="meta-pill-row">
-                <span class="mini-pill">🪑 수용 <strong id="maxGuestsText">2명</strong></span>
-                <span class="mini-pill">💛 팁 <strong id="tipChanceText">12%</strong></span>
-              </div>
-            </div>
+    <!-- ==================== 메인 뷰 ==================== -->
+    <main class="main-body">
+      <!-- 1) 커피브루 14m×14m 매장 뷰 -->
+      <section id="viewCafe" class="view-panel active" aria-label="커피브루 매장">
+        <div class="cafe-status-strip">
+          <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
+          <span class="status-tag">🪑 최대 <strong id="cafeSeatsText">1명</strong></span>
+          <span class="status-tag">💛 팁 <strong id="cafeTipText">12%</strong></span>
+          <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
+        </div>
 
-            <div class="diorama-box" id="dioramaBox">
-              <div id="cafeBackdropLayer" class="cafe-backdrop-layer"></div>
-              <div id="guestActorsLayer" class="guest-actors-layer"></div>
-              <div id="cafeFloatLayer" class="cafe-float-layer"></div>
-            </div>
+        <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
+        <div id="decorateBanner" class="decorate-banner hidden">
+          <span id="decorateHintText">🟩 14×14 데크의 초록 구역을 눌러 가구를 배치하거나 옮기세요.</span>
+          <button id="exitDecorateBtn" class="btn-xs-dark">완료</button>
+        </div>
 
-            <!-- 다음 레벨 진행 바 -->
-            <div class="level-bar-wrap">
-              <div class="level-bar-text">
-                <span id="nextLevelHint">다음 등급: Lv.2 진안읍 단골 카페</span>
-                <span id="levelProgressVal">40 / 90 ✨</span>
-              </div>
-              <div class="level-track">
-                <div id="levelProgressFill" class="level-fill" style="width: 44%"></div>
-              </div>
-            </div>
+        <!-- 14m × 14m 데크 캔버스 -->
+        <div class="deck-canvas-card" id="deckCanvasCard">
+          <canvas id="cafeCanvas" class="cafe-canvas" aria-label="14m x 14m 커피브루 우드 데크"></canvas>
+        </div>
 
-            <!-- 퍼즐 이동 빅 CTA 버튼 -->
-            <button id="goPuzzleCtaBtn" class="big-cta-btn">
-              <span class="cta-ico">🧩</span>
-              <span class="cta-texts">
-                <strong>퍼즐 플레이로 원두 모으기</strong>
-                <small id="goPuzzleCtaSub">Stage 1 · 1.0x 보상으로 원두 🫘 + 골드 🪙 받기</small>
-              </span>
-              <span class="cta-arrow">→</span>
-            </button>
+        <!-- Stage 4 커피부릉 파견 바 -->
+        <div id="truckBar" class="truck-bar hidden">
+          <div class="truck-info">
+            <strong>🚚 모바일 커피트럭 [커피부릉]</strong>
+            <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
           </div>
+          <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
+        </div>
 
-          <!-- 우측/하단: 카페 설비 업그레이드 & 인테리어 소품 상점 -->
-          <div class="cafe-shop-panel">
-            <div class="shop-subtabs" role="tablist">
-              <button id="shopTabFacility" class="shop-subtab active" role="tab">
-                ⚙️ 매장 설비 강화
-              </button>
-              <button id="shopTabProp" class="shop-subtab" role="tab">
-                🪴 인테리어 소품
-              </button>
-            </div>
+        <!-- 4대 핵심 경영 버튼 (건축 / 꾸미기 / 메뉴 / 랭킹) -->
+        <div class="cafe-action-grid">
+          <button id="openBuildModalBtn" class="action-tile-btn">
+            <span class="act-ico">🏗️</span>
+            <span class="act-lbl">건축</span>
+            <span id="buildReadyBadge" class="act-dot hidden">UP</span>
+          </button>
+          <button id="openFurnitureModalBtn" class="action-tile-btn">
+            <span class="act-ico">🪑</span>
+            <span class="act-lbl">꾸미기</span>
+          </button>
+          <button id="openMenuModalBtn" class="action-tile-btn">
+            <span class="act-ico">☕</span>
+            <span class="act-lbl">메뉴·로스팅</span>
+          </button>
+          <button id="openRankingModalBtn" class="action-tile-btn">
+            <span class="act-ico">🏆</span>
+            <span class="act-lbl">기록·랭킹</span>
+          </button>
+        </div>
 
-            <div class="season-banner">
-              <span class="season-tag">basic 시즌</span>
-              <span id="unlockedMenuSummary" class="season-desc">판매 메뉴: 아메리카노 · 카페라떼</span>
-            </div>
-
-            <div id="cafeItemList" class="cafe-item-list"></div>
-          </div>
+        <!-- 꾸미기 직접 이동 토글 & 퍼즐 바로가기 CTA -->
+        <div class="cafe-bottom-controls">
+          <button id="toggleGridMoveBtn" class="btn-secondary-wide">
+            📐 데크 가구 위치 이동
+          </button>
+          <button id="goPuzzleBigBtn" class="btn-primary-wide">
+            🧩 사천성으로 원두 모으기 →
+          </button>
         </div>
       </section>
 
       <!-- 2) 진안군 사천성 퍼즐 뷰 -->
-      <section id="viewPuzzle" class="tab-view" aria-label="진안군 짝맞추기 퍼즐">
-        <div class="puzzle-card">
-          <!-- 모드 토글 (타임어택 vs 여유 모드) & 스테이지 선택 -->
-          <div class="puzzle-mode-strip">
-            <div class="mode-switch" role="group" aria-label="게임 모드 선택">
-              <button id="modeTimeAttackBtn" class="mode-seg active">⏱️ 타임어택</button>
-              <button id="modeRelaxBtn" class="mode-seg">🌿 여유 모드</button>
-            </div>
-            <label class="stage-picker-wrap">
-              <span class="sr-only">스테이지 선택</span>
-              <select id="stageSelect" class="stage-select" aria-label="스테이지 선택"></select>
-            </label>
+      <section id="viewPuzzle" class="view-panel" aria-label="진안군 사천성 퍼즐">
+        <div class="puzzle-mode-bar">
+          <div class="mode-toggle" role="group" aria-label="퍼즐 모드 선택">
+            <button id="modeRelaxBtn" class="mode-btn">🌿 여유 (1.0x)</button>
+            <button id="modeOpenRunBtn" class="mode-btn active">🔥 오픈런 (1.35x)</button>
           </div>
+          <select id="stageSelect" class="stage-select" aria-label="스테이지 선택"></select>
+        </div>
 
-          <!-- 퍼즐 상단 정보 -->
-          <div class="puzzle-header-bar">
-            <div class="stage-info-box">
-              <span id="puzzleStageBadge" class="stage-badge">Stage 1</span>
-              <div class="stage-title-col">
-                <strong id="puzzleStageName" class="stage-name">진안읍 첫 오픈 워밍업</strong>
-                <span id="puzzleSpecLine" class="stage-spec-line">4×6 · 6종 · 콤보 4.5초 · 보상 1.0x</span>
-              </div>
+        <div class="puzzle-info-card">
+          <div class="puzzle-info-top">
+            <div>
+              <span id="puzzleStageBadge" class="p-stage-badge">Stage 1</span>
+              <strong id="puzzleStageName" class="p-stage-name">14m 데크 첫 오픈</strong>
+              <p id="puzzleStageSpec" class="p-stage-spec">4×6 · 6종 · 콤보 4.5초 · 배율 1.0x</p>
             </div>
-
-            <div class="puzzle-kpis">
-              <div class="kpi-box timer-box" id="timerKpiBox">
-                <span id="timerKpiLabel" class="kpi-lbl">남은 시간</span>
-                <strong id="puzzleTimerVal">02:00</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-lbl">남은 패</span>
-                <strong id="puzzleRemainVal">24</strong>
-              </div>
-              <div class="kpi-box combo-box">
-                <span class="kpi-lbl">콤보</span>
-                <strong id="puzzleComboVal">x1</strong>
-              </div>
+            <div class="p-mini-kpis">
+              <div class="p-kpi"><span>남은 패</span><strong id="puzzleRemainText">24장</strong></div>
+              <div class="p-kpi p-kpi-combo"><span>콤보</span><strong id="puzzleComboText">x1</strong></div>
             </div>
           </div>
 
-          <!-- 3.5초 콤보 게이지 -->
-          <div class="combo-meter">
-            <div id="comboMeterFill" class="combo-meter-fill"></div>
-          </div>
-
-          <!-- 6x8 사천성 보드 -->
-          <div class="board-viewport" id="boardViewport">
-            <div class="board-stage-inner" id="boardStageInner">
-              <div id="tileGrid" class="tile-grid" role="grid" aria-label="진안군 6x8 사천성 보드"></div>
-              <svg id="pathOverlay" class="path-overlay" aria-hidden="true"></svg>
+          <!-- 타이머 바 (여유 모드에서는 비활성화) -->
+          <div id="timerBarWrap" class="timer-bar-wrap">
+            <div class="timer-row">
+              <span>⏱️ 제한 시간</span>
+              <strong id="puzzleTimerText">02:00</strong>
+            </div>
+            <div class="bar-track">
+              <div id="timerBarFill" class="bar-fill timer-fill" style="width: 100%"></div>
             </div>
           </div>
 
-          <!-- 하단 큰 편의 버튼: [힌트 보기(3회)], [패 섞기(2회)] -->
-          <div class="puzzle-controls-bar">
-            <button id="hintBtn" class="puzzle-big-btn hint-btn">
-              <span class="pbtn-ico">💡</span>
-              <span class="pbtn-txt">힌트 보기</span>
-              <span id="hintCountText" class="pbtn-badge">3회</span>
-            </button>
-            <button id="shuffleBtn" class="puzzle-big-btn shuffle-btn">
-              <span class="pbtn-ico">🔀</span>
-              <span class="pbtn-txt">패 섞기</span>
-              <span id="shuffleCountText" class="pbtn-badge">2회</span>
-            </button>
-            <button id="restartBtn" class="puzzle-mini-btn" title="현재 스테이지 다시 시작">
-              ↻
-            </button>
+          <!-- 콤보 유지 게이지 -->
+          <div class="bar-track combo-track">
+            <div id="comboBarFill" class="bar-fill combo-fill" style="width: 0%"></div>
           </div>
+        </div>
+
+        <!-- 사천성 보드 + Canvas 황금 연결선 FX -->
+        <div id="boardViewport" class="board-viewport">
+          <div id="boardStageInner" class="board-stage-inner">
+            <div id="tileGrid" class="tile-grid" role="grid"></div>
+            <canvas id="puzzleFxCanvas" class="puzzle-fx-canvas" aria-hidden="true"></canvas>
+          </div>
+        </div>
+
+        <!-- 하단 큰 보조 아이템 버튼 2개 + 다시 시작 -->
+        <div class="puzzle-tool-row">
+          <button id="hintBtn" class="tool-big-btn tool-hint">
+            <span>💡 힌트 보기</span>
+            <span id="hintCount" class="tool-pill">3회</span>
+          </button>
+          <button id="shuffleBtn" class="tool-big-btn tool-shuffle">
+            <span>🔀 패 섞기</span>
+            <span id="shuffleCount" class="tool-pill">2회</span>
+          </button>
+          <button id="restartPuzzleBtn" class="tool-reset-btn" title="현재 스테이지 다시 시작">↻</button>
         </div>
       </section>
     </main>
 
-    <!-- ==================== 하단 고정 2개 메인 탭 ==================== -->
-    <nav class="bottom-nav" role="tablist" aria-label="메인 메뉴">
-      <button id="navCafeBtn" class="bottom-tab active" role="tab" aria-selected="true">
-        <span class="btab-ico">☕</span>
-        <span class="btab-lbl">커피브루 매장</span>
-        <span id="navUpgradeDot" class="upgrade-dot hidden">UP</span>
+    <!-- ==================== 하단 고정 네비게이션 탭 ==================== -->
+    <nav class="bottom-nav" role="tablist">
+      <button id="tabCafeBtn" class="bnav-btn active" role="tab" aria-selected="true">
+        <span class="bnav-ico">☕</span>
+        <span>커피브루 매장</span>
+        <span id="navBuildDot" class="nav-dot hidden">UP</span>
       </button>
-      <button id="navPuzzleBtn" class="bottom-tab" role="tab" aria-selected="false">
-        <span class="btab-ico">🧩</span>
-        <span class="btab-lbl">짝맞추기 퍼즐</span>
-        <span id="navStageTag" class="stage-mini-tag">1단계</span>
+      <button id="tabPuzzleBtn" class="bnav-btn" role="tab" aria-selected="false">
+        <span class="bnav-ico">🧩</span>
+        <span>사천성 퍼즐</span>
+        <span id="navStagePill" class="nav-stage-pill">1단계</span>
       </button>
     </nav>
   </div>
 
-  <!-- ==================== 스테이지 클리어 모달 ==================== -->
+  <!-- ==================== 모달 1: 5단계 건축 로드맵 ==================== -->
+  <div id="buildModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>🏗️ 14m×14m 데크 5단계 건축</h2>
+        <button class="modal-close" data-close-modal="buildModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">바닥 데크부터 시그니처 옐로우 컨테이너, 블랙 통유리 홀, 커피부릉 기지까지 단계별로 세워보세요!</p>
+      <div id="buildStageList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 가구·설비 꾸미기 상점 ==================== -->
+  <div id="furnitureModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>🪑 가구·설비 꾸미기 상점</h2>
+        <button class="modal-close" data-close-modal="furnitureModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">원하는 가구를 고른 뒤 14×14 데크의 초록 구역에 직접 터치해 배치하세요! (season: basic)</p>
+      <div id="furnitureShopList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: 원두 로스팅 & 메뉴 관리 ==================== -->
+  <div id="menuModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>☕ 원두 로스팅 &amp; 카페 메뉴</h2>
+        <button class="modal-close" data-close-modal="menuModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">사천성으로 얻은 <strong>원두</strong>로 메뉴 재고를 준비하면 손님 판매 단가가 <strong>2배</strong>로 뜁니다!</p>
+      <div id="menuShopList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: 경영 기록 & 진안군 랭킹 ==================== -->
+  <div id="rankingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>🏆 진안군 커피브루 기록 &amp; 랭킹</h2>
+        <button class="modal-close" data-close-modal="rankingModal" aria-label="닫기">✕</button>
+      </div>
+      <div id="rankingContent" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 5: 퍼즐 스테이지 클리어 ==================== -->
   <div id="clearModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-ribbon">✨ 스테이지 클리어! ✨</div>
+    <div class="modal-card center-card">
+      <div class="ribbon">✨ 스테이지 클리어! ✨</div>
       <h2 id="clearTitle">Stage 1 완료!</h2>
-      <p id="clearSub" class="modal-sub">향긋한 진안 원두와 매출 골드를 획득했어요.</p>
-
-      <div class="reward-summary">
-        <div class="rw-row">
-          <span>기본 보상</span>
-          <strong id="rwBaseText">🫘 +35 · 🪙 +120</strong>
-        </div>
-        <div class="rw-row">
-          <span>남은 시간 보너스</span>
-          <strong id="rwTimeText">🫘 +12 · 🪙 +90</strong>
-        </div>
-        <div class="rw-row">
-          <span>최대 콤보 보너스</span>
-          <strong id="rwComboText">🪙 +30 (x4)</strong>
-        </div>
-        <div class="rw-row rw-total">
-          <span>총 획득 보상</span>
-          <strong id="rwTotalText">🫘 +47 · 🪙 +240</strong>
-        </div>
+      <p id="clearSub" class="modal-desc"></p>
+      <div class="reward-box">
+        <div class="rw-line"><span>기본 보상</span><strong id="rwBase"></strong></div>
+        <div class="rw-line"><span>시간 보너스</span><strong id="rwTime"></strong></div>
+        <div class="rw-line"><span>콤보 보너스</span><strong id="rwCombo"></strong></div>
+        <div class="rw-line rw-total"><span>총 획득</span><strong id="rwTotal"></strong></div>
       </div>
-
-      <div id="clearUpgradeAlert" class="upgrade-alert hidden">
-        🎉 지금 바로 커피브루 매장을 업그레이드할 수 있어요!
-      </div>
-
-      <div class="modal-btn-col">
-        <button id="modalGoCafeBtn" class="btn-solid-primary">☕ 카페 업그레이드하러 가기</button>
-        <button id="modalNextStageBtn" class="btn-solid-outline">🧩 다음 스테이지 계속 도전</button>
+      <div class="modal-btn-stack">
+        <button id="clearGoCafeBtn" class="btn-primary-wide">☕ 매장으로 가서 건축·꾸미기</button>
+        <button id="clearNextStageBtn" class="btn-secondary-wide">🧩 다음 스테이지 도전</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 시간 초과 안내 모달 ==================== -->
+  <!-- ==================== 모달 6: 10단계 돌파 & 무한 모드 개방 ==================== -->
+  <div id="endlessModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card">
+      <div class="ribbon ribbon-endless">🏆 10단계 완전 돌파 🏆</div>
+      <h2>10단계 돌파!<br />무한 모드가 열렸습니다!</h2>
+      <p class="modal-desc">11단계부터는 6×8 · 최대 16종 · 최소 65초 하한선 · 2.5배 이상 보상 배율로 끝없이 도전할 수 있어요!</p>
+      <div class="modal-btn-stack">
+        <button id="startEndlessNowBtn" class="btn-primary-wide">🔥 Stage 11 · 무한 모드 시작</button>
+        <button id="endlessGoCafeBtn" class="btn-secondary-wide">☕ 매장으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 7: 시간 초과 ==================== -->
   <div id="timeoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-ribbon warn">⏰ 시간 종료</div>
-      <h2>조금만 더 하면 깰 수 있어요!</h2>
-      <p class="modal-sub">부담 없이 시간을 연장하거나 새 판으로 다시 도전해 보세요.</p>
-      <div class="modal-btn-col">
-        <button id="extendTimeBtn" class="btn-solid-primary">⏱️ +60초 무료 연장해서 이어하기</button>
-        <button id="switchRelaxFromTimeoutBtn" class="btn-solid-sage">🌿 시간제한 없는 여유 모드로 전환</button>
-        <button id="retryStageBtn" class="btn-solid-outline">↻ 이 스테이지 처음부터 다시</button>
+    <div class="modal-card center-card">
+      <div class="ribbon ribbon-warn">⏰ 시간 종료</div>
+      <h2>아쉬워요! 거의 다 왔어요</h2>
+      <p id="timeoutDesc" class="modal-desc">다시 도전하거나 시간 제한 없는 여유 모드로 편하게 즐겨보세요.</p>
+      <div class="modal-btn-stack">
+        <button id="retryAfterTimeoutBtn" class="btn-primary-wide">↻ 같은 스테이지 다시 도전</button>
+        <button id="switchRelaxAfterTimeoutBtn" class="btn-sage-wide">🌿 여유 모드로 전환하기</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 10단계 돌파 & 무한 모드 해금 축하 모달 ==================== -->
-  <div id="endlessUnlockModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card endless-modal">
-      <div class="modal-ribbon endless">🏆 10단계 완전 돌파 🏆</div>
-      <h2>10단계 돌파!<br />이제부터 '무한 모드'가 열립니다</h2>
-      <p class="modal-sub">
-        축하합니다! 진안고원 기본 10단계를 모두 정복하셨어요.<br />
-        11단계부터는 끝없는 도전과 더 큰 보상이 기다립니다!
-      </p>
-      <div class="reward-summary">
-        <div class="rw-row">
-          <span>무한 보드 &amp; 그림</span>
-          <strong>6×8 고정 · 최대 16종</strong>
-        </div>
-        <div class="rw-row">
-          <span>제한 시간 규칙</span>
-          <strong>83초 시작 (최소 65초 하한)</strong>
-        </div>
-        <div class="rw-row rw-total">
-          <span>무한 보상 배율</span>
-          <strong>2.5x 이상 계속 상승 ✨</strong>
-        </div>
-      </div>
-      <div class="modal-btn-col">
-        <button id="startEndlessBtn" class="btn-solid-primary">🔥 Stage 11 · 무한 모드 도전하기</button>
-        <button id="endlessGoCafeBtn" class="btn-solid-outline">☕ 커피브루 매장 업그레이드하기</button>
-      </div>
-    </div>
-  </div>
+  <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <!-- 날아가는 재화 애니메이션 레이어 & 토스트 -->
-  <div id="flyingRewardLayer" class="flying-reward-layer" aria-hidden="true"></div>
-  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
-
-  <script src="config.js"></script>
-  <script src="sichuan-engine.js"></script>
-  <script src="cafe-scene.js"></script>
-  <script src="game.js"></script>
+  <!-- 명확히 분리된 6개 JS 모듈 -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/puzzle.js"></script>
+  <script src="js/cafe.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

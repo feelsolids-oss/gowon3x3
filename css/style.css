@@ -1,0 +1,1058 @@
+/* ============================================================================
+ * css/style.css — 커피브루 키우기 × 진안군 사천성
+ * 따뜻한 우드 & 크림 아이보리, 9:16 모바일(최대 폭 520px 중앙 정렬), 고대비 시니어 친화
+ * ============================================================================ */
+
+:root {
+  --bg-outer: #e9dfd1;
+  --bg-app: #fbf6ee;
+  --bg-card: #fffdf9;
+  --bg-soft: #f3e7d6;
+  --ink-dark: #2c1d14;
+  --ink-mid: #5e4637;
+  --ink-muted: #8a705e;
+  --wood: #9e5b2b;
+  --wood-dark: #7a421b;
+  --gold: #eab024;
+  --sage: #4a7c58;
+  --rose: #d15353;
+  --border: #e2d0b9;
+  --shadow-sm: 0 4px 12px rgba(52, 33, 20, 0.08);
+  --shadow-md: 0 12px 28px rgba(52, 33, 20, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(circle at top, #f0e6d8 0%, #ddd0be 100%);
+  color: var(--ink-dark);
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  line-height: 1.4;
+}
+
+button, select {
+  font-family: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==================== 9:16 중앙 앱 뷰포트 (최대 폭 520px) ==================== */
+.app-viewport {
+  width: 100%;
+  max-width: 520px;
+  min-height: 100dvh;
+  background: var(--bg-app);
+  box-shadow: 0 0 36px rgba(44, 29, 20, 0.16);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 74px;
+  position: relative;
+}
+
+/* ==================== 상단 고정 HUD ==================== */
+.top-hud {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 253, 249, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1.5px solid var(--border);
+  padding: 10px 12px 9px;
+}
+
+.hud-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #3c261b, #7d4827);
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  box-shadow: 0 3px 8px rgba(60, 38, 27, 0.22);
+}
+
+.app-title {
+  font-family: 'Gowun Batang', serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.app-sub {
+  font-size: 0.74rem;
+  color: var(--ink-mid);
+  font-weight: 600;
+}
+
+.hud-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--ink-dark);
+  color: #fff8eb;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.stage-chip.is-endless {
+  background: linear-gradient(135deg, #6b2b6b, #bd4837);
+}
+
+.mult-pill {
+  background: rgba(255, 224, 130, 0.24);
+  color: #ffe28a;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+}
+
+.icon-circle-btn {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 0.98rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.hud-resource-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.res-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  transition: transform 0.16s ease;
+}
+
+.res-box.pop {
+  transform: scale(1.07);
+}
+
+.res-beans { background: linear-gradient(180deg, #fff9f2, #f5e0cb); border-color: #dab896; }
+.res-gold  { background: linear-gradient(180deg, #fffcf0, #fce7b2); border-color: #e6c36c; }
+.res-score { background: linear-gradient(180deg, #f4fbf5, #def0e2); border-color: #b1d4b8; }
+
+.res-ico { font-size: 1.15rem; }
+.res-col { display: flex; flex-direction: column; min-width: 0; }
+.res-lbl { font-size: 0.67rem; font-weight: 700; color: var(--ink-mid); line-height: 1.1; }
+.res-col strong { font-size: 0.92rem; font-weight: 900; color: var(--ink-dark); white-space: nowrap; }
+.res-col small { font-size: 0.72rem; color: var(--sage); font-weight: 800; }
+
+/* 가이드 퀘스트 바 */
+.quest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fff7e6;
+  border: 1.5px solid #e6c68a;
+  border-radius: 11px;
+  padding: 7px 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.quest-bar.ready {
+  background: linear-gradient(90deg, #fff3c7, #e8f7eb);
+  border-color: #5ca36b;
+  animation: pulseSoft 1.8s infinite;
+}
+
+.quest-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quest-tag {
+  background: var(--wood);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.quest-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(158, 91, 43, 0.15);
+  color: var(--wood-dark);
+  flex-shrink: 0;
+}
+
+.quest-bar.ready .quest-pill {
+  background: var(--sage);
+  color: #fff;
+}
+
+/* ==================== 메인 뷰 ==================== */
+.main-body {
+  flex: 1;
+  padding: 10px 10px 16px;
+}
+
+.view-panel {
+  display: none;
+  animation: fadeIn 0.2s ease;
+}
+
+.view-panel.active {
+  display: block;
+}
+
+/* ==================== 1) 커피브루 매장 ==================== */
+.cafe-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.status-tag {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  color: var(--ink-mid);
+  font-weight: 600;
+}
+
+.decorate-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #e9f6ec;
+  border: 1.5px solid #75b884;
+  color: #1f542c;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 0.79rem;
+  font-weight: 800;
+}
+
+.btn-xs-dark {
+  background: #1f542c;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.deck-canvas-card {
+  background: var(--bg-card);
+  border: 2px solid #d9c3a7;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  justify-content: center;
+}
+
+.deck-canvas-card.building-thump {
+  animation: thumpShake 0.42s ease;
+}
+
+.cafe-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: pointer;
+}
+
+/* 커피부릉 파견 바 */
+.truck-bar {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(90deg, #fff6d1, #fde8a6);
+  border: 1.5px solid #dfae3b;
+  border-radius: 14px;
+  padding: 9px 12px;
+}
+
+.truck-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.truck-info strong { font-size: 0.85rem; color: #543406; }
+.truck-info small { font-size: 0.73rem; color: #7a5216; font-weight: 600; }
+
+.btn-truck {
+  background: #2b2d33;
+  color: #ffe285;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-truck:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 4대 경영 액션 버튼 */
+.cafe-action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.action-tile-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 11px 4px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease;
+}
+
+.action-tile-btn:active {
+  transform: scale(0.96);
+}
+
+.act-ico { font-size: 1.35rem; }
+
+.act-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: var(--rose);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  animation: pulseSoft 1.5s infinite;
+}
+
+.cafe-bottom-controls {
+  display: grid;
+  grid-template-columns: 0.82fr 1.18fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn-primary-wide,
+.btn-secondary-wide,
+.btn-sage-wide {
+  width: 100%;
+  padding: 13px 10px;
+  border-radius: 14px;
+  border: none;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.btn-primary-wide:active,
+.btn-secondary-wide:active,
+.btn-sage-wide:active {
+  transform: scale(0.98);
+}
+
+.btn-primary-wide {
+  background: linear-gradient(135deg, #b9662d, #8a4318);
+  color: #fffaf2;
+  box-shadow: 0 6px 16px rgba(138, 67, 24, 0.28);
+}
+
+.btn-secondary-wide {
+  background: var(--bg-card);
+  color: var(--ink-dark);
+  border: 1.5px solid var(--border);
+}
+
+.btn-sage-wide {
+  background: linear-gradient(135deg, #568c64, #3d6b4a);
+  color: #fff;
+}
+
+/* ==================== 2) 진안군 사천성 퍼즐 ==================== */
+.puzzle-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  background: var(--bg-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-mid);
+  font-size: 0.77rem;
+  font-weight: 800;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-btn.active {
+  background: var(--ink-dark);
+  color: #fff9f0;
+}
+
+#modeRelaxBtn.active {
+  background: var(--sage);
+}
+
+.stage-select {
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  max-width: 175px;
+}
+
+.puzzle-info-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: 15px;
+  padding: 10px 11px;
+  margin-bottom: 8px;
+}
+
+.puzzle-info-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.p-stage-badge {
+  display: inline-block;
+  background: var(--ink-dark);
+  color: #ffe28a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-right: 5px;
+}
+
+.p-stage-badge.is-endless {
+  background: linear-gradient(135deg, #6b2b6b, #bd4837);
+}
+
+.p-stage-name { font-size: 0.88rem; }
+.p-stage-spec { font-size: 0.71rem; color: var(--ink-muted); font-weight: 600; margin-top: 2px; }
+
+.p-mini-kpis {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.p-kpi {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px 8px;
+  text-align: center;
+  min-width: 52px;
+}
+
+.p-kpi span { display: block; font-size: 0.63rem; color: var(--ink-muted); font-weight: 700; }
+.p-kpi strong { font-size: 0.86rem; font-weight: 900; }
+.p-kpi-combo strong { color: var(--wood); }
+
+.timer-bar-wrap { margin-bottom: 6px; }
+.timer-bar-wrap.disabled { opacity: 0.52; }
+.timer-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-mid);
+  margin-bottom: 3px;
+}
+
+.bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #eadccc;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.1s linear;
+}
+
+.timer-fill { background: linear-gradient(90deg, #569165, #e6aa2e); }
+.timer-fill.low { background: linear-gradient(90deg, #d94c4c, #f07d42); }
+.combo-track { height: 5px; }
+.combo-fill { background: linear-gradient(90deg, #f0b232, #d95246); }
+
+/* 퍼즐 보드 */
+.board-viewport {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(circle at center, #f6ebdd, #e8d6bf);
+  border: 2px solid #d7bfa1;
+  border-radius: 16px;
+  padding: 8px 4px;
+}
+
+.board-stage-inner {
+  position: relative;
+  padding: 11px;
+}
+
+.tile-grid {
+  display: grid;
+  gap: var(--tile-gap, 5px);
+  position: relative;
+  z-index: 1;
+}
+
+.tile-cell {
+  width: var(--tile-w, 54px);
+  height: var(--tile-h, 58px);
+}
+
+.tile-btn {
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  border: 2.5px solid var(--t-border, #c8a888);
+  background: var(--t-bg, #fff);
+  box-shadow: 0 4px 0 rgba(88, 56, 32, 0.24), 0 5px 8px rgba(52, 33, 20, 0.08);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 2px 12px;
+  position: relative;
+  user-select: none;
+  transition: transform 0.11s ease, box-shadow 0.11s ease, opacity 0.17s ease;
+}
+
+.tile-btn.selected {
+  transform: translateY(-3px) scale(1.05);
+  border-color: #eab01e !important;
+  box-shadow: 0 0 0 4px rgba(245, 190, 42, 0.58), 0 8px 15px rgba(186, 126, 12, 0.36);
+  z-index: 4;
+}
+
+.tile-btn.hinted {
+  border-color: #eab01e !important;
+  box-shadow: 0 0 0 4px rgba(245, 190, 42, 0.72);
+  animation: hintBlink 0.7s ease-in-out infinite;
+}
+
+.tile-btn.wrong {
+  animation: shakeWrong 0.26s ease;
+  border-color: var(--rose) !important;
+}
+
+.tile-btn.matched {
+  transform: scale(0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile-art {
+  width: 78%;
+  height: 78%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.tile-art svg,
+.tile-png {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.tile-label {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 900;
+  color: #2f1e14;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.puzzle-fx-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.puzzle-tool-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 48px;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tool-big-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 13px 8px;
+  border-radius: 13px;
+  border: 2px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tool-hint {
+  background: linear-gradient(180deg, #fffdf0, #fceca8);
+  border-color: #e0bd5e;
+  color: #633d08;
+}
+
+.tool-shuffle {
+  background: linear-gradient(180deg, #f4fbf5, #d7edd9);
+  border-color: #9ec9a6;
+  color: #214f2e;
+}
+
+.tool-pill {
+  background: rgba(44, 29, 20, 0.14);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+.tool-reset-btn {
+  border-radius: 13px;
+  border: 2px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--ink-dark);
+  cursor: pointer;
+}
+
+/* ==================== 하단 고정 네비게이션 ==================== */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 520px;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(255, 253, 249, 0.97);
+  backdrop-filter: blur(12px);
+  border-top: 1.5px solid var(--border);
+}
+
+.bnav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--ink-mid);
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bnav-btn.active {
+  background: var(--ink-dark);
+  border-color: var(--ink-dark);
+  color: #fff9f0;
+  box-shadow: 0 5px 12px rgba(44, 29, 20, 0.22);
+}
+
+.bnav-ico { font-size: 1.15rem; }
+.nav-dot {
+  background: var(--rose);
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.nav-stage-pill {
+  background: rgba(158, 91, 43, 0.16);
+  color: var(--wood-dark);
+  font-size: 0.72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.bnav-btn.active .nav-stage-pill {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffe082;
+}
+
+/* ==================== 모달 시트 & 카드 ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(28, 18, 12, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal-sheet,
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: 85dvh;
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  padding: 18px 16px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  animation: popIn 0.2s ease;
+}
+
+.center-card {
+  text-align: center;
+  max-width: 390px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.modal-head h2,
+.center-card h2 {
+  font-family: 'Gowun Batang', serif;
+  font-size: 1.16rem;
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.modal-desc {
+  font-size: 0.82rem;
+  color: var(--ink-mid);
+  margin-bottom: 12px;
+}
+
+.modal-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-right: 2px;
+}
+
+.list-card {
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 11px;
+  background: #fffcf7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.list-card.done {
+  background: #f3faf5;
+  border-color: #b7d9be;
+}
+
+.list-card.locked {
+  opacity: 0.66;
+}
+
+.lc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lc-title { font-size: 0.9rem; font-weight: 800; }
+.lc-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--ink-mid);
+  white-space: nowrap;
+}
+.lc-tag.ok { background: var(--sage); color: #fff; }
+.lc-desc { font-size: 0.78rem; color: var(--ink-mid); }
+.lc-meta { font-size: 0.76rem; font-weight: 700; color: #31613d; }
+
+.lc-btn-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.lc-btn {
+  flex: 1;
+  padding: 9px 8px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(180deg, #c77438, #9d501d);
+  color: #fff;
+  font-size: 0.81rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lc-btn.alt {
+  background: #f1e4d3;
+  color: var(--ink-dark);
+  border: 1px solid var(--border);
+}
+
+.lc-btn:disabled {
+  background: #e8ded1;
+  color: #8f7b6c;
+  cursor: not-allowed;
+}
+
+/* 리본 & 보상 박스 */
+.ribbon {
+  display: inline-block;
+  margin: 0 auto 8px;
+  background: #fff3c7;
+  color: #854d0c;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.ribbon-endless { background: linear-gradient(135deg, #6b2b6b, #c9563a); color: #fff3c7; }
+.ribbon-warn { background: #fde8e8; color: #9c2b2b; }
+
+.reward-box {
+  background: var(--bg-soft);
+  border-radius: 13px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.rw-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--ink-mid);
+}
+
+.rw-line.rw-total {
+  border-top: 1px dashed #d1b698;
+  padding-top: 7px;
+  font-size: 0.95rem;
+  color: var(--ink-dark);
+}
+
+.modal-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* 날아가는 재화 & 토스트 */
+.fly-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 150;
+}
+
+.fly-tok {
+  position: fixed;
+  font-size: 1.35rem;
+  will-change: transform, opacity;
+}
+
+.toast-stack {
+  position: fixed;
+  bottom: 82px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 160;
+  width: min(92vw, 440px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.toast {
+  background: rgba(40, 26, 18, 0.94);
+  color: #fff9f0;
+  padding: 10px 15px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+  animation: fadeIn 0.2s ease;
+}
+
+/* ==================== 키프레임 ==================== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+@keyframes hintBlink {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+@keyframes shakeWrong {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes thumpShake {
+  0%, 100% { transform: translateY(0); }
+  35% { transform: translateY(5px); }
+  65% { transform: translateY(-2px); }
+}
