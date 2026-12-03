@@ -22,6 +22,7 @@
   } = window.CBConfig;
 
   const AudioFX = window.CBAudio;
+  const Weather = window.CBWeather;
   const State = window.CBState;
   const Account = window.CBAccount;
   const Ranking = window.CBRanking;
@@ -1869,8 +1870,45 @@
     return /iphone|ipad|ipod/i.test(navigator.userAgent);
   }
 
+  function syncWeatherUI() {
+    if (!Weather || !Weather.getBadgeInfo) return;
+    const info = Weather.getBadgeInfo();
+    const icoEl = $('jinanWeatherIcon');
+    const txtEl = $('jinanWeatherText');
+    const tagEl = $('jinanWeatherPreviewTag');
+
+    if (icoEl) icoEl.textContent = info.icon;
+    if (txtEl) txtEl.textContent = `📍 진안 현재 ${info.tempTxt} · ${info.name} (${info.buffShort})`;
+    if (tagEl) {
+      if (info.previewTag) {
+        tagEl.textContent = info.previewTag;
+        tagEl.classList.remove('hidden');
+      } else {
+        tagEl.textContent = '';
+        tagEl.classList.add('hidden');
+      }
+    }
+
+    const liveTag = $('settingsWeatherLiveTag');
+    if (liveTag) {
+      liveTag.textContent = info.previewMode === 'live'
+        ? (info.isLive ? '🟢 실시간 연동' : '📡 진안 기본')
+        : `체험 중 · ${info.previewTag}`;
+    }
+    const descEl = $('settingsWeatherDesc');
+    if (descEl) {
+      descEl.textContent = `현재 진안군: ${info.icon} ${info.tempTxt} ${info.name} → 실제 적용 버프 [${info.buffDetail}]`;
+    }
+
+    document.querySelectorAll('.weather-mode-btn[data-weather-preview]').forEach((btn) => {
+      const m = btn.getAttribute('data-weather-preview');
+      btn.classList.toggle('active', m === info.previewMode);
+    });
+  }
+
   function renderSettingsModal() {
     syncAccountUI();
+    syncWeatherUI();
     const st = State.get();
     const sndBtn = $('settingsSoundToggleBtn');
     if (sndBtn) {
@@ -1995,6 +2033,32 @@
     $('openFurnitureModalBtn').addEventListener('click', () => { AudioFX.click(); renderFurnitureModal(); openModal('furnitureModal'); });
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
+
+    // 진안군 실시간 날씨 배지 & 설정 모달 날씨 체험 모드 스위치
+    if ($('jinanWeatherBadge')) {
+      $('jinanWeatherBadge').addEventListener('click', () => {
+        AudioFX.click();
+        renderSettingsModal();
+        openModal('settingsModal');
+      });
+    }
+    document.querySelectorAll('.weather-mode-btn[data-weather-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!Weather) return;
+        const mode = btn.getAttribute('data-weather-preview') || 'live';
+        AudioFX.click();
+        Weather.setPreviewMode(mode);
+        syncWeatherUI();
+        const msgMap = {
+          live: '📡 진안군 실시간 시간·날씨 모드로 전환했어요!',
+          snow: '❄️ 함박눈 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
+          rain: '🌧️ 빗소리·빗줄기 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
+          night: '🌙 진안고원 별밤 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
+          off: '🚫 날씨 시각 효과를 껐어요. 언제든 다시 켤 수 있어요!'
+        };
+        showToast(msgMap[mode] || '🌤️ 날씨 모드를 변경했어요!');
+      });
+    });
 
     // 꾸미기 모달 탭 전환 (일반 상점 / ✨ 한정판 보관함)
     $('furnTabShopBtn').addEventListener('click', () => { AudioFX.click(); setFurnitureModalTab('shop'); });
@@ -2472,13 +2536,22 @@
             : '여유 모드 (시간 제한 없음)';
           $('rwCombo').textContent = `🪙 +${res.comboGold}G (최대 x${res.maxCombo})`;
           const roasterTxt = res.roasterBonusBeans > 0 ? ` (🔥로스터 +${res.roasterBonusBeans})` : '';
-          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt} · 🪙 +${res.totalGold}G`;
+          const weatherTxt = res.weatherBonusBeans > 0 ? ` (❄️설경 +${res.weatherBonusBeans})` : '';
+          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt} · 🪙 +${res.totalGold}G`;
           setTimeout(() => openModal('clearModal'), 340);
         }
       }
     );
 
     bindEvents();
+    if (Weather && Weather.init) {
+      Weather.init($('jinan-weather-canvas'));
+      Weather.onChange(() => {
+        syncWeatherUI();
+        syncHud();
+      });
+      syncWeatherUI();
+    }
     registerPwaServiceWorker();
     initRegionSelectOptions();
     renderStageSelect();

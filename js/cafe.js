@@ -1586,8 +1586,8 @@
       const bStage = st.buildingStage;
       const N = State.getGridSize();
 
-      // 1. 참고 일러스트 감성의 민트 하늘 -> 따뜻한 크림 파스텔 배경 (화면 고정)
-      this.drawPastelBackdrop(ctx);
+      // 1. 진안군 실시간 KST 시간대(아침/낮/노을/밤) & 날씨 연동 파스텔 배경 (화면 고정)
+      this.drawPastelBackdrop(ctx, ts);
 
       // ===== 카메라 월드 변환 적용 (줌 & 팬) =====
       ctx.save();
@@ -1600,6 +1600,9 @@
 
       // 2. 동적 N×N 아이소메트릭 우드 데크 + 14px 입체 옆면 + 전면 중앙 2단 계단 (+ 확장 물결 애니)
       this.drawIsometricDeckAndStairs(ctx, N, ts);
+
+      // 2.5. 진안군 날씨 지형 변화 (함박눈 데크 설경 프로스트 / 비 데크 빗방울 물파문)
+      this.drawDeckWeatherTerrain(ctx, N, ts);
 
       // 3. [꾸미기 모드] 반투명 흰색 N×N 마름모 가이드 선 & 건물/가구 하이라이트
       if (this.decorateMode) {
@@ -1717,8 +1720,9 @@
       queue.sort((a, b) => (a.depth !== b.depth ? a.depth - b.depth : a.sub - b.sub));
       queue.forEach((item) => item.draw());
 
-      // 5. Stage 4 데크 상공 감성 스트링 라이트 (본채 <-> 독채 자동 연결)
-      if (bStage >= 4) {
+      // 5. Stage 4 또는 야간·우천 시 데크 상공 감성 스트링 라이트 점등
+      const wVis = this.getWeatherVisual();
+      if (bStage >= 4 || (bStage >= 2 && wVis.enabled && (wVis.weather === 'RAIN' || wVis.timePhase === 'night'))) {
         this.drawStringLights(ctx, ts);
       }
 
@@ -1729,6 +1733,9 @@
       if (bStage >= 4) {
         this.drawCoffeeVroomTruck(ctx, ts);
       }
+
+      // 6.5. 날씨별 지붕 적설(Snow-cap) & 야간/비 오는 날 따뜻한 창문·헤드라이트 조명 대비
+      this.drawWeatherRoofAndLights(ctx, bStage, N, ts);
 
       // 7. 반짝이 파티클, 힙망이 카메라 플래시, 건물 착지 먼지, 플로팅 코인/하트
       this.drawExpandSparks(ctx);
@@ -1871,17 +1878,123 @@
       });
     },
 
-    drawPastelBackdrop(ctx) {
+    getWeatherVisual() {
+      if (global.CBWeather && typeof global.CBWeather.getVisualState === 'function') {
+        return global.CBWeather.getVisualState();
+      }
+      return { enabled: true, weather: 'CLEAR', timePhase: 'day' };
+    },
+
+    drawPastelBackdrop(ctx, ts = 0) {
+      const vs = this.getWeatherVisual();
+      const weather = vs.enabled ? vs.weather : 'CLEAR';
+      const phase = vs.enabled ? vs.timePhase : 'day';
+
       const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#D2EFF2');
-      grad.addColorStop(0.42, '#EAF7F1');
-      grad.addColorStop(1, '#FFF5E4');
+      let peakColor = 'rgba(130, 178, 152, 0.22)';
+
+      if (weather === 'RAIN') {
+        // 비 오는 날: 차분한 먹구름·청회색 톤 (따뜻한 카페 조명과 극적인 대비)
+        grad.addColorStop(0, phase === 'night' ? '#212c3d' : '#586d82');
+        grad.addColorStop(0.45, phase === 'night' ? '#324256' : '#859aad');
+        grad.addColorStop(1, phase === 'night' ? '#495561' : '#c6d1d9');
+        peakColor = phase === 'night' ? 'rgba(26, 36, 52, 0.52)' : 'rgba(72, 92, 112, 0.36)';
+      } else if (weather === 'SNOW') {
+        // 함박눈: 포근한 겨울 파스텔 설경 하늘
+        grad.addColorStop(0, phase === 'night' ? '#253559' : '#c9dff4');
+        grad.addColorStop(0.46, phase === 'night' ? '#3c5076' : '#e6f2fc');
+        grad.addColorStop(1, phase === 'night' ? '#637694' : '#f7fbff');
+        peakColor = phase === 'night' ? 'rgba(148, 176, 212, 0.34)' : 'rgba(148, 178, 206, 0.34)';
+      } else if (weather === 'FOG_CLOUD') {
+        // 고원 운해/흐림
+        grad.addColorStop(0, '#c8d7df');
+        grad.addColorStop(0.45, '#e2ebf0');
+        grad.addColorStop(1, '#f4f6f7');
+        peakColor = 'rgba(130, 154, 166, 0.28)';
+      } else if (phase === 'night') {
+        // 밤(19~06시): 짙은 남색 별밤 하늘
+        grad.addColorStop(0, '#161e3e');
+        grad.addColorStop(0.46, '#28345e');
+        grad.addColorStop(1, '#444c69');
+        peakColor = 'rgba(22, 30, 56, 0.55)';
+      } else if (phase === 'sunset') {
+        // 노을(17~19시): 진안고원 붉은 노을 그라데이션
+        grad.addColorStop(0, '#5a3d6b');
+        grad.addColorStop(0.38, '#d9785f');
+        grad.addColorStop(0.72, '#f9be78');
+        grad.addColorStop(1, '#fff0d4');
+        peakColor = 'rgba(108, 60, 74, 0.34)';
+      } else if (phase === 'morning') {
+        // 아침(06~10시): 산뜻한 살구-민트 새벽빛
+        grad.addColorStop(0, '#c6e8f5');
+        grad.addColorStop(0.42, '#fbe7d3');
+        grad.addColorStop(1, '#fff6e8');
+        peakColor = 'rgba(140, 176, 162, 0.24)';
+      } else {
+        // 화창한 낮(10~17시)
+        grad.addColorStop(0, '#cfeef5');
+        grad.addColorStop(0.42, '#eaf7f1');
+        grad.addColorStop(1, '#fff5e4');
+      }
+
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      // 멀리 은은하게 비치는 진안 마이산 실루엣
+      // 낮(10~17시) 맑음: 상단 따뜻한 햇살 광원 연출
+      if (weather === 'CLEAR' && phase === 'day') {
+        const sunG = ctx.createRadialGradient(84, 24, 10, 84, 24, 210);
+        sunG.addColorStop(0, 'rgba(255, 246, 182, 0.65)');
+        sunG.addColorStop(0.5, 'rgba(255, 226, 130, 0.22)');
+        sunG.addColorStop(1, 'rgba(255, 226, 130, 0)');
+        ctx.fillStyle = sunG;
+        ctx.fillRect(0, 0, LOGICAL_W, 250);
+      }
+
+      // 밤(19~06시): 총총한 별빛 깜빡임 + 초승달
+      if (phase === 'night' && weather !== 'RAIN') {
+        ctx.save();
+        for (let i = 0; i < 24; i++) {
+          const sx = 24 + ((i * 67) % (LOGICAL_W - 48));
+          const sy = 16 + ((i * 39) % 150);
+          const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ts * 0.0028 + i * 1.3));
+          ctx.fillStyle = `rgba(255, 250, 212, ${tw})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 은은한 초승달
+        ctx.fillStyle = '#FFF5C2';
+        ctx.beginPath();
+        ctx.arc(LOGICAL_W - 62, 48, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = weather === 'SNOW' ? '#2c3d62' : '#1b2448';
+        ctx.beginPath();
+        ctx.arc(LOGICAL_W - 56, 44, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 비/흐림: 먹구름·고원 구름 실루엣
+      if (weather === 'RAIN' || weather === 'FOG_CLOUD') {
+        ctx.save();
+        ctx.fillStyle = weather === 'RAIN' ? 'rgba(54, 68, 84, 0.36)' : 'rgba(255, 255, 255, 0.42)';
+        const drift = (ts * 0.008) % 90;
+        const drawCloud = (cx, cy, s) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+          ctx.arc(cx + 22 * s, cy - 6 * s, 20 * s, 0, Math.PI * 2);
+          ctx.arc(cx + 44 * s, cy, 18 * s, 0, Math.PI * 2);
+          ctx.fill();
+        };
+        drawCloud(48 + drift * 0.4, 52, 1.05);
+        drawCloud(280 - drift * 0.3, 44, 1.2);
+        drawCloud(410 + drift * 0.25, 68, 0.9);
+        ctx.restore();
+      }
+
+      // 멀리 비치는 진안 마이산 쌍봉 실루엣
       ctx.save();
-      ctx.fillStyle = 'rgba(130, 178, 152, 0.2)';
+      ctx.fillStyle = peakColor;
       ctx.beginPath();
       ctx.moveTo(42, 220);
       ctx.lineTo(122, 112);
@@ -1896,7 +2009,162 @@
       ctx.lineTo(318, 220);
       ctx.closePath();
       ctx.fill();
+
+      // ❄️ 함박눈: 마이산 쌍봉 꼭대기 흰 설산 포인트
+      if (weather === 'SNOW') {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(106, 134);
+        ctx.lineTo(122, 112);
+        ctx.quadraticCurveTo(135, 98, 148, 112);
+        ctx.lineTo(161, 134);
+        ctx.quadraticCurveTo(135, 126, 106, 134);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(212, 144);
+        ctx.lineTo(226, 124);
+        ctx.quadraticCurveTo(238, 110, 250, 124);
+        ctx.lineTo(264, 144);
+        ctx.quadraticCurveTo(238, 136, 212, 144);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
+    },
+
+    // 날씨별 데크 지형 디테일 (함박눈: 데크 테두리 설경 프로스트 / 비: 데크 바닥 빗방울 물파문)
+    drawDeckWeatherTerrain(ctx, N, ts) {
+      const vs = this.getWeatherVisual();
+      if (!vs.enabled) return;
+
+      if (vs.weather === 'SNOW') {
+        ctx.save();
+        // 데크 상판에 은은한 서리·눈빛 하이라이트
+        traceDiamond(ctx, 0, 0, N, N);
+        ctx.fillStyle = 'rgba(235, 246, 255, 0.22)';
+        ctx.fill();
+
+        // 데크 4면 외곽 테두리에 하얗게 눈이 소복이 쌓인 설경 프로스트(Snow-cap)
+        const pTop = gridToIso(0, 0);
+        const pRight = gridToIso(0, N);
+        const pBot = gridToIso(N, N);
+        const pLeft = gridToIso(N, 0);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pTop.x, pTop.y);
+        ctx.lineTo(pRight.x, pRight.y);
+        ctx.lineTo(pBot.x, pBot.y);
+        ctx.lineTo(pLeft.x, pLeft.y);
+        ctx.closePath();
+        ctx.stroke();
+
+        // 데크 가장자리 소복한 눈더미 덩어리 포인트
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        for (let i = 1; i < N; i += 2) {
+          const e1 = gridToIso(0.25, i);
+          const e2 = gridToIso(i, N - 0.25);
+          const e3 = gridToIso(N - 0.25, i);
+          ctx.beginPath(); ctx.ellipse(e1.x, e1.y, 12, 5.5, -0.22, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(e2.x, e2.y, 11, 5, 0.24, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(e3.x, e3.y, 11, 5, -0.22, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      } else if (vs.weather === 'RAIN') {
+        ctx.save();
+        // 비에 젖어 살짝 깊어진 데크 톤
+        traceDiamond(ctx, 0, 0, N, N);
+        ctx.fillStyle = 'rgba(32, 56, 78, 0.14)';
+        ctx.fill();
+
+        // 데크 바닥 위 동그란 빗방울 물파문(Splash ring) 14개 순환 점멸
+        for (let i = 0; i < 14; i++) {
+          const cycle = ((ts * 0.0017) + i * 0.29) % 1;
+          const r = 1.2 + ((i * 3.7 + Math.floor((ts * 0.0017 + i * 0.29)) * 2.3) % (N - 2.2));
+          const c = 1.2 + ((i * 5.3 + Math.floor((ts * 0.0017 + i * 0.29)) * 3.1) % (N - 2.2));
+          const pt = gridToIso(r, c);
+          const rad = 2.5 + cycle * 11;
+          ctx.strokeStyle = `rgba(216, 240, 255, ${(1 - cycle) * 0.78})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(pt.x, pt.y, rad, rad * 0.48, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    },
+
+    // 지붕 적설(Snow-cap) & 비 오는 날/야간 컨테이너 내부 조명·커피부릉 헤드라이트 점등
+    drawWeatherRoofAndLights(ctx, bStage, N, ts) {
+      const vs = this.getWeatherVisual();
+      if (!vs.enabled) return;
+
+      const ma = this.getMainAnchors();
+      const fp = ma.fp;
+
+      // ❄️ 함박눈: 컨테이너 본채 상단 지붕에 소복이 쌓인 흰 눈 덮개(Snow-cap)
+      if (vs.weather === 'SNOW') {
+        ctx.save();
+        const roofH = bStage >= 2 ? 92 : bStage === 1 ? 68 : 74;
+        const topC = gridToIso(fp.r + fp.spanR * 0.42, fp.c + fp.spanC * 0.52);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = 'rgba(186, 214, 242, 0.9)';
+        ctx.lineWidth = 1.6;
+        const rw = bStage >= 2 ? 78 : 54;
+        const rh = bStage >= 2 ? 22 : 16;
+        ctx.beginPath();
+        ctx.ellipse(topC.x, topC.y - roofH, rw, rh, 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 지붕 앞 처마 둥근 눈방울 3개
+        [-rw * 0.55, 0, rw * 0.55].forEach((ox) => {
+          ctx.beginPath();
+          ctx.ellipse(topC.x + ox, topC.y - roofH + rh * 0.55, 16, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      // 🌙 밤 또는 🌧️ 비: 본채 컨테이너 창문에서 번지는 따뜻한 골드 조명 대비 + 커피부릉 헤드라이트!
+      if (vs.timePhase === 'night' || vs.weather === 'RAIN') {
+        const pulse = 0.88 + Math.sin(ts * 0.004) * 0.12;
+        ctx.save();
+        const winPt = gridToIso(fp.r + fp.spanR, fp.c + fp.spanC * 0.48);
+        const glowR = vs.timePhase === 'night' ? 128 : 96;
+        const g = ctx.createRadialGradient(winPt.x, winPt.y - 26, 8, winPt.x, winPt.y - 26, glowR);
+        g.addColorStop(0, `rgba(255, 224, 118, ${0.42 * pulse})`);
+        g.addColorStop(0.55, `rgba(255, 190, 72, ${0.18 * pulse})`);
+        g.addColorStop(1, 'rgba(255, 190, 72, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(winPt.x, winPt.y - 26, glowR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 야간 Stage 4 커피부릉 트럭 전방(↙) 황금 헤드라이트 빔 점등!
+        if (vs.timePhase === 'night' && bStage >= 4 && this.truckAnimPhase !== 'away') {
+          const base = this.getTruckBasePos();
+          const tx = base.x - this.truckOffset - 36;
+          const ty = base.y + this.truckOffset * 0.5 + this.truckRumble + 8;
+          const beam = ctx.createLinearGradient(tx, ty, tx - 92, ty + 46);
+          beam.addColorStop(0, `rgba(255, 242, 160, ${0.62 * pulse})`);
+          beam.addColorStop(1, 'rgba(255, 242, 160, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - 6);
+          ctx.lineTo(tx - 96, ty + 28);
+          ctx.lineTo(tx - 78, ty + 58);
+          ctx.lineTo(tx + 8, ty + 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      void N;
     },
 
     // 다음 단계로 넓어질 외곽 부지 반투명 점선 마름모 가이드

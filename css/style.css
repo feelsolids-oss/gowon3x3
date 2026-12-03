@@ -3995,3 +3995,184 @@ body.is-title-open {
     font-size: 1.32rem;
   }
 }
+
+/* ==================== 진안군 고시인성 리얼타임 시간·날씨 시스템 ==================== */
+.jinan-weather-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 92;
+}
+
+.jinan-weather-badge {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 11px;
+  margin-bottom: 7px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(135deg, #fffdf6 0%, #fff1cd 100%);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.22);
+  transition: transform 0.14s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+.jinan-weather-badge:active {
+  transform: translateY(1px);
+}
+
+.jw-ico {
+  display: inline-block;
+  font-size: 1rem;
+  line-height: 1;
+  animation: weatherIconFloat 2.8s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.jw-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jw-preview-tag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ff922b;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+@keyframes weatherIconFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2px) scale(1.1); }
+}
+
+/* 눈(SNOW) 모드: 상단 HUD & 데크 외곽에 포근한 하얀 눈 덮임(Snow-Cap) 효과 */
+body.weather-snow .top-hud {
+  border-bottom-color: #79a7d2;
+  background: linear-gradient(180deg, #f8fcff 0%, #fffdf8 42%, #fff8eb 100%);
+  box-shadow:
+    inset 0 5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 9px 10px rgba(186, 222, 255, 0.42),
+    0 4px 12px rgba(105, 152, 198, 0.22);
+}
+
+body.weather-snow .deck-canvas-card {
+  border-color: #5c8ab8;
+  box-shadow:
+    inset 0 4px 0 rgba(255, 255, 255, 0.94),
+    0 5px 0 rgba(92, 138, 184, 0.34);
+}
+
+body.weather-snow .jinan-weather-badge {
+  border-color: #5c8ab8;
+  background: linear-gradient(135deg, #f3f9ff 0%, #dceeff 100%);
+  color: #1f3c5c;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.95), 0 2.5px 0 rgba(92, 138, 184, 0.28);
+}
+
+/* 비(RAIN) 모드: 차분한 빗빛 테두리 대비로 매장 내부 노란 불빛 강조 */
+body.weather-rain .deck-canvas-card {
+  border-color: #3f5872;
+  box-shadow: 0 5px 0 rgba(63, 88, 114, 0.36);
+}
+
+body.weather-rain .jinan-weather-badge {
+  border-color: #3f5872;
+  background: linear-gradient(135deg, #eef4fa 0%, #d3e2f0 100%);
+  color: #213447;
+}
+
+/* 안개·흐림(FOG_CLOUD) 모드: 진안고원 운해 배지 톤 */
+body.weather-fog .jinan-weather-badge {
+  border-color: #6b7a8c;
+  background: linear-gradient(135deg, #f7f9fc 0%, #e4eaf2 100%);
+  color: #313d4a;
+}
+
+/* 야간(time-night) 모드: 별밤 대비 톤 */
+body.time-night:not(.weather-snow) .jinan-weather-badge {
+  border-color: #2f3b5c;
+  background: linear-gradient(135deg, #273252 0%, #1c2440 100%);
+  color: #ffefc4;
+  box-shadow: 0 2.5px 0 rgba(22, 28, 48, 0.45);
+}
+
+body.time-night:not(.weather-snow) .deck-canvas-card {
+  border-color: #273252;
+  box-shadow: 0 5px 14px rgba(24, 32, 62, 0.32);
+}
+
+/* 설정 모달: 매장 날씨 모드 5종 체험 스위치 */
+.weather-settings-card {
+  background: linear-gradient(135deg, #fffdf7 0%, #f5f9ff 100%);
+}
+
+.weather-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.weather-mode-btn {
+  padding: 8px 8px;
+  border-radius: 12px;
+  border: 2px solid rgba(74, 49, 35, 0.32);
+  background: #fff;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.weather-mode-btn:first-child {
+  grid-column: 1 / -1;
+}
+
+.weather-mode-btn:active {
+  transform: scale(0.97);
+}
+
+.weather-mode-btn.active {
+  border-color: var(--espresso);
+  background: linear-gradient(135deg, #ffd43b 0%, #ffb703 100%);
+  color: var(--espresso);
+  box-shadow: 0 2px 0 rgba(74, 49, 35, 0.28);
+}
+
+.weather-fair-note {
+  margin: 8px 0 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+  line-height: 1.4;
+}
+
+@media (max-width: 420px) {
+  .jinan-weather-badge {
+    font-size: 0.71rem;
+    padding: 5px 9px;
+    gap: 5px;
+  }
+
+  .weather-mode-btn {
+    font-size: 0.73rem;
+    padding: 7px 6px;
+  }
+}

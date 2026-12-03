@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203k" />
+  <link rel="stylesheet" href="css/style.css?v=20261203m" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -219,6 +219,13 @@
     <main class="main-body">
       <!-- 1) 커피브루 매장 뷰 (외부 데크 <-> 내부 로스팅·바 공간 전환) -->
       <section id="viewCafe" class="view-panel active" aria-label="커피브루 매장">
+        <!-- 진안군 실시간 시간·날씨 배지 (누르면 날씨 모드 설정 열기) -->
+        <button id="jinanWeatherBadge" class="jinan-weather-badge" type="button" title="전북 진안군 실시간 날씨 연동 · 눌러서 날씨 모드 변경">
+          <span id="jinanWeatherIcon" class="jw-ico" aria-hidden="true">☀️</span>
+          <span id="jinanWeatherText" class="jw-text">📍 진안 현재 날씨 불러오는 중...</span>
+          <span id="jinanWeatherPreviewTag" class="jw-preview-tag hidden"></span>
+        </button>
+
         <!-- 2단 공간 전환 탭 -->
         <div class="cafe-space-tabs" role="tablist" aria-label="매장 공간 전환">
           <button id="spaceTabDeckBtn" class="space-tab-btn active" role="tab" aria-selected="true">
@@ -691,6 +698,23 @@
           </div>
         </article>
 
+        <!-- 0-B. 진안군 실시간 시간·날씨 연출 & 체험 모드 스위치 -->
+        <article class="list-card weather-settings-card">
+          <div class="lc-top">
+            <span class="lc-title">🌤️ 매장 날씨 모드 (진안군 연동)</span>
+            <span id="settingsWeatherLiveTag" class="lc-tag ok">실시간</span>
+          </div>
+          <p id="settingsWeatherDesc" class="lc-desc">전북 진안군의 실제 시간·날씨가 매장에 반영돼요! 눈·비·별밤 연출을 지금 바로 체험해 보세요.</p>
+          <div class="weather-mode-grid" role="group" aria-label="매장 날씨 체험 모드 선택">
+            <button type="button" class="weather-mode-btn active" data-weather-preview="live">📡 진안군 실시간</button>
+            <button type="button" class="weather-mode-btn" data-weather-preview="snow">❄️ 함박눈 체험</button>
+            <button type="button" class="weather-mode-btn" data-weather-preview="rain">🌧️ 빗소리 체험</button>
+            <button type="button" class="weather-mode-btn" data-weather-preview="night">🌙 별밤 체험</button>
+            <button type="button" class="weather-mode-btn" data-weather-preview="off">🚫 끔(효과 끄기)</button>
+          </div>
+          <p class="weather-fair-note">⚖️ 공정성을 위해 날씨 버프(원두/음료/커피부릉 +10%, 분위기 +15)는 실제 진안군 실시간 날씨 기준으로만 적용됩니다.</p>
+        </article>
+
         <!-- 1. PWA 앱 설치 -->
         <article class="list-card done">
           <div class="lc-top">
@@ -943,6 +967,7 @@
     </div>
   </div>
 
+  <canvas id="jinan-weather-canvas" class="jinan-weather-canvas" aria-hidden="true"></canvas>
   <canvas id="confettiCanvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
   <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
@@ -950,13 +975,14 @@
   <!-- Supabase JS v2 CDN (오프라인/미연동 시 자동 폴백) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- 명확히 분리된 7개 JS 모듈 -->
-  <script src="js/config.js?v=20261203k"></script>
-  <script src="js/audio.js?v=20261203k"></script>
-  <script src="js/state.js?v=20261203k"></script>
-  <script src="js/ranking.js?v=20261203k"></script>
-  <script src="js/puzzle.js?v=20261203k"></script>
-  <script src="js/cafe.js?v=20261203k"></script>
-  <script src="js/main.js?v=20261203k"></script>
+  <!-- 명확히 분리된 8개 JS 모듈 -->
+  <script src="js/config.js?v=20261203m"></script>
+  <script src="js/audio.js?v=20261203m"></script>
+  <script src="js/weather.js?v=20261203m"></script>
+  <script src="js/state.js?v=20261203m"></script>
+  <script src="js/ranking.js?v=20261203m"></script>
+  <script src="js/puzzle.js?v=20261203m"></script>
+  <script src="js/cafe.js?v=20261203m"></script>
+  <script src="js/main.js?v=20261203m"></script>
 </body>
 </html>

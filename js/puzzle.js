@@ -1198,7 +1198,12 @@
       const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { puzzleBeanBonusPct: 0 };
       const roasterBonusPct = ib.puzzleBeanBonusPct || 0;
       const roasterBonusBeans = roasterBonusPct > 0 ? Math.round(rawBeans * roasterBonusPct) : 0;
-      const totalBeans = rawBeans + roasterBonusBeans;
+      const wb = (global.CBWeather && typeof global.CBWeather.getRealBuffs === 'function')
+        ? global.CBWeather.getRealBuffs()
+        : { puzzleBeanBonusPct: 0 };
+      const weatherBeanBonusPct = wb.puzzleBeanBonusPct || 0;
+      const weatherBonusBeans = weatherBeanBonusPct > 0 ? Math.round(rawBeans * weatherBeanBonusPct) : 0;
+      const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans;
       const totalGold = baseGold + timeGold + comboGold;
 
       const clearedStage = this.board.stageNum;
@@ -1230,6 +1235,8 @@
           maxCombo: this.maxCombo,
           roasterBonusBeans,
           roasterBonusPct,
+          weatherBonusBeans,
+          weatherBeanBonusPct,
           totalBeans,
           totalGold,
           justUnlockedEndless

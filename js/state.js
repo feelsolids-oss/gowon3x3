@@ -896,16 +896,31 @@
     };
   }
 
-  function getTruckRewardGold() {
-    const ib = getInteriorBuffs();
-    return Math.round(GAME_CONFIG.truckRewardGold * (1 + ib.truckGoldBonusPct));
+  function getWeatherBuffs() {
+    if (global.CBWeather && typeof global.CBWeather.getRealBuffs === 'function') {
+      return global.CBWeather.getRealBuffs();
+    }
+    return {
+      mode: 'CLEAR',
+      puzzleBeanBonusPct: 0,
+      drinkPriceBonusPct: 0,
+      vibeBonus: 0,
+      truckGoldBonusPct: 0
+    };
   }
 
-  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 반영)
+  function getTruckRewardGold() {
+    const ib = getInteriorBuffs();
+    const wb = getWeatherBuffs();
+    return Math.round(GAME_CONFIG.truckRewardGold * (1 + ib.truckGoldBonusPct + wb.truckGoldBonusPct));
+  }
+
+  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 진안군 실시간 날씨 반영)
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
-    let interiorScore = bStage.interiorBonus + ib.vibeBonus;
+    const wb = getWeatherBuffs();
+    let interiorScore = bStage.interiorBonus + ib.vibeBonus + (wb.vibeBonus || 0);
     let tipChance = GAME_CONFIG.baseTipChance;
     let extraSeats = 0;
     let salesBonus = 0;
@@ -964,6 +979,7 @@
       idleGoldBonus,
       extraDropGold,
       interiorBuffs: ib,
+      weatherBuffs: wb,
       unlockedZones
     };
   }
@@ -1237,13 +1253,15 @@
     return { ok: true, zone: primaryZone };
   }
 
-  // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 음료 단가 보너스 + 설비 보너스 + 재고 유무 2배)
+  // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 & 진안군 비날씨 음료 단가 보너스 + 설비 보너스 + 재고 유무 2배)
   const DRINK_MENU_IDS = new Set(['brew_americano', 'creamy_latte', 'lemon_ade', 'jinan_hongsam_latte']);
   function getMenuUnitPrice(menuId, hasStock) {
     const def = MENU_MAP[menuId] || MENU_CATALOG[0];
     const st = state.menus[menuId] || { level: 1, stock: 0 };
     const m = getMetrics();
-    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + (m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0)) : 1;
+    const interiorDrinkPct = m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0;
+    const weatherDrinkPct = m.weatherBuffs ? m.weatherBuffs.drinkPriceBonusPct : 0;
+    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + interiorDrinkPct + weatherDrinkPct) : 1;
     const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
@@ -1500,6 +1518,7 @@
     get,
     getMetrics,
     getInteriorBuffs,
+    getWeatherBuffs,
     upgradeInteriorEquipment,
     getTruckRewardGold,
     getDeckSpec,
