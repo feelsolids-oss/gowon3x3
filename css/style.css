@@ -331,13 +331,11 @@ button, select, input, textarea {
 /* ==================== 1) 커피브루 매장 (쿼터뷰) ==================== */
 .cafe-status-strip {
   display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
   gap: 5px;
   margin-bottom: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
 .cafe-status-strip::-webkit-scrollbar {
@@ -2784,12 +2782,10 @@ body.is-puzzle-mode .fever-banner {
 
   /* 매장 상태 알약 5개 한 줄 균형 정렬 */
   .cafe-status-strip {
-    flex-wrap: nowrap;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
     gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
     margin-bottom: 7px;
   }
 
@@ -6346,4 +6342,40 @@ body.has-golden-aura .brand-badge {
 
 .confirm-modal-desc {
   white-space: pre-line;
+}
+
+.status-tag-receipt {
+  border-color: rgba(180, 114, 34, 0.55);
+  background: #fff8e6;
+  color: #6b4110;
+  cursor: pointer;
+}
+
+.status-tag-receipt.is-ready {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fff3bf 0%, #ffd43b 100%);
+  color: #4a2600;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
+  animation: receiptReadyPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes receiptReadyPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.pos-preview-banner {
+  margin: 6px 0 0;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.5px dashed #c77700;
+  background: #fff4d6;
+  color: #7a4700;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.pos-preview-banner.hidden {
+  display: none;
 }

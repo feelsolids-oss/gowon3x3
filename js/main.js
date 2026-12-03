@@ -65,6 +65,7 @@
   let currentVisitedCafe = null;
   let heartsTooltipTimer = null;
   let neighborStructTooltipTimer = null;
+  let activeOfflineReceiptPreview = null;
 
   function isPuzzleInProgress() {
     return (
@@ -231,6 +232,7 @@
       $('regularsCountText').textContent = `단골 ${rb.discoveredCount}/${rb.totalCount}`;
       $('openRegularsModalBtn').classList.toggle('is-active', rb.maxStarCount > 0);
     }
+    syncOfflineReceiptButton();
     syncUrgentOrderUI();
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
@@ -2037,15 +2039,33 @@
     }
   }
 
+  function syncOfflineReceiptButton() {
+    const btn = $('openOfflineReceiptBtn');
+    const txt = $('offlineReceiptBtnText');
+    if (!btn || !txt || !State.getOfflineElapsedInfo) return;
+    const info = State.getOfflineElapsedInfo(Date.now());
+    btn.classList.toggle('is-ready', Boolean(info.eligible));
+    txt.textContent = info.eligible ? '정산!' : '영수증';
+  }
+
   function renderOfflineReceiptModal(receipt) {
     if (!receipt) return;
+    const isPreview = Boolean(receipt.isPreview);
+    activeOfflineReceiptPreview = isPreview ? receipt : null;
+
     if ($('offlineReceiptStamp')) {
       $('offlineReceiptStamp').classList.add('hidden');
       $('offlineReceiptStamp').classList.remove('is-slam');
+      $('offlineReceiptStamp').textContent = isPreview ? '[체험 완료]' : '[정산 완료]';
+    }
+    if ($('posPreviewBanner')) {
+      $('posPreviewBanner').classList.toggle('hidden', !isPreview);
     }
     const cappedTag = receipt.minutes >= 480 ? ' · 최대 8시간 상한' : '';
     if ($('posAwayTimeText')) {
-      $('posAwayTimeText').textContent = `영업 시간: ${formatAwayDuration(receipt.minutes)}${cappedTag}`;
+      $('posAwayTimeText').textContent = isPreview
+        ? `시뮬레이션 영업 시간: ${formatAwayDuration(receipt.minutes)} (실제 정산은 5분~8시간 누적)`
+        : `영업 시간: ${formatAwayDuration(receipt.minutes)}${cappedTag}`;
     }
     if ($('posGuestsVal')) $('posGuestsVal').textContent = `총 ${receipt.guestCount.toLocaleString()}명 방문`;
     if ($('posDrinkLabel')) {
@@ -2066,9 +2086,36 @@
     if ($('posTotalGoldVal')) $('posTotalGoldVal').textContent = `🪙 ${receipt.totalGold.toLocaleString()}G`;
 
     const boostedGold = Math.round((receipt.totalGold * 1.3) / 10) * 10;
-    if ($('offlineBoostOpenRunBtn')) {
-      $('offlineBoostOpenRunBtn').textContent = `🧩 오픈런 1판 뛰고 +30% (🪙 ${boostedGold.toLocaleString()}G) 받기!`;
+    if ($('offlineClaimNormalBtn')) {
+      $('offlineClaimNormalBtn').textContent = isPreview
+        ? '🧪 [정산 완료] 도장 연출 테스트하고 닫기'
+        : '🪙 정산금 금고에 넣기 (수령)';
     }
+    if ($('offlineBoostOpenRunBtn')) {
+      $('offlineBoostOpenRunBtn').textContent = isPreview
+        ? `🧩 실전에서는 오픈런 1판 시 +30% (🪙 ${boostedGold.toLocaleString()}G) 수령!`
+        : `🧩 오픈런 1판 뛰고 +30% (🪙 ${boostedGold.toLocaleString()}G) 받기!`;
+    }
+  }
+
+  function openOfflineReceiptManualOrPreview() {
+    if (!State.evaluateOfflineReceipt) return;
+    // 5분 이상 누적된 실제 정산금이 있거나 미수령 영수증이 있으면 실제 정산 창을 바로 오픈!
+    const realReceipt = State.evaluateOfflineReceipt(Date.now());
+    if (realReceipt) {
+      if (realReceipt.status === 'openrun_boost') {
+        settleOfflineBoostFallback('이전 정산 이어받기');
+        return;
+      }
+      renderOfflineReceiptModal(realReceipt);
+      openModal('offlineReceiptModal');
+      return;
+    }
+    // 아직 5분 미만일 때는 1시간 영업 시뮬레이션 미리보기(어뷰징 방지 · 실제 재화 미지급)
+    const preview = State.buildOfflineReceiptPreview ? State.buildOfflineReceiptPreview(60) : null;
+    if (!preview) return;
+    renderOfflineReceiptModal(preview);
+    openModal('offlineReceiptModal');
   }
 
   function settleOfflineBoostFallback(reason = '') {
@@ -2086,9 +2133,10 @@
     return true;
   }
 
-  function checkAndShowOfflineReceipt() {
+  function checkAndShowOfflineReceipt(preEvaluatedReceipt = null) {
     if (inTitleScreen || !State.evaluateOfflineReceipt) return;
-    const receipt = State.evaluateOfflineReceipt(Date.now());
+    const receipt = preEvaluatedReceipt || State.evaluateOfflineReceipt(Date.now());
+    syncOfflineReceiptButton();
     if (!receipt) return;
     if (receipt.status === 'openrun_boost') {
       // 이전 세션에서 오픈런 도전 중 중단된 경우 기본 정산금 100% 안전 지급
@@ -2640,6 +2688,11 @@
       hydrateGameAfterCloudLoad();
     }
 
+    // [중요] 어떤 자동 저장/활동 갱신보다 먼저 오프라인 경과 시간 판정 및 영수증 생성을 수행!
+    const preEvaluatedReceipt = State.evaluateOfflineReceipt
+      ? State.evaluateOfflineReceipt(Date.now())
+      : null;
+
     if (titleEl) titleEl.classList.add('is-fading-out');
     setTimeout(() => {
       inTitleScreen = false;
@@ -2656,7 +2709,9 @@
       switchTab('cafe');
       Cafe.resetCameraView(true);
       syncHud();
-      setTimeout(() => checkAndShowOfflineReceipt(), 420);
+      if (preEvaluatedReceipt) {
+        setTimeout(() => checkAndShowOfflineReceipt(preEvaluatedReceipt), 320);
+      }
     }, 380);
   }
 
@@ -2664,9 +2719,10 @@
     AudioFX.click();
     closeModal('settingsModal');
 
-    // 현재 진행도 로컬 + 클라우드 즉시 안전 저장
-    if (State.touchLastActiveAt) State.touchLastActiveAt(Date.now(), false);
+    // 현재 진행도 로컬 + 클라우드 즉시 안전 저장 (마지막 활동 시각을 먼저 기록 후 로비 대기 모드로 잠금)
+    if (State.touchLastActiveAt) State.touchLastActiveAt(Date.now(), false, true);
     State.save();
+    if (State.setOfflineSessionArmed) State.setOfflineSessionArmed(false);
     if (Account && Account.isLoggedIn()) {
       Account.syncSave({ force: true });
     }
@@ -3817,10 +3873,50 @@
       });
     }
 
-    // 🧾 부재중 본점 매출 영수증(POS 마감 정산서) 수령 & +30% 오픈런 보너스 버튼
+    // 🧾 부재중 본점 매출 영수증(POS 마감 정산서) 수령, +30% 오픈런 보너스 & 1시간 시뮬레이션 미리보기
+    if ($('openOfflineReceiptBtn')) {
+      $('openOfflineReceiptBtn').addEventListener('click', () => {
+        AudioFX.click();
+        openOfflineReceiptManualOrPreview();
+      });
+    }
+    if ($('settingsPreviewReceiptBtn')) {
+      $('settingsPreviewReceiptBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('settingsModal');
+        openOfflineReceiptManualOrPreview();
+      });
+    }
+    if ($('offlineReceiptModal')) {
+      $('offlineReceiptModal').addEventListener('click', (ev) => {
+        if (ev.target === $('offlineReceiptModal') && activeOfflineReceiptPreview && !offlineReceiptBusy) {
+          AudioFX.click();
+          activeOfflineReceiptPreview = null;
+          closeModal('offlineReceiptModal');
+        }
+      });
+    }
     if ($('offlineClaimNormalBtn')) {
       $('offlineClaimNormalBtn').addEventListener('click', () => {
         if (offlineReceiptBusy) return;
+        if (activeOfflineReceiptPreview) {
+          offlineReceiptBusy = true;
+          AudioFX.coin();
+          setTimeout(() => AudioFX.buildFanfare(), 110);
+          const stamp = $('offlineReceiptStamp');
+          if (stamp) {
+            stamp.classList.remove('hidden', 'is-slam');
+            void stamp.offsetWidth;
+            stamp.classList.add('is-slam');
+          }
+          setTimeout(() => {
+            offlineReceiptBusy = false;
+            activeOfflineReceiptPreview = null;
+            closeModal('offlineReceiptModal');
+            showToast('🧪 1시간 영업 영수증 미리보기 완료! 실제로 5분 이상 부재 후 재접속하면 정산금이 입금됩니다 🧾');
+          }, 760);
+          return;
+        }
         const res = State.claimOfflineReceipt(false);
         if (!res || !res.ok) {
           closeModal('offlineReceiptModal');
@@ -3851,6 +3947,13 @@
     if ($('offlineBoostOpenRunBtn')) {
       $('offlineBoostOpenRunBtn').addEventListener('click', () => {
         if (offlineReceiptBusy) return;
+        if (activeOfflineReceiptPreview) {
+          AudioFX.click();
+          activeOfflineReceiptPreview = null;
+          closeModal('offlineReceiptModal');
+          showToast('💡 5분 이상 부재 후 실제 영수증이 도착하면 [오픈런 1판 +30%] 도전을 바로 시작할 수 있어요!');
+          return;
+        }
         const res = State.startOfflineReceiptOpenRunBoost();
         if (!res || !res.ok) {
           closeModal('offlineReceiptModal');
@@ -4297,12 +4400,30 @@
     $('modeRelaxBtn').addEventListener('click', () => {
       const st = State.get();
       if (st.puzzleMode === 'relax') return;
-      settleOfflineBoostFallback('여유 모드 전환');
-      st.puzzleMode = 'relax';
-      State.save();
-      AudioFX.click();
-      Puzzle.updateUI();
-      showToast('🌿 여유 모드: 제한 시간 없이 편안하게 즐기세요 (기본 보상 1.0x)');
+      const doSwitchRelax = () => {
+        settleOfflineBoostFallback('여유 모드 전환');
+        st.puzzleMode = 'relax';
+        State.save();
+        AudioFX.click();
+        Puzzle.updateUI();
+        showToast('🌿 여유 모드: 제한 시간 없이 편안하게 즐기세요 (기본 보상 1.0x)');
+      };
+      if (isPuzzleInProgress() && (Puzzle.board.remainingTiles < Puzzle.board.totalTiles || (st.pendingOfflineReceipt && st.pendingOfflineReceipt.status === 'openrun_boost'))) {
+        AudioFX.click();
+        openConfirmModal({
+          icon: '🌿',
+          title: '여유 모드로 전환하시겠어요?',
+          message: st.pendingOfflineReceipt && st.pendingOfflineReceipt.status === 'openrun_boost'
+            ? '오픈런 +30% 도전이 종료되고 기본 마감 정산금 100%가 바로 지급됩니다.'
+            : '제한 시간 없는 여유 모드로 전환합니다.',
+          cancelText: '취소',
+          okText: '전환하기',
+          pausePuzzle: true,
+          onConfirm: doSwitchRelax
+        });
+        return;
+      }
+      doSwitchRelax();
     });
     $('modeOpenRunBtn').addEventListener('click', () => {
       const st = State.get();
@@ -4694,21 +4815,22 @@
     }
 
     // 커피부릉 쿨타임 · 프랜차이즈 로열티 금고 · 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
-    // 탭 이탈/복귀 및 창 닫힘 시 마지막 활동 시각 기록 -> 15분 이상 장시간 복귀 시 POS 영수증 정산!
+    // 탭 이탈/복귀 및 창 닫힘(visibilitychange / pagehide / beforeunload) 시 마지막 활동 시각 즉시 기록
+    // -> 5분 이상 장시간 복귀 시 POS 마감 정산 영수증 자동 표시!
+    const recordLeaveTimestamp = () => {
+      if (!inTitleScreen && State.touchLastActiveAt) {
+        State.touchLastActiveAt(Date.now(), true);
+      }
+    };
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (!inTitleScreen && State.touchLastActiveAt) {
-          State.touchLastActiveAt(Date.now(), true);
-        }
+        recordLeaveTimestamp();
       } else if (!inTitleScreen) {
         checkAndShowOfflineReceipt();
       }
     });
-    window.addEventListener('pagehide', () => {
-      if (!inTitleScreen && State.touchLastActiveAt) {
-        State.touchLastActiveAt(Date.now(), true);
-      }
-    });
+    window.addEventListener('pagehide', recordLeaveTimestamp);
+    window.addEventListener('beforeunload', recordLeaveTimestamp);
 
     let activeTouchTick = 0;
     setInterval(() => {
@@ -4867,11 +4989,18 @@
         return;
       }
 
-      // 2) 이웃 카페 미리보기 모달이 열려 있으면 안전하게 닫기
+      // 2) 이웃 카페 미리보기 모달 / 영수증 시뮬레이션 미리보기 모달 닫기
       const nvModal = $('neighborVisitModal');
       if (nvModal && !nvModal.classList.contains('hidden')) {
         AudioFX.click();
         closeNeighborVisitModal(false);
+        return;
+      }
+      const offModal = $('offlineReceiptModal');
+      if (offModal && !offModal.classList.contains('hidden') && activeOfflineReceiptPreview) {
+        AudioFX.click();
+        activeOfflineReceiptPreview = null;
+        closeModal('offlineReceiptModal');
         return;
       }
 
