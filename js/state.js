@@ -103,7 +103,7 @@
       // Stage 4 커피부릉 60초 케이터링 파견 상태
       truckDispatched: false,
       truckReadyAt: 0,
-      // 주간 한정 로테이션 럭키 캡슐 가챠 상태 (천장, 황금 스탬프, 보유 한정판 ★1~★5, 무료 뽑기권, 퍼즐 티켓)
+      // 주간 한정 로테이션 럭키 캡슐 가챠 상태 (천장, 황금 스탬프, 보유 한정판 ★1~★5, 무료 뽑기권, 퍼즐 티켓, 주간 첫 10연차 특가)
       gachaState: {
         pityCount: 0,
         stamps: 0,
@@ -111,6 +111,7 @@
         freePullTickets: 0,
         hintTickets: 0,
         shuffleTickets: 0,
+        weeklySpecial10UsedWeek: '',
         ownedSpecials: {}
       },
       // 한국 표준시(KST) 매일 자정 갱신 일일 바리스타 미션 3종
@@ -196,6 +197,7 @@
         freePullTickets: Math.max(0, Number(pg.freePullTickets) || 0),
         hintTickets: Math.max(0, Number(pg.hintTickets) || 0),
         shuffleTickets: Math.max(0, Number(pg.shuffleTickets) || 0),
+        weeklySpecial10UsedWeek: typeof pg.weeklySpecial10UsedWeek === 'string' ? pg.weeklySpecial10UsedWeek : '',
         ownedSpecials: pg.ownedSpecials && typeof pg.ownedSpecials === 'object' ? { ...pg.ownedSpecials } : {}
       };
 
@@ -456,12 +458,37 @@
     };
   }
 
+  // KST 월요일 00:00 주차 키 기준 주간 첫 10연차 특가 및 현재 적용 가격 조회
+  function getGachaPricingInfo() {
+    const cfg = GAME_CONFIG.GACHA;
+    const gs = state.gachaState || {};
+    const weekKey = getKstWeekKey();
+    const isWeeklySpecialAvailable = gs.weeklySpecial10UsedWeek !== weekKey;
+    const singleCost = cfg.singleCost;
+    const tenRegularCost = cfg.tenBaseCost || cfg.singleCost * 10;
+    const normalTenCost = cfg.tenCost;
+    const specialTenCost = cfg.weeklySpecialTenCost || 20000;
+    const tenCost = isWeeklySpecialAvailable ? specialTenCost : normalTenCost;
+    return {
+      weekKey,
+      isWeeklySpecialAvailable,
+      singleCost,
+      tenRegularCost,
+      normalTenCost,
+      specialTenCost,
+      tenCost,
+      freeTickets: gs.freePullTickets || 0
+    };
+  }
+
   function pullGacha(times = 1) {
     const cfg = GAME_CONFIG.GACHA;
     const count = times === 10 ? 10 : 1;
     const gs = state.gachaState;
-    const useFreeTicket = count === 1 && (gs.freePullTickets || 0) > 0;
-    const cost = useFreeTicket ? 0 : (count === 10 ? cfg.tenCost : cfg.singleCost);
+    const pricing = getGachaPricingInfo();
+    const useFreeTicket = count === 1 && pricing.freeTickets > 0;
+    const usedWeeklySpecial = count === 10 && pricing.isWeeklySpecialAvailable;
+    const cost = useFreeTicket ? 0 : (count === 10 ? pricing.tenCost : pricing.singleCost);
 
     if (!useFreeTicket && state.gold < cost) {
       return {
@@ -474,6 +501,9 @@
       gs.freePullTickets -= 1;
     } else {
       state.gold -= cost;
+    }
+    if (usedWeeklySpecial) {
+      gs.weeklySpecial10UsedWeek = pricing.weekKey;
     }
     const pickupInfo = getWeeklyPickupInfo();
     const pickupSsr = pickupInfo.item;
@@ -578,6 +608,7 @@
       ok: true,
       cost,
       usedFreeTicket: useFreeTicket,
+      usedWeeklySpecial,
       count,
       results,
       hasSsr,
@@ -2434,6 +2465,7 @@
     getOwnedSpecial,
     getSpecialDisplayName,
     setSpecialCustomNickname,
+    getGachaPricingInfo,
     pullGacha,
     exchangeStampForSpecial,
     recallPlacedFurniture,

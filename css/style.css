@@ -1615,7 +1615,62 @@ body.is-puzzle-mode .fever-banner {
 }
 
 .gacha-btn-10 {
+  position: relative;
   background: linear-gradient(180deg, #ffe573 0%, #ffbe3b 65%, #ff9b54 100%);
+}
+
+.gacha-btn-10.gacha-btn-special {
+  background: linear-gradient(135deg, #fff099 0%, #ffd43b 38%, #ff6b9d 100%);
+  border-color: #7c1840;
+  box-shadow:
+    0 3.5px 0 #7c1840,
+    0 0 14px rgba(255, 107, 157, 0.42);
+}
+
+.gacha-btn-10.gacha-btn-special span {
+  color: #3b1322;
+}
+
+.gacha-btn-10.gacha-btn-special span small {
+  color: #6b1535;
+}
+
+.gacha-btn-10.gacha-btn-special strong {
+  color: #2b0d17;
+}
+
+.gacha-special-badge {
+  display: inline-block;
+  font-style: normal;
+  padding: 2px 8px;
+  margin-bottom: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e6196b 0%, #ff5c8a 100%);
+  color: #fffdf7;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  box-shadow: 0 1.5px 0 rgba(74, 15, 38, 0.35);
+}
+
+.gacha-strike {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgba(74, 24, 38, 0.68);
+  text-decoration: line-through;
+  margin-right: 4px;
+}
+
+.gacha-weekly-note {
+  margin-top: 2px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1.4px solid rgba(74, 49, 35, 0.22);
+  background: #f7f1e6;
+  color: var(--espresso-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
 }
 
 /* 뽑기 결과 1~10 슬롯 카드 */

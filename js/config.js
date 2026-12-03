@@ -104,10 +104,12 @@
     truckRewardGold: 480,           // 커피부릉 귀환 보너스 골드
     truckRewardBeans: 45,           // 커피부릉 귀환 보너스 원두
 
-    // 주간 한정 로테이션 럭키 캡슐 가챠 (오직 게임머니 골드 전용)
+    // 주간 한정 로테이션 럭키 캡슐 가챠 (오직 게임머니 골드 전용 · 주간 첫 10연차 60% 특가)
     GACHA: {
-      singleCost: 1500,
-      tenCost: 13500,               // 10% 할인 + SR 이상 1개 확정
+      singleCost: 5000,
+      tenBaseCost: 50000,           // 10회 정가 (취소선 표기용)
+      tenCost: 45000,               // 일반 10회 연속 뽑기 (10% 상시 할인 + SR+ 확정)
+      weeklySpecialTenCost: 20000,  // 이번 주 첫 10회 연속 뽑기 60% 특가 (KST 월요일 00:00 초기화)
       ssrRate: 0.035,               // 이번 주 한정 SSR 3.5%
       srRate: 0.165,                // 희귀 SR 16.5%
       rRate: 0.80,                  // 일반 R 80.0%

@@ -1279,7 +1279,8 @@
     Cafe.renderSpecialPreview($('gachaPickupCanvas'), item.id, owned ? owned.stars : 1);
 
     const remainPity = Math.max(1, cfg.pityLimit - gs.pityCount);
-    const freeTix = gs.freePullTickets || 0;
+    const pricing = State.getGachaPricingInfo();
+    const freeTix = pricing.freeTickets;
     $('gachaPityText').innerHTML = `🎯 확정 획득까지 <strong>${remainPity}회</strong> (${gs.pityCount}/${cfg.pityLimit})`;
     $('gachaPityFill').style.width = `${Math.min(100, (gs.pityCount / cfg.pityLimit) * 100)}%`;
     $('gachaMyGold').textContent = freeTix > 0
@@ -1287,14 +1288,38 @@
       : `${Math.floor(st.gold).toLocaleString()}G`;
     $('gachaStampPill').textContent = gs.stamps;
 
-    // 무료 1회 뽑기권이 있으면 골드 대신 티켓 우선 사용 UI로 자동 전환!
+    // 1) 1회 뽑기 버튼 (무료 뽑기권 최우선 차감, 일반 5,000G)
     const pull1Btn = $('gachaPull1Btn');
     pull1Btn.classList.toggle('gacha-btn-free', freeTix > 0);
     if ($('gachaPull1Label')) $('gachaPull1Label').textContent = freeTix > 0 ? '🎟️ 무료 1회 뽑기' : '🎰 1회 뽑기';
-    if ($('gachaPull1Cost')) $('gachaPull1Cost').textContent = freeTix > 0 ? `무료권 사용 (${freeTix}장)` : `🪙 ${cfg.singleCost.toLocaleString()}G`;
+    if ($('gachaPull1Cost')) {
+      $('gachaPull1Cost').textContent = freeTix > 0
+        ? `(보유 ${freeTix}장)`
+        : `🪙 ${pricing.singleCost.toLocaleString()}G`;
+    }
 
-    pull1Btn.disabled = gachaSpinning || (freeTix <= 0 && st.gold < cfg.singleCost);
-    $('gachaPull10Btn').disabled = gachaSpinning || st.gold < cfg.tenCost;
+    // 2) 10회 연속 뽑기 버튼 (이번 주 첫 10회 20,000G 60% 특가 vs 사용 후 45,000G 10% 상시 할인)
+    const pull10Btn = $('gachaPull10Btn');
+    const isSpecial = pricing.isWeeklySpecialAvailable;
+    pull10Btn.classList.toggle('gacha-btn-special', isSpecial);
+    if ($('gachaPull10Badge')) $('gachaPull10Badge').classList.toggle('hidden', !isSpecial);
+    if ($('gachaPull10Sub')) {
+      $('gachaPull10Sub').textContent = isSpecial
+        ? '(주 1회 한정 · SR+ 확정)'
+        : '(10%↓ · SR+ 확정)';
+    }
+    if ($('gachaPull10Cost')) {
+      $('gachaPull10Cost').innerHTML = isSpecial
+        ? `<del class="gacha-strike">${pricing.tenRegularCost.toLocaleString()}G</del> 🪙 ${pricing.tenCost.toLocaleString()}G`
+        : `🪙 ${pricing.tenCost.toLocaleString()}G`;
+    }
+    if ($('gachaWeeklySpecialNote')) {
+      $('gachaWeeklySpecialNote').classList.toggle('hidden', isSpecial);
+    }
+
+    // 보유 골드 부족 판정도 현재 활성화된 실제 가격(5,000G / 20,000G / 45,000G) 기준으로 정확히 동기화
+    pull1Btn.disabled = gachaSpinning || (freeTix <= 0 && st.gold < pricing.singleCost);
+    pull10Btn.disabled = gachaSpinning || st.gold < pricing.tenCost;
 
     setGachaTab(gachaModalTab);
   }
@@ -1307,6 +1332,9 @@
       showToast(res.reason);
       return;
     }
+
+    // 주간 특가 사용 및 가챠 결과 즉시 클라우드 자동 저장 예약 (중복 악용 방지)
+    if (Account) Account.scheduleAutoSave();
 
     gachaSpinning = true;
     const machine = $('capsuleMachine');
