@@ -22,6 +22,7 @@
 
   const AudioFX = window.CBAudio;
   const State = window.CBState;
+  const Account = window.CBAccount;
   const Ranking = window.CBRanking;
   const Puzzle = window.CBPuzzle;
   const Cafe = window.CBCafe;
@@ -32,6 +33,8 @@
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
+  let accountModalTab = 'register'; // 'register' | 'login'
+  let pendingCloudLogin = null;
   let cachedRankingData = null;
   let deferredInstallPrompt = null;
   let gachaSpinning = false;
@@ -305,6 +308,7 @@
         card.classList.add('building-thump');
         showToast(`🏗️ 쿵! [${b.name}] 완공을 축하합니다!`);
         syncHud();
+        if (Account) Account.scheduleAutoSave();
       });
     });
   }
@@ -346,6 +350,7 @@
         switchTab('cafe');
         Cafe.tryExpandDeck();
         syncHud();
+        if (Account) Account.scheduleAutoSave();
       });
     });
   }
@@ -611,6 +616,7 @@
 
       $('gachaResultArea').classList.remove('hidden');
       $('gachaResultArea').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (Account) Account.scheduleAutoSave();
     }, 860);
   }
 
@@ -898,6 +904,7 @@
         renderDailyMissionModal();
         syncHud();
         Puzzle.updateUI();
+        if (Account) Account.scheduleAutoSave();
       });
     });
 
@@ -1014,25 +1021,215 @@
     });
   }
 
-  // ==================== 4) 진안군 11개 읍·면 3탭 주간 랭킹전 (Supabase 실시간 연동 + 오프라인 폴백) ====================
-  function initRegionSelectOptions() {
-    const sel = $('rankRegionSelect');
-    if (!sel) return;
-    sel.innerHTML = JINAN_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
+  // ==================== 4) 간편 아이디 · 클라우드 자동 저장 & 3탭 진안군 주간 랭킹전 ====================
+  function fillTownSelect(selEl, selectedTown = '진안읍') {
+    if (!selEl) return;
+    selEl.innerHTML = JINAN_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
+    selEl.value = JINAN_REGIONS.includes(selectedTown) ? selectedTown : '진안읍';
   }
 
-  function syncRankingProfileUI(forceOpenForm = false) {
+  function initRegionSelectOptions() {
+    const sess = Account ? Account.getSession() : null;
     const st = State.get();
-    const prof = st.profile || { nickname: '', region: '진안읍', town: '진안읍', registered: false };
-    const town = JINAN_REGIONS.includes(prof.town || prof.region) ? (prof.town || prof.region) : '진안읍';
-    $('rankingMyProfileTxt').textContent = prof.registered
-      ? `내 소속: [${town}] ${prof.nickname}`
-      : `소속: [${town}] · 닉네임을 등록해 우리 동네를 응원하세요!`;
-    $('rankingEditProfileBtn').textContent = prof.registered ? '✏️ 프로필 변경' : '✏️ 닉네임 등록';
-    $('rankNickInput').value = prof.nickname || '';
-    $('rankRegionSelect').value = town;
-    const showForm = forceOpenForm || !prof.registered;
-    $('rankingProfileForm').classList.toggle('hidden', !showForm);
+    const curTown = (sess && sess.town) || (st.profile && (st.profile.town || st.profile.region)) || '진안읍';
+    fillTownSelect($('accRegTownSelect'), curTown);
+    fillTownSelect($('accountTownChangeSelect'), curTown);
+  }
+
+  function formatKstTimeShort(ms) {
+    if (!ms) return '클라우드 자동 저장 연결됨';
+    const d = new Date(ms + 9 * 60 * 60 * 1000);
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return `마지막 클라우드 저장: 오늘 ${hh}:${mm} (자동 저장 ON)`;
+  }
+
+  function syncAccountUI() {
+    const sess = Account ? Account.getSession() : null;
+    const loggedIn = Boolean(sess);
+
+    // 1) 상단 헤더 아이콘 배지
+    const dot = $('hudAccountDot');
+    if (dot) dot.classList.toggle('hidden', !loggedIn);
+    const topBtn = $('openAccountModalBtn');
+    if (topBtn) {
+      topBtn.title = loggedIn
+        ? `🟢 [${sess.town}] ${sess.nickname}님 (클라우드 자동 저장됨)`
+        : '☁️ 게스트 플레이 중 · 아이디 만들고 카페 영구 보관하기';
+    }
+
+    // 2) 랭킹 모달 내 프로필 상태 바
+    const rankTxt = $('rankingMyProfileTxt');
+    const rankSyncBtn = $('rankingSyncNowBtn');
+    const rankEditBtn = $('rankingEditProfileBtn');
+    if (rankTxt) {
+      rankTxt.textContent = loggedIn
+        ? `🟢 [${sess.town}] ${sess.nickname}님 (☁️ 자동 저장됨)`
+        : '☁️ 게스트 플레이 중 · 아이디 만들고 랭킹에 참여하세요!';
+    }
+    if (rankSyncBtn) rankSyncBtn.classList.toggle('hidden', !loggedIn);
+    if (rankEditBtn) {
+      rankEditBtn.textContent = loggedIn ? '👤 계정/읍면' : '✨ 아이디 만들기';
+    }
+
+    // 3) 설정 모달 내 계정 카드
+    const setCard = $('settingsAccountCard');
+    const setTag = $('settingsAccountTag');
+    const setDesc = $('settingsAccountDesc');
+    const setSaveBtn = $('settingsCloudSaveBtn');
+    const setOpenBtn = $('settingsOpenAccountBtn');
+    if (setCard) setCard.classList.toggle('done', loggedIn);
+    if (setTag) {
+      setTag.textContent = loggedIn ? '☁️ 자동 저장됨' : '게스트';
+      setTag.classList.toggle('ok', loggedIn);
+    }
+    if (setDesc) {
+      setDesc.textContent = loggedIn
+        ? `🟢 [${sess.town}] ${sess.nickname}님으로 로그인 중! 주요 활동마다 클라우드에 자동 저장됩니다.`
+        : '☁️ 게스트 플레이 중 · 3초 만에 아이디를 만들고 내 카페를 클라우드에 영구 보관하세요!';
+    }
+    if (setSaveBtn) setSaveBtn.classList.toggle('hidden', !loggedIn);
+    if (setOpenBtn) {
+      setOpenBtn.textContent = loggedIn ? '🚪 로그아웃 / 계정 전환' : '✨ 아이디 만들고 영구 보관하기';
+      setOpenBtn.classList.toggle('alt', loggedIn);
+    }
+
+    // 4) 계정 모달 내부 상태 전환
+    const inBox = $('accountLoggedInBox');
+    const authArea = $('accountAuthArea');
+    if (inBox) inBox.classList.toggle('hidden', !loggedIn);
+    if (authArea) authArea.classList.toggle('hidden', loggedIn);
+    if (loggedIn) {
+      if ($('accountLoggedInBadge')) {
+        $('accountLoggedInBadge').textContent = `🟢 [${sess.town}] ${sess.nickname}님 (☁️ 자동 저장됨)`;
+      }
+      if ($('accountLastSavedText')) {
+        $('accountLastSavedText').textContent = formatKstTimeShort(sess.lastSavedAt);
+      }
+      fillTownSelect($('accountTownChangeSelect'), sess.town);
+    }
+  }
+
+  function setAccountTab(tab) {
+    accountModalTab = tab;
+    const isReg = tab === 'register';
+    $('accTabRegisterBtn').classList.toggle('active', isReg);
+    $('accTabLoginBtn').classList.toggle('active', !isReg);
+    $('accRegisterPanel').classList.toggle('hidden', !isReg);
+    $('accLoginPanel').classList.toggle('hidden', isReg);
+  }
+
+  function openAccountModal(defaultTab = 'register') {
+    initRegionSelectOptions();
+    syncAccountUI();
+    setAccountTab(defaultTab);
+    openModal('accountModal');
+  }
+
+  async function handleManualCloudSave() {
+    if (!Account || !Account.isLoggedIn()) {
+      openAccountModal('register');
+      return;
+    }
+    AudioFX.click();
+    const res = await Account.syncSave({ force: true });
+    if (res && res.ok) {
+      AudioFX.coin();
+      syncAccountUI();
+      showToast('☁️ 내 카페가 안전하게 클라우드에 저장되었습니다!');
+    } else {
+      AudioFX.wrong();
+      showToast((res && res.reason) || '클라우드 저장에 실패했어요. 잠시 후 다시 시도해 주세요.');
+    }
+  }
+
+  function hydrateGameAfterCloudLoad() {
+    AudioFX.setMuted(State.get().muted);
+    Cafe.resetCameraView(true);
+    Cafe.syncGuestsToLayout();
+    renderStageSelect();
+    syncHud();
+    syncDecorateBanner();
+    syncAccountUI();
+    if (!$('rankingModal').classList.contains('hidden')) {
+      refreshRankingBoards(false);
+    }
+  }
+
+  async function handleRegisterAccount() {
+    const idVal = $('accRegIdInput').value;
+    const pinVal = $('accRegPinInput').value;
+    const townVal = $('accRegTownSelect').value;
+    const btn = $('accRegSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '☁️ 아이디 생성 & 저장 중...';
+
+    const res = await Account.register(idVal, pinVal, townVal);
+    btn.disabled = false;
+    btn.textContent = '✨ 아이디 만들고 클라우드에 보관하기';
+
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      return;
+    }
+
+    $('accRegPinInput').value = '';
+    AudioFX.gachaSsrFanfare();
+    launchGoldenConfetti();
+    syncAccountUI();
+    syncHud();
+    closeModal('accountModal');
+    showToast(`🎉 [${res.session.town}] ${res.session.nickname}님 환영해요! 현재 카페가 클라우드에 영구 보관되었어요!`);
+    if (!$('rankingModal').classList.contains('hidden')) {
+      refreshRankingBoards(false);
+    }
+  }
+
+  async function handleLoginAccount() {
+    const idVal = $('accLoginIdInput').value;
+    const pinVal = $('accLoginPinInput').value;
+    const btn = $('accLoginSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '🔑 클라우드 확인 중...';
+
+    const res = await Account.verifyLogin(idVal, pinVal);
+    btn.disabled = false;
+    btn.textContent = '🔑 로그인하고 내 카페 불러오기';
+
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      return;
+    }
+
+    $('accLoginPinInput').value = '';
+    const isSameCurrent = Account.getSession() && Account.getSession().user_id === res.accountData.user_id;
+
+    // 로그인 전 게스트가 2단계 이상(또는 건축/가구 배치) 진행한 경우 교체 확인 팝업 표시
+    if (!isSameCurrent && State.hasMeaningfulGuestProgress()) {
+      pendingCloudLogin = { accountData: res.accountData, pinHash: res.pinHash };
+      $('cloudOverwriteTitle').textContent = `[${res.accountData.nickname}]님 카페 불러오기`;
+      $('cloudOverwriteDesc').textContent =
+        `클라우드에 저장된 [${res.accountData.nickname}]님의 카페 데이터를 불러올까요? (현재 기기의 임시 진행 데이터는 교체됩니다)`;
+      openModal('cloudOverwriteModal');
+      return;
+    }
+
+    await finishCloudLogin(res.accountData, res.pinHash);
+  }
+
+  async function finishCloudLogin(accountData, pinHash) {
+    await Account.commitLogin(accountData, pinHash);
+    AudioFX.buildFanfare();
+    closeModal('cloudOverwriteModal');
+    closeModal('accountModal');
+    hydrateGameAfterCloudLoad();
+    showToast(`☁️ [${accountData.town}] ${accountData.nickname}님의 카페를 안전하게 불러왔어요!`);
+  }
+
+  function syncRankingProfileUI() {
+    syncAccountUI();
   }
 
   function syncRankingCountdownNow() {
@@ -1078,7 +1275,7 @@
       $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안군 사천성 주간 누적 점수 TOP 50 순위입니다.';
       if (!data.individual || data.individual.length === 0) {
         el.innerHTML =
-          '<article class="list-card"><p class="lc-desc">아직 이번 주 첫 번째 도전자가 없어요! 사천성 1판을 클리어하고 진안군 1등의 주인공이 되어보세요 🏆</p></article>';
+          '<article class="list-card"><p class="lc-desc">아직 이번 주 첫 번째 도전자가 없어요! 아이디를 만들고 사천성 1판을 클리어해 1등의 주인공이 되어보세요 🏆</p></article>';
       } else {
         el.innerHTML = data.individual
           .map(
@@ -1094,18 +1291,32 @@
           .join('');
       }
 
-      // 목록 하단 고정 바: 내 현재 순위와 주간 점수 강조 표시
-      if (footerEl && data.myRow) {
-        const rankTxt = data.myIndivRank ? `내 현재 순위 ${data.myIndivRank}위` : '순위 집계 대기 중';
-        footerEl.innerHTML = `
-          <span>🏅 ${rankTxt} · [${escapeHtml(data.myRow.town)}] ${escapeHtml(data.myRow.nickname)}</span>
-          <strong>${data.myRow.weekly_score.toLocaleString()}점</strong>
-        `;
+      // 목록 하단 고정 바: 로그인 시 내 순위/점수, 게스트 시 아이디 만들기 유도
+      if (footerEl) {
+        if (Account && Account.isLoggedIn() && data.myRow) {
+          const rankTxt = data.myIndivRank ? `내 현재 순위 ${data.myIndivRank}위` : '순위 집계 중';
+          footerEl.innerHTML = `
+            <span>🏅 ${rankTxt} · [${escapeHtml(data.myRow.town)}] ${escapeHtml(data.myRow.nickname)}</span>
+            <strong>${data.myRow.weekly_score.toLocaleString()}점</strong>
+          `;
+        } else {
+          footerEl.innerHTML = `
+            <span>☁️ 게스트 모드 (조회 전용) · 아이디를 만들면 내 순위도 바로 집계돼요!</span>
+            <button id="footerOpenAccountBtn" class="btn-xs-cream">✨ 가입</button>
+          `;
+          const fBtn = footerEl.querySelector('#footerOpenAccountBtn');
+          if (fBtn) {
+            fBtn.addEventListener('click', () => {
+              AudioFX.click();
+              openAccountModal('register');
+            });
+          }
+        }
         footerEl.classList.remove('hidden');
       }
     } else if (rankingModalTab === 'region') {
       $('rankingTabDesc').textContent =
-        '⚖️ 공정한 대결을 위해 각 읍·면 주간 TOP 5 바리스타의 점수를 합산합니다!';
+        '⚖️ 인구 편차 보정을 위해 각 읍·면 주간 TOP 5 바리스타 점수를 합산합니다';
       if (footerEl) footerEl.classList.add('hidden');
 
       el.innerHTML = (data.towns || [])
@@ -1116,7 +1327,7 @@
                 <span class="lc-title">${medalBadgeHtml(idx)} ${escapeHtml(r.town)}${r.hasMe ? ' (우리 동네)' : ''}</span>
                 <span class="lc-tag ${r.hasMe ? 'ok' : ''}">${r.top5_score.toLocaleString()}점</span>
               </div>
-              <div class="lc-meta">상위 5인 합산 점수 · 참여 바리스타 ${r.participant_count}명</div>
+              <div class="lc-meta">TOP 5 합산 점수 · 참여 인원 ${r.participant_count}명</div>
               <div class="lc-desc">우리 면 에이스: <strong>${escapeHtml(r.ace_nickname)}</strong></div>
             </article>`
         )
@@ -1128,7 +1339,7 @@
 
       if (!data.cafes || data.cafes.length === 0) {
         el.innerHTML =
-          '<article class="list-card"><p class="lc-desc">등록된 카페가 아직 없어요! 프로필을 등록해 내 카페를 뽐내보세요 ☕</p></article>';
+          '<article class="list-card"><p class="lc-desc">등록된 카페가 아직 없어요! 3초 아이디를 만들고 내 카페를 뽐내보세요 ☕</p></article>';
       } else {
         el.innerHTML = data.cafes
           .map((row, idx) => {
@@ -1158,7 +1369,6 @@
           })
           .join('');
 
-        // [♥ 응원] 버튼 클릭 -> Supabase RPC increment_cafe_like 호출 & 하루 1회 제한
         el.querySelectorAll('[data-like-player]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const targetId = btn.getAttribute('data-like-player');
@@ -1172,7 +1382,6 @@
               return;
             }
             AudioFX.coin();
-            // 즉시 화면에 +1 반영 후 캐시 갱신
             const targetRow = cachedRankingData && cachedRankingData.cafes.find((c) => c.player_id === targetId);
             if (targetRow) targetRow.likes_count += 1;
             drawRankingList(cachedRankingData);
@@ -1185,10 +1394,8 @@
 
   async function refreshRankingBoards(forceSync = false) {
     syncRankingCountdownNow();
-    if (forceSync) {
-      await Ranking.syncMyScore({ force: true });
-    } else {
-      await Ranking.syncMyScore({ force: false });
+    if (Account && Account.isLoggedIn()) {
+      await Ranking.syncMyScore({ force: forceSync });
     }
     cachedRankingData = await Ranking.loadBoards();
     drawRankingList(cachedRankingData);
@@ -1196,8 +1403,7 @@
 
   async function renderRankingModal() {
     initRegionSelectOptions();
-    syncRankingProfileUI(false);
-    // 모달을 여는 즉시 카운트다운을 먼저 세팅해 0일 00:00:00 깜빡임 완전 차단
+    syncAccountUI();
     syncRankingCountdownNow();
     $('rankingContent').innerHTML = '<article class="list-card"><p class="lc-desc">진안군 실시간 순위를 불러오는 중...</p></article>';
     if ($('rankingMyFooter')) $('rankingMyFooter').classList.add('hidden');
@@ -1264,6 +1470,7 @@
   }
 
   function renderSettingsModal() {
+    syncAccountUI();
     const st = State.get();
     const sndBtn = $('settingsSoundToggleBtn');
     if (sndBtn) {
@@ -1366,6 +1573,7 @@
       showToast(`🎟️ 일일 올클리어 보너스! 주간 가챠 무료 1회 뽑기권 획득 (보유 ${res.freePullTickets}장)`);
       renderDailyMissionModal();
       syncHud();
+      if (Account) Account.scheduleAutoSave();
     });
 
     $('openBuildModalBtn').addEventListener('click', () => { AudioFX.click(); renderBuildModal(); openModal('buildModal'); });
@@ -1436,7 +1644,7 @@
     $('camResetBtn').addEventListener('click', () => { AudioFX.click(); Cafe.resetCameraView(false); });
     $('capturePhotoBtn').addEventListener('click', () => handleCapturePhotoCard());
 
-    // 진안군 3탭 랭킹 & 프로필 등록 (탭 전환/새로고침 실시간 조회, 프로필 저장 시 즉시 upsert)
+    // 진안군 3탭 랭킹 & 간편 아이디 연동 (미로그인 시 랭킹 등록 -> 간편 아이디 만들기 모달 즉시 오픈)
     $('rankTabIndivBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('indiv', true); });
     $('rankTabRegionBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('region', true); });
     $('rankTabCafeBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('cafe', true); });
@@ -1450,31 +1658,67 @@
       btn.textContent = '🔄 새로고침';
       showToast('🔄 최신 진안군 랭킹을 불러왔어요!');
     });
+    $('rankingSyncNowBtn').addEventListener('click', () => handleManualCloudSave());
     $('rankingEditProfileBtn').addEventListener('click', () => {
       AudioFX.click();
-      $('rankingProfileForm').classList.toggle('hidden');
-      if (!$('rankingProfileForm').classList.contains('hidden')) $('rankNickInput').focus();
+      openAccountModal('register');
     });
-    $('rankSaveProfileBtn').addEventListener('click', async () => {
-      const nick = $('rankNickInput').value;
-      const reg = $('rankRegionSelect').value;
-      const res = State.updateProfile(nick, reg);
+
+    // 간편 아이디 / 로그인 & 클라우드 자동 저장 이벤트
+    $('openAccountModalBtn').addEventListener('click', () => {
+      AudioFX.click();
+      openAccountModal('register');
+    });
+    $('accTabRegisterBtn').addEventListener('click', () => { AudioFX.click(); setAccountTab('register'); });
+    $('accTabLoginBtn').addEventListener('click', () => { AudioFX.click(); setAccountTab('login'); });
+    $('accRegSubmitBtn').addEventListener('click', () => handleRegisterAccount());
+    $('accLoginSubmitBtn').addEventListener('click', () => handleLoginAccount());
+    $('accRegPinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleRegisterAccount();
+    });
+    $('accLoginPinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleLoginAccount();
+    });
+    $('accountSyncNowBtn').addEventListener('click', () => handleManualCloudSave());
+    $('accountSaveTownBtn').addEventListener('click', async () => {
+      const nextTown = $('accountTownChangeSelect').value;
+      const res = await Account.updateTown(nextTown);
       if (!res.ok) {
         AudioFX.wrong();
         showToast(res.reason);
         return;
       }
       AudioFX.coin();
-      syncRankingProfileUI(false);
-      showToast(`🏘️ [${res.profile.town}] ${res.profile.nickname}님으로 실시간 랭킹에 등록했어요!`);
-      await refreshRankingBoards(true);
+      syncAccountUI();
+      showToast(`🏘️ 소속이 [${res.town}](으)로 변경되어 클라우드에 반영되었어요!`);
+      if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(false);
+    });
+    $('accountLogoutBtn').addEventListener('click', () => {
+      AudioFX.click();
+      Account.logout();
+      syncAccountUI();
+      setAccountTab('login');
+      showToast('🚪 로그아웃했어요. 다른 아이디로 로그인하거나 새 아이디를 만들 수 있어요.');
+      if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(false);
+    });
+    $('confirmCloudOverwriteBtn').addEventListener('click', async () => {
+      if (!pendingCloudLogin) return;
+      const { accountData, pinHash } = pendingCloudLogin;
+      pendingCloudLogin = null;
+      await finishCloudLogin(accountData, pinHash);
     });
 
-    // 설정 모달 · PWA 설치 · 사운드 · 세이브 코드 백업/복구
+    // 설정 모달 · 클라우드 계정 · PWA 설치 · 사운드 · 세이브 코드 백업/복구
     $('openSettingsModalBtn').addEventListener('click', () => {
       AudioFX.click();
       renderSettingsModal();
       openModal('settingsModal');
+    });
+    $('settingsCloudSaveBtn').addEventListener('click', () => handleManualCloudSave());
+    $('settingsOpenAccountBtn').addEventListener('click', () => {
+      AudioFX.click();
+      closeModal('settingsModal');
+      openAccountModal('register');
     });
     $('installAppBtn').addEventListener('click', () => handleInstallAppClick());
     $('openInstallGuideBtn').addEventListener('click', () => {
@@ -1651,6 +1895,7 @@
       onStateChanged: () => {
         syncHud();
         syncDecorateBanner();
+        if (Account) Account.scheduleAutoSave();
       },
       onDecorateChange: syncDecorateBanner,
       onExpandSignClick: () => {
@@ -1659,6 +1904,7 @@
         if (State.get().gold >= nextSpec.cost) {
           Cafe.tryExpandDeck();
           syncHud();
+          if (Account) Account.scheduleAutoSave();
         } else {
           AudioFX.click();
           renderExpandModal();
@@ -1746,7 +1992,8 @@
           renderStageSelect();
           syncHud();
           flyRewards(res.totalBeans, res.totalGold);
-          if (Ranking) Ranking.syncMyScore();
+          if (Account) Account.scheduleAutoSave();
+          if (Ranking) Ranking.syncMyScore({ force: false });
 
           if (res.justUnlockedEndless) {
             showToast(`🎉 10단계 보상 획득! 🫘 +${res.totalBeans} · 🪙 +${res.totalGold}G`);
@@ -1771,9 +2018,22 @@
 
     bindEvents();
     registerPwaServiceWorker();
+    initRegionSelectOptions();
     renderStageSelect();
     syncHud();
     syncDecorateBanner();
+    syncAccountUI();
+
+    if (Account) {
+      Account.onChange(syncAccountUI);
+      Account.autoRestoreSession().then((res) => {
+        syncAccountUI();
+        if (res && res.ok && res.hydratedFromCloud) {
+          hydrateGameAfterCloudLoad();
+          showToast(`☁️ [${res.session.town}] ${res.session.nickname}님 클라우드 최신 데이터를 불러왔어요!`);
+        }
+      });
+    }
 
     // 커피부릉 쿨타임 & 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
     setInterval(() => {

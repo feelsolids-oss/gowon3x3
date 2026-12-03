@@ -171,7 +171,7 @@
       const curWeek = getCurrentWeekIndex();
       const curWeekKey = getKstWeekKey();
       const savedPlayerId =
-        typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 8
+        typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 2
           ? parsed.player_id.trim()
           : generatePlayerId();
       const pp = parsed.profile || {};
@@ -546,11 +546,48 @@
 
   // ==================== 랭킹 고유 ID · 프로필 · 주간 점수 · 일일 응원 · 세이브 백업 ====================
   function getPlayerId() {
-    if (!state.player_id || typeof state.player_id !== 'string' || state.player_id.trim().length < 8) {
+    if (!state.player_id || typeof state.player_id !== 'string' || state.player_id.trim().length < 2) {
       state.player_id = generatePlayerId();
       save();
     }
     return state.player_id;
+  }
+
+  function hasMeaningfulGuestProgress() {
+    return Boolean(
+      state.highestStage >= 2 ||
+      state.clearedStages >= 1 ||
+      state.buildingStage >= 1 ||
+      (Array.isArray(state.placedFurniture) && state.placedFurniture.length > 0)
+    );
+  }
+
+  function applyCloudSaveData(cloudSaveObj, accountMeta = {}) {
+    const base =
+      cloudSaveObj && typeof cloudSaveObj === 'object' && Object.keys(cloudSaveObj).length > 0
+        ? { ...cloudSaveObj }
+        : { ...state };
+    const cleanId = String(accountMeta.user_id || base.player_id || getPlayerId()).trim().toLowerCase();
+    const cleanTown = JINAN_REGIONS.includes(accountMeta.town)
+      ? accountMeta.town
+      : (base.profile && JINAN_REGIONS.includes(base.profile.town || base.profile.region)
+          ? (base.profile.town || base.profile.region)
+          : '진안읍');
+    const cleanNick = String(
+      accountMeta.nickname || (base.profile && base.profile.nickname) || cleanId
+    ).trim().slice(0, 12);
+
+    base.player_id = cleanId;
+    base.profile = {
+      nickname: cleanNick,
+      region: cleanTown,
+      town: cleanTown,
+      registered: true
+    };
+    localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(base));
+    load();
+    save();
+    return state;
   }
 
   function ensureWeeklyRecord() {
@@ -703,7 +740,7 @@
       }
       // v2 최상위 랭킹 계정 정보(player_id, nickname, town) 병합 -> 기기 이전 후에도 동일 랭킹 계정 유지
       const restored = { ...parsed.data };
-      if (typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 8) {
+      if (typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 2) {
         restored.player_id = parsed.player_id.trim();
       }
       if (parsed.nickname || parsed.town) {
@@ -1375,6 +1412,8 @@
     claimDailyAllClear,
     hasClaimableDailyMission,
     getPlayerId,
+    hasMeaningfulGuestProgress,
+    applyCloudSaveData,
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,

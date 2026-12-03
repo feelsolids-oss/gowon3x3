@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203f" />
+  <link rel="stylesheet" href="css/style.css?v=20261203g" />
 </head>
 <body>
   <div class="app-viewport">
@@ -39,6 +39,10 @@
           </div>
         </div>
         <div class="hud-top-icons">
+          <button id="openAccountModalBtn" class="icon-circle-btn icon-account-btn" aria-label="내 아이디 및 클라우드 저장" title="내 아이디 · 클라우드 자동 저장">
+            <span>👤</span>
+            <span id="hudAccountDot" class="account-online-dot hidden"></span>
+          </button>
           <button id="muteBtn" class="icon-circle-btn" aria-label="음소거 토글" title="효과음 켜기/끄기">🔊</button>
           <button id="openSettingsModalBtn" class="icon-circle-btn" aria-label="설정 및 앱 설치" title="설정 · 앱 설치 · 백업">⚙️</button>
         </div>
@@ -465,16 +469,14 @@
         <strong id="rankingCountdownText"></strong>
       </div>
 
-      <!-- 내 프로필 등록 / 변경 바 -->
+      <!-- 내 클라우드 계정 / 랭킹 참여 상태 바 -->
       <div id="rankingProfileBox" class="rank-profile-box">
         <div id="rankingProfileSummary" class="rank-profile-summary">
-          <span id="rankingMyProfileTxt">내 소속: 진안읍 · 닉네임 미등록</span>
-          <button id="rankingEditProfileBtn" class="btn-xs-cream">✏️ 프로필 등록</button>
-        </div>
-        <div id="rankingProfileForm" class="rank-profile-form hidden">
-          <input id="rankNickInput" type="text" maxlength="12" placeholder="랭킹 닉네임 입력 (1~12자)" autocomplete="off" />
-          <select id="rankRegionSelect" aria-label="진안군 소속 읍면 선택"></select>
-          <button id="rankSaveProfileBtn" class="lc-btn">💾 등록 완료</button>
+          <span id="rankingMyProfileTxt">☁️ 게스트 플레이 중 · 아이디 만들고 랭킹 참여하기</span>
+          <div class="rank-prof-btns">
+            <button id="rankingSyncNowBtn" class="btn-xs-cream hidden" title="클라우드에 지금 저장">🔄 지금 저장</button>
+            <button id="rankingEditProfileBtn" class="btn-xs-dark">✨ 아이디 만들기</button>
+          </div>
         </div>
       </div>
 
@@ -499,6 +501,19 @@
         <button class="modal-close" data-close-modal="settingsModal" aria-label="닫기">✕</button>
       </div>
       <div class="modal-list">
+        <!-- 0. 간편 아이디 & 클라우드 자동 저장 상태 카드 -->
+        <article id="settingsAccountCard" class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">👤 내 아이디 &amp; 클라우드 저장</span>
+            <span id="settingsAccountTag" class="lc-tag">게스트</span>
+          </div>
+          <p id="settingsAccountDesc" class="lc-desc">☁️ 게스트 플레이 중 · 3초 만에 아이디를 만들고 내 카페를 클라우드에 영구 보관하세요!</p>
+          <div class="lc-btn-row">
+            <button id="settingsCloudSaveBtn" class="lc-btn hidden">🔄 지금 저장</button>
+            <button id="settingsOpenAccountBtn" class="lc-btn">✨ 아이디 만들고 영구 보관하기</button>
+          </div>
+        </article>
+
         <!-- 1. PWA 앱 설치 -->
         <article class="list-card done">
           <div class="lc-top">
@@ -610,6 +625,90 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 4-D: 간편 아이디 만들기 / 로그인 & 클라우드 저장 ==================== -->
+  <div id="accountModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet gacha-sheet">
+      <div class="modal-head">
+        <h2>👤 내 아이디 &amp; 클라우드 저장</h2>
+        <button class="modal-close" data-close-modal="accountModal" aria-label="닫기">✕</button>
+      </div>
+
+      <!-- 로그인 완료 상태 패널 -->
+      <div id="accountLoggedInBox" class="account-status-card hidden">
+        <div class="account-status-top">
+          <strong id="accountLoggedInBadge">🟢 [진안읍] 커피왕현수님 (☁️ 자동 저장됨)</strong>
+          <small id="accountLastSavedText">클라우드 자동 저장 연결 완료</small>
+        </div>
+        <div class="account-town-row">
+          <label for="accountTownChangeSelect">소속 읍·면</label>
+          <select id="accountTownChangeSelect" aria-label="진안군 소속 읍면 변경"></select>
+          <button id="accountSaveTownBtn" class="btn-xs-cream">변경</button>
+        </div>
+        <div class="lc-btn-row">
+          <button id="accountSyncNowBtn" class="lc-btn">🔄 지금 저장</button>
+          <button id="accountLogoutBtn" class="lc-btn alt">🚪 로그아웃 / 계정 전환</button>
+        </div>
+      </div>
+
+      <!-- 미로그인(게스트) 상태: 2개 심플 탭 -->
+      <div id="accountAuthArea">
+        <div class="account-guest-banner">
+          ☁️ 게스트 플레이 중 · <strong>3초 아이디</strong>를 만들면 기기를 바꿔도 내 카페와 랭킹 기록이 평생 보관돼요!
+        </div>
+
+        <div class="modal-tabs" role="tablist">
+          <button id="accTabRegisterBtn" class="modal-tab-btn active" role="tab">✨ 3초 아이디 만들기</button>
+          <button id="accTabLoginBtn" class="modal-tab-btn" role="tab">🔑 내 아이디 불러오기</button>
+        </div>
+
+        <!-- 탭 1: 3초 아이디 만들기 -->
+        <div id="accRegisterPanel" class="account-form-panel">
+          <label class="acc-field">
+            <span>아이디 (표시 닉네임 겸용 · 한글·영문·숫자 2~12자)</span>
+            <input id="accRegIdInput" type="text" maxlength="12" placeholder="예: 커피왕현수" autocomplete="username" />
+          </label>
+          <label class="acc-field">
+            <span>간편 숫자 PIN 4자리 (비밀번호)</span>
+            <input id="accRegPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="숫자 4자리 (예: 1234)" autocomplete="new-password" />
+          </label>
+          <label class="acc-field">
+            <span>소속 진안군 읍·면 선택</span>
+            <select id="accRegTownSelect" aria-label="소속 읍면 선택"></select>
+          </label>
+          <p class="acc-keep-note">✅ 지금 키우고 있는 골드·건물·가구·한정판·스테이지가 그대로 새 아이디에 저장됩니다!</p>
+          <button id="accRegSubmitBtn" class="btn-primary-wide">✨ 아이디 만들고 클라우드에 보관하기</button>
+        </div>
+
+        <!-- 탭 2: 내 아이디 불러오기 (로그인) -->
+        <div id="accLoginPanel" class="account-form-panel hidden">
+          <label class="acc-field">
+            <span>아이디 (닉네임)</span>
+            <input id="accLoginIdInput" type="text" maxlength="12" placeholder="만들어 둔 아이디 입력" autocomplete="username" />
+          </label>
+          <label class="acc-field">
+            <span>간편 숫자 PIN 4자리</span>
+            <input id="accLoginPinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="숫자 4자리 입력" autocomplete="current-password" />
+          </label>
+          <p class="acc-keep-note">☁️ 다른 스마트폰이나 PC에서 키우던 내 카페 데이터를 그대로 불러옵니다.</p>
+          <button id="accLoginSubmitBtn" class="btn-primary-wide">🔑 로그인하고 내 카페 불러오기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4-E: 게스트 데이터 교체 확인 팝업 ==================== -->
+  <div id="cloudOverwriteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card">
+      <div class="ribbon">☁️ 클라우드 카페 불러오기</div>
+      <h2 id="cloudOverwriteTitle">클라우드 카페를 불러올까요?</h2>
+      <p id="cloudOverwriteDesc" class="modal-desc"></p>
+      <div class="modal-btn-stack">
+        <button id="confirmCloudOverwriteBtn" class="btn-primary-wide">☁️ 네, 클라우드 카페 불러오기</button>
+        <button class="btn-secondary-wide" data-close-modal="cloudOverwriteModal">취소 (현재 기기 유지)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 5: 퍼즐 스테이지 클리어 ==================== -->
   <div id="clearModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card center-card">
@@ -663,12 +762,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 7개 JS 모듈 -->
-  <script src="js/config.js?v=20261203f"></script>
-  <script src="js/audio.js?v=20261203f"></script>
-  <script src="js/state.js?v=20261203f"></script>
-  <script src="js/ranking.js?v=20261203f"></script>
-  <script src="js/puzzle.js?v=20261203f"></script>
-  <script src="js/cafe.js?v=20261203f"></script>
-  <script src="js/main.js?v=20261203f"></script>
+  <script src="js/config.js?v=20261203g"></script>
+  <script src="js/audio.js?v=20261203g"></script>
+  <script src="js/state.js?v=20261203g"></script>
+  <script src="js/ranking.js?v=20261203g"></script>
+  <script src="js/puzzle.js?v=20261203g"></script>
+  <script src="js/cafe.js?v=20261203g"></script>
+  <script src="js/main.js?v=20261203g"></script>
 </body>
 </html>

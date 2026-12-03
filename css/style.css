@@ -2256,6 +2256,137 @@ button, select, input, textarea {
   opacity: 1;
 }
 
+/* ==================== 간편 아이디 / 클라우드 자동 저장 UI ==================== */
+.icon-account-btn {
+  position: relative;
+}
+
+.account-online-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #2f9e44;
+  border: 2px solid #fffdf7;
+  box-shadow: 0 0 6px rgba(47, 158, 68, 0.85);
+}
+
+.rank-prof-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.account-status-card {
+  background: linear-gradient(135deg, #e6fcf0 0%, #fff7d6 100%);
+  border: 2.3px solid var(--espresso);
+  border-radius: 17px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.account-status-top strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.account-status-top small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.account-town-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.account-town-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 11px;
+  border: 2px solid var(--espresso);
+  background: #fffdf7;
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: var(--espresso);
+}
+
+.account-guest-banner {
+  background: #fff5d6;
+  border: 2px solid var(--espresso);
+  border-radius: 14px;
+  padding: 9px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--espresso);
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+
+.account-form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.acc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.acc-field span {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.acc-field input,
+.acc-field select {
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 2.2px solid var(--espresso);
+  background: #fffdf7;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--espresso);
+}
+
+.acc-field input:focus,
+.acc-field select:focus {
+  outline: none;
+  border-color: #d98600;
+  box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.45);
+}
+
+.acc-keep-note {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #266b3b;
+  background: #ebfbee;
+  border: 1.8px solid #8ce99a;
+  border-radius: 11px;
+  padding: 7px 10px;
+  line-height: 1.38;
+}
+
 .backup-textarea {
   width: 100%;
   border-radius: 12px;
