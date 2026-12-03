@@ -1157,8 +1157,12 @@
   }
 
   async function handleRegisterAccount() {
-    const idVal = $('accRegIdInput').value;
-    const pinVal = $('accRegPinInput').value;
+    const idInput = $('accRegIdInput');
+    const pinInput = $('accRegPinInput');
+    const idVal = idInput.value.replace(/\s+/g, '');
+    const pinVal = pinInput.value.replace(/\D/g, '').slice(0, 4);
+    idInput.value = idVal;
+    pinInput.value = pinVal;
     const townVal = $('accRegTownSelect').value;
     const btn = $('accRegSubmitBtn');
     btn.disabled = true;
@@ -1174,7 +1178,7 @@
       return;
     }
 
-    $('accRegPinInput').value = '';
+    pinInput.value = '';
     AudioFX.gachaSsrFanfare();
     launchGoldenConfetti();
     syncAccountUI();
@@ -1187,8 +1191,12 @@
   }
 
   async function handleLoginAccount() {
-    const idVal = $('accLoginIdInput').value;
-    const pinVal = $('accLoginPinInput').value;
+    const idInput = $('accLoginIdInput');
+    const pinInput = $('accLoginPinInput');
+    const idVal = idInput.value.replace(/\s+/g, '');
+    const pinVal = pinInput.value.replace(/\D/g, '').slice(0, 4);
+    idInput.value = idVal;
+    pinInput.value = pinVal;
     const btn = $('accLoginSubmitBtn');
     btn.disabled = true;
     btn.textContent = '🔑 클라우드 확인 중...';
@@ -1203,7 +1211,7 @@
       return;
     }
 
-    $('accLoginPinInput').value = '';
+    pinInput.value = '';
     const isSameCurrent = Account.getSession() && Account.getSession().user_id === res.accountData.user_id;
 
     // 로그인 전 게스트가 2단계 이상(또는 건축/가구 배치) 진행한 경우 교체 확인 팝업 표시
@@ -1673,6 +1681,30 @@
     $('accTabLoginBtn').addEventListener('click', () => { AudioFX.click(); setAccountTab('login'); });
     $('accRegSubmitBtn').addEventListener('click', () => handleRegisterAccount());
     $('accLoginSubmitBtn').addEventListener('click', () => handleLoginAccount());
+
+    // 아이디 입력창: 스마트폰 한글 IME 조합(isComposing) 방해 없이 blur 시점에만 공백 자동 제거
+    [$('accRegIdInput'), $('accLoginIdInput')].forEach((el) => {
+      if (!el) return;
+      let composing = false;
+      el.addEventListener('compositionstart', () => { composing = true; });
+      el.addEventListener('compositionend', () => { composing = false; });
+      el.addEventListener('blur', (e) => {
+        if (composing || e.isComposing) return;
+        el.value = el.value.replace(/\s+/g, '').slice(0, 12);
+      });
+    });
+
+    // 4자리 PIN 입력창: 공백 및 비숫자 입력 시 숫자만 남기도록 보정
+    [$('accRegPinInput'), $('accLoginPinInput')].forEach((el) => {
+      if (!el) return;
+      const sanitizePin = () => {
+        const digits = el.value.replace(/\D/g, '').slice(0, 4);
+        if (el.value !== digits) el.value = digits;
+      };
+      el.addEventListener('input', sanitizePin);
+      el.addEventListener('blur', sanitizePin);
+    });
+
     $('accRegPinInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') handleRegisterAccount();
     });

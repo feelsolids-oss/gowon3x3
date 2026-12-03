@@ -127,8 +127,9 @@
   }
 
   async function hashPin(rawId, pin4) {
-    const cleanId = String(rawId || '').trim().toLowerCase();
-    const raw = `gowon3x3:${cleanId}:${String(pin4 || '').trim()}`;
+    const cleanId = String(rawId || '').replace(/\s+/g, '').toLowerCase();
+    const cleanPin = String(pin4 || '').replace(/\D/g, '');
+    const raw = `gowon3x3:${cleanId}:${cleanPin}`;
     try {
       if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
         const encoded = new TextEncoder().encode(raw);
@@ -192,14 +193,16 @@
   }
 
   function validateIdAndPin(rawId, rawPin) {
-    const nick = String(rawId || '').trim();
+    // 모든 공백(띄어쓰기)은 에러 없이 자동 제거
+    const nick = String(rawId || '').replace(/\s+/g, '');
     const cleanId = nick.toLowerCase();
-    const pin = String(rawPin || '').trim();
-    if (nick.length < 2 || nick.length > 12) {
-      return { ok: false, reason: '아이디는 2~12자로 입력해 주세요!' };
-    }
-    if (!/^[가-힣a-zA-Z0-9_]+$/.test(nick)) {
-      return { ok: false, reason: '아이디는 한글, 영문, 숫자만 사용할 수 있어요.' };
+    // PIN은 공백/비숫자 자동 제거 후 정확히 4자리 확인
+    const pin = String(rawPin || '').replace(/\D/g, '');
+    if (!/^[가-힣a-zA-Z0-9]{2,12}$/.test(nick)) {
+      return {
+        ok: false,
+        reason: '아이디는 한글, 영문, 숫자 2~12자로 입력해주세요 (띄어쓰기는 자동으로 붙여집니다)'
+      };
     }
     if (!/^\d{4}$/.test(pin)) {
       return { ok: false, reason: '간편 PIN은 숫자 4자리로 입력해 주세요!' };
