@@ -875,34 +875,34 @@
       }
 
       if (bStage === 0) {
-        // Stage 0: 귀퉁이 미니 핸드드립 가판대
+        // Stage 0: 귀퉁이 미니 핸드드립 가판대 + 지붕 위 '커피브루' 미니 간판
         drawIsoBox(ctx, 2.2, 4.0, 1.5, 2.8, 26, {
           top: '#FFF6E6',
           left: '#C78954',
           right: '#A86E3E'
         });
-        // 작은 노란 줄무늬 캐노피 지붕
         drawIsoBox(ctx, 2.0, 3.8, 1.8, 3.2, 7, {
           top: '#FFD447',
           left: '#F2B824',
           right: '#D99E18'
         });
-        const p = gridToIso(2.8, 5.4);
-        ctx.fillStyle = OUTLINE;
-        ctx.font = '800 10px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('☕ 미니 핸드드립', p.x, p.y - 36);
-        ctx.textAlign = 'left';
+        this.drawRooftopSignboard(ctx, 3.55, 4.15, 6.65, 29, 20, '커피브루', 11);
       } else if (bStage === 1) {
-        // Stage 1: 아담한 소형 크림·옐로우 컨테이너 부스
-        const box = drawIsoBox(ctx, 1.3, 3.2, 2.6, 4.2, 66, {
+        // Stage 1: 아담한 소형 크림·옐로우 컨테이너 부스 + 지붕 위 '커피브루' 간판
+        const r = 1.3;
+        const c = 3.2;
+        const sr = 2.6;
+        const sc = 4.2;
+        const H = 66;
+        drawIsoBox(ctx, r, c, sr, sc, H, {
           top: '#FFF2BD',
           left: '#FFE17D',
-          right: '#F2C64D'
+          right: '#F2C64D',
+          strokeWidth: 2.3
         });
         // 테이크아웃 주문 창구
-        const w1 = gridToIso(3.9, 4.0);
-        const w2 = gridToIso(3.9, 6.6);
+        const w1 = gridToIso(r + sr, c + 0.75);
+        const w2 = gridToIso(r + sr, c + sc - 0.75);
         ctx.fillStyle = '#3B3D42';
         ctx.beginPath();
         ctx.moveTo(w1.x, w1.y - 46);
@@ -911,28 +911,30 @@
         ctx.lineTo(w1.x, w1.y - 16);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
         ctx.fillStyle = '#FFF8EB';
         ctx.beginPath();
-        ctx.moveTo(w1.x + 3, w1.y - 42);
-        ctx.lineTo(w2.x - 3, w2.y - 42);
-        ctx.lineTo(w2.x - 3, w2.y - 20);
-        ctx.lineTo(w1.x + 3, w1.y - 20);
+        ctx.moveTo(w1.x + 3.5, w1.y - 42);
+        ctx.lineTo(w2.x - 3.5, w2.y - 42);
+        ctx.lineTo(w2.x - 3.5, w2.y - 20);
+        ctx.lineTo(w1.x + 3.5, w1.y - 20);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = OUTLINE;
-        ctx.font = '800 10.5px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('MINI BREW', (box.pLeft.x + box.pBot.x) / 2, (box.pLeft.y + box.pBot.y) / 2 - 53);
-        ctx.textAlign = 'left';
+
+        // 지붕 위 입체 크림 간판 ('커피브루')
+        this.drawRooftopSignboard(ctx, r + sr - 0.2, c + 0.45, c + sc - 0.45, H, 24, '커피브루', 12.5);
       } else {
-        // Stage 2+: 참고 일러스트 스타일의 시그니처 옐로우 메인 컨테이너 ('BREWCOFFEE Lab')
+        // Stage 2+: 참고 일러스트 스타일의 시그니처 옐로우 메인 컨테이너 ('커피브루')
         const r = 0.6;
         const c = 1.6;
         const sr = 3.2;
         const sc = 6.6;
         const H = 88;
 
-        const box = drawIsoBox(ctx, r, c, sr, sc, H, {
+        drawIsoBox(ctx, r, c, sr, sc, H, {
           top: '#FFE26E',
           left: '#FFD23F',
           right: '#F0B624',
@@ -975,7 +977,6 @@
         ctx.lineTo(tw1.x + 4, tw1.y - 24);
         ctx.closePath();
         ctx.fill();
-        // 에스프레소 머신 미니어처
         const mx = (tw1.x + tw2.x) / 2 - 12;
         const my = (tw1.y + tw2.y) / 2 - 44;
         ctx.fillStyle = '#B8B0A6';
@@ -1010,7 +1011,6 @@
         ctx.lineTo(dw1.x + 4, dw1.y - 5);
         ctx.closePath();
         ctx.fill();
-        // 유리 중앙 블랙 프레임
         const dm = gridToIso(r + sr, c + 4.8);
         ctx.strokeStyle = '#34363B';
         ctx.lineWidth = 3;
@@ -1034,34 +1034,67 @@
         ctx.lineWidth = 1.8;
         ctx.stroke();
 
-        // 상단 크림 간판: 'BREWCOFFEE Lab' (아이소메트릭 기울기 적용)
-        const s1 = gridToIso(r + sr - 0.15, c + 0.7);
-        const s2 = gridToIso(r + sr - 0.15, c + 6.1);
-        ctx.fillStyle = '#FFF9E8';
-        ctx.beginPath();
-        ctx.moveTo(s1.x, s1.y - H - 24);
-        ctx.lineTo(s2.x, s2.y - H - 24);
-        ctx.lineTo(s2.x, s2.y - H - 2);
-        ctx.lineTo(s1.x, s1.y - H - 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
-        // 간판 텍스트를 아이소메트릭 각도(atan2)에 맞춰 선명하게 렌더링
-        const angle = Math.atan2(s2.y - s1.y, s2.x - s1.x);
-        ctx.save();
-        ctx.translate((s1.x + s2.x) / 2, (s1.y + s2.y) / 2 - H - 9);
-        ctx.rotate(angle);
-        ctx.fillStyle = '#4A3123';
-        ctx.font = '900 13px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('BREWCOFFEE Lab', 0, 0);
-        ctx.restore();
-        void box;
+        // 상단 입체 크림 간판 ('커피브루')
+        this.drawRooftopSignboard(ctx, r + sr - 0.25, c + 0.75, c + sc - 0.75, H, 28, '커피브루', 15);
       }
 
+      ctx.restore();
+    },
+
+    // 컨테이너 지붕 위에 얹히는 입체 아이소메트릭 크림 간판 헬퍼
+    drawRooftopSignboard(ctx, rFront, cStart, cEnd, roofHeight, signH, label, fontSize) {
+      const thickness = 0.26;
+      const b1 = gridToIso(rFront, cStart);
+      const b2 = gridToIso(rFront, cEnd);
+      const t1 = gridToIso(rFront - thickness, cStart);
+      const t2 = gridToIso(rFront - thickness, cEnd);
+
+      // 간판 윗면 (두께)
+      ctx.fillStyle = '#F5E7C6';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(t1.x, t1.y - roofHeight - signH);
+      ctx.lineTo(t2.x, t2.y - roofHeight - signH);
+      ctx.lineTo(b2.x, b2.y - roofHeight - signH);
+      ctx.lineTo(b1.x, b1.y - roofHeight - signH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 간판 우측 옆면 (두께)
+      ctx.fillStyle = '#DEC9A0';
+      ctx.beginPath();
+      ctx.moveTo(b2.x, b2.y - roofHeight - signH);
+      ctx.lineTo(t2.x, t2.y - roofHeight - signH);
+      ctx.lineTo(t2.x, t2.y - roofHeight);
+      ctx.lineTo(b2.x, b2.y - roofHeight);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 간판 정면 (크림 배경)
+      ctx.fillStyle = '#FFF9E8';
+      ctx.beginPath();
+      ctx.moveTo(b1.x, b1.y - roofHeight - signH);
+      ctx.lineTo(b2.x, b2.y - roofHeight - signH);
+      ctx.lineTo(b2.x, b2.y - roofHeight);
+      ctx.lineTo(b1.x, b1.y - roofHeight);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 아이소메트릭 각도에 정확히 맞춘 중앙 텍스트
+      const angle = Math.atan2(b2.y - b1.y, b2.x - b1.x);
+      ctx.save();
+      ctx.translate((b1.x + b2.x) / 2, (b1.y + b2.y) / 2 - roofHeight - signH / 2 + 1);
+      ctx.rotate(angle);
+      ctx.fillStyle = OUTLINE;
+      ctx.font = `900 ${fontSize}px "Noto Sans KR", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, 0);
       ctx.restore();
     },
 
