@@ -999,6 +999,9 @@
     if (!isCafe) {
       window.scrollTo(0, 0);
     }
+    if (AudioFX && AudioFX.setBgmTrack) {
+      AudioFX.setBgmTrack(isCafe ? 'cafe' : 'puzzle');
+    }
 
     Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
     if (Interior) Interior.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'interior');
@@ -2731,6 +2734,7 @@
     inTitleScreen = true;
     enteringGame = false;
     Puzzle.setPaused(true);
+    if (AudioFX && AudioFX.setBgmTrack) AudioFX.setBgmTrack('cafe');
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
     if (Interior) Interior.setActive(false);
@@ -3561,6 +3565,26 @@
     if (sndBtn) {
       sndBtn.textContent = st.muted ? '꺼짐 (OFF)' : '켜짐 (ON)';
     }
+    const bgmBtn = $('settingsBgmToggleBtn');
+    const bgmSlider = $('settingsBgmVolSlider');
+    const bgmVal = $('settingsBgmVolVal');
+    const bgmDesc = $('settingsBgmTrackDesc');
+    const bgmOn = st.bgmEnabled !== false;
+    const bgmPct = Math.round((Number.isFinite(Number(st.bgmVolume)) ? Number(st.bgmVolume) : 0.55) * 100);
+    if (bgmBtn) {
+      bgmBtn.textContent = st.muted ? '음소거 중' : bgmOn ? '켜짐 (ON)' : '꺼짐 (OFF)';
+    }
+    if (bgmSlider) {
+      bgmSlider.value = String(bgmPct);
+      bgmSlider.disabled = !bgmOn || Boolean(st.muted);
+    }
+    if (bgmVal) {
+      bgmVal.textContent = `${bgmPct}%`;
+    }
+    if (bgmDesc && AudioFX && AudioFX.getBgmState) {
+      const bSt = AudioFX.getBgmState();
+      bgmDesc.textContent = `현재 트랙: ${bSt.trackTitle} · 100% 자체 작곡 오리지널 BGM`;
+    }
     const auraBtn = $('settingsAuraToggleBtn');
     const auraDesc = $('settingsAuraDesc');
     if (auraBtn && ms) {
@@ -3694,7 +3718,10 @@
       AudioFX.setMuted(st.muted);
       State.save();
       syncHud();
-      if (!st.muted) AudioFX.click();
+      if (!st.muted) {
+        AudioFX.click();
+        if (AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm();
+      }
     });
 
     // 가이드 퀘스트 바 클릭 -> 완료 시 보상 지급, 미완료 시 안내 토스트
@@ -4316,8 +4343,41 @@
       State.save();
       syncHud();
       renderSettingsModal();
-      if (!st.muted) AudioFX.click();
+      if (!st.muted) {
+        AudioFX.click();
+        if (AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm();
+      }
     });
+    if ($('settingsBgmToggleBtn')) {
+      $('settingsBgmToggleBtn').addEventListener('click', () => {
+        const st = State.get();
+        st.bgmEnabled = st.bgmEnabled === false ? true : false;
+        if (st.bgmEnabled && st.muted) {
+          st.muted = false;
+          AudioFX.setMuted(false);
+        }
+        if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(st.bgmEnabled);
+        if (st.bgmEnabled && AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm();
+        State.save();
+        syncHud();
+        renderSettingsModal();
+        AudioFX.click();
+        showToast(st.bgmEnabled ? '🎵 오리지널 카페 배경음악(BGM)을 켰어요!' : '🔇 배경음악(BGM)을 껐어요 (효과음은 유지됩니다)');
+      });
+    }
+    if ($('settingsBgmVolSlider')) {
+      $('settingsBgmVolSlider').addEventListener('input', (ev) => {
+        const pct = Math.max(0, Math.min(100, Number(ev.target.value) || 0));
+        const vol = pct / 100;
+        const st = State.get();
+        st.bgmVolume = vol;
+        if (AudioFX.setBgmVolume) AudioFX.setBgmVolume(vol);
+        if ($('settingsBgmVolVal')) $('settingsBgmVolVal').textContent = `${pct}%`;
+      });
+      $('settingsBgmVolSlider').addEventListener('change', () => {
+        State.save();
+      });
+    }
     $('copyBackupBtn').addEventListener('click', async () => {
       const code = State.exportBackupCode();
       const ta = $('backupCodeTextarea');
@@ -4540,6 +4600,23 @@
   function init() {
     const st = State.load();
     AudioFX.setMuted(st.muted);
+    if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(st.bgmEnabled !== false);
+    if (AudioFX.setBgmVolume) {
+      AudioFX.setBgmVolume(Number.isFinite(Number(st.bgmVolume)) ? Number(st.bgmVolume) : 0.55);
+    }
+
+    // 브라우저 자동재생 정책 준수: 첫 터치/클릭 순간 따뜻한 오리지널 카페 BGM 자연 시작
+    const bootBgmOnFirstGesture = () => {
+      if (AudioFX && AudioFX.unlockAndStartBgm) {
+        AudioFX.unlockAndStartBgm(activeTab === 'puzzle' && !inTitleScreen ? 'puzzle' : 'cafe');
+      }
+      window.removeEventListener('pointerdown', bootBgmOnFirstGesture);
+      window.removeEventListener('touchstart', bootBgmOnFirstGesture);
+      window.removeEventListener('keydown', bootBgmOnFirstGesture);
+    };
+    window.addEventListener('pointerdown', bootBgmOnFirstGesture, { passive: true });
+    window.addEventListener('touchstart', bootBgmOnFirstGesture, { passive: true });
+    window.addEventListener('keydown', bootBgmOnFirstGesture, { passive: true });
 
     // 2x2 퍼즐 아이콘 스프라이트 시트 사전 로드 & 메뉴 모달 자동 갱신 연결
     if (State.TileAtlas) {
@@ -4825,8 +4902,12 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         recordLeaveTimestamp();
-      } else if (!inTitleScreen) {
-        checkAndShowOfflineReceipt();
+        if (AudioFX && AudioFX.pauseBgmForVisibility) AudioFX.pauseBgmForVisibility();
+      } else {
+        if (AudioFX && AudioFX.resumeBgmFromVisibility) AudioFX.resumeBgmFromVisibility();
+        if (!inTitleScreen) {
+          checkAndShowOfflineReceipt();
+        }
       }
     });
     window.addEventListener('pagehide', recordLeaveTimestamp);

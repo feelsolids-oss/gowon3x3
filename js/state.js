@@ -194,6 +194,8 @@
       },
       // 설정 & 오프라인 수익
       muted: false,
+      bgmEnabled: true,
+      bgmVolume: 0.55,
       lastSavedAt: Date.now()
     };
   }
@@ -455,6 +457,11 @@
         pendingOfflineReceipt: mergedPendingReceipt,
         dailyCheer: mergedDailyCheer,
         syncedNeighborLikes: mergedSyncedNeighborLikes,
+        bgmEnabled: typeof parsed.bgmEnabled === 'boolean' ? parsed.bgmEnabled : true,
+        bgmVolume:
+          Number.isFinite(Number(parsed.bgmVolume)) && Number(parsed.bgmVolume) >= 0 && Number(parsed.bgmVolume) <= 1
+            ? Number(parsed.bgmVolume)
+            : 0.55,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []

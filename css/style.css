@@ -6380,3 +6380,32 @@ body.has-golden-aura .brand-badge {
 .pos-preview-banner.hidden {
   display: none;
 }
+
+.bgm-vol-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bgm-vol-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  white-space: nowrap;
+}
+
+.bgm-vol-slider {
+  flex: 1;
+  accent-color: #d97706;
+  height: 6px;
+  cursor: pointer;
+}
+
+.bgm-vol-val {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--espresso);
+}

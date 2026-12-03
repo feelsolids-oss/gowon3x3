@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203zm" />
+  <link rel="stylesheet" href="css/style.css?v=20261203zn" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -867,10 +867,24 @@
         <!-- 2. 효과음 ON/OFF -->
         <article class="list-card">
           <div class="lc-top">
-            <span class="lc-title">🔊 사운드 효과음</span>
+            <span class="lc-title">🔊 전체 사운드 (효과음 + BGM)</span>
             <button id="settingsSoundToggleBtn" class="btn-xs-dark">켜짐 (ON)</button>
           </div>
-          <p class="lc-desc">타일 클릭, 콤보 피버, 건물 완공, 캡슐 뽑기 효과음을 켜거나 끕니다.</p>
+          <p class="lc-desc">타일 클릭, 콤보 피버, 건물 완공, 캡슐 뽑기 효과음과 배경음악을 한 번에 켜거나 끕니다.</p>
+        </article>
+
+        <!-- 2-A. 오리지널 배경음악(BGM) ON/OFF & 음량 -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">🎵 배경음악 (오리지널 BGM)</span>
+            <button id="settingsBgmToggleBtn" class="btn-xs-dark" type="button">켜짐 (ON)</button>
+          </div>
+          <p id="settingsBgmTrackDesc" class="lc-desc">☕ 매장: 진안고원 아침 보사노바 · 🧩 퍼즐: 원두 로스팅 스윙 (100% 자체 작곡)</p>
+          <div class="bgm-vol-row">
+            <label for="settingsBgmVolSlider" class="bgm-vol-label">음량</label>
+            <input id="settingsBgmVolSlider" class="bgm-vol-slider" type="range" min="0" max="100" step="5" value="55" />
+            <span id="settingsBgmVolVal" class="bgm-vol-val">55%</span>
+          </div>
         </article>
 
         <!-- 2-B. Phase 4: 황금 플래그십 오라 ON/OFF -->
@@ -1373,15 +1387,15 @@
 
   <!-- 명확히 분리된 11개 JS 모듈 -->
   <script src="js/config.js?v=20261203zf"></script>
-  <script src="js/audio.js?v=20261203t"></script>
+  <script src="js/audio.js?v=20261203zn"></script>
   <script src="js/weather.js?v=20261203t"></script>
-  <script src="js/state.js?v=20261203zk"></script>
+  <script src="js/state.js?v=20261203zn"></script>
   <script src="js/ranking.js?v=20261203zj"></script>
   <script src="js/puzzle.js?v=20261203ze"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
   <script src="js/cafe.js?v=20261203zm"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261203zl"></script>
+  <script src="js/main.js?v=20261203zn"></script>
 </body>
 </html>
