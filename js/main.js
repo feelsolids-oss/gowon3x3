@@ -4871,62 +4871,11 @@
   }
 
   // ==================== 스마트폰 당겨서 새로고침(Pull-to-Refresh) 차단 ====================
+  // CSS overscroll-behavior-y: none으로 네이티브 당겨서 새로고침만 차단하고,
+  // 일반 위·아래 스크롤(하단 메뉴 슬라이드)은 100% 부드럽게 유지합니다.
   function initMobilePullToRefreshGuard() {
-    let touchStartY = 0;
-    let activeScroller = null;
-
-    const findScrollableParent = (node) => {
-      let cur = node && node.nodeType === 1 ? node : node && node.parentElement;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        try {
-          const style = window.getComputedStyle(cur);
-          const oy = style.overflowY;
-          if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && cur.scrollHeight > cur.clientHeight + 2) {
-            return cur;
-          }
-        } catch {
-          // ignore
-        }
-        cur = cur.parentElement;
-      }
-      return null;
-    };
-
-    window.addEventListener(
-      'touchstart',
-      (ev) => {
-        if (!ev.touches || ev.touches.length !== 1) return;
-        touchStartY = ev.touches[0].clientY;
-        activeScroller = findScrollableParent(ev.target);
-      },
-      { passive: true }
-    );
-
-    window.addEventListener(
-      'touchmove',
-      (ev) => {
-        if (!ev.touches || ev.touches.length !== 1) return;
-        const dy = ev.touches[0].clientY - touchStartY;
-        if (dy <= 0) return; // 위로 스크롤(콘텐츠 내리기)은 항상 허용
-
-        const pageScrollTop =
-          window.scrollY ||
-          window.pageYOffset ||
-          (document.documentElement && document.documentElement.scrollTop) ||
-          (document.body && document.body.scrollTop) ||
-          0;
-
-        if (activeScroller) {
-          // 내부 스크롤 영역이 맨 위일 때만 아래로 당기는 새로고침 제스처 차단
-          if (activeScroller.scrollTop <= 0 && pageScrollTop <= 0 && ev.cancelable) {
-            ev.preventDefault();
-          }
-        } else if (pageScrollTop <= 0 && ev.cancelable) {
-          ev.preventDefault();
-        }
-      },
-      { passive: false }
-    );
+    // JS touchmove.preventDefault()는 scrollY===0에서 아래 메뉴로 슬라이드할 때
+    // 미세한 첫 터치 흔들림으로 스크롤 전체를 잠글 수 있어 CSS overscroll-behavior-y: none에만 위임합니다.
   }
 
   // ==================== 스마트폰 하드웨어/제스처 뒤로가기 방어 & 귀여운 종료 확인 ====================
