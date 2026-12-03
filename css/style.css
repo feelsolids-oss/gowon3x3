@@ -3631,7 +3631,8 @@ body.is-title-open {
 .interior-room-canvas {
   display: block;
   width: 100%;
-  height: clamp(295px, 52vw, 352px);
+  aspect-ratio: 16 / 9;
+  height: auto;
   cursor: pointer;
   touch-action: manipulation;
 }

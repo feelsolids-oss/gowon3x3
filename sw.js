@@ -2,7 +2,7 @@
 // sw.js — 커피브루 키우기 PWA 서비스 워커 (코드 Network-First + 에셋 캐시 갱신)
 // ============================================================================
 
-const CACHE_VERSION = 'coffeebrew-pwa-v20';
+const CACHE_VERSION = 'coffeebrew-pwa-v21';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -18,7 +18,13 @@ const CORE_ASSETS = [
   './js/cafe.js',
   './js/interior.js',
   './js/main.js',
-  './assets/app_icon.png'
+  './assets/app_icon.png',
+  './assets/interior_room_base.jpg',
+  './assets/interior_eq_roaster.jpg',
+  './assets/interior_eq_grinder.jpg',
+  './assets/interior_eq_espresso.jpg',
+  './assets/interior_eq_brewing.jpg',
+  './assets/interior_eq_deli.jpg'
 ];
 
 self.addEventListener('install', (event) => {
