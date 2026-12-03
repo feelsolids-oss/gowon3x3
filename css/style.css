@@ -6442,3 +6442,108 @@ body.has-golden-aura .brand-badge {
   font-weight: 900;
   color: var(--espresso);
 }
+
+/* ==================== 점진적 UI 해금(Progressive Disclosure) & 컴팩트 2단 상태 바 ==================== */
+.cafe-status-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.cafe-status-grouped .cafe-status-strip {
+  margin-bottom: 0;
+}
+
+.deck-core-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.deck-core-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.status-tag-collapse {
+  position: relative;
+  border-color: rgba(74, 49, 35, 0.38);
+  background: #f6efe2;
+  color: var(--espresso-soft);
+  font-size: 0.69rem;
+  padding: 3px 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.status-tag-collapse:hover {
+  background: #efe3cf;
+}
+
+.social-chips-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: #e8590c;
+  vertical-align: middle;
+}
+
+.deck-social-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  padding: 5px 6px;
+  border-radius: 13px;
+  background: rgba(255, 248, 232, 0.78);
+  border: 1.5px dashed rgba(139, 108, 88, 0.35);
+}
+
+.deck-social-chips.is-collapsed {
+  display: none;
+}
+
+/* 초반 해금 단계별 경영 버튼 그리드 자동 균형 (2개 -> 2열, 3개+ -> 3열) */
+.cafe-action-grid.is-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 신규 기능 해금 시 부드러운 하이라이트 팝 애니메이션 */
+@keyframes unlockPopGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(6px);
+    box-shadow: 0 0 0 0 rgba(255, 212, 59, 0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.07) translateY(-2px);
+    box-shadow: 0 0 0 8px rgba(255, 212, 59, 0.35), 0 4px 14px rgba(217, 119, 6, 0.38);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    box-shadow: 0 0 0 0 rgba(255, 212, 59, 0);
+  }
+}
+
+.unlock-pop {
+  animation: unlockPopGlow 0.9s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+/* Tier 1 첫 가구 배치 유도 강조 */
+.action-tile-btn.is-guided-highlight {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fff9db 0%, #ffe066 100%);
+  box-shadow: 0 3px 0 var(--espresso), 0 0 12px rgba(255, 200, 40, 0.55);
+  animation: receiptReadyPulse 1.6s ease-in-out infinite;
+}

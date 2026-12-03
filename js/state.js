@@ -2264,6 +2264,10 @@
   }
 
   function tickUrgentOrder(now = Date.now(), fromPuzzleClear = false) {
+    // Tier 3(Stage 3 클리어) 미만 신규 유저 화면에서는 돌발 케이터링이 뜨지 않도록 방어
+    if (!getUnlockState().urgentCatering) {
+      return { locked: true };
+    }
     const cfg = URGENT_CATERING_CONFIG || { puzzleClearTriggerChance: 0.45 };
     const uo = state.urgentOrder;
 
@@ -2576,6 +2580,62 @@
       bonusGold,
       giftBeans: r.giftBeans || 0,
       giftHearts: r.giftHearts || 0
+    };
+  }
+
+  // ==================== 점진적 UI 해금(Progressive Disclosure) 파생 계산 헬퍼 ====================
+  // 기존 세이브 스키마(로컬/클라우드)를 전혀 건드리지 않고 진행도 필드로부터 파생 계산!
+  function getUnlockState(saveData = null) {
+    const s = saveData && typeof saveData === 'object' ? saveData : state;
+    const highestStage = Math.max(1, Number(s.highestStage) || 1);
+    const clearedStages = Math.max(Number(s.clearedStages) || 0, highestStage - 1);
+    const buildingStage = Math.max(0, Number(s.buildingStage) || 0);
+    const deckLevel = Math.max(1, Number(s.deckLevel) || 1);
+    const furnCount = Array.isArray(s.placedFurniture) ? s.placedFurniture.length : 0;
+
+    // 카페 레벨 파생 (saveData가 현재 state일 때는 getMetrics 활용, 외부 객체면 buildingStage 기반 추정)
+    let cafeLv = 1;
+    if (s === state) {
+      const m = getMetrics();
+      cafeLv = (m && m.cafeLevel && m.cafeLevel.level) || 1;
+    } else {
+      cafeLv = buildingStage >= 2 ? 2 : 1;
+    }
+
+    // 기존 유저(이미 Stage 4 이상이거나 건축 Lv.2 / 땅 확장 / 가구 3개 이상)는 모든 UI 즉시 노출
+    const isVeteran =
+      highestStage >= 4 ||
+      clearedStages >= 3 ||
+      buildingStage >= 2 ||
+      deckLevel >= 2 ||
+      furnCount >= 3;
+
+    const t1 = isVeteran || clearedStages >= 1 || buildingStage >= 1 || furnCount >= 1;
+    const t2 = isVeteran || clearedStages >= 2 || cafeLv >= 2 || buildingStage >= 2 || deckLevel >= 2;
+    const t3 = isVeteran || clearedStages >= 3 || highestStage >= 4;
+
+    const tier = t3 ? 3 : t2 ? 2 : t1 ? 1 : 0;
+
+    return {
+      tier,
+      isVeteran,
+      // Tier 1 (Stage 1 클리어 직후)
+      menu: t1,
+      deckBasicStats: t1,
+      firstFurnGuide: t1 && !isVeteran && furnCount === 0,
+      // Tier 2 (Stage 2 클리어 또는 카페 Lv.2 달성)
+      expand: t2,
+      ranking: t2,
+      heartsChip: t2,
+      receiptChip: t2,
+      spaceTabs: t2,
+      // Tier 3 (Stage 3 클리어)
+      gacha: t3,
+      truckLogistics: t3,
+      urgentCatering: t3,
+      synergyChip: t3,
+      regularsChip: t3,
+      hasAnySocialChips: Boolean(t2 || t3)
     };
   }
 
@@ -3306,6 +3366,7 @@
     load,
     save,
     get,
+    getUnlockState,
     getMetrics,
     getInteriorBuffs,
     getWeatherBuffs,

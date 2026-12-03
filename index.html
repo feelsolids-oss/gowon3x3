@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203zo" />
+  <link rel="stylesheet" href="css/style.css?v=20261203zp" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -234,7 +234,7 @@
         </button>
 
         <!-- 3단 공간 전환 탭 (외부 데크 / 내부 로스팅·바 / 11개 읍·면 지점) -->
-        <div class="cafe-space-tabs cafe-space-tabs-3" role="tablist" aria-label="매장 공간 전환">
+        <div id="cafeSpaceTabs" class="cafe-space-tabs cafe-space-tabs-3" role="tablist" aria-label="매장 공간 전환">
           <button id="spaceTabDeckBtn" class="space-tab-btn active" role="tab" aria-selected="true">
             🌳 외부 데크
           </button>
@@ -250,15 +250,27 @@
 
         <!-- (1-A) 외부 데크 패널 -->
         <div id="cafeDeckPanel">
-          <div class="cafe-status-strip">
-            <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
-            <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
-            <span class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
-            <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
-            <button id="cafeHeartsBtn" class="status-tag status-tag-btn status-tag-hearts" type="button" title="이웃 응원 하트 안내 보기">♥ <strong id="cafeHeartsText">0</strong></button>
-            <button id="deckSynergyBtn" class="status-tag status-tag-btn" type="button" title="데크 테마 컬렉션 세트 & 도배 방지 밸런스 보기">✨ <strong id="deckSynergyText">세트 0/2</strong></button>
-            <button id="openRegularsModalBtn" class="status-tag status-tag-btn status-tag-regulars" type="button" title="진안 특색 단골 손님 8종 도감 & 친밀도 영구 보너스">👥 <strong id="regularsCountText">단골 0/8</strong></button>
-            <button id="openOfflineReceiptBtn" class="status-tag status-tag-btn status-tag-receipt" type="button" title="본점 부재중 마감 영수증 확인 및 1시간 영업 시뮬레이션">🧾 <strong id="offlineReceiptBtnText">영수증</strong></button>
+          <div class="cafe-status-grouped">
+            <!-- 1단: 핵심 요약 바 (데크 등급 · 크기 · 좌석 · 만족도 + 상세 접기 토글) -->
+            <div class="cafe-status-strip deck-core-bar">
+              <div class="deck-core-pills">
+                <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
+                <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
+                <span id="statusTagSeats" class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
+                <span id="statusTagTip" class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
+              </div>
+              <button id="toggleSocialChipsBtn" class="status-tag status-tag-btn status-tag-collapse" type="button" aria-expanded="true" title="하트·세트·단골·영수증 상세 칩 접기/펼치기">
+                <span id="toggleSocialChipsTxt">상세 ▴</span>
+                <span id="socialChipsDot" class="social-chips-dot hidden" aria-hidden="true"></span>
+              </button>
+            </div>
+            <!-- 2단: 컬렉션 · 소셜 요약 칩 (하트 · 세트 · 단골 · 영수증) -->
+            <div id="deckSocialChipsRow" class="cafe-status-strip deck-social-chips">
+              <button id="cafeHeartsBtn" class="status-tag status-tag-btn status-tag-hearts" type="button" title="이웃 응원 하트 안내 보기">♥ <strong id="cafeHeartsText">0</strong></button>
+              <button id="deckSynergyBtn" class="status-tag status-tag-btn" type="button" title="데크 테마 컬렉션 세트 & 도배 방지 밸런스 보기">✨ <strong id="deckSynergyText">세트 0/2</strong></button>
+              <button id="openRegularsModalBtn" class="status-tag status-tag-btn status-tag-regulars" type="button" title="진안 특색 단골 손님 8종 도감 & 친밀도 영구 보너스">👥 <strong id="regularsCountText">단골 0/8</strong></button>
+              <button id="openOfflineReceiptBtn" class="status-tag status-tag-btn status-tag-receipt" type="button" title="본점 부재중 마감 영수증 확인 및 1시간 영업 시뮬레이션">🧾 <strong id="offlineReceiptBtnText">영수증</strong></button>
+            </div>
           </div>
           <div id="cafeHeartsTooltip" class="cafe-hearts-tooltip hidden" role="status">
             <span class="cht-ico">💗</span>
@@ -308,7 +320,7 @@
           </div>
 
           <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
-          <div class="cafe-action-grid">
+          <div id="cafeActionGrid" class="cafe-action-grid">
             <button id="openBuildModalBtn" class="action-tile-btn">
               <span class="act-ico">🏗️</span>
               <span class="act-lbl">건축</span>
@@ -1389,13 +1401,13 @@
   <script src="js/config.js?v=20261203zf"></script>
   <script src="js/audio.js?v=20261203zn"></script>
   <script src="js/weather.js?v=20261203t"></script>
-  <script src="js/state.js?v=20261203zn"></script>
+  <script src="js/state.js?v=20261203zp"></script>
   <script src="js/ranking.js?v=20261203zj"></script>
   <script src="js/puzzle.js?v=20261203ze"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
   <script src="js/cafe.js?v=20261203zm"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261203zn"></script>
+  <script src="js/main.js?v=20261203zp"></script>
 </body>
 </html>

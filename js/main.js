@@ -66,6 +66,15 @@
   let heartsTooltipTimer = null;
   let neighborStructTooltipTimer = null;
   let activeOfflineReceiptPreview = null;
+  let lastUnlockState = null;
+  const UI_SOCIAL_COLLAPSED_KEY = 'coffeebrew_ui_social_collapsed_v1';
+  let socialChipsCollapsed = (() => {
+    try {
+      return localStorage.getItem(UI_SOCIAL_COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })();
 
   function isPuzzleInProgress() {
     return (
@@ -234,6 +243,7 @@
     }
     syncOfflineReceiptButton();
     syncUrgentOrderUI();
+    applyProgressiveDisclosure(!inTitleScreen);
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
@@ -287,13 +297,119 @@
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
+  function triggerUnlockPop(el) {
+    if (!el) return;
+    el.classList.remove('unlock-pop');
+    void el.offsetWidth;
+    el.classList.add('unlock-pop');
+    setTimeout(() => el.classList.remove('unlock-pop'), 980);
+  }
+
+  function applyProgressiveDisclosure(announce = false) {
+    if (!State || typeof State.getUnlockState !== 'function') return;
+    const u = State.getUnlockState();
+    const prev = lastUnlockState;
+
+    const toggleEl = (id, show) => {
+      const el = $(id);
+      if (el) el.classList.toggle('hidden', !show);
+      return el;
+    };
+
+    // 1) 데크 상태 바 (핵심 지표 + 컬렉션·소셜 요약 칩)
+    const seatsEl = toggleEl('statusTagSeats', u.deckBasicStats);
+    const tipEl = toggleEl('statusTagTip', u.deckBasicStats);
+    const heartsEl = toggleEl('cafeHeartsBtn', u.heartsChip);
+    const synEl = toggleEl('deckSynergyBtn', u.synergyChip);
+    const regEl = toggleEl('openRegularsModalBtn', u.regularsChip);
+    const recEl = toggleEl('openOfflineReceiptBtn', u.receiptChip);
+
+    const toggleChipsBtn = $('toggleSocialChipsBtn');
+    const toggleChipsTxt = $('toggleSocialChipsTxt');
+    const socialRow = $('deckSocialChipsRow');
+    const socialDot = $('socialChipsDot');
+    if (toggleChipsBtn) toggleChipsBtn.classList.toggle('hidden', !u.hasAnySocialChips);
+    if (socialRow) {
+      socialRow.classList.toggle('hidden', !u.hasAnySocialChips);
+      socialRow.classList.toggle('is-collapsed', Boolean(u.hasAnySocialChips && socialChipsCollapsed));
+    }
+    if (toggleChipsBtn && toggleChipsTxt) {
+      toggleChipsBtn.setAttribute('aria-expanded', String(!socialChipsCollapsed));
+      toggleChipsTxt.textContent = socialChipsCollapsed ? '상세 ▾' : '상세 ▴';
+    }
+    if (socialDot && State.getOfflineElapsedInfo) {
+      const recReady = Boolean(u.receiptChip && State.getOfflineElapsedInfo(Date.now()).eligible);
+      socialDot.classList.toggle('hidden', !(socialChipsCollapsed && recReady));
+    }
+
+    // 2) 공간 전환 탭 (Tier 2+)
+    const spaceTabsEl = toggleEl('cafeSpaceTabs', u.spaceTabs);
+    if (!u.spaceTabs && cafeSpaceTab !== 'deck') {
+      switchCafeSpaceTab('deck');
+    }
+
+    // 3) 하단 경영 버튼 6종 점진 해금 & 그리드 자동 균형
+    const menuBtn = toggleEl('openMenuModalBtn', u.menu);
+    const expandBtn = toggleEl('openExpandModalBtn', u.expand);
+    const rankingBtn = toggleEl('openRankingModalBtn', u.ranking);
+    const gachaBtn = toggleEl('openGachaModalBtn', u.gacha);
+    const furnBtn = $('openFurnitureModalBtn');
+    if (furnBtn) {
+      furnBtn.classList.toggle('is-guided-highlight', Boolean(u.firstFurnGuide));
+    }
+
+    const actionGrid = $('cafeActionGrid');
+    if (actionGrid) {
+      const visibleCount = 2 + (u.menu ? 1 : 0) + (u.expand ? 1 : 0) + (u.ranking ? 1 : 0) + (u.gacha ? 1 : 0);
+      actionGrid.classList.toggle('is-cols-2', visibleCount <= 2);
+    }
+
+    // 4) 새로 해금된 요소가 있을 때 부드러운 unlock-pop 애니메이션 + 짧은 축하 토스트!
+    if (announce && prev && !inTitleScreen) {
+      const newlyRevealed = [];
+      if (!prev.menu && u.menu) newlyRevealed.push(menuBtn);
+      if (!prev.deckBasicStats && u.deckBasicStats) newlyRevealed.push(seatsEl, tipEl);
+      if (!prev.expand && u.expand) newlyRevealed.push(expandBtn);
+      if (!prev.ranking && u.ranking) newlyRevealed.push(rankingBtn);
+      if (!prev.heartsChip && u.heartsChip) newlyRevealed.push(heartsEl);
+      if (!prev.receiptChip && u.receiptChip) newlyRevealed.push(recEl);
+      if (!prev.spaceTabs && u.spaceTabs) newlyRevealed.push(spaceTabsEl);
+      if (!prev.gacha && u.gacha) newlyRevealed.push(gachaBtn);
+      if (!prev.synergyChip && u.synergyChip) newlyRevealed.push(synEl);
+      if (!prev.regularsChip && u.regularsChip) newlyRevealed.push(regEl);
+
+      if (newlyRevealed.length > 0) {
+        if (socialChipsCollapsed && (!prev.heartsChip && u.heartsChip || !prev.synergyChip && u.synergyChip)) {
+          socialChipsCollapsed = false;
+          if (socialRow) socialRow.classList.remove('is-collapsed');
+          if (toggleChipsTxt) toggleChipsTxt.textContent = '상세 ▴';
+        }
+        newlyRevealed.forEach(triggerUnlockPop);
+        if (u.tier > prev.tier) {
+          if (AudioFX && AudioFX.gachaSrPop) AudioFX.gachaSrPop();
+          if (u.tier === 1) {
+            showToast('🎉 새 기능 해금! [☕ 메뉴]와 매장 좌석·만족도 지표가 열렸어요! 첫 가구도 놓아보세요 🪑');
+          } else if (u.tier === 2) {
+            showToast('🎉 새 기능 해금! [📐 땅 확장] · [🏆 동네 랭킹] · [♥ 응원] · [🧾 영수증]이 열렸어요!');
+          } else if (u.tier >= 3) {
+            showToast('🎉 모든 핵심 기능 오픈! [🎰 주간 뽑기] · [✨ 세트] · [👥 단골] · [📞 케이터링]이 열렸어요!');
+          }
+        }
+      }
+    }
+
+    lastUnlockState = u;
+  }
+
   function syncTruckBar() {
     const st = State.get();
     const bar = $('truckBar');
+    if (!bar) return;
+    const u = State.getUnlockState ? State.getUnlockState() : { truckLogistics: true };
     const fm = State.getFranchiseMetrics ? State.getFranchiseMetrics() : { openTotalCount: 1, boostActive: false, boostRemainMs: 0 };
     const sup = State.getSupplyBoostInfo ? State.getSupplyBoostInfo() : { unlocked: false, beanCost: 50, instantGold: 0, boostActive: false, boostRemainMs: 0 };
     const cateringUnlocked = st.buildingStage >= 4;
-    const isVisible = cateringUnlocked || sup.unlocked;
+    const isVisible = Boolean(u.truckLogistics && (cateringUnlocked || sup.unlocked));
     bar.classList.toggle('hidden', !isVisible);
     if (!isVisible) return;
 
@@ -1893,9 +2009,15 @@
 
   function syncUrgentOrderUI() {
     if (!State.getUrgentOrderInfo) return;
-    const info = State.getUrgentOrderInfo(Date.now());
+    const u = State.getUnlockState ? State.getUnlockState() : { urgentCatering: true };
     const banner = $('urgentOrderBanner');
     const puzzleBadge = $('puzzleCateringBadge');
+    if (!u.urgentCatering) {
+      if (banner) banner.classList.add('hidden');
+      if (puzzleBadge) puzzleBadge.classList.add('hidden');
+      return;
+    }
+    const info = State.getUrgentOrderInfo(Date.now());
 
     if (!info) {
       if (banner) banner.classList.add('hidden');
@@ -2691,6 +2813,9 @@
       hydrateGameAfterCloudLoad();
     }
 
+    // 인게임 진입 시 현재 진행도 해금 스냅샷 선동기화 (기존 유저에게는 해금 알림 스팸 방지)
+    if (State.getUnlockState) lastUnlockState = State.getUnlockState();
+
     // [중요] 어떤 자동 저장/활동 갱신보다 먼저 오프라인 경과 시간 판정 및 영수증 생성을 수행!
     const preEvaluatedReceipt = State.evaluateOfflineReceipt
       ? State.evaluateOfflineReceipt(Date.now())
@@ -2789,6 +2914,7 @@
   }
 
   function hydrateGameAfterCloudLoad() {
+    if (State.getUnlockState) lastUnlockState = State.getUnlockState();
     AudioFX.setMuted(State.get().muted);
     Cafe.resetCameraView(true);
     Cafe.syncGuestsToLayout();
@@ -4000,6 +4126,19 @@
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
 
+    if ($('toggleSocialChipsBtn')) {
+      $('toggleSocialChipsBtn').addEventListener('click', () => {
+        AudioFX.click();
+        socialChipsCollapsed = !socialChipsCollapsed;
+        try {
+          localStorage.setItem(UI_SOCIAL_COLLAPSED_KEY, socialChipsCollapsed ? '1' : '0');
+        } catch {
+          // ignore
+        }
+        applyProgressiveDisclosure(false);
+      });
+    }
+
     // 매장 상단 ♥ 응원 하트 배지 클릭 안내 툴팁
     if ($('cafeHeartsBtn')) {
       $('cafeHeartsBtn').addEventListener('click', (ev) => {
@@ -4401,7 +4540,8 @@
         return;
       }
       AudioFX.buildFanfare();
-      AudioFX.setMuted(State.get().muted);
+      if (State.getUnlockState) lastUnlockState = State.getUnlockState();
+    AudioFX.setMuted(State.get().muted);
       Cafe.resetCameraView(true);
       Cafe.syncGuestsToLayout();
       renderStageSelect();
