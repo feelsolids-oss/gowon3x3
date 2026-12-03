@@ -1209,7 +1209,9 @@
       const sb = State.getSignatureBuffs ? State.getSignatureBuffs() : { puzzleBeanBonusPct: 0 };
       const sigBeanBonusPct = sb.puzzleBeanBonusPct || 0;
       const sigBonusBeans = sigBeanBonusPct > 0 ? Math.round(rawBeans * sigBeanBonusPct) : 0;
-      const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans + sigBonusBeans;
+      const rb = State.getRegularGuestBuffs ? State.getRegularGuestBuffs() : { puzzleBeanFlat: 0 };
+      const regularFlatBeans = rb.puzzleBeanFlat || 0;
+      const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans + sigBonusBeans + regularFlatBeans;
       const totalGold = baseGold + timeGold + comboGold;
 
       const clearedStage = this.board.stageNum;
@@ -1218,6 +1220,7 @@
       st.beans += totalBeans;
       st.gold += totalGold;
       st.clearedStages += 1;
+      if (isOpenRun) st.openRunClears = (st.openRunClears || 0) + 1;
       st.ddaConsecutiveFails = 0; // 성공 시 DDA 실패 카운터 초기화
       st.currentStage = clearedStage + 1;
       if (st.currentStage > st.highestStage) st.highestStage = st.currentStage;

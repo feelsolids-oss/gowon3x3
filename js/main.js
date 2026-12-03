@@ -223,6 +223,11 @@
       $('deckSynergyBtn').classList.toggle('is-active', hasAnyBonus);
       $('deckSynergyBtn').classList.toggle('has-warn', ds.diminishedItems.length > 0 && !hasAnyBonus);
     }
+    const rb = m.regularBuffs || (State.getRegularGuestBuffs ? State.getRegularGuestBuffs() : null);
+    if (rb && $('regularsCountText') && $('openRegularsModalBtn')) {
+      $('regularsCountText').textContent = `단골 ${rb.discoveredCount}/${rb.totalCount}`;
+      $('openRegularsModalBtn').classList.toggle('is-active', rb.maxStarCount > 0);
+    }
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
@@ -1790,6 +1795,80 @@
     $('deckSynergyList').innerHTML = setCardsHtml + divCardHtml + dimCardHtml;
   }
 
+  // ==================== 진안 특색 단골 손님 8종 도감 모달 ====================
+  function renderRegularsModal() {
+    if (!$('regularsCodexList') || !State.getRegularGuestCodex) return;
+    const list = State.getRegularGuestCodex();
+    const rb = State.getRegularGuestBuffs();
+
+    const activeBuffTexts = [];
+    if (rb.drinkPricePct > 0) activeBuffTexts.push(`☕ 음료 단가 +${Math.round(rb.drinkPricePct * 100)}%`);
+    if (rb.tipBonus > 0) activeBuffTexts.push(`💛 팁 확률 +${Math.round(rb.tipBonus * 100)}%`);
+    if (rb.vibeBonus > 0) activeBuffTexts.push(`✨ 분위기 +${rb.vibeBonus}`);
+    if (rb.idleGoldBonus > 0) activeBuffTexts.push(`🪙 방치 매출 +${rb.idleGoldBonus}G`);
+    if (rb.puzzleBeanFlat > 0) activeBuffTexts.push(`🫘 퍼즐 원두 +${rb.puzzleBeanFlat}개`);
+
+    if ($('regularsSummaryCard')) {
+      $('regularsSummaryCard').innerHTML = `
+        <div class="reg-sum-row">
+          <span>발견 단골 <strong>${rb.discoveredCount} / ${rb.totalCount}종</strong></span>
+          <span>★3 친밀도 달성 <strong>${rb.maxStarCount} / ${rb.totalCount}종</strong></span>
+        </div>
+        <div class="reg-sum-buffs">
+          ${
+            activeBuffTexts.length > 0
+              ? `✅ 적용 중인 영구 보너스: ${activeBuffTexts.join(' · ')}`
+              : '💡 데크 위 손님 머리 위 반짝이는 배지(💛 팁! / 🫘 원두 선물! / 📸 포토 칭찬!)를 터치하면 친밀도가 빠르게 올라 ★3 영구 보너스가 열립니다!'
+          }
+        </div>`;
+    }
+
+    $('regularsCodexList').innerHTML = list
+      .map((rg) => {
+        if (!rg.discovered) {
+          return `
+            <article class="list-card regular-card locked">
+              <div class="regular-card-head">
+                <div class="regular-avatar is-silhouette" aria-hidden="true">${rg.icon}</div>
+                <div class="regular-info-col">
+                  <div class="lc-top">
+                    <span class="lc-title">??? (미발견 단골)</span>
+                    <span class="lc-tag">${rg.eligibleNow ? '✨ 조건 충족! 곧 방문' : '🔒 미발견'}</span>
+                  </div>
+                  <p class="lc-desc">🔍 등장 힌트: ${rg.conditionHint}</p>
+                  <div class="regular-passive-pill is-locked">★3 영구 보너스: ${rg.passiveLabel}</div>
+                </div>
+              </div>
+            </article>`;
+        }
+
+        const starsStr = '★'.repeat(rg.star) + '☆'.repeat(3 - rg.star);
+        const pct = rg.nextThreshold ? Math.min(100, Math.round((rg.exp / rg.nextThreshold) * 100)) : 100;
+        const quote = (rg.quotes && rg.quotes[0]) || '';
+        return `
+          <article class="list-card regular-card ${rg.passiveActive ? 'done' : ''}" style="border-left: 4px solid ${rg.accentColor};">
+            <div class="regular-card-head">
+              <div class="regular-avatar" style="background: ${rg.accentColor}20; border-color: ${rg.accentColor};">${rg.icon}</div>
+              <div class="regular-info-col">
+                <div class="lc-top">
+                  <span class="lc-title">${rg.name}</span>
+                  <span class="lc-tag ${rg.passiveActive ? 'ok' : ''}">${starsStr} · 방문 ${rg.visits}회</span>
+                </div>
+                <p class="regular-quote">“${quote}”</p>
+                <div class="regular-affinity-row">
+                  <span>친밀도 ${rg.star >= 3 ? 'MAX' : `${rg.exp}/${rg.nextThreshold}`}</span>
+                  <div class="regular-bar-track"><div class="regular-bar-fill" style="width:${pct}%"></div></div>
+                </div>
+                <div class="regular-passive-pill ${rg.passiveActive ? 'is-active' : ''}">
+                  ${rg.passiveActive ? '✅ 적용 중' : '🔒 ★3 달성 시'}: ${rg.passiveLabel}
+                </div>
+              </div>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
   // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
   function renderDailyMissionModal() {
     const dm = State.ensureDailyMissions();
@@ -3158,6 +3237,13 @@
         AudioFX.click();
         renderDeckSynergyModal();
         openModal('deckSynergyModal');
+      });
+    }
+    if ($('openRegularsModalBtn')) {
+      $('openRegularsModalBtn').addEventListener('click', () => {
+        AudioFX.click();
+        renderRegularsModal();
+        openModal('regularsModal');
       });
     }
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });

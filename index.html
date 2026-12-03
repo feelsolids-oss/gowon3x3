@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203zd" />
+  <link rel="stylesheet" href="css/style.css?v=20261203ze" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -257,6 +257,7 @@
             <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
             <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
             <button id="deckSynergyBtn" class="status-tag status-tag-btn" type="button" title="데크 테마 컬렉션 세트 & 도배 방지 밸런스 보기">✨ <strong id="deckSynergyText">세트 0/2</strong></button>
+            <button id="openRegularsModalBtn" class="status-tag status-tag-btn status-tag-regulars" type="button" title="진안 특색 단골 손님 8종 도감 & 친밀도 영구 보너스">👥 <strong id="regularsCountText">단골 0/8</strong></button>
           </div>
 
           <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
@@ -1159,6 +1160,20 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 8-B: 진안 특색 단골 손님 8종 도감 ==================== -->
+  <div id="regularsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="진안 단골 손님 도감">
+    <div class="modal-card modal-sheet">
+      <div class="modal-head">
+        <h2>📖 진안 단골 손님 도감</h2>
+        <button class="modal-close" data-close-modal="regularsModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="regularsSummaryCard" class="regulars-summary-card"></div>
+        <div id="regularsCodexList" class="card-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1181,16 +1196,16 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 11개 JS 모듈 -->
-  <script src="js/config.js?v=20261203zd"></script>
+  <script src="js/config.js?v=20261203ze"></script>
   <script src="js/audio.js?v=20261203t"></script>
   <script src="js/weather.js?v=20261203t"></script>
-  <script src="js/state.js?v=20261203zd"></script>
+  <script src="js/state.js?v=20261203ze"></script>
   <script src="js/ranking.js?v=20261203t"></script>
-  <script src="js/puzzle.js?v=20261203t"></script>
+  <script src="js/puzzle.js?v=20261203ze"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
-  <script src="js/cafe.js?v=20261203zc"></script>
+  <script src="js/cafe.js?v=20261203ze"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261203zd"></script>
+  <script src="js/main.js?v=20261203ze"></script>
 </body>
 </html>

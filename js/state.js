@@ -14,6 +14,9 @@
     FURNITURE_MAP,
     DECK_THEME_SYNERGIES,
     DECK_DIVERSITY_TIERS,
+    REGULAR_AFFINITY_THRESHOLDS,
+    REGULAR_GUEST_CATALOG,
+    REGULAR_GUEST_MAP,
     WEEKLY_GACHA_POOL,
     COMMON_GACHA_POOL,
     SPECIAL_MAP,
@@ -164,6 +167,9 @@
       claimedMasterRewards: {},
       honorDonationLv: 0,
       goldenAuraEnabled: true,
+      // 진안 특색 단골 손님 8종 도감(방문 기록·친밀도) 및 오픈런 클리어 이력
+      regularGuests: {},
+      openRunClears: 0,
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -306,6 +312,23 @@
           : {};
       const mergedHonorLv = Math.max(0, Math.floor(Number(parsed.honorDonationLv) || 0));
       const mergedGoldenAura = parsed.goldenAuraEnabled !== false;
+      const rawRegs =
+        parsed.regularGuests && typeof parsed.regularGuests === 'object' && !Array.isArray(parsed.regularGuests)
+          ? parsed.regularGuests
+          : {};
+      const mergedRegularGuests = {};
+      (REGULAR_GUEST_CATALOG || []).forEach((rg) => {
+        const saved = rawRegs[rg.id];
+        if (saved && typeof saved === 'object' && (saved.discovered || Number(saved.visits) > 0)) {
+          mergedRegularGuests[rg.id] = {
+            discovered: true,
+            visits: Math.max(1, Math.floor(Number(saved.visits) || 1)),
+            exp: Math.max(1, Math.floor(Number(saved.exp) || 1)),
+            firstSeenAt: Number(saved.firstSeenAt) || Date.now()
+          };
+        }
+      });
+      const mergedOpenRunClears = Math.max(0, Math.floor(Number(parsed.openRunClears) || 0));
 
       state = {
         ...def,
@@ -326,6 +349,8 @@
         claimedMasterRewards: mergedClaimedMaster,
         honorDonationLv: mergedHonorLv,
         goldenAuraEnabled: mergedGoldenAura,
+        regularGuests: mergedRegularGuests,
+        openRunClears: mergedOpenRunClears,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -1702,6 +1727,216 @@
     };
   }
 
+  // ==================== 진안 특색 단골 손님 8종 도감 & 친밀도(★1~★3) 영구 보너스 ====================
+  function calcRegularStar(exp = 0) {
+    const th = REGULAR_AFFINITY_THRESHOLDS || [1, 8, 20];
+    let star = 0;
+    for (let i = 0; i < th.length; i++) {
+      if (exp >= th[i]) star = i + 1;
+    }
+    return star;
+  }
+
+  function getRegularNextThreshold(star = 0) {
+    const th = REGULAR_AFFINITY_THRESHOLDS || [1, 8, 20];
+    return star < th.length ? th[star] : null;
+  }
+
+  function getRegularGuestBuffs() {
+    const regs = state.regularGuests || {};
+    let discoveredCount = 0;
+    let maxStarCount = 0;
+    let drinkPricePct = 0;
+    let tipBonus = 0;
+    let vibeBonus = 0;
+    let idleGoldBonus = 0;
+    let puzzleBeanFlat = 0;
+
+    (REGULAR_GUEST_CATALOG || []).forEach((def) => {
+      const rec = regs[def.id];
+      if (!rec || !rec.discovered) return;
+      discoveredCount += 1;
+      const star = calcRegularStar(rec.exp || 0);
+      if (star >= 3) {
+        maxStarCount += 1;
+        const p = def.passive || {};
+        drinkPricePct += p.drinkPricePct || 0;
+        tipBonus += p.tipBonus || 0;
+        vibeBonus += p.vibeBonus || 0;
+        idleGoldBonus += p.idleGoldBonus || 0;
+        puzzleBeanFlat += p.puzzleBeanFlat || 0;
+      }
+    });
+
+    return {
+      discoveredCount,
+      totalCount: (REGULAR_GUEST_CATALOG || []).length,
+      maxStarCount,
+      drinkPricePct,
+      tipBonus,
+      vibeBonus,
+      idleGoldBonus,
+      puzzleBeanFlat
+    };
+  }
+
+  function getEligibleRegularGuests() {
+    const m = getMetrics();
+    const cafeLv = (m.cafeLevel && m.cafeLevel.level) || 1;
+    const placedIds = new Set(state.placedFurniture.map((p) => p.itemId));
+    let furnSeatsTotal = 0;
+    let hasLimitedPlaced = false;
+    state.placedFurniture.forEach((pf) => {
+      const def = ALL_FURNITURE_MAP[pf.itemId];
+      if (!def) return;
+      if (def.seats) furnSeatsTotal += def.seats;
+      if (def.isSpecial) hasLimitedPlaced = true;
+    });
+    const openBranchesCount = (m.franchiseMetrics && m.franchiseMetrics.openBranchesCount) || 0;
+    const hasOpenRunClear = (state.openRunClears || 0) > 0 || (state.clearedStages || 0) >= 3;
+
+    const eligible = [];
+    (REGULAR_GUEST_CATALOG || []).forEach((def) => {
+      let weight = 0;
+      if (def.id === 'maisan_hiker') {
+        weight = 14;
+      } else if (def.id === 'yongdam_rider') {
+        if (cafeLv >= 2) weight = 12;
+      } else if (def.id === 'highland_camper') {
+        const hasBoost = (def.boostItems || []).some((id) => placedIds.has(id));
+        weight = hasBoost ? 22 : (cafeLv >= 2 ? 4 : 0);
+      } else if (def.id === 'jeongcheon_elder') {
+        if (furnSeatsTotal >= 4) weight = 13;
+      } else if (def.id === 'jinan_worker') {
+        if (hasOpenRunClear || cafeLv >= 3) weight = 12;
+      } else if (def.id === 'unilam_writer') {
+        const hasBoost = (def.boostItems || []).some((id) => placedIds.has(id));
+        weight = hasBoost ? 22 : (cafeLv >= 2 ? 4 : 0);
+      } else if (def.id === 'young_farmer') {
+        if (openBranchesCount >= 1) weight = 13;
+      } else if (def.id === 'coffee_critic') {
+        if (cafeLv >= 5 || hasLimitedPlaced) weight = 7; // 희귀 등장
+      }
+      if (weight > 0) {
+        eligible.push({ def, weight });
+      }
+    });
+    return eligible;
+  }
+
+  function recordRegularGuestVisit(guestId) {
+    const def = REGULAR_GUEST_MAP && REGULAR_GUEST_MAP[guestId];
+    if (!def) return null;
+    if (!state.regularGuests || typeof state.regularGuests !== 'object') {
+      state.regularGuests = {};
+    }
+    const prev = state.regularGuests[guestId];
+    const isFirstDiscovery = !prev || !prev.discovered;
+    const prevStar = prev ? calcRegularStar(prev.exp || 0) : 0;
+    const nextRec = prev
+      ? {
+          ...prev,
+          discovered: true,
+          visits: (prev.visits || 0) + 1,
+          exp: (prev.exp || 0) + 1
+        }
+      : {
+          discovered: true,
+          visits: 1,
+          exp: 1,
+          firstSeenAt: Date.now()
+        };
+    state.regularGuests[guestId] = nextRec;
+    const newStar = calcRegularStar(nextRec.exp);
+    save();
+    return {
+      isFirstDiscovery,
+      prevStar,
+      newStar,
+      starUp: newStar > prevStar && !isFirstDiscovery,
+      rec: nextRec,
+      def
+    };
+  }
+
+  function claimRegularGuestGift(guestId, giftType = 'tip') {
+    const m = getMetrics();
+    const lv = (m.cafeLevel && m.cafeLevel.level) || 1;
+    let gold = 0;
+    let beans = 0;
+    let hearts = 1;
+
+    if (giftType === 'beans') {
+      beans = Math.min(3, 1 + Math.floor(lv / 4) + (Math.random() < 0.35 ? 1 : 0));
+      gold = Math.round(45 + lv * 18);
+      hearts = 1;
+    } else if (giftType === 'photo') {
+      gold = Math.round(90 + lv * 32 + (m.salesBonus || 0) * 0.6);
+      hearts = 2;
+      if (Math.random() < 0.35) beans = 1;
+    } else {
+      // 'tip'
+      gold = Math.round(110 + lv * 38 + (m.salesBonus || 0) * 0.7);
+      hearts = 1;
+    }
+
+    state.gold += gold;
+    state.beans += beans;
+    state.hearts += hearts;
+
+    let def = null;
+    let prevStar = 0;
+    let newStar = 0;
+    let rec = null;
+    if (guestId && REGULAR_GUEST_MAP && REGULAR_GUEST_MAP[guestId]) {
+      def = REGULAR_GUEST_MAP[guestId];
+      if (!state.regularGuests) state.regularGuests = {};
+      const prev = state.regularGuests[guestId];
+      prevStar = prev ? calcRegularStar(prev.exp || 0) : 0;
+      rec = prev
+        ? { ...prev, discovered: true, visits: Math.max(1, prev.visits || 1), exp: (prev.exp || 0) + 3 }
+        : { discovered: true, visits: 1, exp: 3, firstSeenAt: Date.now() };
+      state.regularGuests[guestId] = rec;
+      newStar = calcRegularStar(rec.exp);
+    }
+
+    save();
+    return {
+      gold,
+      beans,
+      hearts,
+      giftType,
+      def,
+      rec,
+      prevStar,
+      newStar,
+      starUp: Boolean(def && newStar > prevStar)
+    };
+  }
+
+  function getRegularGuestCodex() {
+    const regs = state.regularGuests || {};
+    const eligibleIds = new Set(getEligibleRegularGuests().map((e) => e.def.id));
+    return (REGULAR_GUEST_CATALOG || []).map((def) => {
+      const rec = regs[def.id];
+      const discovered = Boolean(rec && rec.discovered);
+      const visits = discovered ? (rec.visits || 1) : 0;
+      const exp = discovered ? (rec.exp || 1) : 0;
+      const star = discovered ? calcRegularStar(exp) : 0;
+      const nextThreshold = getRegularNextThreshold(star);
+      return {
+        ...def,
+        discovered,
+        visits,
+        exp,
+        star,
+        nextThreshold,
+        passiveActive: star >= 3,
+        eligibleNow: eligibleIds.has(def.id)
+      };
+    });
+  }
+
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
@@ -1710,6 +1945,7 @@
     const fm = getFranchiseMetrics();
     const ms = getMasterStatus();
     const ds = getDeckSynergyStatus();
+    const rb = getRegularGuestBuffs();
     let interiorScore =
       bStage.interiorBonus +
       ib.vibeBonus +
@@ -1717,12 +1953,13 @@
       sb.vibeBonus +
       fm.franchiseVibeBonus +
       ms.permanentVibeBonus +
-      ds.vibeBonus;
-    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus;
+      ds.vibeBonus +
+      rb.vibeBonus;
+    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus;
     let extraSeats = 0;
     let salesBonus = 0;
     let spawnSpeedBonusMs = 0;
-    let idleGoldBonus = 0;
+    let idleGoldBonus = rb.idleGoldBonus || 0;
     let extraDropGold = 0;
 
     // 1×1 일반 비조경 가구 동일 품목 11개째부터 분위기(✨) 효율 50% 점감 적용 (조경/울타리 & 한정판 제외)
@@ -1795,6 +2032,7 @@
       franchiseMetrics: fm,
       masterStatus: ms,
       deckSynergy: ds,
+      regularBuffs: rb,
       unlockedZones
     };
   }
@@ -2165,8 +2403,9 @@
     const weatherDrinkPct = m.weatherBuffs ? m.weatherBuffs.drinkPriceBonusPct : 0;
     const sigDrinkPct = m.signatureBuffs ? m.signatureBuffs.drinkPriceBonusPct : 0;
     const deckSynergyDrinkPct = m.deckSynergy ? m.deckSynergy.drinkPriceBonusPct : 0;
+    const regularDrinkPct = m.regularBuffs ? m.regularBuffs.drinkPricePct : 0;
     const machineMult = DRINK_MENU_IDS.has(def.id)
-      ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct + deckSynergyDrinkPct)
+      ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct + deckSynergyDrinkPct + regularDrinkPct)
       : 1;
     const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
@@ -2440,6 +2679,11 @@
     pickRandomOpenTown,
     getMasterStatus,
     getDeckSynergyStatus,
+    getRegularGuestBuffs,
+    getEligibleRegularGuests,
+    recordRegularGuestVisit,
+    claimRegularGuestGift,
+    getRegularGuestCodex,
     claimMasterReward,
     toggleGoldenAura,
     donateHonorCharity,

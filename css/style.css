@@ -5431,3 +5431,126 @@ body.has-golden-aura .brand-badge {
   color: #fffdf7;
   border-color: #7f1d1d;
 }
+
+/* ==================== 진안 특색 단골 손님 8종 도감 ==================== */
+.status-tag-regulars {
+  border-color: rgba(46, 139, 87, 0.45);
+  background: #edf9f1;
+  color: #1f5c37;
+}
+
+.status-tag-regulars.is-active {
+  border-color: #2b8a3e;
+  background: linear-gradient(135deg, #d3f9d8 0%, #8ce99a 100%);
+  color: #144222;
+}
+
+.regulars-summary-card {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(135deg, #fffdf4 0%, #fff2cc 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reg-sum-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--espresso);
+}
+
+.reg-sum-buffs {
+  font-size: 0.73rem;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #6b4218;
+}
+
+.regular-card-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.regular-avatar {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+  background: #fff8e7;
+}
+
+.regular-avatar.is-silhouette {
+  background: #d8d0c5;
+  border-color: #8a7f72;
+  filter: brightness(0) opacity(0.55);
+}
+
+.regular-info-col {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.regular-quote {
+  margin: 3px 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #5c3a21;
+  line-height: 1.35;
+}
+
+.regular-affinity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  margin-bottom: 5px;
+}
+
+.regular-bar-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #e9dfd1;
+  overflow: hidden;
+  border: 1px solid rgba(74, 49, 35, 0.2);
+}
+
+.regular-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffbe3b, #ff6b9d);
+}
+
+.regular-passive-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #f5ede0;
+  border: 1.2px solid rgba(74, 49, 35, 0.22);
+  color: #5c3d22;
+}
+
+.regular-passive-pill.is-active {
+  background: #e6f9ec;
+  border-color: rgba(43, 138, 62, 0.4);
+  color: #1d642e;
+}
+
+.regular-passive-pill.is-locked {
+  opacity: 0.8;
+}

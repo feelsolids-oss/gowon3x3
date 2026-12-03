@@ -839,6 +839,144 @@
     { minTypes: 5, vibeBonus: 65, tipBonus: 0.04, label: '서로 다른 중·대형(2×2+) 구조물 5종 이상: ✨분위기 +65 · 💛팁 +4%' }
   ];
 
+  // ==================== 진안 특색 단골 손님 8종 도감 & 친밀도(★1~★3) 영구 보너스 ====================
+  const REGULAR_AFFINITY_THRESHOLDS = [1, 8, 20]; // ★1(첫 발견) -> ★2(8점) -> ★3(20점 만렙 보너스 해금)
+  const REGULAR_GUEST_CATALOG = [
+    {
+      id: 'maisan_hiker',
+      name: '마이산 등산객',
+      icon: '🏔️',
+      baseSprite: 'hiker',
+      accessory: 'hiker_cap',
+      accentColor: '#2E8B57',
+      conditionHint: '기본 등장 (언제나 매장을 찾는 마이산 단골)',
+      quotes: [
+        '탑사 올라가기 전에 아이스 아메리카노 한 잔!',
+        '암마이봉 보고 내려오니 커피 향이 꿀이네요!',
+        '데크 바람이 시원해서 쉬어가기 딱 좋아요!'
+      ],
+      passive: { drinkPricePct: 0.02 },
+      passiveLabel: '☕ 매장 음료 판매 단가 +2%'
+    },
+    {
+      id: 'yongdam_rider',
+      name: '용담호 라이더',
+      icon: '🏍️',
+      baseSprite: 'young_woman',
+      accessory: 'rider_helmet',
+      accentColor: '#2B6CB0',
+      conditionHint: '카페 분위기 Lv.2 이상 달성 시 등장',
+      quotes: [
+        '용담호 한 바퀴 돌고 마시는 커피가 최고지~',
+        '호반 드라이브 코스에 여기 꼭 들러야 해!',
+        '시원한 라떼 한 잔 마시고 다시 달립니다!'
+      ],
+      passive: { tipBonus: 0.02 },
+      passiveLabel: '💛 손님 팁 확률 +2%'
+    },
+    {
+      id: 'highland_camper',
+      name: '진안고원 캠퍼',
+      icon: '⛺',
+      baseSprite: 'hiker',
+      accessory: 'camper_vest',
+      accentColor: '#B7791F',
+      boostItems: ['deco_zone_04', 'deco_zone_05', 'yongdam_campfire', 'camping_chair_set'],
+      conditionHint: '캠핑 피크닉 존 또는 불멍 화로대 배치 시 자주 등장!',
+      quotes: [
+        '불멍하면서 원두 향 맡으니 힐링된다!',
+        '타프 아래서 마시니 캠핑장 온 기분이에요~',
+        '진안고원 공기에 핸드드립 조합은 반칙이죠!'
+      ],
+      passive: { vibeBonus: 25 },
+      passiveLabel: '✨ 매장 영구 분위기 +25'
+    },
+    {
+      id: 'jeongcheon_elder',
+      name: '정천면 단골 어르신',
+      icon: '🎩',
+      baseSprite: 'senior',
+      accessory: 'elder_fedora',
+      accentColor: '#8B5E3C',
+      conditionHint: '일반 좌석 4개 이상(야외 착석 +4명) 배치 시 등장',
+      quotes: [
+        '이 집 커피가 구수하니 속이 아주 편해~',
+        '의자가 편해서 동네 친구들이랑 자주 오지.',
+        '진안에서 제일 정겨운 사랑방이야!'
+      ],
+      passive: { idleGoldBonus: 15 },
+      passiveLabel: '🪙 방치 매출 정산 +15G'
+    },
+    {
+      id: 'jinan_worker',
+      name: '진안읍 직장인',
+      icon: '💼',
+      baseSprite: 'young_woman',
+      accessory: 'worker_badge',
+      accentColor: '#3182CE',
+      conditionHint: '오픈런 클리어 이력 보유 또는 분위기 Lv.3 이상 시 등장',
+      quotes: [
+        '점심시간 커피 수혈 완료! 오후도 파이팅!',
+        '회의 전엔 무조건 커피브루 라떼죠!',
+        '오늘도 빠르게 한 잔 충전하고 갑니다~'
+      ],
+      passive: { drinkPricePct: 0.02 },
+      passiveLabel: '☕ 매장 음료 판매 단가 +2%'
+    },
+    {
+      id: 'unilam_writer',
+      name: '운일암반일암 여행작가',
+      icon: '📸',
+      baseSprite: 'young_woman',
+      accessory: 'writer_camera',
+      accentColor: '#D53F8C',
+      boostItems: ['deco_zone_09', 'deco_zone_08', 'deco_zone_10', 'hipmangi_standee', 'golden_hipmangi'],
+      conditionHint: '힙망이 포토존 또는 버스킹 미니 무대 배치 시 자주 등장!',
+      quotes: [
+        '여기가 진안 핫플이네! 사진 백 장 찍어야지 📸',
+        '버스킹 선율이랑 커피 조합이 기사감이에요!',
+        '감성 데크 풍경 꼭 에세이에 실어야겠어요!'
+      ],
+      passive: { tipBonus: 0.02, vibeBonus: 15 },
+      passiveLabel: '💛 팁 확률 +2% · ✨ 분위기 +15'
+    },
+    {
+      id: 'young_farmer',
+      name: '고원 청년 농부',
+      icon: '🌾',
+      baseSprite: 'kid',
+      accessory: 'farmer_straw',
+      accentColor: '#38A169',
+      conditionHint: '11개 지점 중 2호점 이상 오픈 시 등장',
+      quotes: [
+        '새참 대신 시원한 시그니처 라떼 한 잔이요!',
+        '진안 로컬 메뉴가 이렇게 맛있다니 놀랐어요!',
+        '지점까지 내셨다면서요? 진안의 자랑이에요!'
+      ],
+      passive: { puzzleBeanFlat: 1 },
+      passiveLabel: '🫘 사천성 클리어 원두 +1개'
+    },
+    {
+      id: 'coffee_critic',
+      name: '미식가 커피 평론가',
+      icon: '🧐',
+      baseSprite: 'senior',
+      accessory: 'critic_suit',
+      accentColor: '#6B46C1',
+      isRare: true,
+      conditionHint: '분위기 Lv.5 이상 또는 한정판 구조물 1개 이상 배치 시 희귀 등장',
+      quotes: [
+        '원두 밸런스와 데크 동선이 훌륭하군요. 만점입니다!',
+        '진안고원 최고의 스페셜티 카페라 해도 과언이 아니군.',
+        '이 로스팅 향미… 별 다섯 개를 드리지요!'
+      ],
+      passive: { drinkPricePct: 0.03, puzzleBeanFlat: 1 },
+      passiveLabel: '☕ 음료 단가 +3% · 🫘 원두 +1개'
+    }
+  ];
+
+  const REGULAR_GUEST_MAP = Object.fromEntries(REGULAR_GUEST_CATALOG.map((r) => [r.id, r]));
+
   const FURNITURE_MAP = Object.fromEntries(FURNITURE_CATALOG.map((f) => [f.id, f]));
 
   // ==================== 주간 한정 로테이션 럭키 캡슐 가챠 풀 (항목 추가 시 자동 순환 확장) ====================
@@ -1997,6 +2135,9 @@
     FURNITURE_MAP,
     DECK_THEME_SYNERGIES,
     DECK_DIVERSITY_TIERS,
+    REGULAR_AFFINITY_THRESHOLDS,
+    REGULAR_GUEST_CATALOG,
+    REGULAR_GUEST_MAP,
     WEEKLY_GACHA_POOL,
     COMMON_GACHA_POOL,
     SPECIAL_ITEMS_LIST,

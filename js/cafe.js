@@ -348,6 +348,9 @@
     expandSparks: [],
     expandSignWorldRect: null,
     specialNameplateHits: [],
+    guestGiftHits: [],
+    nextChatBubbleAt: 0,
+    nextGuestGiftAt: 0,
 
     // 건물 '쿵!' 스케일 바운스 애니메이션
     buildBounceStart: 0,
@@ -1030,6 +1033,18 @@
       const { sx, sy, x, y, r, c } = this.clientToLogical({ clientX, clientY });
       const st = State.get();
 
+      // 0) 일반 감상 모드에서만: 손님 머리 위 반짝이는 터치 보상 배지(💛 팁! / 🫘 원두 선물! / 📸 포토 칭찬!) 클릭 판정
+      // (건물·가구 이동 모드일 때는 100% 차단해 가구 드래그를 방해하지 않음!)
+      if (!this.decorateMode && this.guestGiftHits && this.guestGiftHits.length > 0) {
+        const hit = this.guestGiftHits.find(
+          (h) => x >= h.x1 && x <= h.x2 && y >= h.y1 && y <= h.y2
+        );
+        if (hit && hit.guest && hit.guest.giftBadge) {
+          this.claimGuestGiftTap(hit.guest);
+          return;
+        }
+      }
+
       // 1) 데크 외곽 [➕ 땅 확장] 나무 팻말 클릭 판정 (월드 좌표 기준 -> 줌/팬 완벽 동기화)
       if (!this.decorateMode && this.expandSignWorldRect) {
         const sr = this.expandSignWorldRect;
@@ -1338,10 +1353,131 @@
       return null;
     },
 
+    claimGuestGiftTap(guest) {
+      if (!guest || !guest.giftBadge) return;
+      const badge = guest.giftBadge;
+      guest.giftBadge = null;
+      const regId = guest.regularDef ? guest.regularDef.id : null;
+      const res = State.claimRegularGuestGift
+        ? State.claimRegularGuestGift(regId, badge.type)
+        : null;
+      if (!res) return;
+
+      const pt = gridToIso(guest.r + 0.5, guest.c + 0.5);
+      const parts = [];
+      if (res.gold > 0) parts.push(`🪙+${res.gold.toLocaleString()}G`);
+      if (res.beans > 0) parts.push(`🫘+${res.beans}`);
+      if (res.hearts > 0) parts.push(`♥+${res.hearts}`);
+      if (res.def) parts.push('친밀도 UP!');
+
+      this.spawnFloat(pt.x, pt.y - 54, parts.join(' '), badge.type === 'beans' ? '#8A4B00' : badge.type === 'photo' ? '#D6336C' : '#D96A14');
+      // 반짝이는 터치 스파크 이펙트
+      for (let i = 0; i < 10; i++) {
+        const ang = (Math.PI * 2 * i) / 10;
+        this.expandSparks.push({
+          x: pt.x,
+          y: pt.y - 42,
+          vx: Math.cos(ang) * (26 + Math.random() * 24),
+          vy: Math.sin(ang) * (20 + Math.random() * 18) - 18,
+          size: 3.5 + Math.random() * 2.5,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.25,
+          color: i % 2 === 0 ? '#FFD43B' : '#FF8FA3'
+        });
+      }
+      if (this.active) AudioFX.coin();
+      if (res.starUp && res.def && this.callbacks.onToast) {
+        const starMsg =
+          res.newStar >= 3
+            ? `🌟 [${res.def.icon} ${res.def.name}] 친밀도 ★3 MAX 달성! 영구 보너스 활성화: ${res.def.passiveLabel}`
+            : `✨ [${res.def.icon} ${res.def.name}] 친밀도 ★${res.newStar} 승급!`;
+        this.callbacks.onToast(starMsg);
+      }
+      if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+    },
+
+    pickStructureReactionText(guest) {
+      const st = State.get();
+      const placed = st.placedFurniture || [];
+      let nearDef = null;
+      let bestDist = 4.2;
+      for (let i = 0; i < placed.length; i++) {
+        const pf = placed[i];
+        const def = FURNITURE_MAP[pf.itemId];
+        if (!def) continue;
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        if (sr * sc < 4 && !def.isSpecial && !def.isPhotoZone) continue;
+        const d = Math.hypot(guest.r - (pf.r + sr / 2), guest.c - (pf.c + sc / 2));
+        if (d < bestDist) {
+          bestDist = d;
+          nearDef = def;
+        }
+      }
+      if (nearDef) {
+        if (nearDef.id === 'deco_zone_04') return '타프 아래 캠핑 분위기 최고⛺';
+        if (nearDef.id === 'deco_zone_05' || nearDef.id === 'yongdam_campfire') return '불멍 보니까 힐링된다~🔥';
+        if (nearDef.id === 'deco_zone_06') return '원목 평상 쉼터 너무 아늑해🏡';
+        if (nearDef.id === 'deco_zone_08') return '통기타 버스킹 선율 좋다♪';
+        if (nearDef.id === 'deco_zone_09' || nearDef.id === 'hipmangi_standee') return '힙망이랑 인증샷 찍자📸';
+        if (nearDef.id === 'deco_zone_10') return '미니 커피부릉 너무 귀여워🚐';
+        if (nearDef.isSpecial) return `${nearDef.name} 진짜 멋지다✨`;
+      }
+      if (guest.regularDef && Array.isArray(guest.regularDef.quotes) && guest.regularDef.quotes.length) {
+        const qs = guest.regularDef.quotes;
+        return qs[Math.floor(Math.random() * qs.length)];
+      }
+      return null;
+    },
+
     spawnGuest() {
       const m = State.getMetrics();
       if (this.guests.length >= m.maxGuests) return;
-      const look = CHIBI_GUESTS[Math.floor(Math.random() * CHIBI_GUESTS.length)];
+
+      // 약 60% 확률로 등장 조건을 만족한 진안 특색 단골 손님 8종 중 가중치 추첨 방문!
+      let regularDef = null;
+      if (State.getEligibleRegularGuests && Math.random() < 0.62) {
+        const pool = State.getEligibleRegularGuests();
+        if (pool.length > 0) {
+          const onDeckIds = new Set(this.guests.map((gg) => gg.regularDef && gg.regularDef.id).filter(Boolean));
+          const weighted = pool.map((e) => ({
+            def: e.def,
+            w: onDeckIds.has(e.def.id) ? Math.max(1, e.weight * 0.35) : e.weight
+          }));
+          const totalW = weighted.reduce((acc, x) => acc + x.w, 0);
+          let roll = Math.random() * totalW;
+          for (let i = 0; i < weighted.length; i++) {
+            roll -= weighted[i].w;
+            if (roll <= 0) {
+              regularDef = weighted[i].def;
+              break;
+            }
+          }
+          if (!regularDef) regularDef = weighted[0].def;
+        }
+      }
+
+      let look = CHIBI_GUESTS[Math.floor(Math.random() * CHIBI_GUESTS.length)];
+      if (regularDef) {
+        const matched = CHIBI_GUESTS.find((c) => c.id === regularDef.baseSprite);
+        if (matched) look = matched;
+        if (State.recordRegularGuestVisit) {
+          const recRes = State.recordRegularGuestVisit(regularDef.id);
+          if (recRes && recRes.isFirstDiscovery && this.callbacks.onToast) {
+            this.callbacks.onToast(`📖 새 단골 손님 발견! [${regularDef.icon} ${regularDef.name}] 도감에 등록되었어요!`);
+            if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+          } else if (recRes && recRes.starUp && this.callbacks.onToast) {
+            const msg =
+              recRes.newStar >= 3
+                ? `🌟 [${regularDef.icon} ${regularDef.name}] 친밀도 ★3 달성! ${regularDef.passiveLabel}`
+                : `✨ [${regularDef.icon} ${regularDef.name}] 친밀도 ★${recRes.newStar} 승급!`;
+            this.callbacks.onToast(msg);
+            if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+          }
+        }
+      }
+
       const menu = this.pickMenuForGuest();
       const N = State.getGridSize();
       const stair = this.getStairSpan(N);
@@ -1351,6 +1487,7 @@
       this.guests.push({
         uid: this.guestSeq++,
         look,
+        regularDef,
         menu,
         r: N + 0.9,
         c: stair.center + (Math.random() - 0.5) * 1.4,
@@ -1361,6 +1498,8 @@
         seatTarget: null,
         bubbleIcon: '',
         bubbleSub: '',
+        chatBubble: null,
+        giftBadge: null,
         photoChecked: false,
         resumeState: ''
       });
@@ -1581,6 +1720,70 @@
         this.nextSpawnAt = ts + m.guestSpawnMs;
       }
 
+      // 1) 손님 말풍선(구조물 반응 & 단골 대사) — 동시 최대 2개, 2.8초 유지 후 페이드아웃
+      if (!this.nextChatBubbleAt) this.nextChatBubbleAt = ts + 3200;
+      if (ts >= this.nextChatBubbleAt) {
+        this.nextChatBubbleAt = ts + 4200 + Math.random() * 2400;
+        let activeChats = 0;
+        this.guests.forEach((gg) => {
+          if (gg.chatBubble && ts - gg.chatBubble.startTs < gg.chatBubble.durationMs) {
+            activeChats += 1;
+          } else {
+            gg.chatBubble = null;
+          }
+        });
+        if (activeChats < 2 && this.guests.length > 0) {
+          const candidates = this.guests.filter(
+            (gg) =>
+              !gg.chatBubble &&
+              !gg.giftBadge &&
+              gg.state !== 'entering_stairs' &&
+              gg.state !== 'exiting_stairs'
+          );
+          if (candidates.length > 0) {
+            const picked = candidates[Math.floor(Math.random() * candidates.length)];
+            const text = this.pickStructureReactionText(picked);
+            if (text) {
+              picked.chatBubble = { text, startTs: ts, durationMs: 2800 };
+            }
+          }
+        }
+      }
+
+      // 2) 손님 터치 팁/원두 선물/포토 칭찬 배지 스폰 (25~40초 주기, 데크 내 최대 2명 유지)
+      if (!this.nextGuestGiftAt) this.nextGuestGiftAt = ts + 11000;
+      if (ts >= this.nextGuestGiftAt) {
+        this.nextGuestGiftAt = ts + 25000 + Math.random() * 15000;
+        let activeGifts = 0;
+        this.guests.forEach((gg) => {
+          if (gg.giftBadge && ts < gg.giftBadge.expiresAt) {
+            activeGifts += 1;
+          } else {
+            gg.giftBadge = null;
+          }
+        });
+        if (activeGifts < 2 && this.guests.length > 0) {
+          const regPool = this.guests.filter(
+            (gg) => gg.regularDef && !gg.giftBadge && gg.state !== 'exiting_stairs'
+          );
+          const anyPool = this.guests.filter(
+            (gg) => !gg.giftBadge && gg.state !== 'exiting_stairs'
+          );
+          const targetPool = regPool.length > 0 ? regPool : anyPool;
+          if (targetPool.length > 0) {
+            const target = targetPool[Math.floor(Math.random() * targetPool.length)];
+            const roll = Math.random();
+            const giftSpec =
+              roll < 0.45
+                ? { type: 'tip', label: '💛 팁!' }
+                : roll < 0.78
+                  ? { type: 'beans', label: '🫘 원두 선물!' }
+                  : { type: 'photo', label: '📸 포토 칭찬!' };
+            target.giftBadge = { ...giftSpec, expiresAt: ts + 26000 };
+          }
+        }
+      }
+
       // Stage 4 커피부릉 60초 전진(↙) 출동·귀환 방치형 보너스 상태 머신
       if (st.buildingStage >= 4) {
         if (this.truckAnimPhase === 'departing') {
@@ -1726,6 +1929,7 @@
       ctx.translate(-this.camX, -this.camY);
 
       // 1.2. 플레이어 소속 읍·면 손그림 풍경 배경 (데크 월드 좌표에 100% 고정 -> 이동/줌 시 함께 이동!)
+      this.guestGiftHits = [];
       this.drawWorldLockedTownBackdrop(ctx, N, ts);
 
       // 1.5. 다음 단계 확장 예정 부지 반투명 점선 마름모 가이드 (아이러브커피 스타일)
@@ -5159,6 +5363,10 @@
         ctx.fillStyle = OUTLINE;
         ctx.beginPath(); ctx.arc(-3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.arc(3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.fill();
       }
+      // 진안 특색 단골 손님 8종 전용 모자·소품 배리에이션 오버레이
+      if (g.regularDef && g.regularDef.accessory) {
+        this.drawRegularAccessory(ctx, g.regularDef.accessory, -(look.targetH || 48) + 6);
+      }
       ctx.restore();
 
       // 야외 착석 식사(drinking) 중: 손님 옆 미니 커피·브런치 플레이트 & 따뜻한 김 연출
@@ -5254,6 +5462,144 @@
         }
       }
 
+      // A) 클릭 가능한 반짝이는 터치 보상 배지 (💛 팁! / 🫘 원두 선물! / 📸 포토 칭찬!)
+      const headTopY = -(look.targetH || 48) - bob;
+      if (g.giftBadge && ts < g.giftBadge.expiresAt) {
+        const floatBob = Math.sin(ts * 0.008 + g.uid) * 3;
+        ctx.font = '900 10px "Noto Sans KR", sans-serif';
+        const gw = Math.max(58, Math.ceil(ctx.measureText(g.giftBadge.label).width) + 16);
+        const gh = 22;
+        const gy = headTopY - (g.bubbleIcon ? 54 : 28) + floatBob;
+
+        ctx.save();
+        ctx.shadowColor = g.giftBadge.type === 'photo' ? 'rgba(255, 107, 157, 0.75)' : 'rgba(255, 208, 40, 0.8)';
+        ctx.shadowBlur = 10 + Math.sin(ts * 0.01) * 3;
+        ctx.fillStyle =
+          g.giftBadge.type === 'beans'
+            ? '#FFE8A3'
+            : g.giftBadge.type === 'photo'
+              ? '#FFD6E7'
+              : '#FFF08A';
+        ctx.strokeStyle = '#5C3310';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-gw / 2, gy, gw, gh, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#3B1E0A';
+        ctx.textAlign = 'center';
+        ctx.fillText(g.giftBadge.label, 0, gy + 14.5);
+        ctx.textAlign = 'left';
+        ctx.restore();
+
+        // 일반 감상 모드 터치용 월드 히트박스 등록
+        if (!this.decorateMode) {
+          this.guestGiftHits.push({
+            guest: g,
+            x1: pt.x - gw / 2 - 8,
+            y1: pt.y + gy - 8,
+            x2: pt.x + gw / 2 + 8,
+            y2: pt.y + gy + gh + 28
+          });
+        }
+      } else if (g.chatBubble && ts - g.chatBubble.startTs < g.chatBubble.durationMs) {
+        // B) 구조물 반응 & 단골 대사 말풍선 (2.8초 유지 후 부드러운 페이드아웃)
+        const elapsed = ts - g.chatBubble.startTs;
+        const remain = g.chatBubble.durationMs - elapsed;
+        const alpha = elapsed < 220 ? elapsed / 220 : remain < 480 ? Math.max(0, remain / 480) : 1;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '800 9.5px "Noto Sans KR", sans-serif';
+        const txt = g.chatBubble.text;
+        const cw = Math.min(182, Math.max(76, Math.ceil(ctx.measureText(txt).width) + 18));
+        const ch = 22;
+        const cy = headTopY - (g.bubbleIcon ? 54 : 28);
+        ctx.fillStyle = 'rgba(255, 253, 245, 0.96)';
+        ctx.strokeStyle = g.regularDef ? g.regularDef.accentColor : OUTLINE;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.roundRect(-cw / 2, cy, cw, ch, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#3B2314';
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, 0, cy + 14.5, cw - 10);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+
+      ctx.restore();
+    },
+
+    // 진안 특색 단골 손님 8종 전용 모자·소품 배리에이션 렌더러
+    drawRegularAccessory(ctx, acc, headY) {
+      ctx.save();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.4;
+      if (acc === 'hiker_cap') {
+        // 마이산 등산객: 초록 등산모 캡
+        ctx.fillStyle = '#2E8B57';
+        ctx.beginPath(); ctx.ellipse(0, headY + 4, 11, 4.5, 0, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#F4C430';
+        ctx.fillRect(-7, headY + 2, 14, 2.5);
+      } else if (acc === 'rider_helmet') {
+        // 용담호 라이더: 블루 헬멧 + 오렌지 고글
+        ctx.fillStyle = '#2B6CB0';
+        ctx.beginPath(); ctx.arc(0, headY + 7, 11, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FF9F2E';
+        ctx.beginPath(); ctx.roundRect(-7, headY + 3, 14, 4.5, 2); ctx.fill(); ctx.stroke();
+      } else if (acc === 'camper_vest') {
+        // 진안고원 캠퍼: 베이지 버킷햇 + 작은 황금 랜턴
+        ctx.fillStyle = '#C9A265';
+        ctx.beginPath(); ctx.ellipse(0, headY + 5, 13, 3.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE066';
+        ctx.beginPath(); ctx.arc(10, -11, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (acc === 'elder_fedora') {
+        // 정천면 단골 어르신: 중절모
+        ctx.fillStyle = '#7A5033';
+        ctx.beginPath(); ctx.ellipse(0, headY + 5, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(-7.5, headY - 2, 15, 7, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#F7E7CE';
+        ctx.fillRect(-7.5, headY + 2.5, 15, 2);
+      } else if (acc === 'worker_badge') {
+        // 진안읍 직장인: 사원증 목걸이
+        ctx.strokeStyle = '#3182CE';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-4, -20); ctx.lineTo(0, -13); ctx.lineTo(4, -20); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(-3.5, -13, 7, 5);
+        ctx.strokeRect(-3.5, -13, 7, 5);
+      } else if (acc === 'writer_camera') {
+        // 운일암반일암 여행작가: 베레모 + 목에 건 카메라
+        ctx.fillStyle = '#D53F8C';
+        ctx.beginPath(); ctx.ellipse(-1, headY + 3, 11, 5.2, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#3B3532';
+        ctx.beginPath(); ctx.roundRect(-5, -16, 10, 6.5, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#A8E6FF';
+        ctx.beginPath(); ctx.arc(0, -12.7, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (acc === 'farmer_straw') {
+        // 고원 청년 농부: 노란 밀짚모자
+        ctx.fillStyle = '#F6D55C';
+        ctx.beginPath(); ctx.ellipse(0, headY + 5, 14, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, headY + 4, 8, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#E04848';
+        ctx.fillRect(-7.5, headY + 2.5, 15, 2);
+      } else if (acc === 'critic_suit') {
+        // 미식가 커피 평론가: 다크 실크햇 + 황금 시음 수첩
+        ctx.fillStyle = '#342B42';
+        ctx.beginPath(); ctx.ellipse(0, headY + 5, 12, 3.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillRect(-6.5, headY - 4, 13, 9);
+        ctx.strokeRect(-6.5, headY - 4, 13, 9);
+        ctx.fillStyle = '#FFD43B';
+        ctx.fillRect(-6.5, headY + 2.5, 13, 2);
+        ctx.fillRect(8, -17, 6.5, 8);
+        ctx.strokeRect(8, -17, 6.5, 8);
+      }
       ctx.restore();
     },
 
