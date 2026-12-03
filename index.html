@@ -3,345 +3,251 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>진안고원 작은 카페 — 마이산 사천성</title>
+  <title>커피브루 키우기 × 진안군 사천성</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top HUD -->
-    <header class="top-bar">
-      <div class="brand-area">
-        <button id="editCafeNameBtn" class="cafe-title-btn" title="진안 카페 이름 변경">
-          <span class="brand-icon">⛰️</span>
-          <span id="cafeNameDisplay" class="cafe-name-text">진안고원 작은 카페</span>
-          <span class="edit-pencil" aria-hidden="true">✎</span>
-        </button>
-        <div class="grade-pill">
-          <span id="cafeGradeBadge">Lv.1 진안읍 첫 오픈 카페</span>
-          <span class="dot">·</span>
-          <span>고원 매력 <strong id="charmScore">0</strong>✨</span>
+  <div class="app-frame">
+    <!-- ==================== 상단 고정 HUD ==================== -->
+    <header class="top-hud">
+      <div class="hud-top-row">
+        <div class="hud-brand">
+          <span class="hud-logo">☕</span>
+          <div>
+            <h1 class="hud-title">커피브루 키우기</h1>
+            <p id="cafeLevelLabel" class="hud-subtitle">Lv.1 첫 오픈 10평 카페 · 진안군</p>
+          </div>
         </div>
+        <button id="soundToggleBtn" class="sound-btn" aria-label="효과음 켜기/끄기" title="효과음 켜기/끄기">🔊</button>
       </div>
 
-      <div class="resource-area">
-        <div class="res-chip coin-chip" title="고원 코인 (마이산 사천성 보상 & 단골 팁)">
-          <span class="res-icon">🪙</span>
-          <span id="coinDisplay">95</span>
+      <div class="hud-stats-grid">
+        <div class="hud-chip beans-chip" id="hudBeansChip" title="사천성 퍼즐에서 획득하는 원두 재화">
+          <span class="chip-ico">🫘</span>
+          <div class="chip-body">
+            <span class="chip-lbl">보유 원두</span>
+            <strong id="hudBeansVal">25</strong>
+          </div>
         </div>
-        <div class="res-chip heart-chip" title="응원 하트 (지인 방문 & 응원)">
-          <span class="res-icon">❤️</span>
-          <span id="heartDisplay">3</span>
+        <div class="hud-chip gold-chip" id="hudGoldChip" title="카페 매출 및 퍼즐 보상으로 쌓이는 골드">
+          <span class="chip-ico">🪙</span>
+          <div class="chip-body">
+            <span class="chip-lbl">카페 골드</span>
+            <strong id="hudGoldVal">150</strong>
+          </div>
         </div>
-        <button id="soundToggleBtn" class="icon-btn" title="효과음 켜기/끄기" aria-label="효과음 토글">🔊</button>
+        <div class="hud-chip score-chip" id="hudScoreChip" title="설비·인테리어 점수와 카페 등급">
+          <span class="chip-ico">✨</span>
+          <div class="chip-body">
+            <span class="chip-lbl">인테리어</span>
+            <strong><span id="hudScoreVal">40</span> <small id="hudLevelShort">Lv.1</small></strong>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- Primary Mode Navigation -->
-    <nav class="mode-tabs" role="tablist">
-      <button id="tabCafe" class="mode-tab active" role="tab" aria-selected="true">
-        <span class="tab-emoji">🏡</span>
-        <span>내 진안 카페</span>
-        <span id="upgradeReadyBadge" class="tab-badge hidden">UP</span>
-      </button>
-      <button id="tabPuzzle" class="mode-tab" role="tab" aria-selected="false">
-        <span class="tab-emoji">⛰️</span>
-        <span>마이산 사천성</span>
-        <span id="stageMiniBadge" class="tab-pill">1단계</span>
-      </button>
-      <button id="tabFriends" class="mode-tab" role="tab" aria-selected="false">
-        <span class="tab-emoji">💌</span>
-        <span>진안 이웃 놀러가기</span>
-      </button>
-    </nav>
-
-    <!-- Main Workspace -->
-    <main class="main-content">
-      <!-- ==================== VIEW 1: MY CAFE ==================== -->
-      <section id="viewCafe" class="view-section active">
-        <!-- Visit Mode Banner (hidden unless visiting someone's cafe) -->
-        <div id="visitBanner" class="visit-banner hidden">
-          <div class="visit-banner-left">
-            <span class="visit-tag">방문 중</span>
-            <div>
-              <strong id="visitOwnerTitle">친구 카페</strong>
-              <p id="visitWelcomeMsg" class="visit-welcome-msg"></p>
+    <!-- ==================== 메인 컨텐츠 영역 ==================== -->
+    <main class="main-stage">
+      <!-- 1) 커피브루 매장 타이쿤 뷰 -->
+      <section id="viewCafe" class="tab-view active" aria-label="커피브루 매장">
+        <div class="cafe-responsive-grid">
+          <!-- 좌측/상단: 10평형 스페셜티 카페 실시간 디오라마 -->
+          <div class="cafe-scene-card">
+            <div class="scene-meta-bar">
+              <div class="meta-pill">
+                <span class="live-dot"></span>
+                <span>분당 기본 매출 <strong id="idleRateText">+36 🪙</strong></span>
+              </div>
+              <div class="meta-pill-row">
+                <span class="mini-pill">🪑 수용 <strong id="maxGuestsText">2명</strong></span>
+                <span class="mini-pill">💛 팁 <strong id="tipChanceText">12%</strong></span>
+              </div>
             </div>
+
+            <div class="diorama-box" id="dioramaBox">
+              <div id="cafeBackdropLayer" class="cafe-backdrop-layer"></div>
+              <div id="guestActorsLayer" class="guest-actors-layer"></div>
+              <div id="cafeFloatLayer" class="cafe-float-layer"></div>
+            </div>
+
+            <!-- 다음 레벨 진행 바 -->
+            <div class="level-bar-wrap">
+              <div class="level-bar-text">
+                <span id="nextLevelHint">다음 등급: Lv.2 진안읍 단골 카페</span>
+                <span id="levelProgressVal">40 / 90 ✨</span>
+              </div>
+              <div class="level-track">
+                <div id="levelProgressFill" class="level-fill" style="width: 44%"></div>
+              </div>
+            </div>
+
+            <!-- 퍼즐 이동 빅 CTA 버튼 -->
+            <button id="goPuzzleCtaBtn" class="big-cta-btn">
+              <span class="cta-ico">🧩</span>
+              <span class="cta-texts">
+                <strong>퍼즐 플레이로 원두 모으기</strong>
+                <small>6×8 진안군 사천성 깨고 원두 🫘 + 골드 🪙 받기</small>
+              </span>
+              <span class="cta-arrow">→</span>
+            </button>
           </div>
-          <div class="visit-banner-actions">
-            <button id="cheerFriendBtn" class="btn btn-rose">❤️ 응원 & 힌트 받기</button>
-            <button id="leaveVisitBtn" class="btn btn-outline">내 카페로 돌아가기</button>
-          </div>
-        </div>
 
-        <div class="cafe-layout">
-          <!-- Interactive Visual Cafe Scene -->
-          <div class="cafe-stage-card">
-            <div class="cafe-stage-header">
-              <div class="cafe-motto-wrap">
-                <span class="status-dot"></span>
-                <span id="cafeMottoText" class="cafe-motto">마이산 바람과 홍삼라떼 향이 머무는 진안고원 쉼터 ☕</span>
-              </div>
-              <div class="stage-quick-actions">
-                <button id="tipJarBtn" class="tip-jar-btn" title="단골 손님들이 남긴 팁 받기">
-                  <span>🫙 팁통</span>
-                  <strong id="tipJarAmount">+0</strong>
-                </button>
-                <button id="shareCafeBtn" class="btn btn-soft btn-sm">🔗 초대장 공유</button>
-              </div>
-            </div>
-
-            <div class="diorama-wrapper" id="dioramaWrapper">
-              <div id="cafeSceneContainer" class="cafe-scene-container"></div>
-              <!-- Floating NPC speech bubble overlay -->
-              <div id="guestBubble" class="guest-bubble hidden"></div>
-              <!-- Floating toast effect in scene -->
-              <div id="sceneFloatLayer" class="scene-float-layer"></div>
-            </div>
-
-            <div class="cafe-progress-strip">
-              <div class="progress-label-row">
-                <span id="nextGradeLabel">다음 등급: 마이산 길목 단골 카페</span>
-                <span id="gradeProgressText">0 / 150 ✨</span>
-              </div>
-              <div class="progress-track">
-                <div id="gradeProgressFill" class="progress-fill" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <!-- Action CTA under diorama -->
-            <div class="cafe-bottom-cta" id="myCafeCtaBar">
-              <div class="cta-hint">
-                <strong>💡 팁:</strong> 그림 속 공간이나 오른쪽 목록을 눌러 진안 카페를 단계별로 키워보세요.
-              </div>
-              <button id="goPuzzleFromCafeBtn" class="btn btn-primary">
-                ⛰️ 마이산 사천성으로 코인 벌기
+          <!-- 우측/하단: 카페 설비 업그레이드 & 인테리어 소품 상점 -->
+          <div class="cafe-shop-panel">
+            <div class="shop-subtabs" role="tablist">
+              <button id="shopTabFacility" class="shop-subtab active" role="tab">
+                ⚙️ 매장 설비 강화
+              </button>
+              <button id="shopTabProp" class="shop-subtab" role="tab">
+                🪴 인테리어 소품
               </button>
             </div>
 
-            <!-- Friend Guestbook when visiting -->
-            <div id="visitGuestbookBox" class="visit-guestbook hidden">
-              <div class="guestbook-header">
-                <h4>📖 진안 카페 방명록</h4>
-                <span class="muted-small">따뜻한 한마디를 남겨보세요</span>
-              </div>
-              <div id="visitGuestbookList" class="guestbook-list"></div>
-              <form id="visitGuestbookForm" class="guestbook-form">
-                <input id="guestbookInput" type="text" maxlength="40" placeholder="예: 마이산 뷰가 정말 힐링이에요! ⛰️☕" />
-                <button type="submit" class="btn btn-primary btn-sm">남기기</button>
-              </form>
+            <div class="season-banner">
+              <span class="season-tag">basic 시즌</span>
+              <span id="unlockedMenuSummary" class="season-desc">판매 메뉴: 아메리카노 · 카페라떼</span>
             </div>
+
+            <div id="cafeItemList" class="cafe-item-list"></div>
           </div>
-
-          <!-- Upgrade & Style Panel -->
-          <aside class="upgrade-panel" id="upgradePanel">
-            <div class="panel-head">
-              <div>
-                <h3>✨ 진안 카페 공간 업그레이드</h3>
-                <p class="panel-sub">시간과 정성으로 진안고원 8곳을 꾸며보세요</p>
-              </div>
-              <span id="totalLevelChip" class="total-lvl-chip">총 Lv.0 / 40</span>
-            </div>
-
-            <!-- Selected Slot Inspector -->
-            <div id="slotInspector" class="slot-inspector"></div>
-
-            <!-- All 8 Slots Grid -->
-            <div id="slotList" class="slot-list"></div>
-          </aside>
         </div>
       </section>
 
-      <!-- ==================== VIEW 2: SICHUAN PUZZLE ==================== -->
-      <section id="viewPuzzle" class="view-section">
-        <div class="puzzle-shell">
-          <div class="puzzle-topbar">
-            <div class="puzzle-meta">
-              <div class="stage-pill-lg">
-                <span id="puzzleStageTitle">Stage 1</span>
-                <span id="puzzleBoardName" class="board-subtitle">마이산 벚꽃길의 아침</span>
-              </div>
-              <div class="puzzle-stats-row">
-                <div class="pstat">
-                  <span class="pstat-label">남은 타일</span>
-                  <strong id="tilesRemainingText">24</strong>
-                </div>
-                <div class="pstat">
-                  <span class="pstat-label">콤보</span>
-                  <strong id="comboText" class="combo-val">x1</strong>
-                </div>
-                <div class="pstat">
-                  <span class="pstat-label">스피드 보너스</span>
-                  <strong id="bonusTimerText">01:30</strong>
-                </div>
-                <div class="pstat">
-                  <span class="pstat-label">예상 보상</span>
-                  <strong id="expectedRewardText">🪙 65</strong>
-                </div>
-              </div>
+      <!-- 2) 진안군 6x8 사천성 퍼즐 뷰 -->
+      <section id="viewPuzzle" class="tab-view" aria-label="진안군 짝맞추기 퍼즐">
+        <div class="puzzle-card">
+          <!-- 퍼즐 상단 정보 -->
+          <div class="puzzle-header-bar">
+            <div class="stage-info-box">
+              <span id="puzzleStageBadge" class="stage-badge">Stage 1</span>
+              <strong id="puzzleStageName" class="stage-name">마이산 벚꽃길 오픈 타임</strong>
             </div>
 
-            <div class="puzzle-tools">
-              <button id="hintBtn" class="tool-btn" title="맞출 수 있는 짝 보기">
-                <span class="tool-ico">💡</span>
-                <span class="tool-lbl">힌트</span>
-                <span id="hintCountBadge" class="tool-count">3</span>
-              </button>
-              <button id="shuffleBtn" class="tool-btn" title="남은 타일 다시 섞기">
-                <span class="tool-ico">🔀</span>
-                <span class="tool-lbl">섞기</span>
-                <span id="shuffleCountBadge" class="tool-count">2</span>
-              </button>
-              <button id="restartStageBtn" class="tool-btn" title="현재 스테이지 처음부터">
-                <span class="tool-ico">↻</span>
-                <span class="tool-lbl">다시</span>
-              </button>
+            <div class="puzzle-kpis">
+              <div class="kpi-box timer-box" id="timerKpiBox">
+                <span class="kpi-lbl">남은 시간</span>
+                <strong id="puzzleTimerVal">03:00</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-lbl">남은 패</span>
+                <strong id="puzzleRemainVal">48</strong>
+              </div>
+              <div class="kpi-box combo-box">
+                <span class="kpi-lbl">콤보</span>
+                <strong id="puzzleComboVal">x1</strong>
+              </div>
             </div>
           </div>
 
-          <!-- Combo Fever Bar -->
-          <div class="combo-bar-wrap">
-            <div id="comboBarFill" class="combo-bar-fill"></div>
+          <!-- 3.5초 콤보 게이지 -->
+          <div class="combo-meter">
+            <div id="comboMeterFill" class="combo-meter-fill"></div>
           </div>
 
-          <!-- Playable Board Container -->
-          <div class="board-stage">
-            <div id="boardContainer" class="board-container">
-              <div id="tileGrid" class="tile-grid" role="grid" aria-label="사천성 보드"></div>
+          <!-- 6x8 사천성 보드 -->
+          <div class="board-viewport" id="boardViewport">
+            <div class="board-stage-inner" id="boardStageInner">
+              <div id="tileGrid" class="tile-grid" role="grid" aria-label="진안군 6x8 사천성 보드"></div>
               <svg id="pathOverlay" class="path-overlay" aria-hidden="true"></svg>
             </div>
           </div>
 
-          <!-- Gentle Rule Guide Footer -->
-          <div class="puzzle-guide-bar">
-            <span>⛰️ <strong>마이산 사천성 규칙:</strong> 같은 진안 특산물·명소 그림 2개를 <strong>최대 2번 꺾이는 선</strong>으로 이어 없애세요. 시간 제한 탈락 없이 여유롭게 즐겨보세요!</span>
-            <div class="mode-note">
-              <span>누적 클리어 <strong id="clearedCountDisplay">0</strong>판</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== VIEW 3: FRIENDS & SOCIAL ==================== -->
-      <section id="viewFriends" class="view-section">
-        <div class="friends-layout">
-          <div class="friends-card share-hero-card">
-            <div class="share-hero-text">
-              <span class="eyebrow">진안고원 카페 초대 & 공간 자랑</span>
-              <h2>내 진안 카페에 지인을 초대해 보세요</h2>
-              <p>
-                마이산·용담호 풍경과 함께 정성껏 꾸민 내 카페 그대로 초대장 링크가 만들어집니다.
-                가족·친구·이웃에게 보내면 구경하고 응원 하트를 남길 수 있어요.
-              </p>
-              <div class="share-actions-row">
-                <button id="copyInviteLinkBtn" class="btn btn-primary">🔗 내 카페 초대 링크 복사</button>
-                <button id="editMottoBtn" class="btn btn-outline">✍️ 환영 문구 수정</button>
-              </div>
-              <div id="invitePreviewBox" class="invite-preview-box hidden">
-                <input id="inviteLinkInput" type="text" readonly />
-              </div>
-            </div>
-            <div class="share-stats-box">
-              <div class="mini-stat-item">
-                <span>내 카페 등급</span>
-                <strong id="socialGradeText">Lv.1 진안읍 첫 오픈 카페</strong>
-              </div>
-              <div class="mini-stat-item">
-                <span>받은 응원 하트</span>
-                <strong id="socialHeartsText">3 ❤️</strong>
-              </div>
-              <div class="mini-stat-item">
-                <span>남겨진 방명록</span>
-                <strong id="socialNotesCount">2개</strong>
-              </div>
-            </div>
-          </div>
-
-          <div class="friends-grid-section">
-            <div class="section-title-row">
-              <h3>🏘️ 진안군 이웃 카페 놀러가기</h3>
-              <span class="muted-small">놀러가서 응원을 누르면 고원 코인과 힌트를 받아요</span>
-            </div>
-            <div id="friendsList" class="friends-list"></div>
-          </div>
-
-          <div class="friends-card my-guestbook-card">
-            <div class="section-title-row">
-              <h3>📖 내 진안 카페 방명록</h3>
-              <span class="muted-small">진안 여행객과 지인들이 남긴 따뜻한 기록</span>
-            </div>
-            <div id="myGuestbookList" class="guestbook-list"></div>
+          <!-- 하단 큰 편의 버튼: [힌트 보기(3회)], [패 섞기(2회)] -->
+          <div class="puzzle-controls-bar">
+            <button id="hintBtn" class="puzzle-big-btn hint-btn">
+              <span class="pbtn-ico">💡</span>
+              <span class="pbtn-txt">힌트 보기</span>
+              <span id="hintCountText" class="pbtn-badge">3회</span>
+            </button>
+            <button id="shuffleBtn" class="puzzle-big-btn shuffle-btn">
+              <span class="pbtn-ico">🔀</span>
+              <span class="pbtn-txt">패 섞기</span>
+              <span id="shuffleCountText" class="pbtn-badge">2회</span>
+            </button>
+            <button id="restartBtn" class="puzzle-mini-btn" title="현재 스테이지 다시 시작">
+              ↻
+            </button>
           </div>
         </div>
       </section>
     </main>
+
+    <!-- ==================== 하단 고정 2개 메인 탭 ==================== -->
+    <nav class="bottom-nav" role="tablist" aria-label="메인 메뉴">
+      <button id="navCafeBtn" class="bottom-tab active" role="tab" aria-selected="true">
+        <span class="btab-ico">☕</span>
+        <span class="btab-lbl">커피브루 매장</span>
+        <span id="navUpgradeDot" class="upgrade-dot hidden">UP</span>
+      </button>
+      <button id="navPuzzleBtn" class="bottom-tab" role="tab" aria-selected="false">
+        <span class="btab-ico">🧩</span>
+        <span class="btab-lbl">짝맞추기 퍼즐</span>
+        <span id="navStageTag" class="stage-mini-tag">1단계</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Stage Clear Modal -->
+  <!-- ==================== 스테이지 클리어 모달 ==================== -->
   <div id="clearModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card celebration-modal">
-      <div class="modal-badge">✨ 영업 완료 ✨</div>
-      <h2 id="clearModalTitle">Stage 1 클리어!</h2>
-      <p id="clearModalSub" class="modal-sub">향긋한 커피 주문이 모두 완료되었어요.</p>
-
-      <div class="reward-breakdown">
-        <div class="reward-row">
-          <span>기본 클리어 보상</span>
-          <strong id="rwBase">+50 🪙</strong>
-        </div>
-        <div class="reward-row">
-          <span>최대 콤보 보너스</span>
-          <strong id="rwCombo">+15 🪙</strong>
-        </div>
-        <div class="reward-row">
-          <span>스피드 보너스</span>
-          <strong id="rwSpeed">+20 🪙</strong>
-        </div>
-        <div class="reward-row total">
-          <span>총 획득 고원 코인</span>
-          <strong id="rwTotal">+85 🪙</strong>
-        </div>
-      </div>
-
-      <div id="rwUpgradeCallout" class="upgrade-callout hidden">
-        🎉 모은 고원 코인으로 지금 바로 진안 카페를 업그레이드할 수 있어요!
-      </div>
-
-      <div class="modal-actions">
-        <button id="modalGoCafeBtn" class="btn btn-primary">🏡 진안 카페 꾸미러 가기</button>
-        <button id="modalNextStageBtn" class="btn btn-outline">⛰️ 다음 진안 명소 도전</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Cafe Name & Motto Modal -->
-  <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <h3>⛰️ 내 진안 카페 간판 & 인사말</h3>
-      <p class="modal-sub">지인이 놀러왔을 때 가장 먼저 보이는 진안고원 간판이에요.</p>
-      <div class="form-group">
-        <label for="cafeNameInput">카페 이름</label>
-        <input id="cafeNameInput" type="text" maxlength="16" placeholder="예: 마이산 아래 작은 카페" />
+      <div class="modal-ribbon">✨ 스테이지 클리어! ✨</div>
+      <h2 id="clearTitle">Stage 1 완료!</h2>
+      <p id="clearSub" class="modal-sub">향긋한 진안 원두와 매출 골드를 획득했어요.</p>
+
+      <div class="reward-summary">
+        <div class="rw-row">
+          <span>기본 보상</span>
+          <strong id="rwBaseText">🫘 +35 · 🪙 +120</strong>
+        </div>
+        <div class="rw-row">
+          <span>남은 시간 보너스</span>
+          <strong id="rwTimeText">🫘 +12 · 🪙 +90</strong>
+        </div>
+        <div class="rw-row">
+          <span>최대 콤보 보너스</span>
+          <strong id="rwComboText">🪙 +30 (x4)</strong>
+        </div>
+        <div class="rw-row rw-total">
+          <span>총 획득 보상</span>
+          <strong id="rwTotalText">🫘 +47 · 🪙 +240</strong>
+        </div>
       </div>
-      <div class="form-group">
-        <label for="cafeMottoInput">손님 환영 한마디</label>
-        <input id="cafeMottoInput" type="text" maxlength="36" placeholder="예: 마이산 산책 후 홍삼라떼 한 잔 하세요 ☕" />
+
+      <div id="clearUpgradeAlert" class="upgrade-alert hidden">
+        🎉 지금 바로 커피브루 매장을 업그레이드할 수 있어요!
       </div>
-      <div class="modal-actions">
-        <button id="saveProfileBtn" class="btn btn-primary">저장하기</button>
-        <button id="cancelProfileBtn" class="btn btn-outline">취소</button>
+
+      <div class="modal-btn-col">
+        <button id="modalGoCafeBtn" class="btn-solid-primary">☕ 카페 업그레이드하러 가기</button>
+        <button id="modalNextStageBtn" class="btn-solid-outline">🧩 다음 스테이지 계속 도전</button>
       </div>
     </div>
   </div>
 
-  <!-- Global Toast -->
+  <!-- ==================== 시간 초과 안내 모달 ==================== -->
+  <div id="timeoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-ribbon warn">⏰ 시간 종료</div>
+      <h2>조금만 더 하면 깰 수 있어요!</h2>
+      <p class="modal-sub">부담 없이 시간을 연장하거나 새 판으로 다시 도전해 보세요.</p>
+      <div class="modal-btn-col">
+        <button id="extendTimeBtn" class="btn-solid-primary">⏱️ +60초 무료 연장해서 이어하기</button>
+        <button id="retryStageBtn" class="btn-solid-outline">↻ 이 스테이지 처음부터 다시</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 날아가는 재화 애니메이션 레이어 & 토스트 -->
+  <div id="flyingRewardLayer" class="flying-reward-layer" aria-hidden="true"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="cafe-art.js"></script>
+  <script src="config.js"></script>
   <script src="sichuan-engine.js"></script>
+  <script src="cafe-scene.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

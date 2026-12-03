@@ -1,117 +1,124 @@
 // ============================================================================
-// 마음속 작은 카페 — 메인 게임 컨트롤러
+// 커피브루 키우기 × 진안군 사천성 — 메인 게임 컨트롤러
 // ============================================================================
 
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'jinan_cafe_sichuan_v1';
-  const { CAFE_SLOTS, SLOT_MAP, GUEST_QUOTES, PRESET_FRIENDS, calcTotalCharm, calcTotalLevel, getGradeInfo, renderCafeScene } = window.CafeArt;
-  const { TILE_MAP, createBoard, findPath, findAnyValidPair, shuffleRemaining } = window.SichuanEngine;
+  const {
+    GAME_CONFIG,
+    TILE_MAP,
+    CAFE_ITEMS,
+    ITEM_MAP,
+    CAFE_LEVELS
+  } = window.CoffeeBrewData;
 
-  // ---------- 사운드 합성기 (외부 파일 없이 Web Audio API로 따뜻한 카페 효과음 생성) ----------
+  const {
+    createBoard,
+    findPath,
+    findAnyValidPair,
+    shuffleRemaining
+  } = window.SichuanEngine;
+
+  const {
+    SEAT_POSITIONS,
+    GUEST_LOOKS,
+    renderCafeBackdrop,
+    renderGuestNode
+  } = window.CafeScene;
+
+  // ==================== 1. Web Audio API 경쾌한 카페 효과음 ====================
   const Sound = {
     ctx: null,
     enabled: true,
     ensure() {
       if (!this.enabled) return null;
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        this.ctx = new AudioCtx();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        this.ctx = new AC();
       }
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
     },
-    tone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+    tone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
       const ctx = this.ensure();
       if (!ctx) return;
-      const now = ctx.currentTime + delay;
+      const t = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(vol, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
     },
-    click() {
-      this.tone(420, 0.06, 'triangle', 0.07);
+    select() {
+      this.tone(440, 0.06, 'triangle', 0.07);
     },
-    match(combo) {
-      const base = 523.25 * Math.pow(1.06, Math.min(combo - 1, 10));
-      this.tone(base, 0.14, 'sine', 0.09, 0);
-      this.tone(base * 1.25, 0.18, 'triangle', 0.08, 0.055);
+    match(comboCount) {
+      // 콤보가 이어질수록 경쾌하게 음정 상승
+      const base = 523.25 * Math.pow(1.065, Math.min(comboCount - 1, 10));
+      this.tone(base, 0.12, 'sine', 0.09, 0);
+      this.tone(base * 1.25, 0.17, 'triangle', 0.08, 0.05);
     },
     wrong() {
-      this.tone(210, 0.12, 'sawtooth', 0.04, 0);
-      this.tone(175, 0.14, 'sawtooth', 0.035, 0.06);
-    },
-    upgrade() {
-      this.tone(523.25, 0.15, 'triangle', 0.09, 0);
-      this.tone(659.25, 0.16, 'triangle', 0.09, 0.08);
-      this.tone(783.99, 0.24, 'sine', 0.1, 0.16);
-      this.tone(1046.5, 0.32, 'sine', 0.09, 0.24);
+      this.tone(215, 0.11, 'sawtooth', 0.035, 0);
+      this.tone(175, 0.13, 'sawtooth', 0.03, 0.055);
     },
     coin() {
-      this.tone(987.77, 0.1, 'sine', 0.08, 0);
-      this.tone(1318.5, 0.18, 'sine', 0.08, 0.07);
+      this.tone(987.77, 0.08, 'sine', 0.06, 0);
+      this.tone(1318.5, 0.14, 'sine', 0.06, 0.055);
+    },
+    upgrade() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this.tone(f, 0.22, 'triangle', 0.085, i * 0.07);
+      });
     },
     clear() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this.tone(f, 0.28, 'triangle', 0.09, idx * 0.09);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        this.tone(f, 0.26, 'triangle', 0.09, i * 0.085);
       });
     }
   };
 
-  // ---------- 기본 플레이어 상태 ----------
+  // ==================== 2. 상태 관리 & localStorage 자동 저장 ====================
   function createDefaultState() {
-    const slots = {};
-    CAFE_SLOTS.forEach((s) => {
-      slots[s.id] = { level: 0, style: s.styles[0].id };
+    const owned = {};
+    CAFE_ITEMS.forEach((item) => {
+      owned[item.id] = item.defaultLevel || 0;
     });
-    // 첫 오픈 선물: 커피바 Lv.1이 기본으로 열려 있어 아기자기하게 시작
-    slots.bar.level = 1;
-
     return {
-      cafeName: '진안고원 작은 카페',
-      motto: '마이산 바람과 홍삼라떼 향이 머무는 진안고원 쉼터 ☕',
-      coins: 95,
-      hearts: 3,
-      hints: 3,
-      shuffles: 2,
+      beans: GAME_CONFIG.startingBeans,
+      gold: GAME_CONFIG.startingGold,
       stage: 1,
       clearedStages: 0,
-      tipJar: 15,
-      lastTipTick: Date.now(),
       soundEnabled: true,
-      slots,
-      cheeredFriends: {},
-      friendGuestbooks: {},
-      myGuestbook: [
-        { author: '진안읍 첫 단골', text: '오픈 축하드려요! 마이산 보며 마시는 홍삼라떼 최고예요 ☕', time: '오픈 날' },
-        { author: '진안 아기 흑돼지', text: '꿀꿀~ 따뜻한 방석이 생기면 마스코트로 놀러올게요 🐷', time: '방금 전' }
-      ]
+      owned,
+      lastSavedAt: Date.now()
     };
   }
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(GAME_CONFIG.storageKey);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const def = createDefaultState();
-      const merged = { ...def, ...parsed, slots: { ...def.slots, ...(parsed.slots || {}) } };
-      // 방어적 슬롯 보정
-      CAFE_SLOTS.forEach((s) => {
-        if (!merged.slots[s.id]) {
-          merged.slots[s.id] = { level: 0, style: s.styles[0].id };
+      const merged = {
+        ...def,
+        ...parsed,
+        owned: { ...def.owned, ...(parsed.owned || {}) }
+      };
+      CAFE_ITEMS.forEach((item) => {
+        if (typeof merged.owned[item.id] !== 'number') {
+          merged.owned[item.id] = item.defaultLevel || 0;
         }
       });
       return merged;
@@ -121,131 +128,189 @@
   }
 
   function saveState() {
+    state.lastSavedAt = Date.now();
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(state));
     } catch {
-      // ignore storage quota errors
+      // storage quota ignore
     }
   }
 
-  // ---------- 전역 런타임 상태 ----------
   let state = loadState();
   Sound.enabled = state.soundEnabled !== false;
 
+  // 런타임 UI/게임 상태
   let activeTab = 'cafe';
-  let selectedSlotId = 'wall';
-  let visitingFriend = null; // null이면 내 카페, 객체면 방문 중인 지인 카페
+  let activeShopCategory = 'facility'; // 'facility' | 'prop'
+  let activeGuests = [];
+  let guestUidSeq = 1;
 
-  // 사천성 런타임 상태
+  // 사천성 퍼즐 런타임
   let boardState = null;
-  let selectedCell = null; // [r, c]
-  let hintedPair = null;
+  let selectedCell = null;
   let isAnimatingMatch = false;
-  let combo = 0;
+  let stageHintsLeft = GAME_CONFIG.initialHints;
+  let stageShufflesLeft = GAME_CONFIG.initialShuffles;
+  let timeRemainingSec = GAME_CONFIG.puzzleTimeLimitSec;
+  let comboCount = 0;
   let maxCombo = 1;
   let comboExpiresAt = 0;
-  let bonusRemainingSec = 0;
-  let puzzleTickTimer = null;
-  let tileSizePx = 62;
-  let gridGapPx = 6;
+  let puzzlePaused = false;
+  let tileW = 54;
+  let tileH = 58;
+  let tileGap = 5;
 
-  // ---------- DOM 참조 ----------
+  // ==================== 3. DOM 참조 ====================
   const $ = (id) => document.getElementById(id);
   const el = {
-    cafeNameDisplay: $('cafeNameDisplay'),
-    cafeGradeBadge: $('cafeGradeBadge'),
-    charmScore: $('charmScore'),
-    coinDisplay: $('coinDisplay'),
-    heartDisplay: $('heartDisplay'),
+    cafeLevelLabel: $('cafeLevelLabel'),
     soundToggleBtn: $('soundToggleBtn'),
-    editCafeNameBtn: $('editCafeNameBtn'),
-
-    tabCafe: $('tabCafe'),
-    tabPuzzle: $('tabPuzzle'),
-    tabFriends: $('tabFriends'),
-    upgradeReadyBadge: $('upgradeReadyBadge'),
-    stageMiniBadge: $('stageMiniBadge'),
+    hudBeansChip: $('hudBeansChip'),
+    hudGoldChip: $('hudGoldChip'),
+    hudScoreChip: $('hudScoreChip'),
+    hudBeansVal: $('hudBeansVal'),
+    hudGoldVal: $('hudGoldVal'),
+    hudScoreVal: $('hudScoreVal'),
+    hudLevelShort: $('hudLevelShort'),
 
     viewCafe: $('viewCafe'),
     viewPuzzle: $('viewPuzzle'),
-    viewFriends: $('viewFriends'),
 
-    visitBanner: $('visitBanner'),
-    visitOwnerTitle: $('visitOwnerTitle'),
-    visitWelcomeMsg: $('visitWelcomeMsg'),
-    cheerFriendBtn: $('cheerFriendBtn'),
-    leaveVisitBtn: $('leaveVisitBtn'),
+    idleRateText: $('idleRateText'),
+    maxGuestsText: $('maxGuestsText'),
+    tipChanceText: $('tipChanceText'),
+    cafeBackdropLayer: $('cafeBackdropLayer'),
+    guestActorsLayer: $('guestActorsLayer'),
+    cafeFloatLayer: $('cafeFloatLayer'),
+    nextLevelHint: $('nextLevelHint'),
+    levelProgressVal: $('levelProgressVal'),
+    levelProgressFill: $('levelProgressFill'),
+    goPuzzleCtaBtn: $('goPuzzleCtaBtn'),
 
-    cafeMottoText: $('cafeMottoText'),
-    tipJarBtn: $('tipJarBtn'),
-    tipJarAmount: $('tipJarAmount'),
-    shareCafeBtn: $('shareCafeBtn'),
-    cafeSceneContainer: $('cafeSceneContainer'),
-    guestBubble: $('guestBubble'),
-    sceneFloatLayer: $('sceneFloatLayer'),
-    nextGradeLabel: $('nextGradeLabel'),
-    gradeProgressText: $('gradeProgressText'),
-    gradeProgressFill: $('gradeProgressFill'),
-    myCafeCtaBar: $('myCafeCtaBar'),
-    goPuzzleFromCafeBtn: $('goPuzzleFromCafeBtn'),
-    visitGuestbookBox: $('visitGuestbookBox'),
-    visitGuestbookList: $('visitGuestbookList'),
-    visitGuestbookForm: $('visitGuestbookForm'),
-    guestbookInput: $('guestbookInput'),
+    shopTabFacility: $('shopTabFacility'),
+    shopTabProp: $('shopTabProp'),
+    unlockedMenuSummary: $('unlockedMenuSummary'),
+    cafeItemList: $('cafeItemList'),
 
-    upgradePanel: $('upgradePanel'),
-    totalLevelChip: $('totalLevelChip'),
-    slotInspector: $('slotInspector'),
-    slotList: $('slotList'),
-
-    puzzleStageTitle: $('puzzleStageTitle'),
-    puzzleBoardName: $('puzzleBoardName'),
-    tilesRemainingText: $('tilesRemainingText'),
-    comboText: $('comboText'),
-    bonusTimerText: $('bonusTimerText'),
-    expectedRewardText: $('expectedRewardText'),
-    hintBtn: $('hintBtn'),
-    shuffleBtn: $('shuffleBtn'),
-    restartStageBtn: $('restartStageBtn'),
-    hintCountBadge: $('hintCountBadge'),
-    shuffleCountBadge: $('shuffleCountBadge'),
-    comboBarFill: $('comboBarFill'),
-    boardContainer: $('boardContainer'),
+    puzzleStageBadge: $('puzzleStageBadge'),
+    puzzleStageName: $('puzzleStageName'),
+    timerKpiBox: $('timerKpiBox'),
+    puzzleTimerVal: $('puzzleTimerVal'),
+    puzzleRemainVal: $('puzzleRemainVal'),
+    puzzleComboVal: $('puzzleComboVal'),
+    comboMeterFill: $('comboMeterFill'),
+    boardViewport: $('boardViewport'),
+    boardStageInner: $('boardStageInner'),
     tileGrid: $('tileGrid'),
     pathOverlay: $('pathOverlay'),
-    clearedCountDisplay: $('clearedCountDisplay'),
+    hintBtn: $('hintBtn'),
+    shuffleBtn: $('shuffleBtn'),
+    restartBtn: $('restartBtn'),
+    hintCountText: $('hintCountText'),
+    shuffleCountText: $('shuffleCountText'),
 
-    copyInviteLinkBtn: $('copyInviteLinkBtn'),
-    editMottoBtn: $('editMottoBtn'),
-    invitePreviewBox: $('invitePreviewBox'),
-    inviteLinkInput: $('inviteLinkInput'),
-    socialGradeText: $('socialGradeText'),
-    socialHeartsText: $('socialHeartsText'),
-    socialNotesCount: $('socialNotesCount'),
-    friendsList: $('friendsList'),
-    myGuestbookList: $('myGuestbookList'),
+    navCafeBtn: $('navCafeBtn'),
+    navPuzzleBtn: $('navPuzzleBtn'),
+    navUpgradeDot: $('navUpgradeDot'),
+    navStageTag: $('navStageTag'),
 
     clearModal: $('clearModal'),
-    clearModalTitle: $('clearModalTitle'),
-    clearModalSub: $('clearModalSub'),
-    rwBase: $('rwBase'),
-    rwCombo: $('rwCombo'),
-    rwSpeed: $('rwSpeed'),
-    rwTotal: $('rwTotal'),
-    rwUpgradeCallout: $('rwUpgradeCallout'),
+    clearTitle: $('clearTitle'),
+    clearSub: $('clearSub'),
+    rwBaseText: $('rwBaseText'),
+    rwTimeText: $('rwTimeText'),
+    rwComboText: $('rwComboText'),
+    rwTotalText: $('rwTotalText'),
+    clearUpgradeAlert: $('clearUpgradeAlert'),
     modalGoCafeBtn: $('modalGoCafeBtn'),
     modalNextStageBtn: $('modalNextStageBtn'),
 
-    profileModal: $('profileModal'),
-    cafeNameInput: $('cafeNameInput'),
-    cafeMottoInput: $('cafeMottoInput'),
-    saveProfileBtn: $('saveProfileBtn'),
-    cancelProfileBtn: $('cancelProfileBtn'),
+    timeoutModal: $('timeoutModal'),
+    extendTimeBtn: $('extendTimeBtn'),
+    retryStageBtn: $('retryStageBtn'),
 
+    flyingRewardLayer: $('flyingRewardLayer'),
     toastContainer: $('toastContainer')
   };
 
-  // ---------- 토스트 & 플로팅 텍스트 ----------
+  // ==================== 4. 파생 카페 지표 계산 ====================
+  function getCafeMetrics() {
+    const barLv = Math.max(1, state.owned.coffee_bar || 1);
+    const brunchLv = state.owned.brunch_showcase || 0;
+    const seatLv = Math.max(1, state.owned.seating_set || 1);
+
+    const barStat = ITEM_MAP.coffee_bar.levels[barLv - 1];
+    const brunchStat = brunchLv > 0 ? ITEM_MAP.brunch_showcase.levels[brunchLv - 1] : null;
+    const seatStat = ITEM_MAP.seating_set.levels[seatLv - 1];
+
+    let interiorScore = barStat.score + seatStat.score + (brunchStat ? brunchStat.score : 0);
+    let tipChance = GAME_CONFIG.baseTipChance;
+
+    CAFE_ITEMS.filter((i) => i.category === 'prop').forEach((prop) => {
+      if ((state.owned[prop.id] || 0) > 0) {
+        interiorScore += prop.score;
+        tipChance += prop.tipChanceBonus;
+      }
+    });
+
+    const idlePerMin = barStat.idlePerMin + seatStat.idlePerMin + (brunchStat ? brunchStat.idlePerMin : 0);
+    const maxGuests = seatStat.maxGuests;
+    const coffeePrice = barStat.coffeePrice;
+    const brunchBonus = brunchStat ? brunchStat.brunchBonus : 0;
+
+    // 해금된 판매 메뉴 목록
+    const menus = [
+      { id: 'americano', name: '아메리카노', icon: '☕', isBrunch: false },
+      { id: 'latte', name: '카페라떼', icon: '🥛', isBrunch: false }
+    ];
+    if (brunchLv >= 1) menus.push({ id: 'croissant', name: '크루아상', icon: '🥐', isBrunch: true });
+    if (brunchLv >= 2) menus.push({ id: 'sandwich', name: '샌드위치', icon: '🥪', isBrunch: true });
+    if (brunchLv >= 3) menus.push({ id: 'salad', name: '샐러드', icon: '🥗', isBrunch: true });
+
+    // 카페 레벨 판정
+    let curLevel = CAFE_LEVELS[0];
+    let nextLevel = null;
+    for (let i = 0; i < CAFE_LEVELS.length; i++) {
+      if (interiorScore >= CAFE_LEVELS[i].minScore) {
+        curLevel = CAFE_LEVELS[i];
+        nextLevel = CAFE_LEVELS[i + 1] || null;
+      }
+    }
+
+    return {
+      barLv,
+      brunchLv,
+      seatLv,
+      coffeePrice,
+      brunchBonus,
+      maxGuests,
+      idlePerMin,
+      tipChance: Math.min(0.85, tipChance),
+      interiorScore,
+      menus,
+      curLevel,
+      nextLevel
+    };
+  }
+
+  function getItemNextCost(item) {
+    const curLv = state.owned[item.id] || 0;
+    if (curLv >= item.maxLevel) return null;
+    if (item.category === 'prop') {
+      return { gold: item.goldCost, beans: item.beanCost };
+    }
+    const nextTier = item.levels[curLv];
+    return { gold: nextTier.gold, beans: nextTier.beans };
+  }
+
+  function hasAnyAffordableItem() {
+    return CAFE_ITEMS.some((item) => {
+      const cost = getItemNextCost(item);
+      return cost && state.gold >= cost.gold && state.beans >= cost.beans;
+    });
+  }
+
+  // ==================== 5. HUD & 토스트 & 날아가는 재화 ====================
   function showToast(msg) {
     const node = document.createElement('div');
     node.className = 'toast';
@@ -258,443 +323,482 @@
     }, 2200);
   }
 
-  function spawnSceneFloat(text, xPct = 50, yPct = 45) {
-    const pop = document.createElement('div');
-    pop.className = 'float-pop';
-    pop.textContent = text;
-    pop.style.left = `${xPct}%`;
-    pop.style.top = `${yPct}%`;
-    el.sceneFloatLayer.appendChild(pop);
-    setTimeout(() => pop.remove(), 1300);
-  }
-
-  // ---------- 공통 HUD 업데이트 ----------
-  function hasAffordableUpgrade() {
-    return CAFE_SLOTS.some((slot) => {
-      const curLvl = state.slots[slot.id].level;
-      return curLvl < 5 && state.coins >= slot.costs[curLvl];
-    });
+  function pulseHudChip(chipEl) {
+    chipEl.classList.remove('pop');
+    void chipEl.offsetWidth;
+    chipEl.classList.add('pop');
+    setTimeout(() => chipEl.classList.remove('pop'), 220);
   }
 
   function updateHud() {
-    const charm = calcTotalCharm(state.slots);
-    const { current } = getGradeInfo(charm);
-
-    el.cafeNameDisplay.textContent = state.cafeName;
-    el.cafeGradeBadge.textContent = current.title;
-    el.charmScore.textContent = charm;
-    el.coinDisplay.textContent = state.coins.toLocaleString();
-    el.heartDisplay.textContent = state.hearts;
+    const m = getCafeMetrics();
+    el.cafeLevelLabel.textContent = `${m.curLevel.title} · 진안군`;
+    el.hudBeansVal.textContent = Math.floor(state.beans).toLocaleString();
+    el.hudGoldVal.textContent = Math.floor(state.gold).toLocaleString();
+    el.hudScoreVal.textContent = m.interiorScore;
+    el.hudLevelShort.textContent = `Lv.${m.curLevel.level}`;
     el.soundToggleBtn.textContent = Sound.enabled ? '🔊' : '🔇';
-    el.stageMiniBadge.textContent = `${state.stage}단계`;
-    el.clearedCountDisplay.textContent = state.clearedStages;
 
-    el.upgradeReadyBadge.classList.toggle('hidden', !hasAffordableUpgrade());
-    el.tipJarAmount.textContent = `+${state.tipJar}`;
-    el.tipJarBtn.classList.toggle('has-tips', state.tipJar > 0);
+    el.navStageTag.textContent = `${state.stage}단계`;
+    el.navUpgradeDot.classList.toggle('hidden', !hasAnyAffordableItem());
+
+    // 매장 메타 바
+    el.idleRateText.textContent = `+${m.idlePerMin} 🪙`;
+    el.maxGuestsText.textContent = `${m.maxGuests}명`;
+    el.tipChanceText.textContent = `${Math.round(m.tipChance * 100)}%`;
+    el.unlockedMenuSummary.textContent = `판매 메뉴: ${m.menus.map((x) => x.name).join(' · ')}`;
+
+    if (m.nextLevel) {
+      const span = m.nextLevel.minScore - m.curLevel.minScore;
+      const pct = Math.max(0, Math.min(100, Math.round(((m.interiorScore - m.curLevel.minScore) / span) * 100)));
+      el.nextLevelHint.textContent = `다음 등급: ${m.nextLevel.title}`;
+      el.levelProgressVal.textContent = `${m.interiorScore} / ${m.nextLevel.minScore} ✨`;
+      el.levelProgressFill.style.width = `${pct}%`;
+    } else {
+      el.nextLevelHint.textContent = `최고 등급 달성: ${m.curLevel.title} 🎉`;
+      el.levelProgressVal.textContent = `${m.interiorScore} ✨ MAX`;
+      el.levelProgressFill.style.width = '100%';
+    }
   }
 
-  // ---------- 탭 전환 ----------
+  function spawnCafeFloat(text, xPct, yPct, isTip = false) {
+    const node = document.createElement('div');
+    node.className = `cafe-float-pop ${isTip ? 'tip-pop' : ''}`;
+    node.textContent = text;
+    node.style.left = `${xPct}%`;
+    node.style.top = `${yPct}%`;
+    el.cafeFloatLayer.appendChild(node);
+    setTimeout(() => node.remove(), 1400);
+  }
+
+  /**
+   * 퍼즐 클리어 시 원두/골드 아이콘이 상단 HUD로 날아가는 연출
+   */
+  function launchFlyingRewards(beansCount, goldCount) {
+    const startX = window.innerWidth / 2;
+    const startY = window.innerHeight * 0.52;
+
+    const flyToTarget = (emoji, targetEl, count, delayOffset) => {
+      const rect = targetEl.getBoundingClientRect();
+      const endX = rect.left + rect.width / 2;
+      const endY = rect.top + rect.height / 2;
+
+      for (let i = 0; i < count; i++) {
+        const tok = document.createElement('div');
+        tok.className = 'fly-token';
+        tok.textContent = emoji;
+        const jitterX = (Math.random() - 0.5) * 90;
+        const jitterY = (Math.random() - 0.5) * 60;
+        tok.style.left = `${startX + jitterX}px`;
+        tok.style.top = `${startY + jitterY}px`;
+        el.flyingRewardLayer.appendChild(tok);
+
+        const anim = tok.animate(
+          [
+            { transform: 'translate(-50%, -50%) scale(0.7)', opacity: 0.9 },
+            { transform: `translate(${(endX - startX) * 0.45}px, ${(endY - startY) * 0.35 - 40}px) scale(1.25)`, opacity: 1, offset: 0.45 },
+            { transform: `translate(${endX - (startX + jitterX)}px, ${endY - (startY + jitterY)}px) scale(0.55)`, opacity: 0.2 }
+          ],
+          {
+            duration: 720 + i * 55,
+            delay: delayOffset + i * 45,
+            easing: 'cubic-bezier(0.22, 0.85, 0.36, 1)',
+            fill: 'forwards'
+          }
+        );
+
+        anim.onfinish = () => {
+          tok.remove();
+          if (i === count - 1) pulseHudChip(targetEl);
+        };
+      }
+    };
+
+    if (beansCount > 0) flyToTarget('🫘', el.hudBeansChip, 6, 0);
+    if (goldCount > 0) flyToTarget('🪙', el.hudGoldChip, 7, 120);
+  }
+
+  // ==================== 6. 하단 2개 메인 탭 전환 ====================
   function switchTab(tab) {
     activeTab = tab;
-    const tabs = [
-      ['cafe', el.tabCafe, el.viewCafe],
-      ['puzzle', el.tabPuzzle, el.viewPuzzle],
-      ['friends', el.tabFriends, el.viewFriends]
-    ];
-    tabs.forEach(([key, btn, sec]) => {
-      const isActive = key === tab;
-      btn.classList.toggle('active', isActive);
-      btn.setAttribute('aria-selected', String(isActive));
-      sec.classList.toggle('active', isActive);
-    });
+    const isCafe = tab === 'cafe';
+    el.viewCafe.classList.toggle('active', isCafe);
+    el.viewPuzzle.classList.toggle('active', !isCafe);
+    el.navCafeBtn.classList.toggle('active', isCafe);
+    el.navPuzzleBtn.classList.toggle('active', !isCafe);
+    el.navCafeBtn.setAttribute('aria-selected', String(isCafe));
+    el.navPuzzleBtn.setAttribute('aria-selected', String(!isCafe));
 
-    if (tab === 'cafe') {
-      renderCafeView();
-    } else if (tab === 'puzzle') {
+    if (isCafe) {
+      puzzlePaused = true;
+      renderCafeAll();
+    } else {
+      puzzlePaused = false;
       if (!boardState) {
-        startStage(state.stage);
+        startPuzzleStage(state.stage);
       } else {
-        fitBoardSizing();
+        fitPuzzleBoardSize();
       }
-    } else if (tab === 'friends') {
-      renderFriendsView();
     }
   }
 
-  // ==================== 1. 내 카페 공간 & 방문 모드 ====================
-
-  function renderCafeView() {
-    const isVisit = Boolean(visitingFriend);
-    const activeSlots = isVisit ? visitingFriend.slots : state.slots;
-    const activeName = isVisit ? visitingFriend.owner : state.cafeName;
-    const activeMotto = isVisit ? visitingFriend.motto : state.motto;
-
-    el.visitBanner.classList.toggle('hidden', !isVisit);
-    el.myCafeCtaBar.classList.toggle('hidden', isVisit);
-    el.visitGuestbookBox.classList.toggle('hidden', !isVisit);
-    el.upgradePanel.classList.toggle('hidden', isVisit);
-    el.tipJarBtn.classList.toggle('hidden', isVisit);
-    el.shareCafeBtn.classList.toggle('hidden', isVisit);
-
-    if (isVisit) {
-      el.visitOwnerTitle.textContent = visitingFriend.owner;
-      el.visitWelcomeMsg.textContent = visitingFriend.motto;
-      const alreadyCheered = Boolean(state.cheeredFriends[visitingFriend.id]);
-      el.cheerFriendBtn.disabled = alreadyCheered;
-      el.cheerFriendBtn.textContent = alreadyCheered
-        ? '❤️ 오늘 응원 완료!'
-        : '❤️ 응원 & 코인·힌트 받기';
-      renderVisitGuestbook();
-    }
-
-    el.cafeMottoText.textContent = activeMotto;
-
-    // SVG 디오라마 렌더링
-    el.cafeSceneContainer.innerHTML = renderCafeScene(
-      activeSlots,
-      activeName,
-      isVisit ? null : selectedSlotId,
-      !isVisit
-    );
-
-    // SVG 핫스팟 클릭 바인딩
-    if (!isVisit) {
-      el.cafeSceneContainer.querySelectorAll('[data-slot-id]').forEach((node) => {
-        node.addEventListener('click', (e) => {
-          e.stopPropagation();
-          selectedSlotId = node.getAttribute('data-slot-id');
-          Sound.click();
-          renderCafeView();
-        });
-      });
-    }
-
-    // 등급 진행 바
-    const charm = calcTotalCharm(activeSlots);
-    const { current, next } = getGradeInfo(charm);
-    if (next) {
-      const span = next.minCharm - current.minCharm;
-      const pct = Math.min(100, Math.max(0, Math.round(((charm - current.minCharm) / span) * 100)));
-      el.nextGradeLabel.textContent = `다음 등급: ${next.title}`;
-      el.gradeProgressText.textContent = `${charm} / ${next.minCharm} ✨`;
-      el.gradeProgressFill.style.width = `${pct}%`;
-    } else {
-      el.nextGradeLabel.textContent = `최고 등급 달성: ${current.title} 🎉`;
-      el.gradeProgressText.textContent = `${charm} ✨ MAX`;
-      el.gradeProgressFill.style.width = '100%';
-    }
-
-    if (!isVisit) {
-      renderUpgradePanel();
-    }
+  // ==================== 7. 커피브루 매장 타이쿤 화면 & 상점 ====================
+  function renderCafeAll() {
+    el.cafeBackdropLayer.innerHTML = renderCafeBackdrop(state.owned);
+    renderGuestActors();
+    renderShopList();
     updateHud();
   }
 
-  function renderUpgradePanel() {
-    const totalLv = calcTotalLevel(state.slots);
-    el.totalLevelChip.textContent = `총 Lv.${totalLv} / ${CAFE_SLOTS.length * 5}`;
+  function renderGuestActors() {
+    el.guestActorsLayer.innerHTML = activeGuests.map(renderGuestNode).join('');
+  }
 
-    const slot = SLOT_MAP[selectedSlotId] || CAFE_SLOTS[0];
-    const st = state.slots[slot.id];
-    const isMax = st.level >= 5;
-    const nextCost = isMax ? 0 : slot.costs[st.level];
-    const canAfford = !isMax && state.coins >= nextCost;
-    const curCharm = st.level > 0 ? slot.charms[st.level - 1] : 0;
-    const nextCharm = isMax ? curCharm : slot.charms[st.level];
-    const charmDiff = nextCharm - curCharm;
+  function renderShopList() {
+    const items = CAFE_ITEMS.filter((it) => it.category === activeShopCategory);
+    el.cafeItemList.innerHTML = items
+      .map((item) => {
+        const curLv = state.owned[item.id] || 0;
+        const isMax = curLv >= item.maxLevel;
+        const cost = getItemNextCost(item);
+        const canAfford = cost && state.gold >= cost.gold && state.beans >= cost.beans;
 
-    // 스타일 선택 칩 (Lv.1 이상이면 무료로 자유롭게 분위기 변경 가능)
-    const stylesHtml = slot.styles
-      .map((styleObj) => {
-        const isCur = st.style === styleObj.id;
+        let stageLabel = '';
+        let effectLine = '';
+
+        if (item.category === 'facility') {
+          if (curLv === 0) {
+            stageLabel = '미해금 · 지금 열 수 있어요';
+            const nextTier = item.levels[0];
+            effectLine = `해금 효과: 브런치 추가 수익 +${nextTier.brunchBonus}🪙 · 분당 +${nextTier.idlePerMin}🪙 · 인테리어 +${nextTier.score}✨`;
+          } else {
+            const curTier = item.levels[curLv - 1];
+            stageLabel = curTier.label;
+            if (isMax) {
+              effectLine = `최고 단계 완성! (인테리어 ${curTier.score}✨)`;
+            } else {
+              const nextTier = item.levels[curLv];
+              if (item.id === 'coffee_bar') {
+                effectLine = `다음 강화: 잔당 ${curTier.coffeePrice}→${nextTier.coffeePrice}🪙 · 분당 +${nextTier.idlePerMin - curTier.idlePerMin}🪙`;
+              } else if (item.id === 'brunch_showcase') {
+                effectLine = `다음 강화: 브런치 +${curTier.brunchBonus}→+${nextTier.brunchBonus}🪙 · 분당 +${nextTier.idlePerMin - curTier.idlePerMin}🪙`;
+              } else {
+                effectLine = `다음 강화: 최대 손님 ${curTier.maxGuests}→${nextTier.maxGuests}명 · 인테리어 +${nextTier.score - curTier.score}✨`;
+              }
+            }
+          }
+        } else {
+          stageLabel = isMax ? '매장 배치 완료 ✨' : '구매 즉시 매장 화면에 배치';
+          effectLine = `효과: 팁 확률 +${Math.round(item.tipChanceBonus * 100)}% · 인테리어 점수 +${item.score}✨`;
+        }
+
+        const btnText = isMax
+          ? item.category === 'prop'
+            ? '✅ 매장에 배치 완료'
+            : '✨ 최고 레벨 달성'
+          : `${curLv === 0 ? '구매 및 배치' : `Lv.${curLv + 1} 강화`} (🪙 ${cost.gold} + 🫘 ${cost.beans})`;
+
         return `
-          <button
-            class="style-chip ${isCur ? 'active' : ''}"
-            data-style-pick="${styleObj.id}"
-            ${st.level === 0 ? 'disabled title="Lv.1을 열면 스타일을 바꿀 수 있어요"' : ''}
-          >
-            <span class="style-swatch" style="background:${styleObj.swatch}"></span>
-            <span>${styleObj.name}</span>
-          </button>`;
+          <article class="shop-item-card ${isMax ? 'owned-max' : ''}">
+            <div class="item-head">
+              <div class="item-title-wrap">
+                <div class="item-icon-box">${item.icon}</div>
+                <div>
+                  <div class="item-name">${item.name}</div>
+                  <div class="item-stage-lbl">${stageLabel}</div>
+                </div>
+              </div>
+              <span class="item-lv-pill ${isMax ? 'done' : ''}">
+                ${item.category === 'prop' ? (isMax ? '보유 중' : '소품') : `Lv.${curLv}/${item.maxLevel}`}
+              </span>
+            </div>
+            <p class="item-desc">${item.desc}</p>
+            <div class="item-effect-line">${effectLine}</div>
+            <button
+              class="item-buy-btn ${isMax ? 'completed' : ''}"
+              data-buy-item="${item.id}"
+              ${isMax || !canAfford ? 'disabled' : ''}
+            >${btnText}</button>
+          </article>`;
       })
       .join('');
 
-    el.slotInspector.innerHTML = `
-      <div class="inspector-top">
-        <div class="inspector-title">
-          <span>${slot.icon}</span>
-          <span>${slot.name}</span>
-        </div>
-        <span class="lvl-badge">Lv.${st.level} / 5</span>
-      </div>
-      <p class="inspector-desc">${slot.desc}</p>
-      <div class="inspector-next">
-        <div><strong>현재:</strong> ${slot.tierNames[st.level]} (${curCharm}✨)</div>
-        ${
-          isMax
-            ? '<div style="color:#4b7a57;margin-top:3px;"><strong>✨ 최고 단계 완성!</strong> 3가지 테마를 자유롭게 바꿔보세요.</div>'
-            : `<div style="color:#945122;margin-top:3px;"><strong>다음 단계:</strong> ${slot.tierNames[st.level + 1]} (+${charmDiff}✨)</div>`
-        }
-      </div>
-      <div class="style-picker">${stylesHtml}</div>
-      <div class="inspector-actions">
-        ${
-          isMax
-            ? '<button class="btn btn-sage" disabled>✨ 마스터 완료</button>'
-            : `<button id="doUpgradeBtn" class="btn ${canAfford ? 'btn-primary' : 'btn-outline'}" ${canAfford ? '' : 'disabled'}>
-                 ${canAfford ? `✨ Lv.${st.level + 1} 업그레이드 (🪙 ${nextCost})` : `🪙 ${nextCost} 필요 (사천성으로 모으기)`}
-               </button>`
-        }
-      </div>
-    `;
-
-    // 스타일 변경 클릭
-    el.slotInspector.querySelectorAll('[data-style-pick]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const picked = btn.getAttribute('data-style-pick');
-        state.slots[slot.id].style = picked;
-        Sound.click();
-        saveState();
-        renderCafeView();
-        showToast(`${slot.name} 분위기를 변경했어요!`);
-      });
-    });
-
-    // 업그레이드 버튼 클릭
-    const upBtn = $('doUpgradeBtn');
-    if (upBtn) {
-      upBtn.addEventListener('click', () => performUpgrade(slot.id));
-    }
-
-    // 8개 슬롯 카드 목록
-    el.slotList.innerHTML = CAFE_SLOTS.map((s) => {
-      const sst = state.slots[s.id];
-      const max = sst.level >= 5;
-      const cost = max ? 0 : s.costs[sst.level];
-      const afford = !max && state.coins >= cost;
-      return `
-        <button class="slot-card ${s.id === selectedSlotId ? 'active' : ''}" data-select-slot="${s.id}">
-          <div class="slot-card-top">
-            <span>${s.icon} ${s.name}</span>
-            <span>Lv.${sst.level}</span>
-          </div>
-          <div class="slot-card-meta">
-            <span>${max ? 'MAX ✨' : `🪙 ${cost}`}</span>
-            ${afford ? '<span class="can-afford-dot">UP 가능!</span>' : `<span>${sst.level > 0 ? s.charms[sst.level - 1] + '✨' : '미설치'}</span>`}
-          </div>
-        </button>`;
-    }).join('');
-
-    el.slotList.querySelectorAll('[data-select-slot]').forEach((card) => {
-      card.addEventListener('click', () => {
-        selectedSlotId = card.getAttribute('data-select-slot');
-        Sound.click();
-        renderCafeView();
-      });
+    el.cafeItemList.querySelectorAll('[data-buy-item]').forEach((btn) => {
+      btn.addEventListener('click', () => buyOrUpgradeItem(btn.getAttribute('data-buy-item')));
     });
   }
 
-  function performUpgrade(slotId) {
-    const slot = SLOT_MAP[slotId];
-    const st = state.slots[slotId];
-    if (st.level >= 5) return;
-    const cost = slot.costs[st.level];
-    if (state.coins < cost) {
-      showToast('고원 코인이 조금 부족해요. 마이산 사천성 한 판 더 즐겨보세요!');
+  function buyOrUpgradeItem(itemId) {
+    const item = ITEM_MAP[itemId];
+    if (!item) return;
+    const cost = getItemNextCost(item);
+    if (!cost) return;
+
+    if (state.gold < cost.gold || state.beans < cost.beans) {
+      showToast('골드 또는 원두가 부족해요! 사천성 퍼즐로 원두를 모아보세요.');
       return;
     }
 
-    const beforeGrade = getGradeInfo(calcTotalCharm(state.slots)).current.level;
-    const prevCharm = st.level > 0 ? slot.charms[st.level - 1] : 0;
+    const prevLevel = getCafeMetrics().curLevel.level;
+    state.gold -= cost.gold;
+    state.beans -= cost.beans;
+    state.owned[itemId] = (state.owned[itemId] || 0) + 1;
 
-    state.coins -= cost;
-    st.level += 1;
-
-    const newCharm = slot.charms[st.level - 1];
-    const gainedCharm = newCharm - prevCharm;
-    const afterGradeObj = getGradeInfo(calcTotalCharm(state.slots)).current;
-
+    const afterMetrics = getCafeMetrics();
     Sound.upgrade();
     saveState();
-    renderCafeView();
+    renderCafeAll();
+    pulseHudChip(el.hudScoreChip);
 
-    spawnSceneFloat(`+${gainedCharm} ✨ ${slot.name} Lv.${st.level}!`, 50, 38);
-    if (afterGradeObj.level > beforeGrade) {
-      showToast(`🎉 축하합니다! 카페 등급이 [${afterGradeObj.title}]로 올랐어요!`);
+    spawnCafeFloat(`✨ ${item.name} UP!`, 50, 44, true);
+    if (afterMetrics.curLevel.level > prevLevel) {
+      showToast(`🎉 축하합니다! [${afterMetrics.curLevel.title}]로 승급했어요!`);
     } else {
-      showToast(`${slot.icon} ${slot.tierNames[st.level]} 완성!`);
+      showToast(`${item.icon} ${item.name} 업그레이드 완료!`);
     }
   }
 
-  // ---------- 단골 팁통 (시간과 정성에 따른 소소한 패시브 보상) ----------
-  function tickTipJar() {
+  // ---------- 실시간 손님 방문 & 자동 서빙 타이쿤 루프 ----------
+  function trySpawnGuest() {
+    const m = getCafeMetrics();
+    if (activeGuests.length >= m.maxGuests) return;
+
+    const occupiedSeats = new Set(activeGuests.map((g) => g.seatId));
+    const availableSeats = SEAT_POSITIONS.filter(
+      (s) => s.minLevel <= m.seatLv && !occupiedSeats.has(s.id)
+    );
+    if (availableSeats.length === 0) return;
+
+    const pickedSeat = availableSeats[Math.floor(Math.random() * availableSeats.length)];
+    const menu = m.menus[Math.floor(Math.random() * m.menus.length)];
+
+    activeGuests.push({
+      uid: guestUidSeq++,
+      seatId: pickedSeat.id,
+      lookIdx: Math.floor(Math.random() * GUEST_LOOKS.length),
+      orderName: menu.name,
+      orderIcon: menu.icon,
+      isBrunch: menu.isBrunch,
+      happyText: menu.isBrunch ? '꿀맛 브런치!' : '향긋해요!',
+      status: 'ordering',
+      progress: 0,
+      createdAt: Date.now(),
+      servedAt: 0
+    });
+
+    if (activeTab === 'cafe') {
+      renderGuestActors();
+    }
+  }
+
+  function tickCafeSimulation() {
     const now = Date.now();
-    const elapsedSec = Math.floor((now - (state.lastTipTick || now)) / 1000);
-    if (elapsedSec >= 12) {
-      const charm = calcTotalCharm(state.slots);
-      const ratePerTick = Math.max(1, Math.floor(1 + charm / 90));
-      const ticks = Math.min(20, Math.floor(elapsedSec / 12));
-      const maxJar = 60 + Math.floor(charm / 4);
-      state.tipJar = Math.min(maxJar, state.tipJar + ticks * ratePerTick);
-      state.lastTipTick = now;
-      saveState();
-      updateHud();
+    const m = getCafeMetrics();
+    let changed = false;
+
+    for (let i = activeGuests.length - 1; i >= 0; i--) {
+      const g = activeGuests[i];
+      if (g.status === 'ordering') {
+        const elapsed = now - g.createdAt;
+        g.progress = Math.min(1, elapsed / GAME_CONFIG.guestServeDurationMs);
+        changed = true;
+
+        if (g.progress >= 1) {
+          g.status = 'served';
+          g.servedAt = now;
+
+          // 자동 서빙 완료 -> 매출 계산 + 팁 확률 적용
+          let earned = m.coffeePrice + (g.isBrunch ? m.brunchBonus : 0);
+          const gotTip = Math.random() < m.tipChance;
+          if (gotTip) {
+            earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
+          }
+
+          state.gold += earned;
+          saveState();
+          updateHud();
+          renderShopList();
+
+          if (activeTab === 'cafe') {
+            const seat = SEAT_POSITIONS[g.seatId];
+            spawnCafeFloat(
+              gotTip ? `+🪙 ${earned} 팁! ✨` : `+🪙 ${earned}`,
+              seat.x,
+              Math.max(16, seat.y - 22),
+              gotTip
+            );
+            pulseHudChip(el.hudGoldChip);
+            Sound.coin();
+          }
+        }
+      } else if (g.status === 'served') {
+        if (now - g.servedAt >= GAME_CONFIG.guestStayAfterServeMs) {
+          activeGuests.splice(i, 1);
+          changed = true;
+        }
+      }
+    }
+
+    if (changed && activeTab === 'cafe') {
+      renderGuestActors();
     }
   }
 
-  function collectTips() {
-    if (state.tipJar <= 0) {
-      showToast('아직 모인 단골 팁이 없어요. 카페를 꾸미면 팁이 더 빨리 모여요!');
-      return;
-    }
-    const amt = state.tipJar;
-    state.coins += amt;
-    state.tipJar = 0;
-    state.lastTipTick = Date.now();
-    Sound.coin();
+  function tickIdleIncome() {
+    const m = getCafeMetrics();
+    const goldGain = Math.max(1, Math.round((m.idlePerMin * (GAME_CONFIG.idleIncomeIntervalMs / 1000)) / 60));
+    state.gold += goldGain;
     saveState();
     updateHud();
-    renderCafeView();
-    spawnSceneFloat(`+🪙 ${amt} 단골 팁!`, 68, 52);
-    showToast(`단골 손님들이 남긴 팁 🪙 ${amt}을 받았어요!`);
-  }
-
-  // ---------- 손님 말풍선 로테이션 ----------
-  function rotateGuestBubble() {
-    if (activeTab !== 'cafe') return;
-    const activeSlots = visitingFriend ? visitingFriend.slots : state.slots;
-    const charm = calcTotalCharm(activeSlots);
-    if (charm < 25) {
-      el.guestBubble.classList.add('hidden');
-      return;
+    if (activeTab === 'cafe') {
+      renderShopList();
     }
-    const quote = GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)];
-    el.guestBubble.textContent = `💬 "${quote}"`;
-    el.guestBubble.classList.remove('hidden');
   }
 
-  // ==================== 2. 사천성 퍼즐 컨트롤러 ====================
+  function applyOfflineWelcomeIncome() {
+    const elapsedSec = Math.floor((Date.now() - (state.lastSavedAt || Date.now())) / 1000);
+    if (elapsedSec >= 30) {
+      const m = getCafeMetrics();
+      const cappedMin = Math.min(180, elapsedSec / 60);
+      const earned = Math.max(5, Math.round(m.idlePerMin * cappedMin * 0.5));
+      state.gold += earned;
+      saveState();
+      showToast(`☕ 자리를 비운 사이 카페 매출 🪙 ${earned.toLocaleString()}이 쌓였어요!`);
+    }
+  }
 
-  function startStage(stageNum) {
-    clearInterval(puzzleTickTimer);
+  // ==================== 8. 진안군 6x8 사천성 퍼즐 컨트롤러 ====================
+  function startPuzzleStage(stageNum) {
     boardState = createBoard(stageNum);
     selectedCell = null;
-    hintedPair = null;
     isAnimatingMatch = false;
-    combo = 0;
+    stageHintsLeft = GAME_CONFIG.initialHints;
+    stageShufflesLeft = GAME_CONFIG.initialShuffles;
+    timeRemainingSec = GAME_CONFIG.puzzleTimeLimitSec;
+    comboCount = 0;
     maxCombo = 1;
     comboExpiresAt = 0;
-    bonusRemainingSec = boardState.config.targetSec;
+    puzzlePaused = activeTab !== 'puzzle';
 
-    el.puzzleStageTitle.textContent = `Stage ${stageNum}`;
-    el.puzzleBoardName.textContent = boardState.config.name;
-    el.comboBarFill.style.width = '0%';
     el.clearModal.classList.add('hidden');
+    el.timeoutModal.classList.add('hidden');
+    el.puzzleStageBadge.textContent = `Stage ${stageNum}`;
+    el.puzzleStageName.textContent = boardState.stageName;
+    el.comboMeterFill.style.width = '0%';
 
     renderPuzzleBoard();
-    updatePuzzleStats();
-
-    puzzleTickTimer = setInterval(onPuzzleTick, 120);
+    updatePuzzleHud();
   }
 
-  function fitBoardSizing() {
+  function fitPuzzleBoardSize() {
     if (!boardState) return;
-    const maxW = Math.min(window.innerWidth - 68, 760);
-    const cols = boardState.cols;
-    gridGapPx = window.innerWidth <= 600 ? 4 : 6;
-    const computed = Math.floor((maxW - (cols - 1) * gridGapPx - 24) / cols);
-    tileSizePx = Math.max(38, Math.min(72, computed));
+    const isNarrow = window.innerWidth <= 480;
+    tileGap = isNarrow ? 4 : 6;
 
-    el.tileGrid.style.setProperty('--tile-size', `${tileSizePx}px`);
-    el.tileGrid.style.gridTemplateColumns = `repeat(${cols}, ${tileSizePx}px)`;
-    el.tileGrid.style.gap = `${gridGapPx}px`;
+    const availW = Math.min(el.boardViewport.clientWidth || window.innerWidth - 30, 520) - 24;
+    const availH = Math.max(360, window.innerHeight - 315);
+
+    const wByWidth = Math.floor((availW - (boardState.cols - 1) * tileGap) / boardState.cols);
+    const hByHeight = Math.floor((availH - (boardState.rows - 1) * tileGap) / boardState.rows);
+
+    tileW = Math.max(40, Math.min(68, wByWidth, Math.floor(hByHeight * 0.94)));
+    tileH = Math.max(44, Math.min(72, Math.round(tileW * 1.07), hByHeight));
+
+    el.tileGrid.style.setProperty('--tile-w', `${tileW}px`);
+    el.tileGrid.style.setProperty('--tile-h', `${tileH}px`);
+    el.tileGrid.style.setProperty('--tile-gap', `${tileGap}px`);
+    el.tileGrid.style.gridTemplateColumns = `repeat(${boardState.cols}, ${tileW}px)`;
   }
 
   function renderPuzzleBoard() {
     if (!boardState) return;
-    fitBoardSizing();
+    fitPuzzleBoardSize();
     el.tileGrid.innerHTML = '';
     el.pathOverlay.innerHTML = '';
 
     for (let r = 1; r <= boardState.rows; r++) {
       for (let c = 1; c <= boardState.cols; c++) {
-        const cellDiv = document.createElement('div');
-        cellDiv.className = 'tile-cell';
-        cellDiv.dataset.r = r;
-        cellDiv.dataset.c = c;
+        const slot = document.createElement('div');
+        slot.className = 'tile-slot';
+        slot.dataset.r = r;
+        slot.dataset.c = c;
 
-        const tileId = boardState.grid[r][c];
-        if (tileId) {
-          const tileDef = TILE_MAP[tileId];
+        const id = boardState.grid[r][c];
+        if (id) {
+          const theme = TILE_MAP[id];
           const btn = document.createElement('button');
           btn.className = 'tile-btn';
-          btn.style.background = tileDef.bg;
+          btn.style.setProperty('--t-bg', theme.bg);
+          btn.style.setProperty('--t-border', theme.border);
           btn.dataset.r = r;
           btn.dataset.c = c;
-          btn.setAttribute('aria-label', tileDef.name);
-          btn.innerHTML = `${tileDef.svg}<span class="tile-mini-tag">${tileDef.name.slice(0, 4)}</span>`;
-          btn.addEventListener('click', () => handleTileClick(r, c, btn));
-          cellDiv.appendChild(btn);
-        }
+          btn.setAttribute('aria-label', theme.name);
 
-        el.tileGrid.appendChild(cellDiv);
+          // imageUrl이 있으면 PNG 이미지로 즉시 교체, 없으면 내장 SVG
+          const visualHtml = theme.imageUrl
+            ? `<img src="${theme.imageUrl}" alt="${theme.name}" class="tile-png" />`
+            : theme.svg;
+          btn.innerHTML = `${visualHtml}<span class="tile-caption">${theme.shortName}</span>`;
+
+          btn.addEventListener('click', () => handleTileClick(r, c, btn));
+          slot.appendChild(btn);
+        }
+        el.tileGrid.appendChild(slot);
       }
     }
   }
 
-  function getTileButton(r, c) {
+  function getTileBtn(r, c) {
     return el.tileGrid.querySelector(`.tile-btn[data-r="${r}"][data-c="${c}"]`);
   }
 
-  function clearHints() {
-    hintedPair = null;
+  function clearHintHighlights() {
     el.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => b.classList.remove('hinted'));
   }
 
   function handleTileClick(r, c, btn) {
-    if (isAnimatingMatch) return;
-    if (!boardState || !boardState.grid[r][c]) return;
+    if (isAnimatingMatch || puzzlePaused || !boardState || !boardState.grid[r][c]) return;
+    clearHintHighlights();
 
-    clearHints();
-
-    // 같은 타일 다시 클릭하면 선택 해제
     if (selectedCell && selectedCell[0] === r && selectedCell[1] === c) {
       btn.classList.remove('selected');
       selectedCell = null;
-      Sound.click();
+      Sound.select();
       return;
     }
 
-    // 첫 번째 타일 선택
     if (!selectedCell) {
       selectedCell = [r, c];
       btn.classList.add('selected');
-      Sound.click();
+      Sound.select();
       return;
     }
 
     const [r1, c1] = selectedCell;
-    const btn1 = getTileButton(r1, c1);
-
-    // 같은 그림인지 & 최대 2번 꺾기 경로가 있는지 확인
+    const btn1 = getTileBtn(r1, c1);
     const path = findPath(boardState.grid, r1, c1, r, c);
+
     if (path) {
       isAnimatingMatch = true;
       btn.classList.add('selected');
 
-      // 콤보 갱신 (4.8초 안에 연속 매치)
       const now = Date.now();
       if (now < comboExpiresAt) {
-        combo += 1;
+        comboCount += 1;
       } else {
-        combo = 1;
+        comboCount = 1;
       }
-      maxCombo = Math.max(maxCombo, combo);
-      comboExpiresAt = now + 4800;
+      maxCombo = Math.max(maxCombo, comboCount);
+      comboExpiresAt = now + GAME_CONFIG.comboWindowMs;
 
-      Sound.match(combo);
-      drawConnectionPath(path);
+      // 연속 콤보 시 소량의 원두 즉시 보너스 드롭
+      if (comboCount >= 2 && Math.random() < GAME_CONFIG.rewardMultiplier.matchBeanChance) {
+        state.beans += 1;
+        pulseHudChip(el.hudBeansChip);
+      }
+
+      Sound.match(comboCount);
+      drawMatchPath(path);
 
       setTimeout(() => {
         boardState.grid[r1][c1] = null;
@@ -710,30 +814,28 @@
           btn.remove();
           el.pathOverlay.innerHTML = '';
           isAnimatingMatch = false;
-          updatePuzzleStats();
+          updateHud();
+          updatePuzzleHud();
 
           if (boardState.remainingTiles <= 0) {
-            onStageClear();
+            onPuzzleStageClear();
           } else if (!findAnyValidPair(boardState.grid)) {
-            // 막힘 자동 감지 -> 무료 재배치
             shuffleRemaining(boardState.grid);
             renderPuzzleBoard();
-            showToast('🔀 더 이상 이을 곳이 없어 무료로 타일을 재배치했어요!');
+            showToast('🔀 패를 자동으로 섞습니다!');
           }
-        }, 180);
-      }, 210);
+        }, 160);
+      }, 190);
     } else {
-      // 연결 불가: 살짝 흔들림 후 새로 누른 타일로 자연스럽게 선택 전환 (편의성 업!)
       Sound.wrong();
       if (btn1) {
         btn1.classList.remove('selected');
         btn1.classList.add('wrong');
-        setTimeout(() => btn1.classList.remove('wrong'), 300);
+        setTimeout(() => btn1.classList.remove('wrong'), 280);
       }
       btn.classList.add('wrong');
-      setTimeout(() => btn.classList.remove('wrong'), 300);
+      setTimeout(() => btn.classList.remove('wrong'), 280);
 
-      // 같은 종류가 아니라면 새 타일을 바로 선택 상태로 넘겨 손가락 클릭 수 절약
       if (boardState.grid[r1][c1] !== boardState.grid[r][c]) {
         selectedCell = [r, c];
         btn.classList.add('selected');
@@ -743,314 +845,163 @@
     }
   }
 
-  /**
-   * 외곽 패딩 좌표(0..rows+1, 0..cols+1)를 pathOverlay 픽셀 좌표로 변환해 선 그리기
-   */
-  function drawConnectionPath(coords) {
-    const cRect = el.boardContainer.getBoundingClientRect();
-    const gRect = el.tileGrid.getBoundingClientRect();
-    const ox = gRect.left - cRect.left;
-    const oy = gRect.top - cRect.top;
-    const stride = tileSizePx + gridGapPx;
+  function drawMatchPath(coords) {
+    const stageRect = el.boardStageInner.getBoundingClientRect();
+    const gridRect = el.tileGrid.getBoundingClientRect();
+    const ox = gridRect.left - stageRect.left;
+    const oy = gridRect.top - stageRect.top;
+    const strideX = tileW + tileGap;
+    const strideY = tileH + tileGap;
 
-    const toPoint = ([r, c]) => {
+    const toPt = ([r, c]) => {
       let x;
       let y;
-      if (c === 0) x = Math.max(6, ox - 9);
-      else if (c === boardState.cols + 1) x = ox + boardState.cols * stride - gridGapPx + 9;
-      else x = ox + (c - 1) * stride + tileSizePx / 2;
+      if (c === 0) x = Math.max(5, ox - 7);
+      else if (c === boardState.cols + 1) x = ox + boardState.cols * strideX - tileGap + 7;
+      else x = ox + (c - 1) * strideX + tileW / 2;
 
-      if (r === 0) y = Math.max(6, oy - 9);
-      else if (r === boardState.rows + 1) y = oy + boardState.rows * stride - gridGapPx + 9;
-      else y = oy + (r - 1) * stride + tileSizePx / 2;
+      if (r === 0) y = Math.max(5, oy - 7);
+      else if (r === boardState.rows + 1) y = oy + boardState.rows * strideY - tileGap + 7;
+      else y = oy + (r - 1) * strideY + tileH / 2;
 
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     };
 
-    const pts = coords.map(toPoint).join(' ');
-    el.pathOverlay.setAttribute('viewBox', `0 0 ${cRect.width} ${cRect.height}`);
+    const pts = coords.map(toPt).join(' ');
+    el.pathOverlay.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
     el.pathOverlay.innerHTML = `
       <polyline class="match-line" points="${pts}" />
       <polyline class="match-line-inner" points="${pts}" />
     `;
   }
 
-  function onPuzzleTick() {
-    if (!boardState || activeTab !== 'puzzle' || boardState.remainingTiles <= 0) return;
-
-    const now = Date.now();
-    // 콤보 게이지
-    if (combo > 0 && now < comboExpiresAt) {
-      const pct = ((comboExpiresAt - now) / 4800) * 100;
-      el.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-    } else {
-      combo = 0;
-      el.comboBarFill.style.width = '0%';
-    }
-
-    // 스피드 보너스 타이머 (0이 되어도 실패하지 않고 여유 플레이 유지)
-    if (bonusRemainingSec > 0) {
-      bonusRemainingSec = Math.max(0, bonusRemainingSec - 0.12);
-    }
-    updatePuzzleStats();
-  }
-
-  function formatSec(sec) {
-    const s = Math.ceil(sec);
+  function formatTimer(sec) {
+    const s = Math.max(0, Math.ceil(sec));
     const m = Math.floor(s / 60);
     const r = s % 60;
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
-  function updatePuzzleStats() {
+  function updatePuzzleHud() {
     if (!boardState) return;
-    el.tilesRemainingText.textContent = boardState.remainingTiles;
-    el.comboText.textContent = `x${Math.max(1, combo)}`;
-    el.bonusTimerText.textContent = bonusRemainingSec > 0 ? formatSec(bonusRemainingSec) : '여유 모드';
-    const estBonus = Math.min(40, Math.max(0, (maxCombo - 1) * 4)) + (bonusRemainingSec > 0 ? Math.ceil(bonusRemainingSec / 6) : 0);
-    el.expectedRewardText.textContent = `🪙 ${boardState.config.baseReward + estBonus}`;
-    el.hintCountBadge.textContent = state.hints;
-    el.shuffleCountBadge.textContent = state.shuffles;
+    el.puzzleTimerVal.textContent = formatTimer(timeRemainingSec);
+    el.timerKpiBox.classList.toggle('warn', timeRemainingSec <= 25);
+    el.puzzleRemainVal.textContent = boardState.remainingTiles;
+    el.puzzleComboVal.textContent = `x${Math.max(1, comboCount)}`;
+
+    el.hintCountText.textContent = `${stageHintsLeft}회`;
+    el.shuffleCountText.textContent = `${stageShufflesLeft}회`;
+    el.hintBtn.disabled = stageHintsLeft <= 0 || boardState.remainingTiles <= 0;
+    el.shuffleBtn.disabled = stageShufflesLeft <= 0 || boardState.remainingTiles <= 2;
+  }
+
+  function tickPuzzleTimer() {
+    if (!boardState || puzzlePaused || activeTab !== 'puzzle' || boardState.remainingTiles <= 0) return;
+
+    const now = Date.now();
+    if (comboCount > 0 && now < comboExpiresAt) {
+      const pct = ((comboExpiresAt - now) / GAME_CONFIG.comboWindowMs) * 100;
+      el.comboMeterFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    } else {
+      comboCount = 0;
+      el.comboMeterFill.style.width = '0%';
+    }
+
+    timeRemainingSec = Math.max(0, timeRemainingSec - 0.1);
+    updatePuzzleHud();
+
+    if (timeRemainingSec <= 0) {
+      puzzlePaused = true;
+      el.timeoutModal.classList.remove('hidden');
+    }
   }
 
   function useHint() {
-    if (!boardState || boardState.remainingTiles <= 0) return;
-    if (state.hints <= 0) {
-      if (state.coins >= 15) {
-        state.coins -= 15;
-        showToast('코인 15개로 힌트를 사용했어요!');
-      } else {
-        showToast('힌트가 부족해요! 지인 카페에 놀러가 응원하면 무료 힌트를 받아요.');
-        return;
-      }
-    } else {
-      state.hints -= 1;
-    }
-
+    if (!boardState || stageHintsLeft <= 0 || puzzlePaused) return;
     const pair = findAnyValidPair(boardState.grid);
     if (!pair) {
       shuffleRemaining(boardState.grid);
       renderPuzzleBoard();
-      showToast('연결 가능한 쌍이 없어 새로 섞어드렸어요!');
-    } else {
-      clearHints();
-      hintedPair = pair;
-      const b1 = getTileButton(pair.a[0], pair.a[1]);
-      const b2 = getTileButton(pair.b[0], pair.b[1]);
-      if (b1) b1.classList.add('hinted');
-      if (b2) b2.classList.add('hinted');
-      Sound.click();
+      showToast('🔀 패를 자동으로 섞습니다!');
+      return;
     }
-    saveState();
-    updateHud();
-    updatePuzzleStats();
+
+    stageHintsLeft -= 1;
+    clearHintHighlights();
+    const b1 = getTileBtn(pair.a[0], pair.a[1]);
+    const b2 = getTileBtn(pair.b[0], pair.b[1]);
+    if (b1) b1.classList.add('hinted');
+    if (b2) b2.classList.add('hinted');
+    Sound.select();
+    updatePuzzleHud();
   }
 
   function useShuffle() {
-    if (!boardState || boardState.remainingTiles <= 2) return;
-    if (state.shuffles <= 0) {
-      if (state.coins >= 20) {
-        state.coins -= 20;
-        showToast('코인 20개로 타일을 섞었어요!');
-      } else {
-        showToast('섞기 횟수가 부족해요!');
-        return;
-      }
-    } else {
-      state.shuffles -= 1;
-    }
-
+    if (!boardState || stageShufflesLeft <= 0 || puzzlePaused || boardState.remainingTiles <= 2) return;
+    stageShufflesLeft -= 1;
     selectedCell = null;
-    clearHints();
+    clearHintHighlights();
     shuffleRemaining(boardState.grid);
     renderPuzzleBoard();
-    Sound.click();
-    saveState();
-    updateHud();
-    updatePuzzleStats();
-    showToast('🔀 남은 진안 특산물 타일을 산뜻하게 섞었어요!');
+    Sound.select();
+    updatePuzzleHud();
+    showToast('🔀 남은 패를 산뜻하게 섞었어요!');
   }
 
-  function onStageClear() {
-    clearInterval(puzzleTickTimer);
+  function onPuzzleStageClear() {
+    puzzlePaused = true;
+    el.comboMeterFill.style.width = '0%';
     Sound.clear();
 
-    const base = boardState.config.baseReward;
-    const comboBonus = Math.min(50, Math.max(0, (maxCombo - 1) * 5));
-    const speedBonus = bonusRemainingSec > 0 ? Math.min(45, Math.max(8, Math.ceil(bonusRemainingSec / 4))) : 0;
-    const total = base + comboBonus + speedBonus;
+    const rm = GAME_CONFIG.rewardMultiplier;
+    const stIdx = boardState.stageNum - 1;
 
-    state.coins += total;
+    const baseBeans = Math.round((rm.stageBaseBeans + stIdx * rm.stageStepBeans) * rm.beans);
+    const baseGold = Math.round((rm.stageBaseGold + stIdx * rm.stageStepGold) * rm.gold);
+
+    const timeBeans = Math.round(Math.floor(timeRemainingSec / 10) * rm.timeBonusBeansPer10Sec * rm.beans);
+    const timeGold = Math.round(timeRemainingSec * rm.timeBonusGoldPerSec * rm.gold);
+    const comboGold = Math.round(Math.max(0, maxCombo - 1) * rm.comboBonusGold * rm.gold);
+
+    const totalBeans = baseBeans + timeBeans;
+    const totalGold = baseGold + timeGold + comboGold;
+
+    state.beans += totalBeans;
+    state.gold += totalGold;
     state.clearedStages += 1;
     state.stage += 1;
-    // 매 2판 클리어마다 힌트 1개 소소한 보너스
-    if (state.clearedStages % 2 === 0) {
-      state.hints += 1;
-    }
     saveState();
     updateHud();
 
-    el.clearModalTitle.textContent = `Stage ${boardState.stageNum} 진안 영업 완료!`;
-    el.clearModalSub.textContent = `"${boardState.config.name}" 여정을 멋지게 마쳤어요.`;
-    el.rwBase.textContent = `+${base} 🪙`;
-    el.rwCombo.textContent = `+${comboBonus} 🪙 (최대 x${maxCombo})`;
-    el.rwSpeed.textContent = speedBonus > 0 ? `+${speedBonus} 🪙` : '+0 🪙 (여유 완료)';
-    el.rwTotal.textContent = `+${total} 🪙`;
-    el.rwUpgradeCallout.classList.toggle('hidden', !hasAffordableUpgrade());
+    // 상단 HUD로 원두 & 골드 날아가는 연출!
+    launchFlyingRewards(totalBeans, totalGold);
 
-    el.clearModal.classList.remove('hidden');
+    el.clearTitle.textContent = `Stage ${boardState.stageNum} 완료!`;
+    el.clearSub.textContent = `"${boardState.stageName}" 퍼즐을 멋지게 클리어했어요.`;
+    el.rwBaseText.textContent = `🫘 +${baseBeans} · 🪙 +${baseGold}`;
+    el.rwTimeText.textContent = `🫘 +${timeBeans} · 🪙 +${timeGold}`;
+    el.rwComboText.textContent = `🪙 +${comboGold} (최대 x${maxCombo})`;
+    el.rwTotalText.textContent = `🫘 +${totalBeans} · 🪙 +${totalGold}`;
+    el.clearUpgradeAlert.classList.toggle('hidden', !hasAnyAffordableItem());
+
+    setTimeout(() => {
+      el.clearModal.classList.remove('hidden');
+    }, 340);
   }
 
-  // ==================== 3. 지인 초대 & 놀러가기 ====================
-
-  function buildInviteUrl() {
-    const payload = {
-      o: state.cafeName,
-      m: state.motto,
-      h: state.hearts,
-      s: CAFE_SLOTS.map((slot) => [state.slots[slot.id].level, state.slots[slot.id].style])
-    };
-    const json = JSON.stringify(payload);
-    const encoded = btoa(unescape(encodeURIComponent(json)));
-    const base = window.location.href.split('#')[0];
-    return `${base}#visit=${encoded}`;
-  }
-
-  function tryLoadVisitFromHash() {
-    const hash = window.location.hash || '';
-    if (!hash.startsWith('#visit=')) return;
-    try {
-      const encoded = hash.slice('#visit='.length);
-      const json = decodeURIComponent(escape(atob(encoded)));
-      const data = JSON.parse(json);
-      const slots = {};
-      CAFE_SLOTS.forEach((slot, idx) => {
-        const pair = (data.s && data.s[idx]) || [0, slot.styles[0].id];
-        slots[slot.id] = {
-          level: Math.max(0, Math.min(5, Number(pair[0]) || 0)),
-          style: pair[1] || slot.styles[0].id
-        };
-      });
-      visitingFriend = {
-        id: `shared_${encoded.slice(0, 12)}`,
-        owner: data.o || '지인의 작은 카페',
-        motto: data.m || '놀러 와 주셔서 고마워요 ☕',
-        hearts: data.h || 5,
-        slots,
-        guestbook: [{ author: '안내', text: '공유 초대장으로 놀러온 지인의 카페입니다!', time: '방금' }]
-      };
-      switchTab('cafe');
-      showToast(`💌 "${visitingFriend.owner}"에 놀러왔어요!`);
-    } catch {
-      // ignore invalid hash
-    }
-  }
-
-  function copyInviteLink() {
-    const url = buildInviteUrl();
-    el.inviteLinkInput.value = url;
-    el.invitePreviewBox.classList.remove('hidden');
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(
-        () => showToast('🔗 내 카페 초대 링크를 복사했어요! 지인에게 보내보세요.'),
-        () => showToast('아래 초대 링크를 길게 눌러 복사해 보세요!')
-      );
-    } else {
-      el.inviteLinkInput.select();
-      showToast('초대 링크가 생성되었어요! 복사해서 공유해 보세요.');
-    }
-  }
-
-  function renderFriendsView() {
-    const charm = calcTotalCharm(state.slots);
-    const { current } = getGradeInfo(charm);
-
-    el.socialGradeText.textContent = current.title;
-    el.socialHeartsText.textContent = `${state.hearts} ❤️`;
-    el.socialNotesCount.textContent = `${state.myGuestbook.length}개`;
-
-    el.friendsList.innerHTML = PRESET_FRIENDS.map((f) => {
-      const fCharm = calcTotalCharm(f.slots);
-      const fGrade = getGradeInfo(fCharm).current.title;
-      const cheered = Boolean(state.cheeredFriends[f.id]);
-      return `
-        <article class="friend-card">
-          <div>
-            <div class="friend-card-head">
-              <div class="friend-avatar">${f.avatar}</div>
-              <div>
-                <div class="friend-name">${f.owner}</div>
-                <div class="friend-meta">${fGrade} · 매력 ${fCharm}✨</div>
-              </div>
-            </div>
-            <p class="friend-quote" style="margin-top:10px;">"${f.motto}"</p>
-          </div>
-          <button class="btn ${cheered ? 'btn-outline' : 'btn-primary'} btn-sm" data-visit-friend="${f.id}">
-            ${cheered ? '🏡 다시 구경가기' : '🚪 놀러가기 (+코인·힌트)'}
-          </button>
-        </article>`;
-    }).join('');
-
-    el.friendsList.querySelectorAll('[data-visit-friend]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const fid = btn.getAttribute('data-visit-friend');
-        const found = PRESET_FRIENDS.find((x) => x.id === fid);
-        if (!found) return;
-        visitingFriend = found;
-        Sound.click();
-        switchTab('cafe');
-        showToast(`🚪 ${found.owner}에 놀러왔어요!`);
-      });
-    });
-
-    el.myGuestbookList.innerHTML = state.myGuestbook
-      .map(
-        (n) => `
-        <div class="guestbook-item">
-          <div><span class="guestbook-author">${escapeHtml(n.author)}</span>${escapeHtml(n.text)}</div>
-          <span class="guestbook-time">${escapeHtml(n.time)}</span>
-        </div>`
-      )
-      .join('');
-  }
-
-  function renderVisitGuestbook() {
-    if (!visitingFriend) return;
-    const extra = state.friendGuestbooks[visitingFriend.id] || [];
-    const list = [...extra, ...(visitingFriend.guestbook || [])];
-    el.visitGuestbookList.innerHTML = list
-      .map(
-        (n) => `
-        <div class="guestbook-item">
-          <div><span class="guestbook-author">${escapeHtml(n.author)}</span>${escapeHtml(n.text)}</div>
-          <span class="guestbook-time">${escapeHtml(n.time)}</span>
-        </div>`
-      )
-      .join('');
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  // ==================== 이벤트 바인딩 ====================
+  // ==================== 9. 이벤트 바인딩 & 시작 ====================
   function bindEvents() {
-    el.tabCafe.addEventListener('click', () => {
-      Sound.click();
+    el.navCafeBtn.addEventListener('click', () => {
+      Sound.select();
       switchTab('cafe');
     });
-    el.tabPuzzle.addEventListener('click', () => {
-      Sound.click();
+    el.navPuzzleBtn.addEventListener('click', () => {
+      Sound.select();
       switchTab('puzzle');
     });
-    el.tabFriends.addEventListener('click', () => {
-      Sound.click();
-      switchTab('friends');
+    el.goPuzzleCtaBtn.addEventListener('click', () => {
+      Sound.select();
+      switchTab('puzzle');
     });
 
     el.soundToggleBtn.addEventListener('click', () => {
@@ -1058,124 +1009,76 @@
       state.soundEnabled = Sound.enabled;
       saveState();
       updateHud();
-      if (Sound.enabled) Sound.click();
+      if (Sound.enabled) Sound.select();
     });
 
-    el.goPuzzleFromCafeBtn.addEventListener('click', () => {
-      Sound.click();
-      switchTab('puzzle');
+    el.shopTabFacility.addEventListener('click', () => {
+      activeShopCategory = 'facility';
+      el.shopTabFacility.classList.add('active');
+      el.shopTabProp.classList.remove('active');
+      Sound.select();
+      renderShopList();
+    });
+    el.shopTabProp.addEventListener('click', () => {
+      activeShopCategory = 'prop';
+      el.shopTabProp.classList.add('active');
+      el.shopTabFacility.classList.remove('active');
+      Sound.select();
+      renderShopList();
     });
 
-    el.tipJarBtn.addEventListener('click', collectTips);
-    el.shareCafeBtn.addEventListener('click', () => {
-      Sound.click();
-      switchTab('friends');
-      copyInviteLink();
-    });
-    el.copyInviteLinkBtn.addEventListener('click', copyInviteLink);
-
-    // 프로필(카페 이름/문구) 수정 모달
-    const openProfileModal = () => {
-      el.cafeNameInput.value = state.cafeName;
-      el.cafeMottoInput.value = state.motto;
-      el.profileModal.classList.remove('hidden');
-    };
-    el.editCafeNameBtn.addEventListener('click', openProfileModal);
-    el.editMottoBtn.addEventListener('click', openProfileModal);
-    el.cancelProfileBtn.addEventListener('click', () => el.profileModal.classList.add('hidden'));
-    el.saveProfileBtn.addEventListener('click', () => {
-      const name = el.cafeNameInput.value.trim();
-      const motto = el.cafeMottoInput.value.trim();
-      if (name) state.cafeName = name;
-      if (motto) state.motto = motto;
-      saveState();
-      el.profileModal.classList.add('hidden');
-      renderCafeView();
-      showToast('☕ 카페 간판과 인사말을 저장했어요!');
-    });
-
-    // 방문 모드 액션
-    el.leaveVisitBtn.addEventListener('click', () => {
-      visitingFriend = null;
-      if (window.location.hash.startsWith('#visit=')) {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
-      Sound.click();
-      renderCafeView();
-      showToast('🏡 내 카페로 돌아왔어요!');
-    });
-
-    el.cheerFriendBtn.addEventListener('click', () => {
-      if (!visitingFriend || state.cheeredFriends[visitingFriend.id]) return;
-      state.cheeredFriends[visitingFriend.id] = true;
-      state.coins += 30;
-      state.hints += 1;
-      state.hearts += 1;
-      Sound.upgrade();
-      saveState();
-      renderCafeView();
-      spawnSceneFloat('❤️ +30🪙 +1💡', 50, 42);
-      showToast('❤️ 지인 카페를 응원했어요! (+30 코인, +1 힌트)');
-    });
-
-    el.visitGuestbookForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!visitingFriend) return;
-      const text = el.guestbookInput.value.trim();
-      if (!text) return;
-      if (!state.friendGuestbooks[visitingFriend.id]) {
-        state.friendGuestbooks[visitingFriend.id] = [];
-      }
-      state.friendGuestbooks[visitingFriend.id].unshift({
-        author: state.cafeName,
-        text,
-        time: '방금 전'
-      });
-      el.guestbookInput.value = '';
-      Sound.click();
-      saveState();
-      renderVisitGuestbook();
-      showToast('📖 따뜻한 방명록을 남겼어요!');
-    });
-
-    // 사천성 도구
     el.hintBtn.addEventListener('click', useHint);
     el.shuffleBtn.addEventListener('click', useShuffle);
-    el.restartStageBtn.addEventListener('click', () => {
-      Sound.click();
-      startStage(state.stage);
+    el.restartBtn.addEventListener('click', () => {
+      Sound.select();
+      startPuzzleStage(state.stage);
       showToast('현재 스테이지를 처음부터 다시 시작합니다.');
     });
 
-    // 스테이지 클리어 모달
     el.modalGoCafeBtn.addEventListener('click', () => {
       el.clearModal.classList.add('hidden');
-      visitingFriend = null;
       boardState = null;
+      Sound.select();
       switchTab('cafe');
     });
     el.modalNextStageBtn.addEventListener('click', () => {
       el.clearModal.classList.add('hidden');
-      startStage(state.stage);
+      Sound.select();
+      startPuzzleStage(state.stage);
+    });
+
+    el.extendTimeBtn.addEventListener('click', () => {
+      el.timeoutModal.classList.add('hidden');
+      timeRemainingSec = 60;
+      puzzlePaused = false;
+      Sound.select();
+      updatePuzzleHud();
+      showToast('⏱️ +60초 연장되었어요! 편하게 이어서 풀어보세요.');
+    });
+    el.retryStageBtn.addEventListener('click', () => {
+      el.timeoutModal.classList.add('hidden');
+      Sound.select();
+      startPuzzleStage(state.stage);
     });
 
     window.addEventListener('resize', () => {
-      if (activeTab === 'puzzle') fitBoardSizing();
+      if (activeTab === 'puzzle') fitPuzzleBoardSize();
     });
-    window.addEventListener('hashchange', tryLoadVisitFromHash);
   }
 
-  // ==================== 초기화 ====================
   function init() {
     bindEvents();
-    tickTipJar();
-    updateHud();
-    renderCafeView();
-    tryLoadVisitFromHash();
+    applyOfflineWelcomeIncome();
+    renderCafeAll();
 
-    setInterval(tickTipJar, 6000);
-    setInterval(rotateGuestBubble, 5200);
-    setTimeout(rotateGuestBubble, 1500);
+    // 첫 입장 시 활기찬 매장 분위기를 위해 손님 1명 즉시 입장
+    setTimeout(trySpawnGuest, 600);
+    setTimeout(trySpawnGuest, 1800);
+
+    setInterval(trySpawnGuest, GAME_CONFIG.guestVisitIntervalMs);
+    setInterval(tickCafeSimulation, 200);
+    setInterval(tickIdleIncome, GAME_CONFIG.idleIncomeIntervalMs);
+    setInterval(tickPuzzleTimer, 100);
   }
 
   init();
