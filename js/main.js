@@ -28,6 +28,7 @@
   const Ranking = window.CBRanking;
   const Puzzle = window.CBPuzzle;
   const Cafe = window.CBCafe;
+  const Interior = window.CBInterior;
 
   const $ = (id) => document.getElementById(id);
 
@@ -256,6 +257,7 @@
     // 외부 데크 시뮬레이션·수익 타이머는 계속 유지(lobbyPaused=false)하고, 캔버스 렌더만 효율적으로 전환!
     if (activeTab === 'cafe' && !inTitleScreen) {
       Cafe.setActive(isDeck);
+      if (Interior) Interior.setActive(!isDeck);
     }
   }
 
@@ -267,51 +269,24 @@
     if (masterBadge) masterBadge.classList.toggle('hidden', !ib.isMasterFlagship);
 
     const totalEl = $('interiorTotalLvText');
-    if (totalEl) totalEl.textContent = `실내 설비 총합 Lv.${ib.totalLevel} / ${ib.maxTotalLevel}`;
+    if (totalEl) totalEl.textContent = `🏠 실내 설비 Lv.${ib.totalLevel} / ${ib.maxTotalLevel}`;
 
     const summaryEl = $('interiorBuffSummaryText');
     if (summaryEl) {
       const parts = [];
-      if (ib.puzzleBeanBonusPct > 0) parts.push(`🫘원두+${Math.round(ib.puzzleBeanBonusPct * 100)}%`);
-      if (ib.speedReductionPct > 0) parts.push(`⚡주기-${Math.round(ib.speedReductionPct * 100)}%`);
-      if (ib.drinkPriceBonusPct > 0) parts.push(`☕음료+${Math.round(ib.drinkPriceBonusPct * 100)}%`);
-      if (ib.vibeBonus > 0) parts.push(`✨분위기+${ib.vibeBonus}`);
-      if (ib.brunchSetChance > 0) parts.push(`🥪2배+${Math.round(ib.brunchSetChance * 100)}%`);
-      if (ib.truckGoldBonusPct > 0) parts.push(`🚚트럭+${Math.round(ib.truckGoldBonusPct * 100)}%`);
-      summaryEl.textContent =
+      if (ib.puzzleBeanBonusPct > 0) parts.push(`🫘 사천성 원두 +${Math.round(ib.puzzleBeanBonusPct * 100)}%`);
+      if (ib.speedReductionPct > 0) parts.push(`⚡ 수익·회전 주기 -${Math.round(ib.speedReductionPct * 100)}%`);
+      if (ib.drinkPriceBonusPct > 0) parts.push(`☕ 음료 판매 단가 +${Math.round(ib.drinkPriceBonusPct * 100)}%`);
+      if (ib.vibeBonus > 0) parts.push(`✨ 분위기 점수 +${ib.vibeBonus}`);
+      if (ib.brunchSetChance > 0) parts.push(`🥪 브런치 2배 +${Math.round(ib.brunchSetChance * 100)}%`);
+      if (ib.truckGoldBonusPct > 0) parts.push(`🚚 커피부릉 +${Math.round(ib.truckGoldBonusPct * 100)}%`);
+      summaryEl.innerHTML =
         parts.length > 0
-          ? parts.join(' · ')
+          ? parts.map((p) => `<span class="ibp-pill">${p}</span>`).join('')
           : '설비를 설치하면 사천성 원두 보상·매장 수익·분위기가 영구 강화됩니다!';
     }
 
-    // 1) 상단 실내 바 5대 시각 슬롯
-    const slotsEl = $('interiorVisualSlots');
-    if (slotsEl) {
-      slotsEl.innerHTML = INTERIOR_EQUIPMENTS.map((eq) => {
-        const lv = ib.levels[eq.id] || 0;
-        const curSpec = lv > 0 ? eq.levels[lv - 1] : null;
-        const tierCls = lv >= 5 ? 'lv-active lv-master' : lv >= 3 ? 'lv-active lv-high' : lv > 0 ? 'lv-active' : 'lv-zero';
-        const steamHtml = lv >= 5 ? '<span class="iv-steam">✨</span>' : lv >= 3 ? '<span class="iv-steam">💨</span>' : '';
-        return `
-          <button class="iv-slot ${tierCls}" type="button" data-scroll-eq="${eq.id}" title="${eq.name} (${lv === 0 ? '미설치' : curSpec.title})">
-            ${steamHtml}
-            <span class="iv-zone">${eq.zoneName}</span>
-            <span class="iv-ico">${eq.icon}</span>
-            <span class="iv-name">${curSpec ? curSpec.title : eq.name}</span>
-            <span class="iv-lv-pill">${lv >= 5 ? '👑 MAX' : lv > 0 ? `Lv.${lv}` : '미설치'}</span>
-          </button>`;
-      }).join('');
-
-      slotsEl.querySelectorAll('[data-scroll-eq]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          AudioFX.click();
-          const card = document.getElementById(`eqCard_${btn.getAttribute('data-scroll-eq')}`);
-          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
-      });
-    }
-
-    // 2) 하단 5대 설비 관리 카드 리스트
+    // 하단 5대 설비 관리 카드 리스트 (컴팩트 레이아웃)
     const listEl = $('interiorEquipList');
     if (!listEl) return;
 
@@ -349,7 +324,7 @@
               <div class="eq-ico-box">${eq.icon}</div>
               <div class="eq-title-text">
                 <strong>${eq.name} · ${curSpec ? curSpec.title : '미설치 (Lv.0)'}</strong>
-                <small>${eq.zoneName} · ${eq.desc}</small>
+                <small>${eq.zoneName} · ${eq.effectUnit}</small>
               </div>
             </div>
             <div class="eq-dots" aria-label="레벨 ${lv} / 5">${dotsHtml}</div>
@@ -364,7 +339,7 @@
               data-upgrade-eq="${eq.id}"
               ${isMax ? 'disabled' : ''}
             >${btnText}</button>
-            ${lackBeans && !isMax ? '<button class="lc-btn alt" data-go-puzzle-beans="1" style="flex:0 0 auto;padding:8px 11px;">🧩 원두 모으기</button>' : ''}
+            ${lackBeans && !isMax ? '<button class="lc-btn alt" data-go-puzzle-beans="1" style="flex:0 0 auto;padding:7px 10px;">🧩 원두 모으기</button>' : ''}
           </div>
         </article>`;
     }).join('');
@@ -386,6 +361,13 @@
         if (res.newLevel >= 5 || res.justMasteredAll) {
           AudioFX.gachaSsrFanfare();
           launchGoldenConfetti();
+        }
+        if (Interior && Interior.triggerPop) {
+          Interior.triggerPop(eqId, res.newLevel);
+        }
+        const roomCard = $('interiorRoomCard');
+        if (roomCard) {
+          roomCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
         showToast(
           res.justMasteredAll
@@ -462,6 +444,7 @@
     }
 
     Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
+    if (Interior) Interior.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'interior');
     Puzzle.setPaused(isCafe);
     if (!isCafe) {
       renderStageSelect();
@@ -1481,6 +1464,7 @@
     Puzzle.setPaused(true);
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
+    if (Interior) Interior.setActive(false);
     document.documentElement.classList.remove('is-puzzle-mode');
     document.body.classList.remove('is-puzzle-mode');
     const vp = document.querySelector('.app-viewport');
@@ -2035,6 +2019,21 @@
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
 
     // 진안군 실시간 날씨 배지 & 설정 모달 날씨 체험 모드 스위치
+    if ($('toggleInteriorBuffBtn')) {
+      $('toggleInteriorBuffBtn').addEventListener('click', () => {
+        AudioFX.click();
+        const pop = $('interiorBuffPopover');
+        if (pop) pop.classList.toggle('hidden');
+      });
+    }
+    if ($('closeInteriorBuffBtn')) {
+      $('closeInteriorBuffBtn').addEventListener('click', () => {
+        AudioFX.click();
+        const pop = $('interiorBuffPopover');
+        if (pop) pop.classList.add('hidden');
+      });
+    }
+
     if ($('jinanWeatherBadge')) {
       $('jinanWeatherBadge').addEventListener('click', () => {
         AudioFX.click();
@@ -2544,6 +2543,25 @@
     );
 
     bindEvents();
+    if (Interior && Interior.init) {
+      Interior.init($('interiorRoomCanvas'), {
+        onEmptyPinTap: (eqId, def) => {
+          AudioFX.click();
+          const card = document.getElementById(`eqCard_${eqId}`);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.remove('is-highlighted');
+            void card.offsetWidth;
+            card.classList.add('is-highlighted');
+            setTimeout(() => card.classList.remove('is-highlighted'), 1800);
+          }
+          showToast(`🛠️ [${def.name}] 카드로 이동했어요! 아래에서 바로 설치해 보세요!`);
+        },
+        onEquipTap: () => {
+          AudioFX.click();
+        }
+      });
+    }
     if (Weather && Weather.init) {
       Weather.init($('jinan-weather-canvas'));
       Weather.onChange(() => {
@@ -2562,6 +2580,7 @@
     // 최초 실행 시 오프닝 타이틀(로비)에서 안전 대기 (인게임·퍼즐 타이머 일시정지)
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
+    if (Interior) Interior.setActive(false);
     Puzzle.setPaused(true);
     startTitleArtLoop();
     refreshTitleLiveStatus();
