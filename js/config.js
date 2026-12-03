@@ -977,6 +977,99 @@
 
   const REGULAR_GUEST_MAP = Object.fromEntries(REGULAR_GUEST_CATALOG.map((r) => [r.id, r]));
 
+  // ==================== 돌발 케이터링 & 긴급 커피차 납품 콜 (6종 테마 + 누적 영구 보너스) ====================
+  const URGENT_CATERING_CONFIG = {
+    initialGraceMs: 45 * 1000,      // 첫 진입 후 45초 뒤 첫 콜 가능
+    minCooldownMs: 4 * 60 * 1000,   // 4분
+    maxCooldownMs: 6 * 60 * 1000,   // 6분
+    offerDurationMs: 3 * 60 * 1000, // 수락 전 대기 제한시간 3분
+    puzzleClearTriggerChance: 0.45  // 사천성 클리어 직후 콜 도착 보너스 확률
+  };
+
+  const URGENT_CATERING_ORDERS = [
+    {
+      id: 'county_breakfast',
+      tag: '브루레이어스 케이터링',
+      title: '진안군청 조찬 회의 샌드위치 & 아메리카노 30세트',
+      icon: '🥪',
+      client: '진안군청 기획담당관',
+      isVip: false,
+      weight: 20,
+      goldMult: 1.65,
+      hearts: 3,
+      thanks: '아침 회의가 샌드위치와 커피 덕분에 아주 화기애애했어요! 감사합니다!'
+    },
+    {
+      id: 'maisan_picnic',
+      tag: '브루레이어스 케이터링',
+      title: '마이산 봄·가을 소풍 수제 샐러드 & 클럽 샌드위치 도시락',
+      icon: '🥗',
+      client: '마이산 생태체험단',
+      isVip: false,
+      weight: 20,
+      goldMult: 1.8,
+      hearts: 3,
+      thanks: '마이산 풍경 보면서 먹는 수제 도시락이 진짜 일품이었어요!'
+    },
+    {
+      id: 'school_bookconcert',
+      tag: '커피부릉 긴급 출동',
+      title: '관내 초등학교 북콘서트 응원 음료 & 디카페인 세트',
+      icon: '📚',
+      client: '진안초 학부모회',
+      isVip: false,
+      weight: 20,
+      goldMult: 1.7,
+      hearts: 4,
+      thanks: '아이들과 선생님 모두 환호했어요! 따뜻한 응원 감사드립니다!'
+    },
+    {
+      id: 'hongsam_festival',
+      tag: '커피부릉 긴급 출동',
+      title: '진안홍삼축제 현장 스태프 아이스 라떼 50잔 긴급 수혈',
+      icon: '🔥',
+      client: '진안홍삼축제 운영본부',
+      isVip: false,
+      weight: 18,
+      goldMult: 2.05,
+      hearts: 4,
+      thanks: '축제 현장 스태프들 피로가 싹 풀렸어요! 커피부릉 최고입니다!'
+    },
+    {
+      id: 'yongdam_photo_club',
+      tag: '브루레이어스 케이터링',
+      title: '용담호 출사 동호회 통밀 샌드위치 & 생과일주스 박스',
+      icon: '📷',
+      client: '용담호 풍경 출사단',
+      isVip: false,
+      weight: 20,
+      goldMult: 1.85,
+      hearts: 3,
+      thanks: '물안개 찍고 먹는 통밀 샌드위치와 주스가 정말 상큼했어요!'
+    },
+    {
+      id: 'vip_sports_day',
+      tag: 'VIP 특별 케이터링',
+      title: '진안고원 체육대회 전 부서 커피차 & 브런치 풀패키지',
+      icon: '👑',
+      client: '진안군 체육회 VIP',
+      isVip: true,
+      weight: 12,
+      goldMult: 3.6,
+      hearts: 5,
+      thanks: '전 부서가 극찬한 완벽한 VIP 케이터링이었습니다! 다음에도 꼭 부탁해요!'
+    }
+  ];
+
+  const URGENT_CATERING_MAP = Object.fromEntries(URGENT_CATERING_ORDERS.map((o) => [o.id, o]));
+
+  // 누적 케이터링 완수 횟수 영구 분위기 보너스 (10회 / 30회 / 50회)
+  const CATERING_MILESTONES = [
+    { count: 10, vibeBonus: 20, label: '누적 10회 납품 달성: 영구 ✨분위기 +20' },
+    { count: 30, vibeBonus: 55, label: '누적 30회 납품 달성: 영구 ✨분위기 +55' },
+    { count: 50, vibeBonus: 100, label: '누적 50회 납품 달성: 영구 ✨분위기 +100' }
+  ];
+
   const FURNITURE_MAP = Object.fromEntries(FURNITURE_CATALOG.map((f) => [f.id, f]));
 
   // ==================== 주간 한정 로테이션 럭키 캡슐 가챠 풀 (항목 추가 시 자동 순환 확장) ====================
@@ -2138,6 +2231,10 @@
     REGULAR_AFFINITY_THRESHOLDS,
     REGULAR_GUEST_CATALOG,
     REGULAR_GUEST_MAP,
+    URGENT_CATERING_CONFIG,
+    URGENT_CATERING_ORDERS,
+    URGENT_CATERING_MAP,
+    CATERING_MILESTONES,
     WEEKLY_GACHA_POOL,
     COMMON_GACHA_POOL,
     SPECIAL_ITEMS_LIST,

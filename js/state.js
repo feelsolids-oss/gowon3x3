@@ -17,6 +17,10 @@
     REGULAR_AFFINITY_THRESHOLDS,
     REGULAR_GUEST_CATALOG,
     REGULAR_GUEST_MAP,
+    URGENT_CATERING_CONFIG,
+    URGENT_CATERING_ORDERS,
+    URGENT_CATERING_MAP,
+    CATERING_MILESTONES,
     WEEKLY_GACHA_POOL,
     COMMON_GACHA_POOL,
     SPECIAL_MAP,
@@ -170,6 +174,10 @@
       // 진안 특색 단골 손님 8종 도감(방문 기록·친밀도) 및 오픈런 클리어 이력
       regularGuests: {},
       openRunClears: 0,
+      // 돌발 케이터링 & 긴급 커피차 납품 콜 (기존 커피부릉 쿨타임과 완전 독립)
+      urgentOrder: null,
+      urgentOrderNextAt: Date.now() + ((URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.initialGraceMs) || 45000),
+      cateringCount: 0,
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -329,6 +337,29 @@
         }
       });
       const mergedOpenRunClears = Math.max(0, Math.floor(Number(parsed.openRunClears) || 0));
+      const rawUrgent = parsed.urgentOrder;
+      const mergedUrgentOrder =
+        rawUrgent &&
+        typeof rawUrgent === 'object' &&
+        URGENT_CATERING_MAP &&
+        URGENT_CATERING_MAP[rawUrgent.templateId] &&
+        (rawUrgent.status === 'pending' || rawUrgent.status === 'accepted_puzzle')
+          ? {
+              uid: Number(rawUrgent.uid) || Date.now(),
+              templateId: rawUrgent.templateId,
+              status: rawUrgent.status,
+              createdAt: Number(rawUrgent.createdAt) || Date.now(),
+              expiresAt: Number(rawUrgent.expiresAt) || (Date.now() + 180000),
+              beanCost: Math.max(15, Math.min(45, Math.floor(Number(rawUrgent.beanCost) || 20))),
+              rewardGold: Math.max(300, Math.floor(Number(rawUrgent.rewardGold) || 800)),
+              rewardHearts: Math.max(2, Math.floor(Number(rawUrgent.rewardHearts) || 3)),
+              isVip: Boolean(rawUrgent.isVip)
+            }
+          : null;
+      const mergedUrgentNextAt = Number.isFinite(Number(parsed.urgentOrderNextAt)) && Number(parsed.urgentOrderNextAt) > 0
+        ? Number(parsed.urgentOrderNextAt)
+        : Date.now() + ((URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.initialGraceMs) || 45000);
+      const mergedCateringCount = Math.max(0, Math.floor(Number(parsed.cateringCount) || 0));
 
       state = {
         ...def,
@@ -351,6 +382,9 @@
         goldenAuraEnabled: mergedGoldenAura,
         regularGuests: mergedRegularGuests,
         openRunClears: mergedOpenRunClears,
+        urgentOrder: mergedUrgentOrder,
+        urgentOrderNextAt: mergedUrgentNextAt,
+        cateringCount: mergedCateringCount,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -1937,6 +1971,206 @@
     });
   }
 
+  // ==================== 돌발 케이터링 & 긴급 커피차 납품 콜 시스템 ====================
+  function getCateringMilestoneBuff() {
+    const count = Math.max(0, Math.floor(Number(state.cateringCount) || 0));
+    const list = CATERING_MILESTONES || [];
+    let vibeBonus = 0;
+    let currentMilestone = null;
+    let nextMilestone = null;
+    for (let i = 0; i < list.length; i++) {
+      if (count >= list[i].count) {
+        vibeBonus = list[i].vibeBonus;
+        currentMilestone = list[i];
+      } else if (!nextMilestone) {
+        nextMilestone = list[i];
+      }
+    }
+    return { count, vibeBonus, currentMilestone, nextMilestone };
+  }
+
+  function scheduleNextUrgentOrder(now = Date.now()) {
+    const cfg = URGENT_CATERING_CONFIG || { minCooldownMs: 240000, maxCooldownMs: 360000 };
+    const span = Math.max(10000, (cfg.maxCooldownMs || 360000) - (cfg.minCooldownMs || 240000));
+    state.urgentOrderNextAt = now + (cfg.minCooldownMs || 240000) + Math.floor(Math.random() * span);
+  }
+
+  function createUrgentOrderNow(now = Date.now()) {
+    const orders = URGENT_CATERING_ORDERS || [];
+    if (!orders.length) return null;
+    const totalW = orders.reduce((acc, o) => acc + (o.weight || 10), 0);
+    let roll = Math.random() * totalW;
+    let tpl = orders[0];
+    for (let i = 0; i < orders.length; i++) {
+      roll -= orders[i].weight || 10;
+      if (roll <= 0) {
+        tpl = orders[i];
+        break;
+      }
+    }
+
+    const m = getMetrics();
+    const cafeLv = (m.cafeLevel && m.cafeLevel.level) || 1;
+    const stg = Math.max(1, Number(state.highestStage) || 1);
+    const truckBase = typeof getTruckRewardGold === 'function' ? getTruckRewardGold() : (GAME_CONFIG.truckRewardGold || 420);
+    const lvAnchor = Math.max(truckBase, 420 + cafeLv * 240 + Math.min(20, stg) * 65);
+    const rewardGold = Math.round((lvAnchor * (tpl.goldMult || 1.75)) / 10) * 10;
+
+    // 보유 원두로 즉시 납품 시 필요한 원두 (15 ~ 45개 범위 내 자연 스케일링)
+    const rawBeans = 15 + Math.floor(cafeLv * 2.2) + Math.floor(Math.min(15, stg) * 0.8) + (tpl.isVip ? 8 : 0);
+    const beanCost = Math.max(15, Math.min(45, rawBeans));
+    const offerMs = (URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.offerDurationMs) || 180000;
+
+    const order = {
+      uid: now,
+      templateId: tpl.id,
+      status: 'pending',
+      createdAt: now,
+      expiresAt: now + offerMs,
+      beanCost,
+      rewardGold,
+      rewardHearts: tpl.hearts || 3,
+      isVip: Boolean(tpl.isVip)
+    };
+    state.urgentOrder = order;
+    save();
+    return { order, template: tpl };
+  }
+
+  function getUrgentOrderInfo(now = Date.now()) {
+    const uo = state.urgentOrder;
+    if (!uo) return null;
+    const tpl = URGENT_CATERING_MAP && URGENT_CATERING_MAP[uo.templateId];
+    if (!tpl) return null;
+    const remainMs = uo.status === 'pending' ? Math.max(0, uo.expiresAt - now) : 0;
+    return {
+      order: uo,
+      template: tpl,
+      remainMs,
+      remainSec: Math.ceil(remainMs / 1000)
+    };
+  }
+
+  function tickUrgentOrder(now = Date.now(), fromPuzzleClear = false) {
+    const cfg = URGENT_CATERING_CONFIG || { puzzleClearTriggerChance: 0.45 };
+    const uo = state.urgentOrder;
+
+    // 수락 전(pending) 주문 제한시간(3분) 만료 체크
+    if (uo && uo.status === 'pending' && now >= uo.expiresAt) {
+      state.urgentOrder = null;
+      scheduleNextUrgentOrder(now);
+      save();
+      return { expired: true };
+    }
+    if (state.urgentOrder) return { active: true };
+
+    const nextAt = Number(state.urgentOrderNextAt) || 0;
+    const dueByTimer = now >= nextAt;
+    const dueByPuzzle =
+      Boolean(fromPuzzleClear) &&
+      now >= nextAt - 150000 &&
+      Math.random() < (cfg.puzzleClearTriggerChance || 0.45);
+
+    if (dueByTimer || dueByPuzzle) {
+      const created = createUrgentOrderNow(now);
+      if (created) return { spawned: true, ...created };
+    }
+    return { idle: true };
+  }
+
+  function acceptUrgentOrderForPuzzle() {
+    const info = getUrgentOrderInfo(Date.now());
+    if (!info) return { ok: false, reason: '진행 가능한 긴급 케이터링 주문이 없어요.' };
+    if (info.order.status === 'pending' && info.remainMs <= 0) {
+      state.urgentOrder = null;
+      scheduleNextUrgentOrder(Date.now());
+      save();
+      return { ok: false, reason: '주문 대기 시간이 만료되었어요. 다음 콜을 기다려 주세요!' };
+    }
+    state.urgentOrder.status = 'accepted_puzzle';
+    save();
+    return { ok: true, order: state.urgentOrder, template: info.template };
+  }
+
+  function fulfillUrgentOrder(mode = 'beans') {
+    const info = getUrgentOrderInfo(Date.now());
+    if (!info) return { ok: false, reason: '진행 중인 케이터링 주문이 없어요.' };
+    const { order, template, remainMs } = info;
+
+    if (mode === 'beans') {
+      if (order.status === 'pending' && remainMs <= 0) {
+        state.urgentOrder = null;
+        scheduleNextUrgentOrder(Date.now());
+        save();
+        return { ok: false, reason: '주문 대기 시간이 만료되었어요!' };
+      }
+      if (state.beans < order.beanCost) {
+        return {
+          ok: false,
+          reason: `원두가 부족해요! (필요: 🫘 ${order.beanCost} / 보유: 🫘 ${Math.floor(state.beans)})`
+        };
+      }
+      state.beans -= order.beanCost;
+    } else if (mode === 'puzzle') {
+      if (order.status !== 'accepted_puzzle') {
+        return { ok: false, reason: '사천성 제조 모드로 수락된 주문이 아닙니다.' };
+      }
+    }
+
+    const prevCount = Math.max(0, Math.floor(Number(state.cateringCount) || 0));
+    state.gold += order.rewardGold;
+    state.hearts += order.rewardHearts;
+    state.cateringCount = prevCount + 1;
+
+    // 행운 보너스 (황금 스탬프 +1 또는 주간 가챠 무료 뽑기권 +1 · VIP 높은 확률!)
+    let bonusStamp = 0;
+    let bonusTicket = 0;
+    const luckRoll = Math.random();
+    if (order.isVip) {
+      if (luckRoll < 0.28) {
+        bonusTicket = 1;
+        state.gachaState.freePullTickets = (state.gachaState.freePullTickets || 0) + 1;
+      } else if (luckRoll < 0.85) {
+        bonusStamp = 1;
+        state.gachaState.stamps = (state.gachaState.stamps || 0) + 1;
+      }
+    } else {
+      if (luckRoll < 0.12) {
+        bonusTicket = 1;
+        state.gachaState.freePullTickets = (state.gachaState.freePullTickets || 0) + 1;
+      } else if (luckRoll < 0.34) {
+        bonusStamp = 1;
+        state.gachaState.stamps = (state.gachaState.stamps || 0) + 1;
+      }
+    }
+
+    const hitMilestone = (CATERING_MILESTONES || []).find((ms) => ms.count === state.cateringCount) || null;
+    state.urgentOrder = null;
+    scheduleNextUrgentOrder(Date.now());
+    save();
+
+    return {
+      ok: true,
+      mode,
+      template,
+      rewardGold: order.rewardGold,
+      rewardHearts: order.rewardHearts,
+      beanSpent: mode === 'beans' ? order.beanCost : 0,
+      bonusStamp,
+      bonusTicket,
+      isVip: order.isVip,
+      cateringCount: state.cateringCount,
+      hitMilestone
+    };
+  }
+
+  function declineUrgentOrder() {
+    state.urgentOrder = null;
+    scheduleNextUrgentOrder(Date.now());
+    save();
+    return { ok: true };
+  }
+
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
@@ -1946,6 +2180,7 @@
     const ms = getMasterStatus();
     const ds = getDeckSynergyStatus();
     const rb = getRegularGuestBuffs();
+    const cm = getCateringMilestoneBuff();
     let interiorScore =
       bStage.interiorBonus +
       ib.vibeBonus +
@@ -1954,7 +2189,8 @@
       fm.franchiseVibeBonus +
       ms.permanentVibeBonus +
       ds.vibeBonus +
-      rb.vibeBonus;
+      rb.vibeBonus +
+      cm.vibeBonus;
     let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus;
     let extraSeats = 0;
     let salesBonus = 0;
@@ -2033,6 +2269,7 @@
       masterStatus: ms,
       deckSynergy: ds,
       regularBuffs: rb,
+      cateringMilestone: cm,
       unlockedZones
     };
   }
@@ -2684,6 +2921,12 @@
     recordRegularGuestVisit,
     claimRegularGuestGift,
     getRegularGuestCodex,
+    getCateringMilestoneBuff,
+    getUrgentOrderInfo,
+    tickUrgentOrder,
+    acceptUrgentOrderForPuzzle,
+    fulfillUrgentOrder,
+    declineUrgentOrder,
     claimMasterReward,
     toggleGoldenAura,
     donateHonorCharity,

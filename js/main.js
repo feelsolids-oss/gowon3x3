@@ -228,6 +228,7 @@
       $('regularsCountText').textContent = `단골 ${rb.discoveredCount}/${rb.totalCount}`;
       $('openRegularsModalBtn').classList.toggle('is-active', rb.maxStarCount > 0);
     }
+    syncUrgentOrderUI();
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
@@ -1869,6 +1870,143 @@
       .join('');
   }
 
+  // ==================== 📞 돌발 케이터링 & 긴급 커피차 납품 콜 UI ====================
+  let urgentStampBusy = false;
+
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const r = String(s % 60).padStart(2, '0');
+    return `${m}:${r}`;
+  }
+
+  function syncUrgentOrderUI() {
+    if (!State.getUrgentOrderInfo) return;
+    const info = State.getUrgentOrderInfo(Date.now());
+    const banner = $('urgentOrderBanner');
+    const puzzleBadge = $('puzzleCateringBadge');
+
+    if (!info) {
+      if (banner) banner.classList.add('hidden');
+      if (puzzleBadge) puzzleBadge.classList.add('hidden');
+      return;
+    }
+
+    const { order, template, remainSec } = info;
+    const isPuzzleMode = order.status === 'accepted_puzzle';
+
+    if (banner) {
+      banner.classList.remove('hidden');
+      banner.classList.toggle('is-vip', Boolean(order.isVip));
+      banner.classList.toggle('is-manufacturing', isPuzzleMode);
+      if ($('urgentOrderBannerText')) {
+        $('urgentOrderBannerText').textContent = isPuzzleMode
+          ? `🚚 케이터링 제조 중! (${template.client})`
+          : order.isVip
+            ? '👑 VIP 특별 케이터링 콜 도착!'
+            : '긴급 케이터링 주문 도착!';
+      }
+      if ($('urgentOrderBannerTimer')) {
+        $('urgentOrderBannerTimer').textContent = isPuzzleMode
+          ? '퍼즐 1판 클리어 →'
+          : `남은 시간 ${formatMmSs(remainSec)}`;
+      }
+    }
+
+    if (puzzleBadge) {
+      puzzleBadge.classList.toggle('hidden', !isPuzzleMode);
+      if (isPuzzleMode) {
+        puzzleBadge.textContent = `🚚 [${template.tag}] 제조 중! 이번 1판 클리어 시 자동 납품 (+${order.rewardGold.toLocaleString()}G · 원두 0!)`;
+      }
+    }
+
+    const modal = $('urgentOrderModal');
+    if (modal && !modal.classList.contains('hidden') && !urgentStampBusy) {
+      if ($('uoModalTimer')) {
+        $('uoModalTimer').textContent = isPuzzleMode ? '🧩 사천성 제조 진행 중' : `⏱️ ${formatMmSs(remainSec)}`;
+      }
+    }
+  }
+
+  function renderUrgentOrderModal() {
+    if (!State.getUrgentOrderInfo) return;
+    const info = State.getUrgentOrderInfo(Date.now());
+    if (!info) {
+      closeModal('urgentOrderModal');
+      showToast('현재 진행 중인 긴급 케이터링 주문이 없어요.');
+      return;
+    }
+
+    const st = State.get();
+    const { order, template, remainSec } = info;
+    const isPuzzleMode = order.status === 'accepted_puzzle';
+    const cm = State.getCateringMilestoneBuff ? State.getCateringMilestoneBuff() : { count: 0, vibeBonus: 0, nextMilestone: null };
+
+    if ($('urgentOrderStamp')) $('urgentOrderStamp').classList.add('hidden');
+    if ($('urgentInvoiceCard')) $('urgentInvoiceCard').classList.toggle('is-vip', Boolean(order.isVip));
+    if ($('uoTagBadge')) {
+      $('uoTagBadge').textContent = order.isVip ? `👑 [${template.tag} · 보상 2배!]` : `[${template.tag}]`;
+    }
+    if ($('uoModalTimer')) {
+      $('uoModalTimer').textContent = isPuzzleMode ? '🧩 사천성 제조 진행 중' : `⏱️ ${formatMmSs(remainSec)}`;
+    }
+    if ($('uoIcon')) $('uoIcon').textContent = template.icon;
+    if ($('uoTitle')) $('uoTitle').textContent = template.title;
+    if ($('uoClient')) $('uoClient').textContent = `주문자: ${template.client}`;
+
+    if ($('uoRewardPreview')) {
+      $('uoRewardPreview').innerHTML = `
+        <span>🪙 <strong>+${order.rewardGold.toLocaleString()}G</strong></span>
+        <span>♥ <strong>+${order.rewardHearts}</strong></span>
+        <span>🎁 ${order.isVip ? '황금 스탬프/무료 뽑기권 초고확률!' : '스탬프·뽑기권 행운 보너스'}</span>`;
+    }
+
+    if ($('uoMilestoneBar')) {
+      $('uoMilestoneBar').textContent = cm.nextMilestone
+        ? `📦 누적 케이터링 완수 ${cm.count}회 (현재 ✨+${cm.vibeBonus}) · 다음 목표 ${cm.nextMilestone.count}회 달성 시 영구 ✨+${cm.nextMilestone.vibeBonus}!`
+        : `🏆 누적 케이터링 완수 ${cm.count}회 · 최고 영구 보너스 ✨+${cm.vibeBonus} 적용 중!`;
+    }
+
+    const beansBtn = $('uoFulfillBeansBtn');
+    const puzzleBtn = $('uoAcceptPuzzleBtn');
+    if (beansBtn) {
+      const canBeans = st.beans >= order.beanCost;
+      beansBtn.disabled = isPuzzleMode || !canBeans;
+      beansBtn.textContent = isPuzzleMode
+        ? '🧩 현재 사천성 직접 제조 모드로 진행 중'
+        : canBeans
+          ? `🫘 보유 원두 ${order.beanCost}개로 즉시 납품`
+          : `🫘 원두 부족 (필요 ${order.beanCost} / 보유 ${Math.floor(st.beans)})`;
+    }
+    if (puzzleBtn) {
+      puzzleBtn.disabled = false;
+      puzzleBtn.textContent = isPuzzleMode
+        ? '🧩 사천성 퍼즐로 바로 가기 (1판 클리어 시 납품!)'
+        : '🧩 사천성 1판 클리어하고 직접 제조 (원두 소모 0!)';
+    }
+  }
+
+  function announceUrgentDeliveryResult(res) {
+    if (!res || !res.ok) return;
+    const extras = [];
+    if (res.bonusStamp > 0) extras.push(`🏅 황금 스탬프 +${res.bonusStamp}`);
+    if (res.bonusTicket > 0) extras.push(`🎟️ 무료 뽑기권 +${res.bonusTicket}`);
+    const extraTxt = extras.length ? ` · ${extras.join(' ')}` : '';
+    showToast(
+      `📞 납품 완료! "${res.template.thanks}" (+${res.rewardGold.toLocaleString()}G · ♥+${res.rewardHearts}${extraTxt})`
+    );
+    if (res.hitMilestone) {
+      setTimeout(() => {
+        showToast(`🏆 케이터링 누적 ${res.hitMilestone.count}회 달성! 영구 ✨분위기 +${res.hitMilestone.vibeBonus} 적용!`);
+      }, 900);
+    }
+    if (res.isVip) launchGoldenConfetti();
+    flyRewards(0, res.rewardGold);
+    syncHud();
+    syncUrgentOrderUI();
+    if (Account) Account.scheduleAutoSave();
+  }
+
   // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
   function renderDailyMissionModal() {
     const dm = State.ensureDailyMissions();
@@ -3246,6 +3384,72 @@
         openModal('regularsModal');
       });
     }
+
+    // 📞 돌발 케이터링 & 긴급 커피차 납품 콜 배지 & 주문서 모달 이벤트
+    if ($('urgentOrderBanner')) {
+      $('urgentOrderBanner').addEventListener('click', () => {
+        AudioFX.click();
+        renderUrgentOrderModal();
+        openModal('urgentOrderModal');
+      });
+    }
+    if ($('uoFulfillBeansBtn')) {
+      $('uoFulfillBeansBtn').addEventListener('click', () => {
+        if (urgentStampBusy) return;
+        const res = State.fulfillUrgentOrder('beans');
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          renderUrgentOrderModal();
+          return;
+        }
+        urgentStampBusy = true;
+        AudioFX.buildFanfare();
+        const stamp = $('urgentOrderStamp');
+        if (stamp) {
+          stamp.classList.remove('hidden', 'is-slam');
+          void stamp.offsetWidth;
+          stamp.classList.add('is-slam');
+        }
+        setTimeout(() => {
+          urgentStampBusy = false;
+          closeModal('urgentOrderModal');
+          announceUrgentDeliveryResult(res);
+        }, 780);
+      });
+    }
+    if ($('uoAcceptPuzzleBtn')) {
+      $('uoAcceptPuzzleBtn').addEventListener('click', () => {
+        AudioFX.click();
+        const info = State.getUrgentOrderInfo(Date.now());
+        if (info && info.order.status === 'accepted_puzzle') {
+          closeModal('urgentOrderModal');
+          switchTab('puzzle');
+          return;
+        }
+        const res = State.acceptUrgentOrderForPuzzle();
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          closeModal('urgentOrderModal');
+          syncUrgentOrderUI();
+          return;
+        }
+        closeModal('urgentOrderModal');
+        syncUrgentOrderUI();
+        switchTab('puzzle');
+        showToast('🚚 케이터링 제조 시작! 사천성 1판을 클리어하면 원두 소모 없이 자동 납품됩니다!');
+      });
+    }
+    if ($('uoDeclineBtn')) {
+      $('uoDeclineBtn').addEventListener('click', () => {
+        AudioFX.click();
+        State.declineUrgentOrder();
+        closeModal('urgentOrderModal');
+        syncUrgentOrderUI();
+        showToast('📞 이번 케이터링 주문을 정중히 거절했어요. 다음 콜을 기다려 주세요!');
+      });
+    }
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
     $('openRankingModalBtn').addEventListener('click', () => { AudioFX.click(); renderRankingModal(); openModal('rankingModal'); });
 
@@ -3864,6 +4068,20 @@
           if (Account) Account.scheduleAutoSave();
           if (Ranking) Ranking.syncMyScore({ force: false });
 
+          // 🚚 사천성 제조 모드 케이터링 주문이 대기 중이면 1판 클리어 즉시 원두 소모 0으로 자동 납품 완료!
+          const activeUrgent = State.getUrgentOrderInfo ? State.getUrgentOrderInfo(Date.now()) : null;
+          if (activeUrgent && activeUrgent.order.status === 'accepted_puzzle') {
+            const delivRes = State.fulfillUrgentOrder('puzzle');
+            if (delivRes && delivRes.ok) {
+              setTimeout(() => announceUrgentDeliveryResult(delivRes), 450);
+            }
+          } else if (State.tickUrgentOrder) {
+            const spawned = State.tickUrgentOrder(Date.now(), true);
+            if (spawned && spawned.spawned) {
+              syncUrgentOrderUI();
+            }
+          }
+
           if (res.justUnlockedEndless) {
             showToast(`🎉 10단계 보상 획득! 🫘 +${res.totalBeans} · 🪙 +${res.totalGold}G`);
             setTimeout(() => openModal('endlessModal'), 360);
@@ -3977,6 +4195,18 @@
     setInterval(() => {
       State.tickRoyaltyVault(Date.now());
       syncTruckBar();
+      if (!inTitleScreen && State.tickUrgentOrder) {
+        const uRes = State.tickUrgentOrder(Date.now(), false);
+        if (uRes && uRes.spawned && activeTab === 'cafe') {
+          AudioFX.coin();
+          showToast(
+            uRes.order.isVip
+              ? '👑 VIP 특별 케이터링 주문 콜 도착! 데크 아래 배지를 눌러 확인하세요!'
+              : '📞 긴급 케이터링 주문 도착! 데크 아래 배지를 눌러 주문서를 확인하세요!'
+          );
+        }
+        syncUrgentOrderUI();
+      }
       if (cafeSpaceTab === 'franchise' && activeTab === 'cafe' && !inTitleScreen) {
         syncFranchiseVaultLive();
       }

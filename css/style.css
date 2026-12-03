@@ -5554,3 +5554,238 @@ body.has-golden-aura .brand-badge {
 .regular-passive-pill.is-locked {
   opacity: 0.8;
 }
+
+/* ==================== 📞 돌발 케이터링 & 긴급 커피차 납품 콜 UI ==================== */
+.urgent-order-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  border: 2.2px solid #9c2b00;
+  background: linear-gradient(135deg, #fff3bf 0%, #ffd43b 55%, #ffa94d 100%);
+  color: #361908;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(124, 45, 18, 0.32);
+  animation: urgentCallWiggle 2.4s ease-in-out infinite;
+}
+
+.urgent-order-banner.is-vip {
+  border-color: #881337;
+  background: linear-gradient(135deg, #fff099 0%, #ffd43b 40%, #ff6b9d 100%);
+  color: #2f0d1c;
+  box-shadow:
+    0 3px 0 #881337,
+    0 0 12px rgba(255, 107, 157, 0.45);
+}
+
+.urgent-order-banner.is-manufacturing {
+  border-color: #1f6b3a;
+  background: linear-gradient(135deg, #d3f9d8 0%, #8ce99a 100%);
+  color: #143d22;
+  animation: none;
+}
+
+@keyframes urgentCallWiggle {
+  0%, 72%, 100% { transform: rotate(0deg) scale(1); }
+  76% { transform: rotate(-1.2deg) scale(1.015); }
+  80% { transform: rotate(1.2deg) scale(1.015); }
+  84% { transform: rotate(-0.8deg) scale(1.01); }
+  88% { transform: rotate(0.8deg) scale(1.01); }
+  92% { transform: rotate(0deg) scale(1); }
+}
+
+.uo-phone-ico {
+  font-size: 1.08rem;
+  flex: 0 0 auto;
+}
+
+.uo-text {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uo-timer {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(54, 25, 8, 0.88);
+  color: #fff6cc;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+.puzzle-catering-badge {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid #2b8a3e;
+  background: linear-gradient(90deg, #ebfbee 0%, #d3f9d8 100%);
+  color: #144222;
+  font-size: 0.74rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.urgent-order-body {
+  position: relative;
+}
+
+.urgent-invoice-card {
+  padding: 13px;
+  border-radius: 16px;
+  border: 2.2px dashed rgba(74, 49, 35, 0.45);
+  background: #fffdf5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.urgent-invoice-card.is-vip {
+  border-style: solid;
+  border-color: #d6336c;
+  background: linear-gradient(180deg, #fffdf4 0%, #fff0f6 100%);
+}
+
+.uo-inv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.uo-tag-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #ffe8a3;
+  border: 1.4px solid #b45309;
+  color: #5c3310;
+  font-size: 0.71rem;
+  font-weight: 900;
+}
+
+.urgent-invoice-card.is-vip .uo-tag-pill {
+  background: linear-gradient(90deg, #ffd43b, #ff6b9d);
+  border-color: #881337;
+  color: #2f0d1c;
+}
+
+.uo-timer-dark {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.uo-inv-title-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.uo-inv-ico {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  background: #fff6dc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+}
+
+.uo-inv-title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.uo-inv-client {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.uo-reward-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff6dc;
+  border: 1.4px solid rgba(180, 110, 0, 0.3);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #5c3310;
+}
+
+.uo-milestone-bar {
+  font-size: 0.71rem;
+  font-weight: 800;
+  color: #2b6b3c;
+  background: #edf9f1;
+  border-radius: 9px;
+  padding: 5px 8px;
+}
+
+.uo-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uo-btn-decline {
+  background: transparent;
+  border: none;
+  padding: 6px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #8c7765;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.urgent-receipt-stamp {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  z-index: 20;
+  padding: 10px 22px;
+  border-radius: 14px;
+  border: 4.5px solid #e03131;
+  background: rgba(255, 250, 248, 0.92);
+  color: #c92a2a;
+  font-size: 1.55rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  box-shadow: 0 6px 20px rgba(201, 42, 42, 0.32);
+  pointer-events: none;
+}
+
+.urgent-receipt-stamp.is-slam {
+  animation: stampSlam 0.42s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+@keyframes stampSlam {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-22deg) scale(2.4); }
+  65% { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg) scale(0.92); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
+}
