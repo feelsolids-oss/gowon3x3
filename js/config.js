@@ -229,34 +229,34 @@
     },
     {
       stage: 3,
-      name: '3차 신축 — 우측 블랙 통유리 홀 & 델리존',
-      shortName: '블랙 실내 홀',
+      name: '3차 신축 — 우측 블랙 통유리 독채 홀 & 델리존',
+      shortName: '우측 블랙 독채',
       beanCost: 340,
       goldCost: 2600,
       interiorBonus: 220,
       maxSeatsBase: 7,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '우측 차콜/블랙 대형 통유리 실내 홀 신축! 브런치·샌드위치·샐러드 쇼케이스와 실내 좌석이 열립니다.'
+      desc: '중앙 데크 마당 우측에 모던 블랙 통유리 독채 홀 신축! 실내 좌석과 브런치·샐러드 쇼케이스가 열립니다.'
     },
     {
       stage: 4,
-      name: '최종 완공 — 커피브루 플래그십 & 커피부릉 기지',
-      shortName: '플래그십 완공',
+      name: '최종 완공 — 좌측 [브루커피연구소] 독채 (ㄷ자 완성) & 커피부릉',
+      shortName: 'ㄷ자 플래그십',
       beanCost: 560,
       goldCost: 5200,
       interiorBonus: 400,
       maxSeatsBase: 10,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '전체 스트링 라이트, 힙망이 포토존, 도로변 모바일 커피트럭 [커피부릉] 케이터링 파견 기능이 해금됩니다!'
+      desc: '좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 독채 신축으로 실제 ㄷ자 배치 완성! 스트링 라이트·힙망이·커피부릉 해금!'
     }
   ];
 
-  // 데크 논리 구역 (14x14 아이소메트릭 그리드 좌표 매핑)
+  // 데크 논리 구역 (실제 ㄷ자 중정 14x14 아이소메트릭 좌표 매핑)
   const DECK_ZONES = {
-    counter: { id: 'counter', name: '후면 카운터존',   rMin: 4, rMax: 5,  cMin: 2,  cMax: 8,  reqStage: 1 },
-    terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 6, rMax: 12, cMin: 1,  cMax: 5,  reqStage: 2 },
-    plaza:   { id: 'plaza',   name: '중앙 데크 광장',  rMin: 6, rMax: 12, cMin: 6,  cMax: 8,  reqStage: 0 },
-    hall:    { id: 'hall',    name: '우측 실내 홀존',  rMin: 5, rMax: 11, cMin: 9,  cMax: 12, reqStage: 3 }
+    counter: { id: 'counter', name: '후면 메인동 앞',  rMin: 4, rMax: 5,  cMin: 4,  cMax: 9,  reqStage: 1 },
+    terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 6, rMax: 12, cMin: 1,  cMax: 4,  reqStage: 2 },
+    plaza:   { id: 'plaza',   name: '중앙 데크 마당',  rMin: 6, rMax: 12, cMin: 5,  cMax: 8,  reqStage: 0 },
+    hall:    { id: 'hall',    name: '우측 독채 홀존',  rMin: 6, rMax: 12, cMin: 9,  cMax: 12, reqStage: 3 }
   };
 
   // 가구 & 설비 카탈로그 (season: 'basic' 확장 준비 완료)

@@ -568,16 +568,16 @@
       const look = CHIBI_GUESTS[Math.floor(Math.random() * CHIBI_GUESTS.length)];
       const menu = this.pickMenuForGuest();
 
-      // 전면 2단 계단 (row=14.6, col=8.5~10.5)으로 입장
+      // 전면 2단 계단 (row=14.6, col=7.5~9.5)으로 중앙 마당을 따라 입장
       this.guests.push({
         uid: this.guestSeq++,
         look,
         menu,
         r: 14.9,
-        c: 9.2 + (Math.random() - 0.5) * 1.2,
+        c: 8.2 + (Math.random() - 0.5) * 1.1,
         state: 'entering_stairs',
         stateTimer: 0,
-        orderC: 3.4 + Math.random() * 3.4,
+        orderC: 5.2 + Math.random() * 2.6,
         seatTarget: null,
         bubbleIcon: '',
         bubbleSub: ''
@@ -643,11 +643,11 @@
       for (let i = this.guests.length - 1; i >= 0; i--) {
         const g = this.guests[i];
         if (g.state === 'entering_stairs') {
-          if (this.moveToward(g, 11.4, 8.8, dt)) {
+          if (this.moveToward(g, 11.4, 7.2, dt)) {
             g.state = 'to_counter';
           }
         } else if (g.state === 'to_counter') {
-          if (this.moveToward(g, 5.2, g.orderC, dt)) {
+          if (this.moveToward(g, 5.1, g.orderC, dt)) {
             g.state = 'ordering';
             g.stateTimer = 0;
             g.bubbleIcon = g.menu.icon;
@@ -727,28 +727,37 @@
       // 4. Painter's Algorithm 깊이 정렬 큐 (depth = row + col 오름차순)
       const queue = [];
 
-      // (A) 후면 건물 (Stage 0~4)
+      // (A) 뒤쪽 정면 중앙 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab')
       queue.push({
-        depth: 3.6 + 5.2,
+        depth: 2.8 + 5.8,
         sub: 0,
         draw: () => this.drawRearBuilding(ctx, bStage, ts)
       });
 
-      // (B) Stage 3+ 우측 블랙 통유리 실내 홀 컨테이너 (노란 컨테이너 옆 뒤쪽 벽 라인에 밀착)
+      // (B) Stage 4: 좌측 날개 블랙 독채 ('브루커피연구소 7-9' — 실제 사진 ㄷ자 좌측 동!)
+      if (bStage >= 4) {
+        queue.push({
+          depth: 8.6 + 2.4,
+          sub: 1,
+          draw: () => this.drawLeftBlackCabin(ctx, ts)
+        });
+      }
+
+      // (C) Stage 3+: 우측 날개 블랙 통유리 독채 홀 (실제 사진 ㄷ자 우측 동!)
       if (bStage >= 3) {
         queue.push({
-          depth: 2.8 + 10.5,
+          depth: 6.2 + 11.4,
           sub: 1,
           draw: () => this.drawRightBlackHall(ctx, ts)
         });
       }
 
-      // (C) 컨테이너 앞 귀여운 2등신 바리스타 캐릭터 (Stage 1+)
+      // (D) 후면 컨테이너 앞 귀여운 2등신 바리스타 캐릭터 (Stage 1+)
       if (bStage >= 1) {
         queue.push({
-          depth: 4.8 + 5.6,
+          depth: 4.9 + 6.4,
           sub: 2,
-          draw: () => this.drawChibiBarista(ctx, 4.8, 5.6, ts)
+          draw: () => this.drawChibiBarista(ctx, 4.9, 6.4, ts)
         });
       }
 
@@ -1032,7 +1041,7 @@
       }
 
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = bStage === 1 ? gridToIso(3.2, 4.4) : gridToIso(3.6, 4.7);
+      const anchor = bStage === 1 ? gridToIso(2.7, 5.6) : gridToIso(2.9, 5.7);
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y + bounce.dy);
@@ -1043,9 +1052,9 @@
       if (bStage === 1) {
         const miniSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage1Mini);
         if (miniSprite) {
-          const w = 186;
+          const w = 178;
           const h = Math.round((miniSprite.height / miniSprite.width) * w);
-          // 데크 뒤편 북서쪽 기준점에 발바닥 기준으로 안착
+          // 데크 뒤편 중앙 기준점에 발바닥 기준으로 안착
           ctx.drawImage(miniSprite, Math.round(anchor.x - w * 0.5), Math.round(anchor.y - h * 0.84), w, h);
           ctx.restore();
           return;
@@ -1053,9 +1062,9 @@
       } else if (bStage >= 2) {
         const yellowSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage2Yellow);
         if (yellowSprite) {
-          const w = 278;
+          const w = 252;
           const h = Math.round((yellowSprite.height / yellowSprite.width) * w);
-          // Stage 1보다 커지며 뒤편 중앙~북서쪽 라인을 꽉 채움
+          // 실제 브루커피연구소 ㄷ자 배치를 위해 뒤쪽 중앙에 깔끔하게 정렬
           ctx.drawImage(yellowSprite, Math.round(anchor.x - w * 0.48), Math.round(anchor.y - h * 0.80), w, h);
           ctx.restore();
           return;
@@ -1286,22 +1295,130 @@
       ctx.restore();
     },
 
-    // Stage 3+: 우측 뒤쪽 벽 라인(노란 컨테이너와 나란히 정렬)에 세워지는 블랙 통유리 실내 홀 동
-    drawRightBlackHall(ctx, ts) {
+    // Stage 4: 실제 사진 좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 독채 (ㄷ자 완성!)
+    drawLeftBlackCabin(ctx, ts) {
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(2.7, 10.4);
+      const anchor = gridToIso(8.6, 2.4);
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y + bounce.dy);
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      // 하이브리드 1순위: assets/building_stage3_hall.png
+      const r = 6.2;
+      const c = 0.7;
+      const sr = 4.6;
+      const sc = 3.2;
+      const H = 72;
+
+      // 둥근 감성의 매트 차콜/블랙 좌측 독채 본체
+      drawIsoBox(ctx, r, c, sr, sc, H, {
+        top: '#52565E',
+        left: '#43474F',
+        right: '#35383F',
+        strokeWidth: 2.4
+      });
+
+      // 전면 좌하 벽(철제 난간 쪽): 사진 속 가로 긴 창문
+      const fw1 = gridToIso(r + sr, c + 0.45);
+      const fw2 = gridToIso(r + sr, c + sc - 0.45);
+      ctx.fillStyle = '#25282E';
+      ctx.beginPath();
+      ctx.moveTo(fw1.x, fw1.y - 52);
+      ctx.lineTo(fw2.x, fw2.y - 52);
+      ctx.lineTo(fw2.x, fw2.y - 30);
+      ctx.lineTo(fw1.x, fw1.y - 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 창 안쪽 따뜻한 실내 조명 반사
+      ctx.fillStyle = 'rgba(255, 226, 168, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(fw1.x + 3, fw1.y - 49);
+      ctx.lineTo(fw2.x - 3, fw2.y - 49);
+      ctx.lineTo(fw2.x - 3, fw2.y - 33);
+      ctx.lineTo(fw1.x + 3, fw1.y - 33);
+      ctx.closePath();
+      ctx.fill();
+
+      // 실제 사진 속 흰색 '브루커피연구소' 현판 + 파란 '7-9' 도로명 주소판
+      const sg1 = gridToIso(r + sr, c + 0.65);
+      const sg2 = gridToIso(r + sr, c + sc - 0.65);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.beginPath();
+      ctx.moveTo(sg1.x, sg1.y - 24);
+      ctx.lineTo(sg2.x, sg2.y - 24);
+      ctx.lineTo(sg2.x, sg2.y - 12);
+      ctx.lineTo(sg1.x, sg1.y - 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      const sAng = Math.atan2(sg2.y - sg1.y, sg2.x - sg1.x);
+      ctx.save();
+      ctx.translate((sg1.x + sg2.x) / 2, (sg1.y + sg2.y) / 2 - 18);
+      ctx.rotate(sAng);
+      ctx.fillStyle = '#2B2522';
+      ctx.font = '900 7.5px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('브루커피연구소', 0, 0);
+      ctx.restore();
+
+      // 파란 7-9 도로명 주소판
+      const addrPt = gridToIso(r + sr, c + sc - 0.42);
+      ctx.fillStyle = '#2A59A8';
+      ctx.fillRect(addrPt.x - 6, addrPt.y - 11, 11, 9);
+      ctx.fillStyle = '#FFF';
+      ctx.font = 'bold 6px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('7-9', addrPt.x - 0.5, addrPt.y - 4.5);
+      ctx.textAlign = 'left';
+
+      // 우하 벽면(중앙 데크 마당을 바라보는 면): 사진 속 밝은 원목 우드 출입구 & 벽등
+      const rd1 = gridToIso(r + sr - 0.4, c + sc);
+      const rd2 = gridToIso(r + 0.5, c + sc);
+      ctx.fillStyle = '#DFBC92';
+      ctx.beginPath();
+      ctx.moveTo(rd1.x, rd1.y - 60);
+      ctx.lineTo(rd2.x, rd2.y - 60);
+      ctx.lineTo(rd2.x, rd2.y - 4);
+      ctx.lineTo(rd1.x, rd1.y - 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      // 따뜻한 출입구 벽등
+      ctx.fillStyle = '#FFE48C';
+      ctx.beginPath();
+      ctx.arc(rd1.x + 8, rd1.y - 50, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    },
+
+    // Stage 3+: 실제 사진 우측 날개(중앙 마당을 마주보는 우측 구역) 블랙 통유리 독채 홀
+    drawRightBlackHall(ctx, ts) {
+      const bounce = this.getBuildBounceTransform(ts);
+      const anchor = gridToIso(6.0, 11.4);
+
+      ctx.save();
+      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      ctx.scale(bounce.sx, bounce.sy);
+      ctx.translate(-anchor.x, -anchor.y);
+
+      // 하이브리드 1순위: assets/building_stage3_hall.png (우측 날개에 중앙 마당 비워두고 밀착)
       const hallSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
       if (hallSprite) {
-        const w = 216;
+        const w = 192;
         const h = Math.round((hallSprite.height / hallSprite.width) * w);
-        ctx.drawImage(hallSprite, Math.round(anchor.x - w * 0.45), Math.round(anchor.y - h * 0.72), w, h);
+        ctx.drawImage(hallSprite, Math.round(anchor.x - w * 0.42), Math.round(anchor.y - h * 0.72), w, h);
         ctx.restore();
         return;
       }
