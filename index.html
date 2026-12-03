@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>마음속 작은 카페 — 사천성 & 카페 꾸미기</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <button id="editCafeNameBtn" class="cafe-title-btn" title="카페 이름 변경">
+          <span class="brand-icon">☕</span>
+          <span id="cafeNameDisplay" class="cafe-name-text">마음속 작은 카페</span>
+          <span class="edit-pencil" aria-hidden="true">✎</span>
+        </button>
+        <div class="grade-pill">
+          <span id="cafeGradeBadge">Lv.1 첫 오픈</span>
+          <span class="dot">·</span>
+          <span>매력 <strong id="charmScore">0</strong>✨</span>
+        </div>
+      </div>
+
+      <div class="resource-area">
+        <div class="res-chip coin-chip" title="원두 코인 (사천성 보상 & 단골 팁)">
+          <span class="res-icon">🪙</span>
+          <span id="coinDisplay">120</span>
+        </div>
+        <div class="res-chip heart-chip" title="응원 하트 (지인 방문 & 응원)">
+          <span class="res-icon">❤️</span>
+          <span id="heartDisplay">3</span>
+        </div>
+        <button id="soundToggleBtn" class="icon-btn" title="효과음 켜기/끄기" aria-label="효과음 토글">🔊</button>
+      </div>
+    </header>
+
+    <!-- Primary Mode Navigation -->
+    <nav class="mode-tabs" role="tablist">
+      <button id="tabCafe" class="mode-tab active" role="tab" aria-selected="true">
+        <span class="tab-emoji">🏡</span>
+        <span>내 카페 공간</span>
+        <span id="upgradeReadyBadge" class="tab-badge hidden">UP</span>
+      </button>
+      <button id="tabPuzzle" class="mode-tab" role="tab" aria-selected="false">
+        <span class="tab-emoji">🧩</span>
+        <span>사천성 퍼즐</span>
+        <span id="stageMiniBadge" class="tab-pill">1단계</span>
+      </button>
+      <button id="tabFriends" class="mode-tab" role="tab" aria-selected="false">
+        <span class="tab-emoji">💌</span>
+        <span>지인 놀러가기</span>
+      </button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- ==================== VIEW 1: MY CAFE ==================== -->
+      <section id="viewCafe" class="view-section active">
+        <!-- Visit Mode Banner (hidden unless visiting someone's cafe) -->
+        <div id="visitBanner" class="visit-banner hidden">
+          <div class="visit-banner-left">
+            <span class="visit-tag">방문 중</span>
+            <div>
+              <strong id="visitOwnerTitle">친구 카페</strong>
+              <p id="visitWelcomeMsg" class="visit-welcome-msg"></p>
+            </div>
+          </div>
+          <div class="visit-banner-actions">
+            <button id="cheerFriendBtn" class="btn btn-rose">❤️ 응원 & 힌트 받기</button>
+            <button id="leaveVisitBtn" class="btn btn-outline">내 카페로 돌아가기</button>
+          </div>
+        </div>
+
+        <div class="cafe-layout">
+          <!-- Interactive Visual Cafe Scene -->
+          <div class="cafe-stage-card">
+            <div class="cafe-stage-header">
+              <div class="cafe-motto-wrap">
+                <span class="status-dot"></span>
+                <span id="cafeMottoText" class="cafe-motto">오늘도 따뜻한 커피 향이 피어납니다</span>
+              </div>
+              <div class="stage-quick-actions">
+                <button id="tipJarBtn" class="tip-jar-btn" title="단골 손님들이 남긴 팁 받기">
+                  <span>🫙 팁통</span>
+                  <strong id="tipJarAmount">+0</strong>
+                </button>
+                <button id="shareCafeBtn" class="btn btn-soft btn-sm">🔗 초대장 공유</button>
+              </div>
+            </div>
+
+            <div class="diorama-wrapper" id="dioramaWrapper">
+              <div id="cafeSceneContainer" class="cafe-scene-container"></div>
+              <!-- Floating NPC speech bubble overlay -->
+              <div id="guestBubble" class="guest-bubble hidden"></div>
+              <!-- Floating toast effect in scene -->
+              <div id="sceneFloatLayer" class="scene-float-layer"></div>
+            </div>
+
+            <div class="cafe-progress-strip">
+              <div class="progress-label-row">
+                <span id="nextGradeLabel">다음 등급: 골목길 단골 카페</span>
+                <span id="gradeProgressText">0 / 150 ✨</span>
+              </div>
+              <div class="progress-track">
+                <div id="gradeProgressFill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Action CTA under diorama -->
+            <div class="cafe-bottom-cta" id="myCafeCtaBar">
+              <div class="cta-hint">
+                <strong>💡 팁:</strong> 그림 속 공간이나 아래 목록을 눌러 카페를 업그레이드해 보세요.
+              </div>
+              <button id="goPuzzleFromCafeBtn" class="btn btn-primary">
+                🧩 사천성으로 코인 벌기
+              </button>
+            </div>
+
+            <!-- Friend Guestbook when visiting -->
+            <div id="visitGuestbookBox" class="visit-guestbook hidden">
+              <div class="guestbook-header">
+                <h4>📖 카페 방명록</h4>
+                <span class="muted-small">따뜻한 한마디를 남겨보세요</span>
+              </div>
+              <div id="visitGuestbookList" class="guestbook-list"></div>
+              <form id="visitGuestbookForm" class="guestbook-form">
+                <input id="guestbookInput" type="text" maxlength="40" placeholder="예: 창가 자리가 너무 아늑해요! ☕" />
+                <button type="submit" class="btn btn-primary btn-sm">남기기</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Upgrade & Style Panel -->
+          <aside class="upgrade-panel" id="upgradePanel">
+            <div class="panel-head">
+              <div>
+                <h3>✨ 공간 업그레이드</h3>
+                <p class="panel-sub">시간과 정성으로 8곳을 단계별로 키워보세요</p>
+              </div>
+              <span id="totalLevelChip" class="total-lvl-chip">총 Lv.0 / 40</span>
+            </div>
+
+            <!-- Selected Slot Inspector -->
+            <div id="slotInspector" class="slot-inspector"></div>
+
+            <!-- All 8 Slots Grid -->
+            <div id="slotList" class="slot-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: SICHUAN PUZZLE ==================== -->
+      <section id="viewPuzzle" class="view-section">
+        <div class="puzzle-shell">
+          <div class="puzzle-topbar">
+            <div class="puzzle-meta">
+              <div class="stage-pill-lg">
+                <span id="puzzleStageTitle">Stage 1</span>
+                <span id="puzzleBoardName" class="board-subtitle">아침의 첫 에스프레소</span>
+              </div>
+              <div class="puzzle-stats-row">
+                <div class="pstat">
+                  <span class="pstat-label">남은 타일</span>
+                  <strong id="tilesRemainingText">24</strong>
+                </div>
+                <div class="pstat">
+                  <span class="pstat-label">콤보</span>
+                  <strong id="comboText" class="combo-val">x1</strong>
+                </div>
+                <div class="pstat">
+                  <span class="pstat-label">스피드 보너스</span>
+                  <strong id="bonusTimerText">01:30</strong>
+                </div>
+                <div class="pstat">
+                  <span class="pstat-label">예상 보상</span>
+                  <strong id="expectedRewardText">🪙 65</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="puzzle-tools">
+              <button id="hintBtn" class="tool-btn" title="맞출 수 있는 짝 보기">
+                <span class="tool-ico">💡</span>
+                <span class="tool-lbl">힌트</span>
+                <span id="hintCountBadge" class="tool-count">3</span>
+              </button>
+              <button id="shuffleBtn" class="tool-btn" title="남은 타일 다시 섞기">
+                <span class="tool-ico">🔀</span>
+                <span class="tool-lbl">섞기</span>
+                <span id="shuffleCountBadge" class="tool-count">2</span>
+              </button>
+              <button id="restartStageBtn" class="tool-btn" title="현재 스테이지 처음부터">
+                <span class="tool-ico">↻</span>
+                <span class="tool-lbl">다시</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Combo Fever Bar -->
+          <div class="combo-bar-wrap">
+            <div id="comboBarFill" class="combo-bar-fill"></div>
+          </div>
+
+          <!-- Playable Board Container -->
+          <div class="board-stage">
+            <div id="boardContainer" class="board-container">
+              <div id="tileGrid" class="tile-grid" role="grid" aria-label="사천성 보드"></div>
+              <svg id="pathOverlay" class="path-overlay" aria-hidden="true"></svg>
+            </div>
+          </div>
+
+          <!-- Gentle Rule Guide Footer -->
+          <div class="puzzle-guide-bar">
+            <span>☕ <strong>규칙:</strong> 같은 그림 2개를 <strong>최대 2번 꺾이는 선</strong>으로 이어 없애세요. 시간 제한으로 탈락하지 않으니 여유롭게 즐겨보세요!</span>
+            <div class="mode-note">
+              <span>누적 클리어 <strong id="clearedCountDisplay">0</strong>판</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: FRIENDS & SOCIAL ==================== -->
+      <section id="viewFriends" class="view-section">
+        <div class="friends-layout">
+          <div class="friends-card share-hero-card">
+            <div class="share-hero-text">
+              <span class="eyebrow">지인 초대 & 공간 자랑</span>
+              <h2>내 작은 카페에 지인을 초대해 보세요</h2>
+              <p>
+                현재 꾸며둔 내 카페의 모습 그대로 초대장 링크가 만들어집니다.
+                가족이나 친구에게 보내면 내 공간을 구경하고 응원 하트를 남길 수 있어요.
+              </p>
+              <div class="share-actions-row">
+                <button id="copyInviteLinkBtn" class="btn btn-primary">🔗 내 카페 초대 링크 복사</button>
+                <button id="editMottoBtn" class="btn btn-outline">✍️ 환영 문구 수정</button>
+              </div>
+              <div id="invitePreviewBox" class="invite-preview-box hidden">
+                <input id="inviteLinkInput" type="text" readonly />
+              </div>
+            </div>
+            <div class="share-stats-box">
+              <div class="mini-stat-item">
+                <span>내 카페 등급</span>
+                <strong id="socialGradeText">Lv.1 첫 오픈</strong>
+              </div>
+              <div class="mini-stat-item">
+                <span>받은 응원 하트</span>
+                <strong id="socialHeartsText">3 ❤️</strong>
+              </div>
+              <div class="mini-stat-item">
+                <span>남겨진 방명록</span>
+                <strong id="socialNotesCount">2개</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="friends-grid-section">
+            <div class="section-title-row">
+              <h3>🏘️ 이웃 & 지인 카페 놀러가기</h3>
+              <span class="muted-small">놀러가서 응원을 누르면 코인과 힌트를 받아요</span>
+            </div>
+            <div id="friendsList" class="friends-list"></div>
+          </div>
+
+          <div class="friends-card my-guestbook-card">
+            <div class="section-title-row">
+              <h3>📖 내 카페 방명록</h3>
+              <span class="muted-small">놀러온 손님들과 지인들이 남긴 기록</span>
+            </div>
+            <div id="myGuestbookList" class="guestbook-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Stage Clear Modal -->
+  <div id="clearModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card celebration-modal">
+      <div class="modal-badge">✨ 영업 완료 ✨</div>
+      <h2 id="clearModalTitle">Stage 1 클리어!</h2>
+      <p id="clearModalSub" class="modal-sub">향긋한 커피 주문이 모두 완료되었어요.</p>
+
+      <div class="reward-breakdown">
+        <div class="reward-row">
+          <span>기본 클리어 보상</span>
+          <strong id="rwBase">+50 🪙</strong>
+        </div>
+        <div class="reward-row">
+          <span>최대 콤보 보너스</span>
+          <strong id="rwCombo">+15 🪙</strong>
+        </div>
+        <div class="reward-row">
+          <span>스피드 보너스</span>
+          <strong id="rwSpeed">+20 🪙</strong>
+        </div>
+        <div class="reward-row total">
+          <span>총 획득 원두 코인</span>
+          <strong id="rwTotal">+85 🪙</strong>
+        </div>
+      </div>
+
+      <div id="rwUpgradeCallout" class="upgrade-callout hidden">
+        🎉 모은 코인으로 지금 바로 카페 공간을 업그레이드할 수 있어요!
+      </div>
+
+      <div class="modal-actions">
+        <button id="modalGoCafeBtn" class="btn btn-primary">🏡 내 카페 꾸미러 가기</button>
+        <button id="modalNextStageBtn" class="btn btn-outline">🧩 다음 스테이지 도전</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cafe Name & Motto Modal -->
+  <div id="profileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>☕ 내 카페 간판 & 인사말</h3>
+      <p class="modal-sub">지인이 놀러왔을 때 가장 먼저 보이는 간판이에요.</p>
+      <div class="form-group">
+        <label for="cafeNameInput">카페 이름</label>
+        <input id="cafeNameInput" type="text" maxlength="16" placeholder="예: 달빛 한 스푼 카페" />
+      </div>
+      <div class="form-group">
+        <label for="cafeMottoInput">손님 환영 한마디</label>
+        <input id="cafeMottoInput" type="text" maxlength="36" placeholder="예: 언제든 편하게 쉬다 가세요 ☕" />
+      </div>
+      <div class="modal-actions">
+        <button id="saveProfileBtn" class="btn btn-primary">저장하기</button>
+        <button id="cancelProfileBtn" class="btn btn-outline">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="cafe-art.js"></script>
+  <script src="sichuan-engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
