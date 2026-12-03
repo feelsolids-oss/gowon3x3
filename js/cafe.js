@@ -1479,9 +1479,9 @@
             g.stateTimer = 0;
             g.bubbleIcon = g.menu.icon;
             g.bubbleSub = g.menu.shortName;
-            // 손님 주문 시 커피 담당 대표(남편 바리스타) & 브런치 담당 사모님 반응 트리거!
+            // 손님 주문 시 커피 담당 대표(남편 바리스타) & 브런치/핸드드립 담당 사모님 반응 트리거!
             this.husbandActiveUntil = ts + 1500;
-            if (st.buildingStage >= 3 && ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(g.menu.id)) {
+            if (st.buildingStage === 0 || (st.buildingStage >= 3 && ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(g.menu.id))) {
               this.wifeActiveUntil = ts + 1600;
             }
           }
@@ -1581,29 +1581,62 @@
       const queue = [];
       const ma = this.getMainAnchors();
 
-      // (A) 후면 본채 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab' — 양쪽 독채 없이 데크 전역 야외 개방!)
-      queue.push({
-        depth: ma.depth,
-        sub: 0,
-        draw: () => this.drawRearBuilding(ctx, bStage, ts)
-      });
+      // (A) Stage 0: 건축 전 아기자기한 야외 핸드드립 미니 부스 + 부부 바리스타 핸드드립 장면!
+      if (bStage === 0) {
+        const br = ma.fp.r + 1.5;
+        const bc = ma.fp.c + 1.0;
+        const bSr = 1.25;
+        const bSc = 3.8;
+        const boothBackDepth = (br - 0.35) + (bc + 1.4);
+        const coupleDepth = (br + 0.15) + (bc + 1.6);
+        const boothFrontDepth = (br + bSr + 0.15) + (bc + bSc * 0.55);
 
-      // (B) 바리스타 부부 스태프 배치 (본채 픽업 창구 앞 나란히 서빙!)
-      // Stage 1+: 노란 컨테이너 픽업 창구 앞 커피 담당 대표 (남편 바리스타)
-      if (bStage >= 1) {
+        // 1) 부스 뒤쪽 기둥 & 메뉴 칠판
         queue.push({
-          depth: ma.baristaR + ma.baristaC,
-          sub: 2,
-          draw: () => this.drawChibiBarista(ctx, ma.baristaR, ma.baristaC, ts)
+          depth: boothBackDepth,
+          sub: 0,
+          draw: () => this.drawStage0BoothBack(ctx, br, bc, bSr, bSc, ts)
         });
-      }
-      // Stage 3+: 본채 우측 야외 브런치 서빙 바에 사모님(아내 바리스타) 합류!
-      if (bStage >= 3) {
+        // 2) 핸드드립 바 뒤에 나란히 서서 커피를 내리는 바리스타 부부 (남편 + 아내)
         queue.push({
-          depth: ma.wifeR + ma.wifeC,
-          sub: 2,
-          draw: () => this.drawBaristaWife(ctx, ma.wifeR, ma.wifeC, ts)
+          depth: coupleDepth,
+          sub: 1,
+          draw: () => {
+            this.drawChibiBarista(ctx, br + 0.35, bc + 0.95, ts, true);
+            this.drawBaristaWife(ctx, br + 0.35, bc + 2.55, ts, true);
+          }
         });
+        // 3) 원목 핸드드립 바 카운터 + 드립포트·드리퍼·커피 물줄기·김 + 노랑·크림 줄무늬 차양 지붕
+        queue.push({
+          depth: boothFrontDepth,
+          sub: 2,
+          draw: () => this.drawStage0BoothFront(ctx, br, bc, bSr, bSc, ts)
+        });
+      } else {
+        // (A') Stage 1~4: 후면 본채 건물 (노란 메인 컨테이너 'BREWCOFFEE Lab')
+        queue.push({
+          depth: ma.depth,
+          sub: 0,
+          draw: () => this.drawRearBuilding(ctx, bStage, ts)
+        });
+
+        // (B) 바리스타 부부 스태프 배치 (본채 픽업 창구 앞 나란히 서빙!)
+        // Stage 1+: 노란 컨테이너 픽업 창구 앞 커피 담당 대표 (남편 바리스타)
+        if (bStage >= 1) {
+          queue.push({
+            depth: ma.baristaR + ma.baristaC,
+            sub: 2,
+            draw: () => this.drawChibiBarista(ctx, ma.baristaR, ma.baristaC, ts, false)
+          });
+        }
+        // Stage 3+: 본채 우측 야외 브런치 서빙 바에 사모님(아내 바리스타) 합류!
+        if (bStage >= 3) {
+          queue.push({
+            depth: ma.wifeR + ma.wifeC,
+            sub: 2,
+            draw: () => this.drawBaristaWife(ctx, ma.wifeR, ma.wifeC, ts, false)
+          });
+        }
       }
 
       // (D-2) Stage 2+ 아기자기한 기본 꽃화분 데코 (본채 입구 & 우측 계단 앞)
@@ -2281,6 +2314,232 @@
       const bt = (t - 0.32) / 0.68;
       const squash = Math.sin(bt * Math.PI * 2) * 0.12 * (1 - bt);
       return { dy: 0, sx: 1 + squash, sy: 1 - squash };
+    },
+
+    // Stage 0: 건축 전 아기자기한 야외 핸드드립 미니 부스 (뒤쪽 기둥 + 나무 백보드)
+    drawStage0BoothBack(ctx, br, bc, sr, sc, ts) {
+      const pBL = gridToIso(br, bc + 0.15);
+      const pBR = gridToIso(br, bc + sc - 0.15);
+      const roofH = 74;
+
+      ctx.save();
+      // 부스 바닥 발판 그림자
+      traceDiamond(ctx, br - 0.25, bc - 0.2, sr + 0.65, sc + 0.45);
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.12)';
+      ctx.fill();
+
+      // 뒤쪽 좌/우 원목 기둥 2개
+      const drawPost = (p) => {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 6.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - roofH); ctx.stroke();
+        ctx.strokeStyle = '#9C6639';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - roofH); ctx.stroke();
+      };
+      drawPost(pBL);
+      drawPost(pBR);
+
+      // 뒤쪽 감성 우드 선반 횡목 & 매달린 작은 원두 장식
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(pBL.x, pBL.y - 54); ctx.lineTo(pBR.x, pBR.y - 54); ctx.stroke();
+      ctx.strokeStyle = '#D99E62';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(pBL.x, pBL.y - 54); ctx.lineTo(pBR.x, pBR.y - 54); ctx.stroke();
+
+      // 미니 전구 3개 반짝임
+      const glow = 0.78 + Math.sin(ts * 0.006) * 0.22;
+      for (let i = 1; i <= 3; i++) {
+        const t = i / 4;
+        const gx = pBL.x + (pBR.x - pBL.x) * t;
+        const gy = pBL.y - 52 + (pBR.y - pBL.y) * t + 4;
+        ctx.fillStyle = `rgba(255, 240, 148, ${glow})`;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    },
+
+    // Stage 0: 핸드드립 바 카운터 + 구리 주전자·드리퍼·커피 물줄기·김 + 노랑/크림 줄무늬 차양 지붕
+    drawStage0BoothFront(ctx, br, bc, sr, sc, ts) {
+      const counterH = 22;
+      const roofH = 74;
+
+      ctx.save();
+      // 1) 앞쪽 원목 핸드드립 바 카운터 본체 (부부 바리스타 허리 높이로 자연스럽게 앞을 감쌈!)
+      drawIsoBox(ctx, br + 0.45, bc, sr - 0.35, sc, counterH, {
+        top: '#F3C78F',
+        left: '#D6995C',
+        right: '#BA7E45',
+        strokeWidth: 2.2
+      });
+
+      // 카운터 전면 원목 세로 패널 & 크림 간판 패치 ("HAND DRIP")
+      const fL = gridToIso(br + 0.45 + (sr - 0.35), bc);
+      const fR = gridToIso(br + 0.45 + (sr - 0.35), bc + sc);
+      ctx.strokeStyle = 'rgba(74, 49, 35, 0.28)';
+      ctx.lineWidth = 1.2;
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6;
+        const px = fL.x + (fR.x - fL.x) * t;
+        const py = fL.y + (fR.y - fL.y) * t;
+        ctx.beginPath(); ctx.moveTo(px, py - counterH + 2); ctx.lineTo(px, py - 2); ctx.stroke();
+      }
+      const midF = { x: (fL.x + fR.x) / 2, y: (fL.y + fR.y) / 2 - counterH * 0.5 };
+      ctx.save();
+      ctx.translate(midF.x, midF.y);
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(-27, -7.5, 54, 15, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 8.5px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('☕ 핸드드립', 0, 3);
+      ctx.restore();
+
+      // 2) 카운터 상판 위 핸드드립 기구 & 실시간 드립 연출!
+      // (a) 좌측: V60 드리퍼 + 유리 서버 + 기울여 붓는 구리 드립포트 + 떨어지는 커피 물줄기 + 김
+      const dripPt = gridToIso(br + 0.9, bc + 1.15);
+      const dx = dripPt.x;
+      const dy = dripPt.y - counterH;
+      const pourSway = Math.sin(ts * 0.0055) * 2.2;
+      const steamP = (ts * 0.0032) % 1;
+
+      // 유리 서버 & 진한 커피 액체
+      ctx.fillStyle = '#E8F6FA';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(dx - 6.5, dy - 10, 13, 10, 3.5);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6B3E24';
+      ctx.beginPath();
+      ctx.roundRect(dx - 5, dy - 5.5, 10, 4.8, 2);
+      ctx.fill();
+
+      // 드리퍼 (V60 흰색 세라믹 깔때기)
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(dx - 7, dy - 18);
+      ctx.lineTo(dx + 7, dy - 18);
+      ctx.lineTo(dx + 2.5, dy - 10);
+      ctx.lineTo(dx - 2.5, dy - 10);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // 드리퍼 안으로 천천히 떨어지는 따뜻한 물줄기(반짝임)
+      ctx.strokeStyle = '#FFF7D6';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(dx - 4 + pourSway * 0.5, dy - 26);
+      ctx.quadraticCurveTo(dx - 1, dy - 22, dx + pourSway * 0.3, dy - 17);
+      ctx.stroke();
+
+      // 기울여 커피를 내리는 구리 드립 주전자 (Gooseneck Kettle)
+      ctx.save();
+      ctx.translate(dx - 14 + pourSway * 0.4, dy - 27);
+      ctx.rotate(0.32 + Math.sin(ts * 0.0055) * 0.08);
+      ctx.fillStyle = '#C97A40';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-6, -5, 11, 10, 3);
+      ctx.fill(); ctx.stroke();
+      // 주전자 주둥이
+      ctx.beginPath();
+      ctx.moveTo(5, 1);
+      ctx.quadraticCurveTo(10, -1, 11, -4);
+      ctx.stroke();
+      ctx.restore();
+
+      // 피어오르는 커피 향기 김(스팀) 2가닥
+      ctx.strokeStyle = `rgba(255, 253, 247, ${0.82 * (1 - steamP)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(dx + 1, dy - 20 - steamP * 11);
+      ctx.quadraticCurveTo(dx + 4, dy - 24 - steamP * 11, dx + 1, dy - 28 - steamP * 11);
+      ctx.stroke();
+
+      // (b) 중앙~우측: 원두 캐니스터(갈색 원두통) + 크림 머그컵 2개 + 미니 화분
+      const cupPt = gridToIso(br + 0.9, bc + 2.55);
+      const cx = cupPt.x;
+      const cy = cupPt.y - counterH;
+      // 원두통
+      ctx.fillStyle = '#7A4928';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(cx - 12, cy - 12, 8.5, 11, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFD43B';
+      ctx.fillRect(cx - 10.5, cy - 8, 5.5, 4);
+      // 머그컵 2개
+      const drawMug = (mx, my, col) => {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.roundRect(mx - 3.5, my - 7, 7, 7, 2); ctx.fill(); ctx.stroke();
+      };
+      drawMug(cx + 1, cy - 1, '#FFFDF7');
+      drawMug(cx + 10, cy + 1, '#FFE066');
+
+      // 3) 앞쪽 얇은 원목 기둥 2개 + 머리 위 노랑·크림 줄무늬 차양 지붕 (부부 얼굴을 가리지 않게 높게!)
+      const pFL = gridToIso(br + sr, bc + 0.15);
+      const pFR = gridToIso(br + sr, bc + sc - 0.15);
+      const pBL = gridToIso(br, bc + 0.15);
+      const pBR = gridToIso(br, bc + sc - 0.15);
+
+      const drawFrontPost = (p) => {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - counterH + 2); ctx.lineTo(p.x, p.y - roofH + 8); ctx.stroke();
+        ctx.strokeStyle = '#B57A45';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - counterH + 2); ctx.lineTo(p.x, p.y - roofH + 8); ctx.stroke();
+      };
+      drawFrontPost(pFL);
+      drawFrontPost(pFR);
+
+      // 노랑 × 크림 줄무늬 스캘럽 차양 지붕
+      const stripes = 6;
+      for (let i = 0; i < stripes; i++) {
+        const t1 = i / stripes;
+        const t2 = (i + 1) / stripes;
+        const b1 = { x: pBL.x + (pBR.x - pBL.x) * t1, y: pBL.y - roofH + (pBR.y - pBL.y) * t1 };
+        const b2 = { x: pBL.x + (pBR.x - pBL.x) * t2, y: pBL.y - roofH + (pBR.y - pBL.y) * t2 };
+        const f1 = { x: pFL.x + (pFR.x - pFL.x) * t1, y: pFL.y - roofH + 10 + (pFR.y - pFL.y) * t1 };
+        const f2 = { x: pFL.x + (pFR.x - pFL.x) * t2, y: pFL.y - roofH + 10 + (pFR.y - pFL.y) * t2 };
+
+        ctx.fillStyle = i % 2 === 0 ? '#FFD43B' : '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(b1.x, b1.y);
+        ctx.lineTo(b2.x, b2.y);
+        ctx.lineTo(f2.x, f2.y);
+        ctx.quadraticCurveTo((f1.x + f2.x) / 2, (f1.y + f2.y) / 2 + 5.5, f1.x, f1.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 차양 위 작은 'BREWCOFFEE' 나무 푯말
+      const signX = (pBL.x + pBR.x) / 2;
+      const signY = (pBL.y + pBR.y) / 2 - roofH - 9;
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(signX - 38, signY - 9, 76, 18, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('BREWCOFFEE', signX, signY + 3.5);
+      ctx.restore();
     },
 
     // Stage 0~2+ 후면 본채 건물 (buildingPositions.main 좌표에 동적 연동!)
@@ -3472,11 +3731,16 @@
       ctx.restore();
     },
 
-    // Stage 1+ 커피 담당 대표 (char_barista_husband.png) — 주문 시 통통 바운스 + ☕ 이펙트
-    drawChibiBarista(ctx, row, col, ts) {
+    // Stage 0+ 커피 담당 대표 (char_barista_husband.png) — 핸드드립 바 & 본채 주문 시 통통 바운스 + ☕ 이펙트
+    drawChibiBarista(ctx, row, col, ts, isHandDripMode = false) {
       const pt = gridToIso(row, col);
       const isActive = ts < this.husbandActiveUntil;
-      const bob = isActive ? Math.abs(Math.sin(ts * 0.02)) * 5.5 : Math.sin(ts * 0.005) * 1.4;
+      const bob = isActive
+        ? Math.abs(Math.sin(ts * 0.02)) * 5.5
+        : isHandDripMode
+          ? Math.sin(ts * 0.0055) * 1.8
+          : Math.sin(ts * 0.005) * 1.4;
+      const tilt = isHandDripMode ? Math.sin(ts * 0.0055) * 0.05 : 0;
       const sprite = SpriteLoader.get(ASSET_PATHS.characters.baristaHusband);
 
       ctx.save();
@@ -3488,6 +3752,7 @@
 
       ctx.save();
       ctx.translate(0, -bob);
+      if (tilt) ctx.rotate(tilt);
       if (sprite) {
         const h = 52;
         const w = Math.round((sprite.width / sprite.height) * h);
@@ -3507,24 +3772,26 @@
       // 주문 처리 중 커피 아이콘 이펙트 말풍선
       if (isActive) {
         const floatY = -62 - Math.abs(Math.sin(ts * 0.015)) * 4;
+        const label = isHandDripMode ? '☕ 핸드드립!' : '☕ 추출!';
+        const bw = isHandDripMode ? 62 : 48;
         ctx.fillStyle = '#FFFDF7';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(-24, floatY, 48, 21, 10);
+        ctx.roundRect(-bw / 2, floatY, bw, 21, 10);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = OUTLINE;
-        ctx.font = '900 11px "Noto Sans KR", sans-serif';
+        ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('☕ 추출!', 0, floatY + 14.5);
+        ctx.fillText(label, 0, floatY + 14.5);
         ctx.textAlign = 'left';
       }
       ctx.restore();
     },
 
-    // Stage 3+ 브런치·델리 담당 사모님 (char_barista_wife.png) — 우측 블랙 홀 입구 합류
-    drawBaristaWife(ctx, row, col, ts) {
+    // Stage 0 핸드드립 부스 & Stage 3+ 야외 브런치 담당 사모님 (char_barista_wife.png)
+    drawBaristaWife(ctx, row, col, ts, isHandDripMode = false) {
       const pt = gridToIso(row, col);
       const isActive = ts < this.wifeActiveUntil;
       const bob = isActive ? Math.abs(Math.sin(ts * 0.022)) * 5.5 : Math.sin(ts * 0.005 + 1.5) * 1.4;
@@ -3553,20 +3820,22 @@
       }
       ctx.restore();
 
-      // 브런치 주문 처리 중 반짝 이펙트 말풍선
+      // 주문 처리 중 반짝 이펙트 말풍선
       if (isActive) {
         const floatY = -60 - Math.abs(Math.sin(ts * 0.015)) * 4;
+        const label = isHandDripMode ? '✨ 정성 한잔!' : '🥪 브런치!';
+        const bw = isHandDripMode ? 64 : 56;
         ctx.fillStyle = '#FFF4C7';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(-28, floatY, 56, 21, 10);
+        ctx.roundRect(-bw / 2, floatY, bw, 21, 10);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = OUTLINE;
         ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('🥪 브런치!', 0, floatY + 14.5);
+        ctx.fillText(label, 0, floatY + 14.5);
         ctx.textAlign = 'left';
       }
       ctx.restore();
