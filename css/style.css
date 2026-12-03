@@ -2150,6 +2150,112 @@ button, select, input, textarea {
 .rank-medal.top2 { background: #dee2e6; }
 .rank-medal.top3 { background: #ffc078; }
 
+.rank-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rank-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.6px solid var(--espresso);
+  font-size: 0.7rem;
+  font-weight: 900;
+  background: #fffdf7;
+  color: var(--espresso);
+  white-space: nowrap;
+}
+
+.rank-live-badge.is-online {
+  background: #d3f9d8;
+  color: #1b5e20;
+}
+
+.rank-live-badge.is-offline {
+  background: #fff3bf;
+  color: #7c4d00;
+}
+
+.rank-town-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--espresso);
+  background: #fff4d2;
+  color: var(--espresso);
+  font-size: 0.67rem;
+  font-weight: 900;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.rank-my-footer {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 15px;
+  border: 2.3px solid var(--espresso);
+  background: linear-gradient(135deg, #fff3b0 0%, #dcf8e0 100%);
+  box-shadow: 0 3px 0 rgba(74, 49, 35, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--espresso);
+  flex-shrink: 0;
+}
+
+.rank-cafe-bottom {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rank-like-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: #fff0f6;
+  color: #c2255c;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--espresso);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.rank-like-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: none;
+}
+
+.rank-like-btn.is-liked,
+.rank-like-btn:disabled {
+  background: #f8f0f3;
+  color: #a66278;
+  opacity: 0.82;
+  cursor: default;
+  box-shadow: none;
+}
+
+.rank-like-btn.is-liked {
+  background: #ffdeeb;
+  color: #c2255c;
+  opacity: 1;
+}
+
 .backup-textarea {
   width: 100%;
   border-radius: 12px;

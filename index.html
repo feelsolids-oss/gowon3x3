@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203d" />
+  <link rel="stylesheet" href="css/style.css?v=20261203f" />
 </head>
 <body>
   <div class="app-viewport">
@@ -453,13 +453,16 @@
     <div class="modal-sheet gacha-sheet">
       <div class="modal-head">
         <h2>🏆 우리동네 랭킹전</h2>
-        <button class="modal-close" data-close-modal="rankingModal" aria-label="닫기">✕</button>
+        <div class="rank-head-actions">
+          <button id="rankingRefreshBtn" class="btn-xs-cream" title="실시간 순위 새로고침">🔄 새로고침</button>
+          <button class="modal-close" data-close-modal="rankingModal" aria-label="닫기">✕</button>
+        </div>
       </div>
 
-      <!-- 주간 초기화 타이머 & 모드 상태 -->
+      <!-- 주간 초기화 타이머 & 실시간/오프라인 리그 상태 배지 -->
       <div class="gacha-timer-banner">
-        <span id="rankingModeLabel">🏘️ 진안군 11개 읍·면 주간전</span>
-        <strong id="rankingCountdownText">0일 00:00:00</strong>
+        <span id="rankingModeLabel" class="rank-live-badge">연결 확인 중...</span>
+        <strong id="rankingCountdownText"></strong>
       </div>
 
       <!-- 내 프로필 등록 / 변경 바 -->
@@ -469,7 +472,7 @@
           <button id="rankingEditProfileBtn" class="btn-xs-cream">✏️ 프로필 등록</button>
         </div>
         <div id="rankingProfileForm" class="rank-profile-form hidden">
-          <input id="rankNickInput" type="text" maxlength="12" placeholder="랭킹 닉네임 입력 (최대 12자)" autocomplete="off" />
+          <input id="rankNickInput" type="text" maxlength="12" placeholder="랭킹 닉네임 입력 (1~12자)" autocomplete="off" />
           <select id="rankRegionSelect" aria-label="진안군 소속 읍면 선택"></select>
           <button id="rankSaveProfileBtn" class="lc-btn">💾 등록 완료</button>
         </div>
@@ -484,6 +487,7 @@
 
       <p id="rankingTabDesc" class="modal-desc">매주 월요일 00시(KST) 초기화! 진안군 이웃들과 실력을 겨뤄보세요.</p>
       <div id="rankingContent" class="modal-list"></div>
+      <div id="rankingMyFooter" class="rank-my-footer hidden"></div>
     </div>
   </div>
 
@@ -655,13 +659,16 @@
   <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
+  <!-- Supabase JS v2 CDN (오프라인/미연동 시 자동 폴백) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <!-- 명확히 분리된 7개 JS 모듈 -->
-  <script src="js/config.js?v=20261203d"></script>
-  <script src="js/audio.js?v=20261203d"></script>
-  <script src="js/state.js?v=20261203d"></script>
-  <script src="js/ranking.js?v=20261203d"></script>
-  <script src="js/puzzle.js?v=20261203d"></script>
-  <script src="js/cafe.js?v=20261203e"></script>
-  <script src="js/main.js?v=20261203d"></script>
+  <script src="js/config.js?v=20261203f"></script>
+  <script src="js/audio.js?v=20261203f"></script>
+  <script src="js/state.js?v=20261203f"></script>
+  <script src="js/ranking.js?v=20261203f"></script>
+  <script src="js/puzzle.js?v=20261203f"></script>
+  <script src="js/cafe.js?v=20261203f"></script>
+  <script src="js/main.js?v=20261203f"></script>
 </body>
 </html>

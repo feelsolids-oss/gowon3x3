@@ -16,6 +16,7 @@
     SPECIAL_MAP,
     ALL_FURNITURE_MAP,
     getCurrentWeekIndex,
+    getKstWeekKey,
     getWeeklyPickupInfo,
     getKstDateKey,
     createDailyMissionsForDate,
@@ -26,6 +27,21 @@
     QUEST_LIST,
     DECK_ZONES
   } = global.CBConfig;
+
+  const CAFE_LIKES_KEY = 'coffeebrew_cafe_likes_v1';
+
+  // 무로그인 고유 식별자 생성 (crypto.randomUUID 우선, 미지원 환경 랜덤 문자열 폴백)
+  function generatePlayerId() {
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+      }
+    } catch {
+      // fallback below
+    }
+    const rnd = () => Math.random().toString(16).slice(2, 10);
+    return `cb-${Date.now().toString(36)}-${rnd()}-${rnd()}`;
+  }
 
   function createDefaultState() {
     const menus = {};
@@ -39,6 +55,7 @@
 
     const fp = GAME_CONFIG.BUILDING_FOOTPRINTS;
     return {
+      player_id: generatePlayerId(),
       beans: GAME_CONFIG.startingBeans,
       gold: GAME_CONFIG.startingGold,
       hearts: 0,
@@ -87,13 +104,15 @@
         missions: createDailyMissionsForDate(getKstDateKey()),
         allClearClaimed: false
       },
-      // 진안군 랭킹 프로필 & 주간 기록 (KST 월요일 00:00 자동 리셋)
+      // 진안군 랭킹 프로필 & 주간 기록 (KST 월요일 00:00 week_key 자동 리셋)
       profile: {
         nickname: '',
         region: '진안읍',
+        town: '진안읍',
         registered: false
       },
       weeklyRecord: {
+        weekKey: getKstWeekKey(),
         weekIndex: getCurrentWeekIndex(),
         bestStage: 1,
         weeklyScore: 0
@@ -150,29 +169,43 @@
             };
 
       const curWeek = getCurrentWeekIndex();
+      const curWeekKey = getKstWeekKey();
+      const savedPlayerId =
+        typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 8
+          ? parsed.player_id.trim()
+          : generatePlayerId();
       const pp = parsed.profile || {};
+      const rawTown = pp.town || pp.region || '진안읍';
+      const safeTown = JINAN_REGIONS.includes(rawTown) ? rawTown : '진안읍';
+      const safeNick = typeof pp.nickname === 'string' ? pp.nickname.trim().slice(0, 12) : '';
       const mergedProfile = {
-        nickname: typeof pp.nickname === 'string' ? pp.nickname.trim().slice(0, 12) : '',
-        region: JINAN_REGIONS.includes(pp.region) ? pp.region : '진안읍',
-        registered: Boolean(pp.registered && pp.nickname && String(pp.nickname).trim())
+        nickname: safeNick,
+        region: safeTown,
+        town: safeTown,
+        registered: Boolean(pp.registered && safeNick.length >= 1)
       };
       const pw = parsed.weeklyRecord || {};
-      const mergedWeekly =
-        Number(pw.weekIndex) === curWeek
-          ? {
-              weekIndex: curWeek,
-              bestStage: Math.max(1, Number(pw.bestStage) || 1),
-              weeklyScore: Math.max(0, Number(pw.weeklyScore) || 0)
-            }
-          : {
-              weekIndex: curWeek,
-              bestStage: 1,
-              weeklyScore: 0
-            };
+      const sameWeek =
+        (typeof pw.weekKey === 'string' && pw.weekKey === curWeekKey) ||
+        (!pw.weekKey && Number(pw.weekIndex) === curWeek);
+      const mergedWeekly = sameWeek
+        ? {
+            weekKey: curWeekKey,
+            weekIndex: curWeek,
+            bestStage: Math.max(1, Number(pw.bestStage) || 1),
+            weeklyScore: Math.max(0, Number(pw.weeklyScore) || 0)
+          }
+        : {
+            weekKey: curWeekKey,
+            weekIndex: curWeek,
+            bestStage: 1,
+            weeklyScore: 0
+          };
 
       state = {
         ...def,
         ...parsed,
+        player_id: savedPlayerId,
         deckLevel: migratedDeckLv,
         buildingPositions: {
           main: sanitizePos(pPos.main, def.buildingPositions.main)
@@ -511,11 +544,21 @@
     return false;
   }
 
-  // ==================== 랭킹 프로필 · 주간 점수 · 세이브 코드 백업/복구 ====================
+  // ==================== 랭킹 고유 ID · 프로필 · 주간 점수 · 일일 응원 · 세이브 백업 ====================
+  function getPlayerId() {
+    if (!state.player_id || typeof state.player_id !== 'string' || state.player_id.trim().length < 8) {
+      state.player_id = generatePlayerId();
+      save();
+    }
+    return state.player_id;
+  }
+
   function ensureWeeklyRecord() {
     const curWeek = getCurrentWeekIndex();
-    if (!state.weeklyRecord || state.weeklyRecord.weekIndex !== curWeek) {
-      state.weeklyRecord = { weekIndex: curWeek, bestStage: 1, weeklyScore: 0 };
+    const curWeekKey = getKstWeekKey();
+    if (!state.weeklyRecord || state.weeklyRecord.weekKey !== curWeekKey) {
+      // 주간 시즌 키가 바뀌면 주간 랭킹 점수만 0으로 초기화 (매장·건물·골드·원두·최고스테이지는 절대 유지!)
+      state.weeklyRecord = { weekKey: curWeekKey, weekIndex: curWeek, bestStage: 1, weeklyScore: 0 };
       save();
     }
     return state.weeklyRecord;
@@ -523,25 +566,61 @@
 
   function updateProfile(nickname, region) {
     const cleanNick = String(nickname || '').trim().slice(0, 12);
-    if (!cleanNick) {
-      return { ok: false, reason: '닉네임을 1자 이상 입력해 주세요!' };
+    if (cleanNick.length < 1) {
+      return { ok: false, reason: '닉네임을 1~12자로 입력해 주세요!' };
     }
-    const cleanRegion = JINAN_REGIONS.includes(region) ? region : '진안읍';
+    const cleanTown = JINAN_REGIONS.includes(region) ? region : '진안읍';
     state.profile = {
       nickname: cleanNick,
-      region: cleanRegion,
+      region: cleanTown,
+      town: cleanTown,
       registered: true
     };
+    getPlayerId();
     save();
-    return { ok: true, profile: state.profile };
+    return { ok: true, profile: state.profile, player_id: state.player_id };
   }
 
   function recordWeeklyPuzzleScore(stageNum, scoreGain) {
     const wr = ensureWeeklyRecord();
-    wr.weeklyScore += Math.max(0, Math.round(scoreGain || 0));
+    wr.weeklyScore = Math.min(10000000, wr.weeklyScore + Math.max(0, Math.round(scoreGain || 0)));
     if (stageNum > wr.bestStage) wr.bestStage = stageNum;
     save();
     return wr;
+  }
+
+  // 하루 1회(KST 기준) 같은 카페 중복 응원 방지 로컬 기록
+  function readTodayLikedSet() {
+    const today = getKstDateKey();
+    try {
+      const raw = localStorage.getItem(CAFE_LIKES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.dateKey === today && Array.isArray(parsed.ids)) {
+          return new Set(parsed.ids);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return new Set();
+  }
+
+  function hasLikedCafeToday(targetPlayerId) {
+    if (!targetPlayerId) return false;
+    return readTodayLikedSet().has(String(targetPlayerId));
+  }
+
+  function markCafeLikedToday(targetPlayerId) {
+    if (!targetPlayerId) return;
+    const today = getKstDateKey();
+    const set = readTodayLikedSet();
+    set.add(String(targetPlayerId));
+    try {
+      localStorage.setItem(CAFE_LIKES_KEY, JSON.stringify({ dateKey: today, ids: [...set] }));
+    } catch {
+      // ignore
+    }
   }
 
   function getInteriorRankingScore() {
@@ -583,8 +662,19 @@
   }
 
   function exportBackupCode() {
+    const pid = getPlayerId();
+    const prof = state.profile || { nickname: '', region: '진안읍', town: '진안읍' };
+    const town = JINAN_REGIONS.includes(prof.town || prof.region) ? (prof.town || prof.region) : '진안읍';
     save();
-    const jsonStr = JSON.stringify({ v: 1, savedAt: Date.now(), data: state });
+    const payload = {
+      v: 2,
+      savedAt: Date.now(),
+      player_id: pid,
+      nickname: prof.nickname || '',
+      town,
+      data: state
+    };
+    const jsonStr = JSON.stringify(payload);
     const chk = fnv1aHex(jsonStr);
     const b64 = utf8ToBase64(jsonStr);
     return `CB1-${chk}-${b64}`;
@@ -611,7 +701,25 @@
       if (!parsed || !parsed.data || typeof parsed.data !== 'object') {
         return { ok: false, reason: '백업 데이터 형식이 올바르지 않습니다.' };
       }
-      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(parsed.data));
+      // v2 최상위 랭킹 계정 정보(player_id, nickname, town) 병합 -> 기기 이전 후에도 동일 랭킹 계정 유지
+      const restored = { ...parsed.data };
+      if (typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 8) {
+        restored.player_id = parsed.player_id.trim();
+      }
+      if (parsed.nickname || parsed.town) {
+        const oldProf = restored.profile || {};
+        const t = JINAN_REGIONS.includes(parsed.town || oldProf.town || oldProf.region)
+          ? (parsed.town || oldProf.town || oldProf.region)
+          : '진안읍';
+        const n = String(parsed.nickname || oldProf.nickname || '').trim().slice(0, 12);
+        restored.profile = {
+          nickname: n,
+          region: t,
+          town: t,
+          registered: Boolean(n.length >= 1)
+        };
+      }
+      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(restored));
       load();
       return { ok: true, state };
     } catch {
@@ -1266,9 +1374,12 @@
     claimDailyMission,
     claimDailyAllClear,
     hasClaimableDailyMission,
+    getPlayerId,
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,
+    hasLikedCafeToday,
+    markCafeLikedToday,
     getInteriorRankingScore,
     exportBackupCode,
     importBackupCode,

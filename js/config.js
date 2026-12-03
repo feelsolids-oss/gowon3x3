@@ -8,6 +8,14 @@
 (function (global) {
   'use strict';
 
+  // ============================================================================
+  // Supabase 무료 클라우드 DB 실시간 랭킹 설정 (키만 교체하면 즉시 전환 가능)
+  // - 전체 URL('https://xxxx.supabase.co') 또는 프로젝트 Ref('xxxx') 모두 자동 인식
+  // - 미입력('YOUR_...') 또는 오프라인 시 로컬 연습 리그로 자동 폴백
+  // ============================================================================
+  const SUPABASE_URL = 'https://jetqghsrndiwfblbjmpn.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_pfPeazAYnxEbq-mHGhzKmw_6UKKQk4K';
+
   const GAME_CONFIG = {
     storageKey: 'coffeebrew_tycoon_v1',
 
@@ -780,8 +788,21 @@
     return Math.floor((nowMs - KST_MONDAY_EPOCH_UTC) / WEEK_DURATION_MS);
   }
 
+  // 브라우저 타임존과 무관하게 항상 KST(UTC+9) 매주 월요일 00:00:00 기준 주차 키(예: '2026-W49') 반환
+  function getKstWeekKey(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    const utcDay = kst.getUTCDay(); // 0=일, 1=월 ... 6=토
+    const isoDay = utcDay === 0 ? 7 : utcDay;
+    const thursday = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + (4 - isoDay)));
+    const isoYear = thursday.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+    const weekNo = Math.ceil((((thursday - yearStart) / 86400000) + 1) / 7);
+    return `${isoYear}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
   function getWeeklyPickupInfo(nowMs = Date.now()) {
     const weekIndex = getCurrentWeekIndex(nowMs);
+    const weekKey = getKstWeekKey(nowMs);
     const len = WEEKLY_GACHA_POOL.length;
     const poolIndex = ((weekIndex % len) + len) % len;
     const nextResetUtc = KST_MONDAY_EPOCH_UTC + (weekIndex + 1) * WEEK_DURATION_MS;
@@ -794,6 +815,7 @@
     const countdownText = `${days}일 ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     return {
       weekIndex,
+      weekKey,
       poolIndex,
       item: WEEKLY_GACHA_POOL[poolIndex],
       remainMs,
@@ -1069,7 +1091,7 @@
     ];
   }
 
-  // 진안군 11개 읍·면 + 타지역 손님 행정구역 목록 (읍·면 주간 대항전용)
+  // 진안군 11개 읍·면 행정구역 목록 (Supabase gowon_rankings.town 제약조건과 100% 일치)
   const JINAN_REGIONS = [
     '진안읍',
     '용담면',
@@ -1081,11 +1103,12 @@
     '마령면',
     '부귀면',
     '정천면',
-    '주천면',
-    '타지역 손님'
+    '주천면'
   ];
 
   global.CBConfig = {
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY,
     GAME_CONFIG,
     ASSET_PATHS,
     TILE_THEMES,
@@ -1101,6 +1124,7 @@
     SPECIAL_MAP,
     ALL_FURNITURE_MAP,
     getCurrentWeekIndex,
+    getKstWeekKey,
     getWeeklyPickupInfo,
     getStageGimmick,
     DRINK_TILE_IDS,
