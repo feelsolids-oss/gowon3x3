@@ -109,6 +109,19 @@
       });
       if (state.highestStage < state.currentStage) state.highestStage = state.currentStage;
       if (state.highestStage > GAME_CONFIG.basicStageCount) state.endlessUnlocked = true;
+
+      // 이미 확장된 데크(Lv.2+)인데 건물들이 기존 14x14 기본 좌표에 몰려 있으면 새 크기에 맞춰 자동 재배치
+      const lv1Bld = GAME_CONFIG.DECK_EXPANSIONS[0].buildings;
+      const bp = state.buildingPositions;
+      const isStuckAtLv1 =
+        state.deckLevel > 1 &&
+        bp.main.r === lv1Bld.main.r && bp.main.c === lv1Bld.main.c &&
+        bp.hall.r === lv1Bld.hall.r && bp.hall.c === lv1Bld.hall.c &&
+        bp.leftCabin.r === lv1Bld.leftCabin.r && bp.leftCabin.c === lv1Bld.leftCabin.c;
+      if (isStuckAtLv1) {
+        applyRecommendedLayout(state.deckLevel, { ...lv1Bld.main });
+        save();
+      }
       return state;
     } catch {
       state = createDefaultState();
@@ -199,7 +212,79 @@
     return getDeckSpec().gridSize;
   }
 
-  // 오직 게임머니(gold)만으로 데크 부지 확장 실행
+  function getRecommendedBuildingPositions(level = state.deckLevel) {
+    const spec = getDeckSpec(level);
+    const b = spec.buildings || GAME_CONFIG.DECK_EXPANSIONS[0].buildings;
+    return {
+      main: { r: b.main.r, c: b.main.c },
+      hall: { r: b.hall.r, c: b.hall.c },
+      leftCabin: { r: b.leftCabin.r, c: b.leftCabin.c }
+    };
+  }
+
+  // 확장된 데크 크기에 알맞게 본채·독채를 여유로운 ㄷ자 구도로 재배치하고 기존 가구도 겹침 없이 중앙 마당으로 자연 이동
+  function applyRecommendedLayout(targetLevel = state.deckLevel, prevMainPos = null) {
+    const prevMain = prevMainPos || { ...state.buildingPositions.main };
+    const nextBld = getRecommendedBuildingPositions(targetLevel);
+    const spec = getDeckSpec(targetLevel);
+    const N = spec.gridSize;
+
+    state.buildingPositions = nextBld;
+
+    const dR = nextBld.main.r - prevMain.r;
+    const dC = nextBld.main.c - prevMain.c;
+
+    // 기존 배치 가구도 본채 이동량만큼 부드럽게 따라가며 건물·다른 가구와 겹치지 않는 가장 가까운 빈 칸으로 정렬
+    const placed = state.placedFurniture;
+    const oldList = placed.map((pf) => ({ ...pf }));
+    state.placedFurniture = [];
+
+    const overlapsAnyBuilding = (r, c, sr, sc) => {
+      for (let dr = 0; dr < sr; dr++) {
+        for (let dc = 0; dc < sc; dc++) {
+          if (findBuildingAtCell(r + dr, c + dc)) return true;
+        }
+      }
+      return false;
+    };
+
+    const overlapsPlaced = (r, c, sr, sc) => {
+      for (let dr = 0; dr < sr; dr++) {
+        for (let dc = 0; dc < sc; dc++) {
+          if (findPlacedAtCell(r + dr, c + dc)) return true;
+        }
+      }
+      return false;
+    };
+
+    oldList.forEach((pf) => {
+      const def = FURNITURE_MAP[pf.itemId];
+      const sr = (def && def.spanR) || 1;
+      const sc = (def && def.spanC) || 1;
+      const baseR = Math.max(1, Math.min(N - 1 - sr, pf.r + dR));
+      const baseC = Math.max(1, Math.min(N - 1 - sc, pf.c + dC));
+
+      let placedOk = false;
+      for (let radius = 0; radius <= 12 && !placedOk; radius++) {
+        for (let rr = baseR - radius; rr <= baseR + radius && !placedOk; rr++) {
+          for (let cc = baseC - radius; cc <= baseC + radius && !placedOk; cc++) {
+            if (rr < 1 || cc < 1 || rr + sr > N - 1 || cc + sc > N - 1) continue;
+            if (overlapsAnyBuilding(rr, cc, sr, sc)) continue;
+            if (overlapsPlaced(rr, cc, sr, sc)) continue;
+            state.placedFurniture.push({ ...pf, r: rr, c: cc });
+            placedOk = true;
+          }
+        }
+      }
+      if (!placedOk) {
+        state.placedFurniture.push({ ...pf, r: baseR, c: baseC });
+      }
+    });
+
+    return nextBld;
+  }
+
+  // 오직 게임머니(gold)만으로 데크 부지 확장 실행 + 확장 크기에 맞춘 본채·독채 자동 배치
   function expandDeck() {
     const prevSpec = getDeckSpec();
     const nextSpec = getNextDeckSpec();
@@ -212,8 +297,10 @@
         reason: `골드가 부족해요! (필요: ${nextSpec.cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
       };
     }
+    const prevMain = { ...state.buildingPositions.main };
     state.gold -= nextSpec.cost;
     state.deckLevel = nextSpec.level;
+    applyRecommendedLayout(nextSpec.level, prevMain);
     save();
     return { ok: true, prevSpec, nextSpec };
   }
@@ -634,6 +721,8 @@
     getDeckSpec,
     getNextDeckSpec,
     getGridSize,
+    getRecommendedBuildingPositions,
+    applyRecommendedLayout,
     expandDeck,
     getBuildingFootprint,
     findBuildingAtCell,

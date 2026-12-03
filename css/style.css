@@ -306,6 +306,25 @@ button, select {
   box-shadow: 0 3px 0 rgba(74, 49, 35, 0.2);
 }
 
+.decorate-banner-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-xs-cream {
+  background: var(--cream);
+  color: var(--espresso);
+  border: 2px solid var(--espresso);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .btn-xs-dark {
   background: var(--yellow);
   color: var(--espresso);

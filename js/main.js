@@ -567,6 +567,9 @@
       AudioFX.click();
       Cafe.setDecorateMode(!Cafe.decorateMode);
     });
+    $('autoArrangeBtn').addEventListener('click', () => {
+      Cafe.autoArrangeBuildings();
+    });
     $('exitDecorateBtn').addEventListener('click', () => {
       AudioFX.click();
       Cafe.setDecorateMode(false);

@@ -15,11 +15,26 @@
     gridCols: 14,
     gridRows: 14,
     DECK_EXPANSIONS: [
-      { level: 1, gridSize: 14, cost: 0,     defaultZoom: 1.0,  desc: '기본 14×14 우드 데크' },
-      { level: 2, gridSize: 18, cost: 1500,  defaultZoom: 0.85, desc: '테라스 공간 확장' },
-      { level: 3, gridSize: 22, cost: 4000,  defaultZoom: 0.72, desc: '야외 광장 데크 확장' },
-      { level: 4, gridSize: 26, cost: 9000,  defaultZoom: 0.62, desc: '대형 브런치 가든 확장' },
-      { level: 5, gridSize: 30, cost: 18000, defaultZoom: 0.54, desc: '진안 플래그십 대지 완성' }
+      {
+        level: 1, gridSize: 14, cost: 0, defaultZoom: 1.0, desc: '기본 14×14 우드 데크',
+        buildings: { main: { r: 1, c: 3 },  hall: { r: 4, c: 9 },  leftCabin: { r: 6, c: 1 } }
+      },
+      {
+        level: 2, gridSize: 18, cost: 1500, defaultZoom: 0.85, desc: '테라스 공간 확장',
+        buildings: { main: { r: 2, c: 5 },  hall: { r: 6, c: 12 }, leftCabin: { r: 8, c: 2 } }
+      },
+      {
+        level: 3, gridSize: 22, cost: 4000, defaultZoom: 0.72, desc: '야외 광장 데크 확장',
+        buildings: { main: { r: 2, c: 7 },  hall: { r: 7, c: 15 }, leftCabin: { r: 9, c: 3 } }
+      },
+      {
+        level: 4, gridSize: 26, cost: 9000, defaultZoom: 0.62, desc: '대형 브런치 가든 확장',
+        buildings: { main: { r: 3, c: 9 },  hall: { r: 8, c: 18 }, leftCabin: { r: 10, c: 4 } }
+      },
+      {
+        level: 5, gridSize: 30, cost: 18000, defaultZoom: 0.54, desc: '진안 플래그십 대지 완성',
+        buildings: { main: { r: 3, c: 11 }, hall: { r: 9, c: 21 }, leftCabin: { r: 11, c: 5 } }
+      }
     ],
     cameraMinZoom: 0.45,
     cameraMaxZoom: 1.45,

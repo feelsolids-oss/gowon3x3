@@ -900,12 +900,48 @@
       this.targetCamY = targetCam.y;
       this.targetZoom = nextSpec.defaultZoom;
 
+      // 건물 새 위치로 부드럽게 안착 & 손님 동선 즉시 동기화
+      this.syncGuestsToLayout();
+      this.triggerBuildBounce(this.getMainAnchors().anchor);
+
       AudioFX.buildFanfare();
       const midPt = gridToIso(newSize * 0.65, newSize * 0.65);
       this.spawnFloat(midPt.x, midPt.y - 24, `✨ ${newSize}×${newSize} 데크 확장 완료!`, '#2B7A4B');
       if (this.callbacks.onToast) {
-        this.callbacks.onToast(`🎉 데크가 넓어졌습니다! (${newSize}x${newSize}) — ${nextSpec.desc}`);
+        this.callbacks.onToast(`🎉 데크가 넓어졌습니다! (${newSize}x${newSize}) — 건물들도 넓어진 땅에 맞춰 자리 잡았어요!`);
       }
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+    },
+
+    syncGuestsToLayout() {
+      const ma = this.getMainAnchors();
+      this.guests.forEach((g) => {
+        g.orderC = ma.orderCMin + Math.random() * (ma.orderCMax - ma.orderCMin);
+        if (g.state === 'to_seat' || g.state === 'drinking') {
+          g.seatTarget = this.findAvailableSeat();
+          if (!g.seatTarget) {
+            g.state = 'exiting_stairs';
+          }
+        }
+      });
+    },
+
+    autoArrangeBuildings() {
+      const prevMain = { ...State.get().buildingPositions.main };
+      State.applyRecommendedLayout(State.get().deckLevel, prevMain);
+      State.save();
+      this.movingBuildingKey = null;
+      this.movingFurnUid = null;
+      this.syncGuestsToLayout();
+      const ma = this.getMainAnchors();
+      this.triggerBuildBounce(ma.anchor);
+      AudioFX.buildFanfare();
+      const N = State.getGridSize();
+      this.spawnFloat(ma.anchor.x, ma.anchor.y - 44, `✨ ${N}×${N} 맞춤 ㄷ자 정렬 완료!`, '#2B7A4B');
+      if (this.callbacks.onToast) {
+        this.callbacks.onToast(`✨ 현재 ${N}×${N} 데크 크기에 딱 맞는 ㄷ자 배치로 건물들을 정렬했어요!`);
+      }
+      if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 
@@ -3124,7 +3160,11 @@
       const p3 = gridToIso(ma.fp.r + 0.6, ma.fp.c + 5.2);
       const glow = 0.78 + Math.sin(ts * 0.006) * 0.22;
 
-      const drawStrand = (ax, ay, bx, by, sag) => {
+      const drawStrand = (ax, ay, bx, by, baseSag) => {
+        const dist = Math.hypot(bx - ax, by - ay);
+        const sag = baseSag + Math.min(28, dist * 0.08);
+        const bulbs = Math.max(5, Math.min(12, Math.round(dist / 26)));
+
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.6;
         ctx.beginPath();
@@ -3132,8 +3172,8 @@
         ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag, bx, by);
         ctx.stroke();
 
-        for (let i = 1; i <= 5; i++) {
-          const t = i / 6;
+        for (let i = 1; i <= bulbs; i++) {
+          const t = i / (bulbs + 1);
           const x = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * ((ax + bx) / 2) + t * t * bx;
           const y = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * ((ay + by) / 2 + sag) + t * t * by;
           ctx.fillStyle = `rgba(255, 240, 150, ${glow})`;
