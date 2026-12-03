@@ -26,16 +26,18 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body {
+html {
   width: 100%;
-  overflow-x: hidden;
-  overscroll-behavior: none;
+  overflow-x: clip;
   overscroll-behavior-y: none;
   word-break: keep-all;
 }
 
 body {
+  width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+  word-break: keep-all;
   font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
   background: linear-gradient(180deg, #cbe9ed 0%, #eaf6ef 45%, #f7ebd7 100%);
   color: var(--espresso);
@@ -66,8 +68,7 @@ button, select, input, textarea {
   flex-direction: column;
   padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   position: relative;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overflow-x: clip;
 }
 
 /* ==================== 상단 고정 HUD (파스텔 SNG 캡슐 스타일) ==================== */

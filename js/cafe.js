@@ -561,8 +561,11 @@
     bindViewportInputs() {
       const c = this.canvas;
 
-      // PC 마우스 휠 줌 (0.45x ~ 1.45x · 기본 한눈에 배율 이하로 축소 시 자동 한눈에 잠금 복귀)
+      // PC 마우스 휠 줌 (0.45x ~ 1.45x · 한눈에 고정 상태에서 아래로 스크롤할 때는 페이지 세로 스크롤 허용!)
       c.addEventListener('wheel', (e) => {
+        if (this.overviewLocked && !this.decorateMode && e.deltaY > 0) {
+          return;
+        }
         e.preventDefault();
         const def = this.getDefaultCamera();
         const delta = e.deltaY < 0 ? 0.11 : -0.11;
