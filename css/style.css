@@ -1228,6 +1228,40 @@ button, select, input, textarea {
   animation: fadeIn 0.2s ease;
 }
 
+/* 사천성 퍼즐 집중 모드: 콤보·피버·보너스 토스트를 화면 최상단(타일 보드 위쪽)에 컴팩트 표시 -> 하단 타일 가림 0% */
+body.is-puzzle-mode .toast-stack {
+  top: max(6px, env(safe-area-inset-top));
+  bottom: auto;
+  width: min(94vw, 430px);
+  gap: 4px;
+}
+
+body.is-puzzle-mode .toast {
+  padding: 5px 12px;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  opacity: 0.94;
+  box-shadow: 0 3px 10px rgba(42, 26, 16, 0.28);
+}
+
+/* 피버 타임 배너가 떠도 .puzzle-info-card 높이가 늘어나 보드가 아래로 밀리지 않도록 상단 카드 내부 오버레이 고정! */
+.puzzle-info-card {
+  position: relative;
+}
+
+body.is-puzzle-mode .fever-banner {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  margin-top: 0;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  z-index: 12;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(74, 49, 35, 0.28);
+}
+
 /* ==================== 주간 한정 캡슐 가챠 & 한정판 보관함 ==================== */
 .modal-tabs {
   display: grid;

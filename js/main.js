@@ -64,15 +64,22 @@
   // ==================== 토스트 & 날아가는 재화 ====================
   function showToast(msg) {
     const stack = $('toastStack');
+    // 사천성 플레이 중에는 상단에 최대 1개만 깔끔히 교체 표시해 타일 시야 방해 0%
+    if (document.body.classList.contains('is-puzzle-mode')) {
+      while (stack.children.length >= 1) {
+        stack.firstElementChild.remove();
+      }
+    }
     const div = document.createElement('div');
     div.className = 'toast';
     div.textContent = msg;
     stack.appendChild(div);
+    const dur = document.body.classList.contains('is-puzzle-mode') ? 1650 : 2300;
     setTimeout(() => {
       div.style.opacity = '0';
-      div.style.transition = 'opacity 0.25s ease';
-      setTimeout(() => div.remove(), 260);
-    }, 2300);
+      div.style.transition = 'opacity 0.22s ease';
+      setTimeout(() => div.remove(), 240);
+    }, dur);
   }
 
   function popChip(el) {
