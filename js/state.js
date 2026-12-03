@@ -45,11 +45,9 @@
       buildingStage: 0, // 0 ~ 4
       // 데크 부지 확장 단계 (1 ~ 5: 14x14 ~ 30x30)
       deckLevel: 1,
-      // 본채·독채 건물 그리드 위치 (꾸미기 모드에서 재배치 가능)
+      // 후면 본채(노란 메인 컨테이너) 그리드 위치 (꾸미기 모드에서 자유 재배치 가능)
       buildingPositions: {
-        main: { r: fp.main.defaultR, c: fp.main.defaultC },
-        hall: { r: fp.hall.defaultR, c: fp.hall.defaultC },
-        leftCabin: { r: fp.leftCabin.defaultR, c: fp.leftCabin.defaultC }
+        main: { r: fp.main.defaultR, c: fp.main.defaultC }
       },
       // 데크 배치 가구: [{ uid, itemId, r, c }]
       placedFurniture: [],
@@ -177,9 +175,7 @@
         ...parsed,
         deckLevel: migratedDeckLv,
         buildingPositions: {
-          main: sanitizePos(pPos.main, def.buildingPositions.main),
-          hall: sanitizePos(pPos.hall, def.buildingPositions.hall),
-          leftCabin: sanitizePos(pPos.leftCabin, def.buildingPositions.leftCabin)
+          main: sanitizePos(pPos.main, def.buildingPositions.main)
         },
         gachaState: mergedGacha,
         dailyMissions: mergedDaily,
@@ -197,16 +193,14 @@
       if (state.highestStage < state.currentStage) state.highestStage = state.currentStage;
       if (state.highestStage > GAME_CONFIG.basicStageCount) state.endlessUnlocked = true;
 
-      // 이미 확장된 데크(Lv.2+)인데 건물들이 기존 14x14 기본 좌표에 몰려 있으면 새 크기에 맞춰 자동 재배치
-      const lv1Bld = GAME_CONFIG.DECK_EXPANSIONS[0].buildings;
+      // 이미 확장된 데크(Lv.2+)인데 본채가 기존 14x14 기본 좌표에 있으면 새 크기에 맞춰 자동 재배치
+      const lv1Main = GAME_CONFIG.DECK_EXPANSIONS[0].buildings.main;
       const bp = state.buildingPositions;
       const isStuckAtLv1 =
         state.deckLevel > 1 &&
-        bp.main.r === lv1Bld.main.r && bp.main.c === lv1Bld.main.c &&
-        bp.hall.r === lv1Bld.hall.r && bp.hall.c === lv1Bld.hall.c &&
-        bp.leftCabin.r === lv1Bld.leftCabin.r && bp.leftCabin.c === lv1Bld.leftCabin.c;
+        ((bp.main.r === lv1Main.r && bp.main.c === lv1Main.c) || (bp.main.r === 1 && bp.main.c === 3));
       if (isStuckAtLv1) {
-        applyRecommendedLayout(state.deckLevel, { ...lv1Bld.main });
+        applyRecommendedLayout(state.deckLevel, { ...bp.main });
         save();
       }
       return state;
@@ -736,9 +730,7 @@
     const spec = getDeckSpec(level);
     const b = spec.buildings || GAME_CONFIG.DECK_EXPANSIONS[0].buildings;
     return {
-      main: { r: b.main.r, c: b.main.c },
-      hall: { r: b.hall.r, c: b.hall.c },
-      leftCabin: { r: b.leftCabin.r, c: b.leftCabin.c }
+      main: { r: b.main.r, c: b.main.c }
     };
   }
 
@@ -842,13 +834,10 @@
   }
 
   function findBuildingAtCell(r, c) {
-    const keys = ['leftCabin', 'hall', 'main'];
-    for (const key of keys) {
-      const fp = getBuildingFootprint(key);
-      if (!fp || state.buildingStage < fp.reqStage) continue;
-      if (r >= fp.r && r < fp.r + fp.spanR && c >= fp.c && c < fp.c + fp.spanC) {
-        return fp;
-      }
+    const fp = getBuildingFootprint('main');
+    if (!fp || state.buildingStage < fp.reqStage) return null;
+    if (r >= fp.r && r < fp.r + fp.spanR && c >= fp.c && c < fp.c + fp.spanC) {
+      return fp;
     }
     return null;
   }
@@ -866,8 +855,8 @@
       return { ok: false, reason: `데크 안쪽(${N}×${N}, 전면 계단 제외)에 배치해 주세요.` };
     }
 
-    // 다른 완공 건물과 겹침 검사
-    const allKeys = ['main', 'hall', 'leftCabin'];
+    // 다른 완공 건물과 겹침 검사 (현재 본채 단일 구조)
+    const allKeys = ['main'];
     for (const otherKey of allKeys) {
       if (otherKey === key) continue;
       const other = getBuildingFootprint(otherKey);

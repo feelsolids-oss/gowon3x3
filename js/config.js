@@ -16,33 +16,31 @@
     gridRows: 14,
     DECK_EXPANSIONS: [
       {
-        level: 1, gridSize: 14, cost: 0, defaultZoom: 1.0, desc: '기본 14×14 우드 데크',
-        buildings: { main: { r: 1, c: 3 },  hall: { r: 4, c: 9 },  leftCabin: { r: 6, c: 1 } }
+        level: 1, gridSize: 14, cost: 0, defaultZoom: 1.0, desc: '기본 14×14 야외 우드 데크',
+        buildings: { main: { r: 1, c: 4 } }
       },
       {
-        level: 2, gridSize: 18, cost: 1500, defaultZoom: 0.85, desc: '테라스 공간 확장',
-        buildings: { main: { r: 2, c: 5 },  hall: { r: 6, c: 12 }, leftCabin: { r: 8, c: 2 } }
+        level: 2, gridSize: 18, cost: 1500, defaultZoom: 0.85, desc: '야외 테라스 공간 확장',
+        buildings: { main: { r: 1, c: 6 } }
       },
       {
         level: 3, gridSize: 22, cost: 4000, defaultZoom: 0.72, desc: '야외 광장 데크 확장',
-        buildings: { main: { r: 2, c: 7 },  hall: { r: 7, c: 15 }, leftCabin: { r: 9, c: 3 } }
+        buildings: { main: { r: 2, c: 8 } }
       },
       {
-        level: 4, gridSize: 26, cost: 9000, defaultZoom: 0.62, desc: '대형 브런치 가든 확장',
-        buildings: { main: { r: 3, c: 9 },  hall: { r: 8, c: 18 }, leftCabin: { r: 10, c: 4 } }
+        level: 4, gridSize: 26, cost: 9000, defaultZoom: 0.62, desc: '대형 야외 브런치 가든 확장',
+        buildings: { main: { r: 2, c: 10 } }
       },
       {
-        level: 5, gridSize: 30, cost: 18000, defaultZoom: 0.54, desc: '진안 플래그십 대지 완성',
-        buildings: { main: { r: 3, c: 11 }, hall: { r: 9, c: 21 }, leftCabin: { r: 11, c: 5 } }
+        level: 5, gridSize: 30, cost: 18000, defaultZoom: 0.54, desc: '진안 야외 플래그십 대지 완성',
+        buildings: { main: { r: 2, c: 12 } }
       }
     ],
     cameraMinZoom: 0.45,
     cameraMaxZoom: 1.45,
-    // 본채·독채 기본 배치 좌표 및 점유 타일 크기 (꾸미기 모드에서 자유 이동 가능)
+    // 후면 본채(노란 메인 컨테이너) 단일 본채 구성 — 양쪽 독채 없이 데크 전역 야외 다이닝 개방!
     BUILDING_FOOTPRINTS: {
-      main:      { key: 'main',      name: '본채 (노란 메인 컨테이너)',     reqStage: 1, defaultR: 1, defaultC: 3, spanR: 3, spanC: 6 },
-      hall:      { key: 'hall',      name: '독채 (우측 차콜 통유리 홀)',    reqStage: 3, defaultR: 4, defaultC: 9, spanR: 5, spanC: 4 },
-      leftCabin: { key: 'leftCabin', name: '좌측 독채 (브루커피연구소)',    reqStage: 4, defaultR: 6, defaultC: 1, spanR: 5, spanC: 3 }
+      main: { key: 'main', name: '본채 (노란 메인 컨테이너)', reqStage: 1, defaultR: 1, defaultC: 4, spanR: 3, spanC: 6 }
     },
 
     // 시작 재화 (1단계 1판 클리어 시 즉시 Stage 1 미니 컨테이너 건축 가능)
@@ -88,6 +86,7 @@
     guestDrinkDurationMs: 3400,     // 착석 후 커피 음용 시간
     baseTipChance: 0.12,            // 기본 팁 확률
     tipBonusRatio: 0.5,             // 팁 당첨 시 추가 수익 비율
+    outdoorDiningBonusRatio: 0.25,  // 야외 좌석 가구 착석 식사 시 추가 단가 보너스 (+25%)
     idleTickMs: 5000,               // 방치 기본 매출 정산 주기
     idleBaseGoldPerTick: 6,         // 기본 아메리카노 방치 매출
     hipmangiPhotoChance: 0.45,      // 힙망이 포토존 앞에서 손님이 멈춰 '📸 찰칵!' 찍을 확률
@@ -321,38 +320,56 @@
     },
     {
       stage: 3,
-      name: '3차 신축 — 우측 블랙 통유리 독채 홀 & 델리존',
-      shortName: '우측 블랙 독채',
+      name: '3차 확장 — 부부 바리스타 브런치 바 & 야외 가든',
+      shortName: '야외 브런치 가든',
       beanCost: 340,
       goldCost: 2600,
       interiorBonus: 220,
-      maxSeatsBase: 7,
+      maxSeatsBase: 6,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '중앙 데크 마당 우측에 모던 블랙 통유리 독채 홀 신축! 실내 좌석과 브런치·샐러드 쇼케이스가 열립니다.'
+      desc: '사모님 바리스타가 본채에 합류해 브런치·수제청을 직접 서빙! 우측 야외 가든존까지 전면 개방되어 야외 좌석을 마음껏 꾸밀 수 있어요.'
     },
     {
       stage: 4,
-      name: '최종 완공 — 좌측 [브루커피연구소] 독채 (ㄷ자 완성) & 커피부릉',
-      shortName: 'ㄷ자 플래그십',
+      name: '최종 완공 — 진안 야외 플래그십 가든 & 커피부릉',
+      shortName: '야외 플래그십',
       beanCost: 560,
       goldCost: 5200,
       interiorBonus: 400,
-      maxSeatsBase: 10,
+      maxSeatsBase: 9,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 독채 신축으로 실제 ㄷ자 배치 완성! 스트링 라이트·힙망이·커피부릉 해금!'
+      desc: '탁 트인 야외 데크 전체를 비추는 감성 스트링 라이트, 힙망이 포토존, 그리고 진안군 케이터링 트럭 [커피부릉]이 해금됩니다!'
     }
   ];
 
-  // 데크 논리 구역 (실제 ㄷ자 중정 14x14 아이소메트릭 좌표 매핑)
+  // 데크 논리 구역 (전 구역 탁 트인 야외 다이닝 & 테라스 공간)
   const DECK_ZONES = {
-    counter: { id: 'counter', name: '후면 메인동 앞',  rMin: 4, rMax: 5,  cMin: 4,  cMax: 9,  reqStage: 1 },
+    counter: { id: 'counter', name: '후면 메인동 앞',  rMin: 4, rMax: 5,  cMin: 3,  cMax: 10, reqStage: 1 },
     terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 6, rMax: 12, cMin: 1,  cMax: 4,  reqStage: 2 },
-    plaza:   { id: 'plaza',   name: '중앙 데크 마당',  rMin: 6, rMax: 12, cMin: 5,  cMax: 8,  reqStage: 0 },
-    hall:    { id: 'hall',    name: '우측 독채 홀존',  rMin: 6, rMax: 12, cMin: 9,  cMax: 12, reqStage: 3 }
+    plaza:   { id: 'plaza',   name: '중앙 야외 마당',  rMin: 6, rMax: 12, cMin: 5,  cMax: 8,  reqStage: 0 },
+    hall:    { id: 'hall',    name: '우측 야외 가든존', rMin: 6, rMax: 12, cMin: 9,  cMax: 12, reqStage: 3 }
   };
 
   // 가구 & 설비 카탈로그 (season: 'basic' 확장 준비 완료)
   const FURNITURE_CATALOG = [
+    {
+      id: 'outdoor_bench',
+      name: '마이산 뷰 원목 벤치',
+      icon: '🪵',
+      season: 'basic',
+      spanR: 1,
+      spanC: 1,
+      maxCount: 10,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter'],
+      reqStage: 0,
+      beanCost: 30,
+      goldCost: 160,
+      interiorScore: 26,
+      tipBonus: 0.05,
+      seats: 1,
+      salesBonus: 6,
+      desc: '1×1 야외 식사 좌석! 데크 어디에나 놓기 좋고, 앉아 마시는 손님은 야외 다이닝 +25% 보너스를 줍니다.'
+    },
     {
       id: 'planter_pot',
       name: '진안 편백 화분',
@@ -423,22 +440,40 @@
       desc: '정성껏 원두를 내리는 핸드드립 바. 모든 음료 판매 단가가 +14G 상승합니다.'
     },
     {
+      id: 'camping_chair_set',
+      name: '진안 감성 캠핑 테이블 세트',
+      icon: '⛺',
+      season: 'basic',
+      spanR: 2,
+      spanC: 2,
+      maxCount: 10,
+      allowedZones: ['terrace', 'plaza', 'hall'],
+      reqStage: 1,
+      beanCost: 55,
+      goldCost: 300,
+      interiorScore: 44,
+      tipBonus: 0.09,
+      seats: 2,
+      salesBonus: 14,
+      desc: '2×2 야외 캠핑 식사존! 캠핑 체어 2석에서 손님들이 커피·브런치를 즐기며 야외 다이닝 +25% 보너스!'
+    },
+    {
       id: 'yellow_parasol',
       name: '노란 파라솔 테이블 세트',
       icon: '⛱️',
       season: 'basic',
       spanR: 2,
       spanC: 2,
-      maxCount: 4,
-      allowedZones: ['terrace', 'plaza'],
-      reqStage: 2,
+      maxCount: 12,
+      allowedZones: ['terrace', 'plaza', 'hall'],
+      reqStage: 1,
       beanCost: 65,
       goldCost: 340,
       interiorScore: 48,
-      tipBonus: 0.07,
+      tipBonus: 0.08,
       seats: 2,
-      salesBonus: 12,
-      desc: '2×2 타일 점유 (최대 4세트). 배치할 때마다 동시 착석 손님 +2명, 커피 판매 단가 +12G 보너스!'
+      salesBonus: 14,
+      desc: '2×2 대표 야외 테라스 좌석 (최대 12세트)! 배치할 때마다 야외 착석 +2명, 판매 단가 +14G & 야외 식사 +25%!'
     },
     {
       id: 'espresso_machine',
@@ -472,25 +507,25 @@
     },
     {
       id: 'wood_table',
-      name: '실내 원목 4인 테이블',
+      name: '야외 원목 4인 피크닉 테이블',
       icon: '🪑',
       season: 'basic',
-      allowedZones: ['hall', 'plaza'],
-      reqStage: 3,
+      allowedZones: ['hall', 'plaza', 'terrace'],
+      reqStage: 2,
       beanCost: 90,
       goldCost: 520,
-      interiorScore: 65,
-      tipBonus: 0.06,
-      seats: 2,
-      salesBonus: 10,
-      desc: '블랙 통유리 홀에 딱 맞는 따뜻한 원목 실내 좌석입니다.'
+      interiorScore: 68,
+      tipBonus: 0.07,
+      seats: 3,
+      salesBonus: 16,
+      desc: '가족·단체 손님이 야외에서 브런치를 함께 즐기는 원목 피크닉 테이블! 동시 야외 착석 +3명!'
     },
     {
       id: 'deli_showcase',
-      name: '샌드위치·샐러드 쇼케이스',
+      name: '야외 브런치·샐러드 쇼케이스',
       icon: '🥪',
       season: 'basic',
-      allowedZones: ['hall', 'counter'],
+      allowedZones: ['hall', 'counter', 'plaza'],
       reqStage: 3,
       beanCost: 130,
       goldCost: 780,
@@ -498,7 +533,7 @@
       tipBonus: 0.08,
       seats: 0,
       salesBonus: 32,
-      desc: '브런치·수제청 진열 쇼케이스! 브런치 판매 단가가 대폭 상승합니다.'
+      desc: '브런치·수제청 진열 쇼케이스! 야외 브런치 판매 단가가 대폭 상승합니다.'
     }
   ];
 
@@ -604,9 +639,9 @@
       interiorScore: 220,
       tipBonus: 0.08,
       extraDropGold: 28,
-      seats: 2,
+      seats: 3,
       accent: '#EA580C',
-      buffLabel: '분위기 +220✨ · 착석 +2명 · 손님마다 추가 +28G 드롭',
+      buffLabel: '분위기 +220✨ · 야외 착석 +3명 · 손님마다 추가 +28G 드롭',
       desc: '용담호 물안개를 바라보며 타닥타닥 불멍을 즐기는 감성 화로존! 인테리어 점수와 추가 골드 드롭이 폭발합니다.'
     }
   ];

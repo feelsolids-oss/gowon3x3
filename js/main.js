@@ -193,7 +193,7 @@
     } else if (Cafe.movingFurnUid !== null) {
       $('decorateHintText').textContent = '✨ 선택한 가구를 옮길 빈 초록 칸을 터치하거나 드래그하세요!';
     } else {
-      $('decorateHintText').textContent = '🟩 가구 또는 본채·독채 건물을 눌러/드래그해 자유롭게 옮기세요!';
+      $('decorateHintText').textContent = '🟩 야외 좌석·가구 또는 본채 건물을 눌러/드래그해 자유롭게 옮기세요!';
     }
   }
 

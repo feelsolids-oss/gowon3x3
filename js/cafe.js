@@ -389,45 +389,13 @@
         anchor: gridToIso(r + 1.9, c + 2.7),
         miniAnchor: gridToIso(r + 1.7, c + 2.6),
         baristaR: r + 3.5,
-        baristaC: c + 2.3,
-        orderR: r + 4.1,
-        orderCMin: c + 2.2,
-        orderCMax: c + 4.8,
+        baristaC: c + 2.1,
+        wifeR: r + 3.5,
+        wifeC: c + 4.2,
+        orderR: r + 4.2,
+        orderCMin: c + 1.8,
+        orderCMax: c + 5.0,
         depth: (r + 1.8) + (c + 2.8)
-      };
-    },
-
-    getHallAnchors() {
-      const fp = State.getBuildingFootprint('hall');
-      const r = fp.r;
-      const c = fp.c;
-      return {
-        fp,
-        anchor: gridToIso(r + 2.0, c + 2.4),
-        wifeR: r + 2.9,
-        wifeC: c + 0.1,
-        seats: [
-          { r: r + 2.2, c: c + 1.2, key: 'hall1' },
-          { r: r + 4.6, c: c + 1.6, key: 'hall2' }
-        ],
-        depth: (r + 2.2) + (c + 2.4)
-      };
-    },
-
-    getLeftCabinAnchors() {
-      const fp = State.getBuildingFootprint('leftCabin');
-      const r = fp.r;
-      const c = fp.c;
-      return {
-        fp,
-        anchor: gridToIso(r + 2.6, c + 1.4),
-        drawR: r + 0.2,
-        drawC: c - 0.3,
-        seats: [
-          { r: r + 1.8, c: c + 1.6, key: 'lab1' },
-          { r: r + 3.5, c: c + 1.8, key: 'lab2' }
-        ],
-        depth: (r + 2.6) + (c + 1.4)
       };
     },
 
@@ -946,9 +914,9 @@
       this.triggerBuildBounce(ma.anchor);
       AudioFX.buildFanfare();
       const N = State.getGridSize();
-      this.spawnFloat(ma.anchor.x, ma.anchor.y - 44, `✨ ${N}×${N} 맞춤 ㄷ자 정렬 완료!`, '#2B7A4B');
+      this.spawnFloat(ma.anchor.x, ma.anchor.y - 44, `✨ ${N}×${N} 야외 데크 정렬 완료!`, '#2B7A4B');
       if (this.callbacks.onToast) {
-        this.callbacks.onToast(`✨ 현재 ${N}×${N} 데크 크기에 딱 맞는 ㄷ자 배치로 건물들을 정렬했어요!`);
+        this.callbacks.onToast(`✨ ${N}×${N} 야외 데크 중앙 뒤편에 본채를 깔끔하게 정렬했어요!`);
       }
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
@@ -1208,37 +1176,72 @@
         this.guests.filter((g) => g.seatTarget).map((g) => g.seatTarget.key)
       );
 
-      // 배치된 좌석 가구 (2x2 노란 파라솔 = 2석, 원목 테이블 = 2석)
+      // 배치된 야외 식사 좌석 가구 우선 배정 (파라솔 2석 / 캠핑세트 2석 / 피크닉 테이블 3석 / 벤치 1석 / 불멍존 3석 / 소파 2석)
       const seatFurns = st.placedFurniture.filter((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         return def && def.seats > 0;
       });
-      for (const pf of seatFurns) {
+      // 손님들이 여러 야외 테이블에 고루 흩어져 앉도록 랜덤 순서로 좌석 탐색
+      const shuffledFurns = [...seatFurns].sort(() => Math.random() - 0.5);
+      for (const pf of shuffledFurns) {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = def.spanR || 1;
-        const sc = def.spanC || 1;
-        const slots =
-          sr >= 2
-            ? [
-                { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a` },
-                { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b` }
-              ]
-            : [
-                { r: pf.r + 0.1, c: pf.c + 0.1, key: `${pf.uid}_a` },
-                { r: pf.r + 0.45, c: pf.c + 0.45, key: `${pf.uid}_b` }
-              ];
+        let slots = [];
+        if (pf.itemId === 'yongdam_campfire') {
+          slots = [
+            { r: pf.r + 0.45, c: pf.c + 0.35, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
+            { r: pf.r + 0.55, c: pf.c + 1.35, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 캠핑🔥' },
+            { r: pf.r + 1.35, c: pf.c + 1.15, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '야외 불멍🔥' }
+          ];
+        } else if (pf.itemId === 'camping_chair_set') {
+          slots = [
+            { r: pf.r + 0.5, c: pf.c + 0.4, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '캠핑 꿀맛⛺' },
+            { r: pf.r + 1.2, c: pf.c + 1.2, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '바람 좋다~' }
+          ];
+        } else if (pf.itemId === 'yellow_parasol') {
+          slots = [
+            { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 꿀맛☀️' },
+            { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '테라스 힐링' }
+          ];
+        } else if (pf.itemId === 'wood_table') {
+          slots = [
+            { r: pf.r + 0.05, c: pf.c + 0.1, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '브런치 최고!' },
+            { r: pf.r + 0.45, c: pf.c + 0.5, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '야외 피크닉' },
+            { r: pf.r + 0.45, c: pf.c - 0.15, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
+          ];
+        } else if (pf.itemId === 'outdoor_bench') {
+          slots = [
+            { r: pf.r + 0.2, c: pf.c + 0.2, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
+          ];
+        } else if (sr >= 2) {
+          slots = [
+            { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' },
+            { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '여유 한잔☕' }
+          ];
+        } else {
+          slots = [
+            { r: pf.r + 0.15, c: pf.c + 0.15, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' }
+          ];
+        }
         for (const sl of slots) {
           if (!used.has(sl.key)) return sl;
         }
       }
 
-      // Stage 3 우측 블랙 홀 기본 좌석 & Stage 4 좌측 브루커피연구소 내부 좌석 (건물 이동 좌표 자동 연동!)
-      if (st.buildingStage >= 3) {
-        const hallSpots = [...this.getHallAnchors().seats];
-        if (st.buildingStage >= 4) {
-          hallSpots.push(...this.getLeftCabinAnchors().seats);
+      // 가구 좌석이 가득 찼을 때: Stage 2+ 야외 난간 전망대 & 가든 스탠딩 스팟 제공
+      if (st.buildingStage >= 2) {
+        const N = State.getGridSize();
+        const railSpots = [
+          { r: Math.min(N - 3, 7.2), c: 1.4, key: 'rail_view_1', isOutdoorFurn: false, mood: '마이산 뷰!' },
+          { r: Math.min(N - 3, 10.2), c: 1.4, key: 'rail_view_2', isOutdoorFurn: false, mood: '바람 시원해' }
+        ];
+        if (st.buildingStage >= 3) {
+          railSpots.push(
+            { r: Math.min(N - 3, 7.5), c: N - 2.6, key: 'garden_view_1', isOutdoorFurn: false, mood: '가든 산책🌿' },
+            { r: Math.min(N - 3, 10.0), c: N - 2.6, key: 'garden_view_2', isOutdoorFurn: false, mood: '커피 향 좋다' }
+          );
         }
-        for (const sp of hallSpots) {
+        for (const sp of railSpots) {
           if (!used.has(sp.key)) return sp;
         }
       }
@@ -1338,12 +1341,17 @@
         earned += GAME_CONFIG.wifeBrunchBonusGold;
         this.wifeActiveUntil = performance.now() + 1800;
       }
+      // 야외 좌석 가구 착석 식사 보너스 (+25% 단가 + 하트 +1 추가!)
+      const ateOutdoors = Boolean(guest.ateAtOutdoorFurn);
+      if (ateOutdoors) {
+        earned = Math.round(earned * (1 + (GAME_CONFIG.outdoorDiningBonusRatio || 0.25)));
+      }
       const isTip = Math.random() < m.tipChance;
       if (isTip) earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
       // 용담호 감성 불멍 화로존 추가 골드 드롭 보너스
       const campBonus = m.extraDropGold || 0;
       earned += campBonus;
-      const heartsGain = isTip ? 3 : 1;
+      const heartsGain = (isTip ? 3 : 1) + (ateOutdoors ? 1 : 0);
 
       st.gold += earned;
       st.hearts += heartsGain;
@@ -1351,10 +1359,11 @@
       State.save();
 
       const pt = gridToIso(guest.r + 0.5, guest.c + 0.5);
+      const tag = `${ateOutdoors ? '☀️' : ''}${campBonus > 0 ? '🔥' : ''}`;
       const txt = isTip
-        ? `🪙+${earned}G 팁!${campBonus > 0 ? '🔥' : ''} ♥+${heartsGain}`
-        : `🪙+${earned}G${campBonus > 0 ? '🔥' : ''} ♥+${heartsGain}`;
-      this.spawnFloat(pt.x, pt.y - 42, txt, isTip ? '#D96A14' : '#D64F7B');
+        ? `🪙+${earned}G 팁!${tag} ♥+${heartsGain}`
+        : `🪙+${earned}G${tag} ♥+${heartsGain}`;
+      this.spawnFloat(pt.x, pt.y - 42, txt, isTip ? '#D96A14' : (ateOutdoors ? '#2B8A3E' : '#D64F7B'));
       if (this.active) AudioFX.coin();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
     },
@@ -1498,8 +1507,9 @@
           if (this.moveToward(g, g.seatTarget.r, g.seatTarget.c, dt)) {
             g.state = 'drinking';
             g.stateTimer = 0;
+            g.ateAtOutdoorFurn = Boolean(g.seatTarget && g.seatTarget.isOutdoorFurn);
             g.bubbleIcon = g.menu.icon;
-            g.bubbleSub = '힐링';
+            g.bubbleSub = (g.seatTarget && g.seatTarget.mood) || '야외 힐링☀️';
           }
         } else if (g.state === 'drinking') {
           g.stateTimer += dt * 1000;
@@ -1570,35 +1580,15 @@
       // 4. Painter's Algorithm 깊이 정렬 큐 (depth = row + col 오름차순)
       const queue = [];
       const ma = this.getMainAnchors();
-      const ha = this.getHallAnchors();
-      const la = this.getLeftCabinAnchors();
 
-      // (A) 뒤쪽 메인 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab' — 자유 이동 연동)
+      // (A) 후면 본채 건물 (Stage 0~2+: 노란 메인 컨테이너 'BREWCOFFEE Lab' — 양쪽 독채 없이 데크 전역 야외 개방!)
       queue.push({
         depth: ma.depth,
         sub: 0,
         draw: () => this.drawRearBuilding(ctx, bStage, ts)
       });
 
-      // (B) Stage 4: 좌측 블랙 독채 ('브루커피연구소 7-9' — 자유 이동 연동)
-      if (bStage >= 4) {
-        queue.push({
-          depth: la.depth,
-          sub: 1,
-          draw: () => this.drawLeftBlackCabin(ctx, ts)
-        });
-      }
-
-      // (C) Stage 3+: 우측 블랙 통유리 독채 홀 (자유 이동 연동)
-      if (bStage >= 3) {
-        queue.push({
-          depth: ha.depth,
-          sub: 1,
-          draw: () => this.drawRightBlackHall(ctx, ts)
-        });
-      }
-
-      // (D) 바리스타 부부 스태프 배치 (건물 새 위치에 자동 연동!)
+      // (B) 바리스타 부부 스태프 배치 (본채 픽업 창구 앞 나란히 서빙!)
       // Stage 1+: 노란 컨테이너 픽업 창구 앞 커피 담당 대표 (남편 바리스타)
       if (bStage >= 1) {
         queue.push({
@@ -1607,12 +1597,12 @@
           draw: () => this.drawChibiBarista(ctx, ma.baristaR, ma.baristaC, ts)
         });
       }
-      // Stage 3+: 우측 블랙 통유리 홀 입구 브런치·델리 담당 사모님 (아내 바리스타)
+      // Stage 3+: 본채 우측 야외 브런치 서빙 바에 사모님(아내 바리스타) 합류!
       if (bStage >= 3) {
         queue.push({
-          depth: ha.wifeR + ha.wifeC,
+          depth: ma.wifeR + ma.wifeC,
           sub: 2,
-          draw: () => this.drawBaristaWife(ctx, ha.wifeR, ha.wifeC, ts)
+          draw: () => this.drawBaristaWife(ctx, ma.wifeR, ma.wifeC, ts)
         });
       }
 
@@ -2220,8 +2210,8 @@
         ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
 
-      // 이동 가능한 완공 건물(본채·독채) 테두리 가이드 표시
-      ['main', 'hall', 'leftCabin'].forEach((key) => {
+      // 이동 가능한 완공 본채 건물 테두리 가이드 표시
+      ['main'].forEach((key) => {
         const fp = State.getBuildingFootprint(key);
         if (!fp || bStage < fp.reqStage) return;
         const isSelected = this.movingBuildingKey === key;
@@ -3326,21 +3316,92 @@
         ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 42); ctx.lineTo(pt.x + 11, pt.y - 24); ctx.stroke();
         ctx.fillStyle = '#FFF3B0';
         ctx.beginPath(); ctx.arc(pt.x, pt.y - 42, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'outdoor_bench') {
+        // 마이산 뷰 원목 야외 벤치 (1x1) + 쿠션 & 따뜻한 커피잔
+        drawIsoBox(ctx, pf.r + 0.18, pf.c + 0.1, 0.45, 0.82, 8, {
+          top: '#DFA469',
+          left: '#BD8045',
+          right: '#9E6633',
+          strokeWidth: 1.7
+        });
+        // 벤치 등받이
+        drawIsoBox(ctx, pf.r + 0.08, pf.c + 0.1, 0.14, 0.82, 16, {
+          top: '#E5B278',
+          left: '#C4874C',
+          right: '#A86D38',
+          strokeWidth: 1.6
+        });
+        // 작은 머스터드 방석 쿠션 & 커피잔
+        ctx.fillStyle = '#FFE066';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.ellipse(pt.x - 5, pt.y - 7, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath(); ctx.arc(pt.x + 7, pt.y - 9, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (id === 'camping_chair_set') {
+        // 진안 감성 캠핑 테이블 세트 (2x2): 접이식 우드 캠핑 테이블 + 올리브/베이지 캠핑 의자 2개 + 미니 랜턴
+        ctx.fillStyle = 'rgba(74, 49, 35, 0.18)';
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y + 5, 30, 14, 0, 0, Math.PI * 2); ctx.fill();
+
+        const drawCampChair = (ox, oy, fabric) => {
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.8;
+          // X자 캠핑 의자 프레임 다리
+          ctx.beginPath();
+          ctx.moveTo(pt.x + ox - 7, pt.y + oy + 5);
+          ctx.lineTo(pt.x + ox + 7, pt.y + oy - 4);
+          ctx.moveTo(pt.x + ox + 7, pt.y + oy + 5);
+          ctx.lineTo(pt.x + ox - 7, pt.y + oy - 4);
+          ctx.stroke();
+          // 등받이 + 좌석 패브릭
+          ctx.fillStyle = fabric;
+          ctx.beginPath(); ctx.roundRect(pt.x + ox - 8, pt.y + oy - 16, 16, 12, 4); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(pt.x + ox, pt.y + oy - 3, 8.5, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        };
+        drawCampChair(-20, 2, '#7EA876');
+        drawCampChair(20, -2, '#E9C893');
+
+        // 중앙 롤 우드 캠핑 테이블
+        drawIsoBox(ctx, pf.r + 0.55, pf.c + 0.55, 0.9, 0.9, 13, {
+          top: '#E3AE72',
+          left: '#BF8448',
+          right: '#9E6833',
+          strokeWidth: 1.9
+        });
+        // 테이블 위 따뜻한 미니 캠핑 랜턴 + 커피잔 2개
+        ctx.fillStyle = '#FFE066';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(pt.x - 3.5, pt.y - 23, 7, 10, 2.5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath(); ctx.arc(pt.x - 10, pt.y - 13, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pt.x + 9, pt.y - 11, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (id === 'planter_pot') {
         this.drawMiniFlowerPot(ctx, pf.r + 0.5, pf.c + 0.5, '#72B877', true);
       } else if (id === 'wood_table') {
-        drawIsoBox(ctx, pf.r + 0.15, pf.c + 0.15, 0.72, 0.72, 13, {
-          top: '#E0AC74',
-          left: '#BD834B',
-          right: '#A16B38',
+        // 야외 원목 4인 피크닉 테이블 (양쪽 벤치 + 브런치 플레이트)
+        drawIsoBox(ctx, pf.r + 0.02, pf.c + 0.14, 0.18, 0.74, 7, {
+          top: '#D49A60', left: '#B37840', right: '#965F2E', strokeWidth: 1.4
+        });
+        drawIsoBox(ctx, pf.r + 0.82, pf.c + 0.14, 0.18, 0.74, 7, {
+          top: '#D49A60', left: '#B37840', right: '#965F2E', strokeWidth: 1.4
+        });
+        drawIsoBox(ctx, pf.r + 0.22, pf.c + 0.1, 0.56, 0.82, 13, {
+          top: '#E5B278',
+          left: '#C2864B',
+          right: '#A46D39',
           strokeWidth: 1.8
         });
-        // 위 작은 커피잔 2개
+        // 위 브런치 접시 & 커피잔 2개
         ctx.fillStyle = '#FFFDF7';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(pt.x - 4, pt.y - 13, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(pt.x + 5, pt.y - 11, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y - 13, 5.2, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8BE098';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 13.5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath(); ctx.arc(pt.x - 8, pt.y - 12, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pt.x + 8, pt.y - 10, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (id === 'deli_showcase') {
         drawIsoBox(ctx, pf.r + 0.1, pf.c + 0.1, 0.8, 0.85, 22, {
           top: '#E8F7FA',
@@ -3558,6 +3619,32 @@
       }
       ctx.restore();
 
+      // 야외 착석 식사(drinking) 중: 손님 옆 미니 커피·브런치 플레이트 & 따뜻한 김 연출
+      if (g.state === 'drinking') {
+        const steamPhase = (ts * 0.004 + g.uid) % 1;
+        ctx.save();
+        // 작은 야외 식사 트레이 배지
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(13, -10, 7.5, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#A16236';
+        ctx.beginPath();
+        ctx.arc(13, -11, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        // 솔솔 올라오는 따뜻한 김
+        ctx.strokeStyle = `rgba(255, 253, 247, ${0.85 * (1 - steamPhase)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(12, -15 - steamPhase * 7);
+        ctx.quadraticCurveTo(15, -18 - steamPhase * 7, 13, -22 - steamPhase * 7);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // 둥근 크림색 말풍선 (주문/음용 중에는 퍼즐 2x2 시트에서 추출한 고화질 메뉴 아이콘 재사용!)
       if (g.bubbleIcon) {
         const headTop = -(look.targetH || 48) - bob;
@@ -3656,19 +3743,33 @@
       ctx.restore();
     },
 
-    // Stage 4 노란 컨테이너 ↔ 블랙 홀을 잇는 따뜻한 전구 스트링 라이트 (건물 위치 이동 시 자동 연결)
+    // Stage 4 본채 노란 컨테이너 ↔ 좌·우 야외 데크 우드 기둥을 잇는 감성 야외 스트링 라이트
     drawStringLights(ctx, ts) {
       const ma = this.getMainAnchors();
-      const ha = this.getHallAnchors();
-      const p1 = gridToIso(ma.fp.r + 2.5, ma.fp.c + 4.6);
-      const p2 = gridToIso(ha.fp.r + 0.6, ha.fp.c + 1.6);
-      const p3 = gridToIso(ma.fp.r + 0.6, ma.fp.c + 5.2);
+      const N = State.getGridSize();
+      const leftPoleBase = gridToIso(Math.min(N - 3, 8.2), 0.7);
+      const rightPoleBase = gridToIso(Math.min(N - 3, 7.8), N - 0.8);
+      const pMainLeft = gridToIso(ma.fp.r + 2.6, ma.fp.c + 0.5);
+      const pMainRight = gridToIso(ma.fp.r + 2.5, ma.fp.c + 5.2);
       const glow = 0.78 + Math.sin(ts * 0.006) * 0.22;
+
+      // 좌·우 야외 감성 우드 라이트 폴(기둥)
+      const drawWoodPole = (base) => {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(base.x, base.y - 68); ctx.stroke();
+        ctx.strokeStyle = '#8F5A36';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(base.x, base.y - 68); ctx.stroke();
+      };
+      drawWoodPole(leftPoleBase);
+      drawWoodPole(rightPoleBase);
 
       const drawStrand = (ax, ay, bx, by, baseSag) => {
         const dist = Math.hypot(bx - ax, by - ay);
-        const sag = baseSag + Math.min(28, dist * 0.08);
-        const bulbs = Math.max(5, Math.min(12, Math.round(dist / 26)));
+        const sag = baseSag + Math.min(26, dist * 0.07);
+        const bulbs = Math.max(5, Math.min(12, Math.round(dist / 28)));
 
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.6;
@@ -3688,8 +3789,8 @@
         }
       };
 
-      drawStrand(p1.x, p1.y - 84, p2.x, p2.y - 72, 20);
-      drawStrand(p3.x, p3.y - 84, p2.x + 12, p2.y - 74, 24);
+      drawStrand(pMainLeft.x, pMainLeft.y - 78, leftPoleBase.x, leftPoleBase.y - 64, 18);
+      drawStrand(pMainRight.x, pMainRight.y - 82, rightPoleBase.x, rightPoleBase.y - 64, 20);
     },
 
     // Stage 4 우측 도로 조금 뒤쪽에 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 트럭 (동적 데크 좌표 연동)
