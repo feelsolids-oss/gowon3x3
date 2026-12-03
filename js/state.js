@@ -178,6 +178,9 @@
       urgentOrder: null,
       urgentOrderNextAt: Date.now() + ((URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.initialGraceMs) || 45000),
       cateringCount: 0,
+      // 본점 오프라인 마감 정산 영수증 (최소 15분 ~ 최대 8시간, 기존 11개 지점 로열티와 완전 분리)
+      lastActiveAt: Date.now(),
+      pendingOfflineReceipt: null,
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -360,6 +363,30 @@
         ? Number(parsed.urgentOrderNextAt)
         : Date.now() + ((URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.initialGraceMs) || 45000);
       const mergedCateringCount = Math.max(0, Math.floor(Number(parsed.cateringCount) || 0));
+      // 기존 세이브에 lastActiveAt이 없는 경우 오프라인 창을 바로 띄우지 않고 현재 시각으로 조용히 초기화!
+      const rawLastActive = Number(parsed.lastActiveAt);
+      const mergedLastActiveAt =
+        Number.isFinite(rawLastActive) && rawLastActive > 1700000000000 ? rawLastActive : Date.now();
+      const rawReceipt = parsed.pendingOfflineReceipt;
+      const mergedPendingReceipt =
+        rawReceipt &&
+        typeof rawReceipt === 'object' &&
+        Number(rawReceipt.totalGold) > 0 &&
+        (rawReceipt.status === 'ready' || rawReceipt.status === 'openrun_boost')
+          ? {
+              uid: Number(rawReceipt.uid) || Date.now(),
+              status: rawReceipt.status,
+              minutes: Math.max(15, Math.min(480, Math.floor(Number(rawReceipt.minutes) || 15))),
+              guestCount: Math.max(1, Math.floor(Number(rawReceipt.guestCount) || 5)),
+              stockConsumed: Math.max(0, Math.floor(Number(rawReceipt.stockConsumed) || 0)),
+              drinkSalesGold: Math.max(0, Math.floor(Number(rawReceipt.drinkSalesGold) || 0)),
+              brunchDeckGold: Math.max(0, Math.floor(Number(rawReceipt.brunchDeckGold) || 0)),
+              facilityRegularGold: Math.max(0, Math.floor(Number(rawReceipt.facilityRegularGold) || 0)),
+              totalGold: Math.max(10, Math.floor(Number(rawReceipt.totalGold) || 10)),
+              giftBeans: Math.max(0, Math.min(10, Math.floor(Number(rawReceipt.giftBeans) || 0))),
+              giftHearts: Math.max(0, Math.min(5, Math.floor(Number(rawReceipt.giftHearts) || 0)))
+            }
+          : null;
 
       state = {
         ...def,
@@ -385,6 +412,8 @@
         urgentOrder: mergedUrgentOrder,
         urgentOrderNextAt: mergedUrgentNextAt,
         cateringCount: mergedCateringCount,
+        lastActiveAt: mergedLastActiveAt,
+        pendingOfflineReceipt: mergedPendingReceipt,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -2171,6 +2200,158 @@
     return { ok: true };
   }
 
+  // ==================== 🧾 부재중 본점 매출 영수증 (최소 15분 ~ 최대 8시간) ====================
+  const OFFLINE_MIN_MS = 15 * 60 * 1000;   // 최소 15분 부재 시 발동
+  const OFFLINE_MAX_MIN = 480;             // 최대 8시간(480분) 누적 인정
+
+  function touchLastActiveAt(now = Date.now(), persist = false) {
+    if (!Number.isFinite(now) || now <= 0) return;
+    if (!state.lastActiveAt || now > state.lastActiveAt) {
+      state.lastActiveAt = now;
+    }
+    if (persist) save();
+  }
+
+  function evaluateOfflineReceipt(now = Date.now()) {
+    // 이미 생성된 미수령 영수증이 있으면 중복 생성 없이 그대로 반환 (보상 유실 방지)
+    if (state.pendingOfflineReceipt && state.pendingOfflineReceipt.totalGold > 0) {
+      return state.pendingOfflineReceipt;
+    }
+
+    const prev = Number(state.lastActiveAt);
+    // 시계 역행(음수 시간차) 또는 초기값 미존재 시 조용히 현재 시각으로 동기화
+    if (!Number.isFinite(prev) || prev <= 1700000000000 || now <= prev) {
+      state.lastActiveAt = now;
+      save();
+      return null;
+    }
+
+    const elapsedMs = now - prev;
+    if (elapsedMs < OFFLINE_MIN_MS) {
+      // 15분 미만 짧은 이탈은 팝업 없이 조용히 활동 시각 갱신
+      state.lastActiveAt = now;
+      return null;
+    }
+
+    // 최대 8시간(480분) 상한 적용 (기기 시계 앞당기기 어뷰징 방어)
+    const minutes = Math.min(OFFLINE_MAX_MIN, Math.floor(elapsedMs / 60000));
+    const m = getMetrics();
+    const bStage = Math.max(0, Number(state.buildingStage) || 0);
+    const cafeLv = Math.max(1, (m.cafeLevel && m.cafeLevel.level) || 1);
+    const seats = Math.max(1, Number(m.maxGuests) || 1);
+    const ib = m.interiorBuffs || {};
+    const rb = m.regularBuffs || {};
+    const regularCount = rb.discoveredCount || 0;
+
+    // 직접 플레이 효율의 약 25~35% 수준의 차분한 오프라인 분당 손님 & 매출 산정
+    const guestsPerMin = Math.min(2.2, 0.22 + bStage * 0.14 + Math.min(28, seats) * 0.032 + Math.min(12, cafeLv) * 0.045);
+    const guestCount = Math.max(3, Math.round(minutes * guestsPerMin));
+
+    // 일일 원두 재고 소모 반영 (보유 재고 중 최대 방문 손님의 45%만큼 소모해 단가 보너스 적용)
+    const stockedMenus = MENU_CATALOG.filter((mc) => state.menus[mc.id] && state.menus[mc.id].unlocked && (state.menus[mc.id].stock || 0) > 0);
+    const totalStock = stockedMenus.reduce((acc, mc) => acc + (state.menus[mc.id].stock || 0), 0);
+    const stockToConsume = Math.min(totalStock, Math.round(guestCount * 0.45));
+    let leftToConsume = stockToConsume;
+    for (let i = 0; i < stockedMenus.length && leftToConsume > 0; i++) {
+      const mState = state.menus[stockedMenus[i].id];
+      const take = Math.min(mState.stock || 0, leftToConsume);
+      mState.stock -= take;
+      leftToConsume -= take;
+    }
+
+    // 1) 아메리카노 & 시그니처 기본 판매 (직접 플레이 단가의 ~30% 스케일)
+    const avgDrinkUnit = getMenuUnitPrice('brew_americano', false);
+    const baseDrinkPerGuest = Math.max(10, avgDrinkUnit * 0.28);
+    const stockBonusGold = Math.round(stockToConsume * baseDrinkPerGuest * 0.55);
+    const drinkSalesGold = Math.max(60, Math.round(guestCount * baseDrinkPerGuest + stockBonusGold));
+
+    // 2) 브런치 & 데크 좌석 회전 보너스
+    const brunchDeckGold = Math.max(
+      20,
+      Math.round(
+        guestCount *
+          (2.8 + bStage * 1.6 + Math.min(28, seats) * 0.42) *
+          (1 + (ib.brunchSetChance || 0) * 0.45)
+      )
+    );
+
+    // 3) 내부 설비 & 단골 팁 보너스
+    const facilityMult = (ib.drinkPriceBonusPct || 0) * 0.35 + (ib.speedReductionPct || 0) * 0.3;
+    const regularTipMult = regularCount * 0.03 + Math.min(0.88, m.tipChance || 0.12) * 0.25;
+    const facilityRegularGold = Math.max(
+      15,
+      Math.round((drinkSalesGold + brunchDeckGold) * (0.14 + facilityMult + regularTipMult))
+    );
+
+    // 합리적 상한 캡 적용 (인플레이션 & 시간 조작 방어)
+    const hardCapGold = Math.round((8500 + cafeLv * 4500 + bStage * 6500) * (minutes / 480) + 2500);
+    const rawTotal = drinkSalesGold + brunchDeckGold + facilityRegularGold;
+    const scale = rawTotal > hardCapGold ? hardCapGold / rawTotal : 1;
+
+    const finalDrink = Math.round((drinkSalesGold * scale) / 10) * 10;
+    const finalBrunch = Math.round((brunchDeckGold * scale) / 10) * 10;
+    const finalFac = Math.round((facilityRegularGold * scale) / 10) * 10;
+    const totalGold = Math.max(100, finalDrink + finalBrunch + finalFac);
+
+    // 단골 손님이 두고 간 선물 (원두 2~10개, 하트 1~3개)
+    const beanBase = Math.floor(minutes / 48) + Math.floor(regularCount / 2);
+    const giftBeans = minutes >= 30 || regularCount >= 1
+      ? Math.max(2, Math.min(10, 2 + beanBase + Math.floor(Math.random() * 2)))
+      : (Math.random() < 0.5 ? 2 : 0);
+    const giftHearts = minutes >= 240 ? 3 : minutes >= 60 ? 2 : 1;
+
+    const receipt = {
+      uid: now,
+      status: 'ready',
+      minutes,
+      guestCount,
+      stockConsumed: stockToConsume,
+      drinkSalesGold: finalDrink,
+      brunchDeckGold: finalBrunch,
+      facilityRegularGold: finalFac,
+      totalGold,
+      giftBeans,
+      giftHearts
+    };
+
+    state.pendingOfflineReceipt = receipt;
+    state.lastActiveAt = now;
+    save();
+    return receipt;
+  }
+
+  function startOfflineReceiptOpenRunBoost() {
+    if (!state.pendingOfflineReceipt) return { ok: false };
+    state.pendingOfflineReceipt.status = 'openrun_boost';
+    state.lastActiveAt = Date.now();
+    save();
+    return { ok: true, receipt: state.pendingOfflineReceipt };
+  }
+
+  function claimOfflineReceipt(boosted = false) {
+    const r = state.pendingOfflineReceipt;
+    if (!r) return { ok: false };
+    const finalGold = boosted ? Math.round((r.totalGold * 1.3) / 10) * 10 : r.totalGold;
+    const bonusGold = Math.max(0, finalGold - r.totalGold);
+
+    state.gold += finalGold;
+    state.beans += r.giftBeans || 0;
+    state.hearts += r.giftHearts || 0;
+    state.pendingOfflineReceipt = null;
+    state.lastActiveAt = Date.now();
+    save();
+
+    return {
+      ok: true,
+      receipt: r,
+      boosted: Boolean(boosted),
+      finalGold,
+      bonusGold,
+      giftBeans: r.giftBeans || 0,
+      giftHearts: r.giftHearts || 0
+    };
+  }
+
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
@@ -2927,6 +3108,10 @@
     acceptUrgentOrderForPuzzle,
     fulfillUrgentOrder,
     declineUrgentOrder,
+    touchLastActiveAt,
+    evaluateOfflineReceipt,
+    startOfflineReceiptOpenRunBoost,
+    claimOfflineReceipt,
     claimMasterReward,
     toggleGoldenAura,
     donateHonorCharity,

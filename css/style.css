@@ -5789,3 +5789,190 @@ body.has-golden-aura .brand-badge {
   65% { opacity: 1; transform: translate(-50%, -50%) rotate(-10deg) scale(0.92); }
   100% { opacity: 1; transform: translate(-50%, -50%) rotate(-12deg) scale(1); }
 }
+
+/* ==================== 🧾 부재중 본점 매출 영수증 (POS 마감 정산서) ==================== */
+.puzzle-offline-boost-badge {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid #d97706;
+  background: linear-gradient(90deg, #fff9db 0%, #ffe066 100%);
+  color: #4a2500;
+  font-size: 0.74rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.pos-receipt-shell {
+  width: min(94vw, 372px);
+  max-height: 92vh;
+  overflow-y: auto;
+  filter: drop-shadow(0 12px 26px rgba(24, 14, 8, 0.42));
+}
+
+.pos-receipt-paper {
+  position: relative;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(160, 138, 108, 0.04) 0px,
+      rgba(160, 138, 108, 0.04) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    linear-gradient(180deg, #fffef8 0%, #faf3e3 100%);
+  border: 2.2px solid #5c4330;
+  border-bottom: none;
+  border-radius: 14px 14px 0 0;
+  padding: 18px 16px 14px;
+  color: #362316;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-zigzag-edge {
+  height: 14px;
+  width: 100%;
+  background:
+    linear-gradient(-45deg, transparent 50%, #faf3e3 50%) 0 0 / 16px 14px repeat-x,
+    linear-gradient(45deg, transparent 50%, #faf3e3 50%) 0 0 / 16px 14px repeat-x;
+  border-left: 2.2px solid #5c4330;
+  border-right: 2.2px solid #5c4330;
+}
+
+.pos-receipt-head {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.pos-brand {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans KR", monospace;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #7a5230;
+}
+
+.pos-title {
+  margin: 3px 0 4px;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #2b180b;
+}
+
+.pos-sub {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #6e4e35;
+}
+
+.pos-dash-line {
+  border-top: 1.8px dashed rgba(92, 67, 48, 0.45);
+  margin: 10px 0;
+}
+
+.pos-dash-line.is-thick {
+  border-top-width: 2.6px;
+  border-top-color: rgba(74, 49, 35, 0.72);
+}
+
+.pos-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.8rem;
+}
+
+.pos-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pos-line span {
+  color: #5c402b;
+  font-weight: 700;
+}
+
+.pos-line strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans KR", monospace;
+  color: #2b180b;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.pos-line-gift {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #fff4d6;
+  border: 1.3px dashed rgba(180, 110, 0, 0.48);
+}
+
+.pos-line-gift strong {
+  color: #9c4a00;
+}
+
+.pos-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 10px;
+}
+
+.pos-total-row span {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #2b180b;
+}
+
+.pos-total-row strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans KR", monospace;
+  font-size: 1.28rem;
+  font-weight: 900;
+  color: #c25e00;
+}
+
+.pos-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pos-boost-btn {
+  background: linear-gradient(135deg, #fff099 0%, #ffd43b 45%, #ff922b 100%);
+  color: #2f1404;
+  border-color: #7c2d12;
+  font-weight: 900;
+}
+
+.pos-safe-note {
+  margin: 0;
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #7a614d;
+  text-align: center;
+}
+
+.pos-receipt-stamp {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  z-index: 20;
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 4.5px solid #d92626;
+  background: rgba(255, 250, 246, 0.92);
+  color: #c92a2a;
+  font-size: 1.48rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  box-shadow: 0 6px 18px rgba(201, 42, 42, 0.3);
+  pointer-events: none;
+}
+
+.pos-receipt-stamp.is-slam {
+  animation: stampSlam 0.42s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}

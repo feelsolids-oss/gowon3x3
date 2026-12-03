@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203zf" />
+  <link rel="stylesheet" href="css/style.css?v=20261203zg" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -462,6 +462,11 @@
         <!-- 🚚 긴급 케이터링 사천성 제조 중 라이브 배지 -->
         <div id="puzzleCateringBadge" class="puzzle-catering-badge hidden">
           🚚 긴급 케이터링 제조 중! 이번 1판 클리어 시 자동 납품 (원두 0!)
+        </div>
+
+        <!-- 🧾 본점 마감 정산금 +30% 오픈런 보너스 도전 배지 -->
+        <div id="puzzleOfflineBoostBadge" class="puzzle-offline-boost-badge hidden">
+          🧾 본점 마감 정산금 +30% 오픈런 보너스 도전 중! (실패해도 기본 100% 안전 지급)
         </div>
 
         <div class="puzzle-info-card">
@@ -1226,6 +1231,64 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 8-D: 🧾 부재중 본점 매출 영수증 (POS 마감 정산서) ==================== -->
+  <div id="offlineReceiptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="본점 마감 정산서 영수증">
+    <div class="pos-receipt-shell">
+      <div class="pos-receipt-paper">
+        <div id="offlineReceiptStamp" class="pos-receipt-stamp hidden" aria-hidden="true">[정산 완료]</div>
+
+        <header class="pos-receipt-head">
+          <div class="pos-brand">☕ COFFEE BREW JINAN</div>
+          <h2 class="pos-title">본점 마감 정산서</h2>
+          <p id="posAwayTimeText" class="pos-sub">영업 시간: 1시간 30분 (최대 8시간 누적)</p>
+        </header>
+
+        <div class="pos-dash-line"></div>
+
+        <div class="pos-lines">
+          <div class="pos-line">
+            <span>다녀간 손님 수</span>
+            <strong id="posGuestsVal">총 0명 방문</strong>
+          </div>
+          <div class="pos-line">
+            <span id="posDrinkLabel">아메리카노 &amp; 시그니처 판매</span>
+            <strong id="posDrinkVal">+ 0G</strong>
+          </div>
+          <div class="pos-line">
+            <span>브런치 &amp; 데크 좌석 회전 보너스</span>
+            <strong id="posBrunchVal">+ 0G</strong>
+          </div>
+          <div class="pos-line">
+            <span>내부 설비 &amp; 단골 팁 보너스</span>
+            <strong id="posFacilityVal">+ 0G</strong>
+          </div>
+          <div class="pos-line pos-line-gift">
+            <span>🎁 단골 손님이 두고 간 선물</span>
+            <strong id="posGiftVal">🫘 원두 +0개 / ♥ +0</strong>
+          </div>
+        </div>
+
+        <div class="pos-dash-line is-thick"></div>
+
+        <div class="pos-total-row">
+          <span>총 정산 매출</span>
+          <strong id="posTotalGoldVal">🪙 0G</strong>
+        </div>
+
+        <div class="pos-action-stack">
+          <button id="offlineClaimNormalBtn" class="btn-primary-wide pos-claim-btn" type="button">
+            🪙 정산금 금고에 넣기 (수령)
+          </button>
+          <button id="offlineBoostOpenRunBtn" class="btn-secondary-wide pos-boost-btn" type="button">
+            🧩 오픈런 1판 뛰고 정산금 +30% 보너스 받기!
+          </button>
+          <p class="pos-safe-note">💡 오픈런 도전에 실패·취소해도 기본 정산금 100%는 안전하게 지급됩니다!</p>
+        </div>
+      </div>
+      <div class="pos-zigzag-edge" aria-hidden="true"></div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1251,13 +1314,13 @@
   <script src="js/config.js?v=20261203zf"></script>
   <script src="js/audio.js?v=20261203t"></script>
   <script src="js/weather.js?v=20261203t"></script>
-  <script src="js/state.js?v=20261203zf"></script>
+  <script src="js/state.js?v=20261203zg"></script>
   <script src="js/ranking.js?v=20261203t"></script>
   <script src="js/puzzle.js?v=20261203ze"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
   <script src="js/cafe.js?v=20261203ze"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261203zf"></script>
+  <script src="js/main.js?v=20261203zg"></script>
 </body>
 </html>

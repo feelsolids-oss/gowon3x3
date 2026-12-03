@@ -2007,6 +2007,92 @@
     if (Account) Account.scheduleAutoSave();
   }
 
+  // ==================== 🧾 부재중 본점 매출 영수증 (POS 마감 정산서) UI & 연동 ====================
+  let offlineReceiptBusy = false;
+
+  function formatAwayDuration(totalMinutes) {
+    const mins = Math.max(1, Math.floor(totalMinutes));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (h > 0 && m > 0) return `${h}시간 ${m}분`;
+    if (h > 0) return `${h}시간`;
+    return `${m}분`;
+  }
+
+  function syncOfflineBoostBadge() {
+    const badge = $('puzzleOfflineBoostBadge');
+    if (!badge) return;
+    const r = State.get().pendingOfflineReceipt;
+    const active = Boolean(r && r.status === 'openrun_boost');
+    badge.classList.toggle('hidden', !active);
+    if (active) {
+      const boostedGold = Math.round((r.totalGold * 1.3) / 10) * 10;
+      badge.textContent = `🧾 본점 정산 +30% 오픈런 도전 중! 클리어 시 🪙 +${boostedGold.toLocaleString()}G (실패해도 기본 100% 지급)`;
+    }
+  }
+
+  function renderOfflineReceiptModal(receipt) {
+    if (!receipt) return;
+    if ($('offlineReceiptStamp')) {
+      $('offlineReceiptStamp').classList.add('hidden');
+      $('offlineReceiptStamp').classList.remove('is-slam');
+    }
+    const cappedTag = receipt.minutes >= 480 ? ' · 최대 8시간 상한' : '';
+    if ($('posAwayTimeText')) {
+      $('posAwayTimeText').textContent = `영업 시간: ${formatAwayDuration(receipt.minutes)}${cappedTag}`;
+    }
+    if ($('posGuestsVal')) $('posGuestsVal').textContent = `총 ${receipt.guestCount.toLocaleString()}명 방문`;
+    if ($('posDrinkLabel')) {
+      $('posDrinkLabel').textContent =
+        receipt.stockConsumed > 0
+          ? `아메리카노 & 시그니처 판매 (재고 ${receipt.stockConsumed}잔)`
+          : '아메리카노 & 시그니처 판매';
+    }
+    if ($('posDrinkVal')) $('posDrinkVal').textContent = `+ ${receipt.drinkSalesGold.toLocaleString()}G`;
+    if ($('posBrunchVal')) $('posBrunchVal').textContent = `+ ${receipt.brunchDeckGold.toLocaleString()}G`;
+    if ($('posFacilityVal')) $('posFacilityVal').textContent = `+ ${receipt.facilityRegularGold.toLocaleString()}G`;
+    if ($('posGiftVal')) {
+      const parts = [];
+      if (receipt.giftBeans > 0) parts.push(`🫘 원두 +${receipt.giftBeans}개`);
+      if (receipt.giftHearts > 0) parts.push(`♥ +${receipt.giftHearts}`);
+      $('posGiftVal').textContent = parts.length ? parts.join(' / ') : '♥ +1';
+    }
+    if ($('posTotalGoldVal')) $('posTotalGoldVal').textContent = `🪙 ${receipt.totalGold.toLocaleString()}G`;
+
+    const boostedGold = Math.round((receipt.totalGold * 1.3) / 10) * 10;
+    if ($('offlineBoostOpenRunBtn')) {
+      $('offlineBoostOpenRunBtn').textContent = `🧩 오픈런 1판 뛰고 +30% (🪙 ${boostedGold.toLocaleString()}G) 받기!`;
+    }
+  }
+
+  function settleOfflineBoostFallback(reason = '') {
+    const st = State.get();
+    if (!st.pendingOfflineReceipt || st.pendingOfflineReceipt.status !== 'openrun_boost') return false;
+    const res = State.claimOfflineReceipt(false);
+    if (!res || !res.ok) return false;
+    syncOfflineBoostBadge();
+    syncHud();
+    flyRewards(res.giftBeans, res.finalGold);
+    if (Account) Account.scheduleAutoSave();
+    showToast(
+      `🧾 ${reason ? `${reason} — ` : ''}기본 마감 정산금 🪙 +${res.finalGold.toLocaleString()}G${res.giftBeans ? ` · 🫘 +${res.giftBeans}` : ''}${res.giftHearts ? ` · ♥ +${res.giftHearts}` : ''} 안전 수령 완료!`
+    );
+    return true;
+  }
+
+  function checkAndShowOfflineReceipt() {
+    if (inTitleScreen || !State.evaluateOfflineReceipt) return;
+    const receipt = State.evaluateOfflineReceipt(Date.now());
+    if (!receipt) return;
+    if (receipt.status === 'openrun_boost') {
+      // 이전 세션에서 오픈런 도전 중 중단된 경우 기본 정산금 100% 안전 지급
+      settleOfflineBoostFallback('이전 정산 이어받기');
+      return;
+    }
+    renderOfflineReceiptModal(receipt);
+    openModal('offlineReceiptModal');
+  }
+
   // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
   function renderDailyMissionModal() {
     const dm = State.ensureDailyMissions();
@@ -2564,6 +2650,7 @@
       switchTab('cafe');
       Cafe.resetCameraView(true);
       syncHud();
+      setTimeout(() => checkAndShowOfflineReceipt(), 420);
     }, 380);
   }
 
@@ -2572,6 +2659,7 @@
     closeModal('settingsModal');
 
     // 현재 진행도 로컬 + 클라우드 즉시 안전 저장
+    if (State.touchLastActiveAt) State.touchLastActiveAt(Date.now(), false);
     State.save();
     if (Account && Account.isLoggedIn()) {
       Account.syncSave({ force: true });
@@ -3218,7 +3306,10 @@
           cancelText: '취소',
           okText: '확인',
           pausePuzzle: true,
-          onConfirm: () => switchTab('cafe')
+          onConfirm: () => {
+            settleOfflineBoostFallback('오픈런 중단');
+            switchTab('cafe');
+          }
         });
         return;
       }
@@ -3448,6 +3539,57 @@
         closeModal('urgentOrderModal');
         syncUrgentOrderUI();
         showToast('📞 이번 케이터링 주문을 정중히 거절했어요. 다음 콜을 기다려 주세요!');
+      });
+    }
+
+    // 🧾 부재중 본점 매출 영수증(POS 마감 정산서) 수령 & +30% 오픈런 보너스 버튼
+    if ($('offlineClaimNormalBtn')) {
+      $('offlineClaimNormalBtn').addEventListener('click', () => {
+        if (offlineReceiptBusy) return;
+        const res = State.claimOfflineReceipt(false);
+        if (!res || !res.ok) {
+          closeModal('offlineReceiptModal');
+          return;
+        }
+        offlineReceiptBusy = true;
+        AudioFX.coin();
+        setTimeout(() => AudioFX.buildFanfare(), 110);
+        const stamp = $('offlineReceiptStamp');
+        if (stamp) {
+          stamp.classList.remove('hidden', 'is-slam');
+          void stamp.offsetWidth;
+          stamp.classList.add('is-slam');
+        }
+        setTimeout(() => {
+          offlineReceiptBusy = false;
+          closeModal('offlineReceiptModal');
+          syncOfflineBoostBadge();
+          syncHud();
+          flyRewards(res.giftBeans, res.finalGold);
+          if (Account) Account.scheduleAutoSave();
+          showToast(
+            `🧾 본점 마감 정산 완료! 🪙 +${res.finalGold.toLocaleString()}G${res.giftBeans ? ` · 🫘 +${res.giftBeans}` : ''}${res.giftHearts ? ` · ♥ +${res.giftHearts}` : ''} 금고 입금!`
+          );
+        }, 760);
+      });
+    }
+    if ($('offlineBoostOpenRunBtn')) {
+      $('offlineBoostOpenRunBtn').addEventListener('click', () => {
+        if (offlineReceiptBusy) return;
+        const res = State.startOfflineReceiptOpenRunBoost();
+        if (!res || !res.ok) {
+          closeModal('offlineReceiptModal');
+          return;
+        }
+        AudioFX.click();
+        const st = State.get();
+        st.puzzleMode = 'openRun';
+        State.save();
+        closeModal('offlineReceiptModal');
+        syncOfflineBoostBadge();
+        switchTab('puzzle');
+        Puzzle.startStage(st.currentStage);
+        showToast('🔥 오픈런 1판 클리어 시 마감 정산금 +30% 보너스! (실패해도 기본 100% 안전 지급)');
       });
     }
     $('openMenuModalBtn').addEventListener('click', () => { AudioFX.click(); renderMenuModal(); openModal('menuModal'); });
@@ -3820,6 +3962,7 @@
     $('modeRelaxBtn').addEventListener('click', () => {
       const st = State.get();
       if (st.puzzleMode === 'relax') return;
+      settleOfflineBoostFallback('여유 모드 전환');
       st.puzzleMode = 'relax';
       State.save();
       AudioFX.click();
@@ -3888,6 +4031,7 @@
         danger: true,
         pausePuzzle: true,
         onConfirm: () => {
+          settleOfflineBoostFallback('스테이지 재시작');
           Puzzle.setPaused(false);
           Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : State.get().currentStage);
         }
@@ -4059,6 +4203,7 @@
             ? `2회 연속 시간 초과로 다음 도전에는 제한 시간 +${GAME_CONFIG.ddaBonusSec}초 보너스가 자동 적용됩니다!`
             : '다시 도전하거나 시간 제한 없는 여유 모드로 편하게 즐겨보세요.';
           openModal('timeoutModal');
+          settleOfflineBoostFallback('오픈런 시간 초과');
           void stageNum;
         },
         onClear: (res) => {
@@ -4067,6 +4212,26 @@
           flyRewards(res.totalBeans, res.totalGold);
           if (Account) Account.scheduleAutoSave();
           if (Ranking) Ranking.syncMyScore({ force: false });
+
+          // 🧾 본점 마감 정산금 +30% 오픈런 보너스 도전 성공 시 1.3배 즉시 지급!
+          const pendingPos = State.get().pendingOfflineReceipt;
+          if (pendingPos && pendingPos.status === 'openrun_boost') {
+            const boostRes = State.claimOfflineReceipt(Boolean(res.isOpenRun));
+            if (boostRes && boostRes.ok) {
+              syncOfflineBoostBadge();
+              syncHud();
+              setTimeout(() => {
+                flyRewards(boostRes.giftBeans, boostRes.finalGold);
+                if (boostRes.boosted) launchGoldenConfetti();
+                showToast(
+                  boostRes.boosted
+                    ? `🧾 오픈런 +30% 마감 정산 대성공! 🪙 +${boostRes.finalGold.toLocaleString()}G (보너스 +${boostRes.bonusGold.toLocaleString()}G) 지급!`
+                    : `🧾 기본 마감 정산금 🪙 +${boostRes.finalGold.toLocaleString()}G 안전 지급 완료!`
+                );
+              }, 420);
+              if (Account) Account.scheduleAutoSave();
+            }
+          }
 
           // 🚚 사천성 제조 모드 케이터링 주문이 대기 중이면 1판 클리어 즉시 원두 소모 0으로 자동 납품 완료!
           const activeUrgent = State.getUrgentOrderInfo ? State.getUrgentOrderInfo(Date.now()) : null;
@@ -4192,9 +4357,33 @@
     }
 
     // 커피부릉 쿨타임 · 프랜차이즈 로열티 금고 · 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
+    // 탭 이탈/복귀 및 창 닫힘 시 마지막 활동 시각 기록 -> 15분 이상 장시간 복귀 시 POS 영수증 정산!
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (!inTitleScreen && State.touchLastActiveAt) {
+          State.touchLastActiveAt(Date.now(), true);
+        }
+      } else if (!inTitleScreen) {
+        checkAndShowOfflineReceipt();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (!inTitleScreen && State.touchLastActiveAt) {
+        State.touchLastActiveAt(Date.now(), true);
+      }
+    });
+
+    let activeTouchTick = 0;
     setInterval(() => {
       State.tickRoyaltyVault(Date.now());
       syncTruckBar();
+      if (!inTitleScreen && !document.hidden && State.touchLastActiveAt) {
+        activeTouchTick += 1;
+        if (activeTouchTick >= 30) {
+          activeTouchTick = 0;
+          State.touchLastActiveAt(Date.now(), false);
+        }
+      }
       if (!inTitleScreen && State.tickUrgentOrder) {
         const uRes = State.tickUrgentOrder(Date.now(), false);
         if (uRes && uRes.spawned && activeTab === 'cafe') {
