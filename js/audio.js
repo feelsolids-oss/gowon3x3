@@ -1,7 +1,7 @@
 // ============================================================================
-// js/audio.js — 100% 오리지널 저작권 프리 Web Audio API 효과음 & 카페/퍼즐 BGM 신디사이저
-// - 외부 음원 파일 없이 순수 Web Audio로 따뜻한 보사노바 카페 BGM & 경쾌한 퍼즐 스윙 BGM 실시간 연주
-// - 자동 재생 정책 준수(첫 터치 시 자연 시작), 백그라운드 자동 일시정지, 부드러운 페이드 인/아웃
+// js/audio.js — 100% 오리지널 저작권 프리 Web Audio API 효과음 & 오프닝/카페/퍼즐 BGM 신디사이저
+// - 외부 음원 파일 없이 순수 Web Audio로 웰컴 오르골 오프닝, 카페 보사노바, 퍼즐 스윙 BGM 실시간 연주
+// - 자동 재생 시도 + 브라우저 정책 시 첫 터치 즉시 시작, 백그라운드 자동 일시정지, 부드러운 크로스페이드
 // ============================================================================
 
 (function (global) {
@@ -12,7 +12,36 @@
     return 440 * Math.pow(2, (m - 69) / 12);
   }
 
-  // ==================== 100% 오리지널 작곡 2트랙 ====================
+  // ==================== 100% 오리지널 작곡 3트랙 ====================
+  // 트랙 0: 'welcome' — 진안고원 웰컴 오르골 (104 BPM, G Major, 16마디 루프)
+  // 오프닝 화면에서 손님을 반갑게 맞이하는 포근하고 밝은 어쿠스틱 오르골 + 하프 아르페지오 왈츠풍 테마
+  const WELCOME_TRACK = {
+    id: 'welcome',
+    title: '✨ 진안고원 웰컴 오르골',
+    bpm: 104,
+    swing: 0.012,
+    bars: [
+      // A 파트 (1~8마디): "어서오세요! 마이산 노을빛 카페에 오신 걸 환영해요"
+      { bass: [43, 50], chord: [55, 59, 62, 66], mel: [71, 0, 74, 0, 79, 0, 78, 74], chime: true }, // Gmaj7
+      { bass: [40, 47], chord: [55, 59, 62, 66], mel: [76, 0, 79, 0, 81, 79, 76, 0] },              // Em9
+      { bass: [48, 43], chord: [55, 60, 64, 67], mel: [76, 0, 79, 81, 83, 0, 79, 0] },              // Cmaj7
+      { bass: [50, 45], chord: [57, 60, 64, 67], mel: [78, 0, 76, 74, 76, 0, 0, 0] },               // D9sus4
+      { bass: [47, 54], chord: [54, 59, 62, 66], mel: [74, 0, 78, 0, 81, 0, 79, 78] },              // Bm7
+      { bass: [40, 47], chord: [55, 59, 62, 64], mel: [76, 0, 71, 74, 76, 0, 79, 0] },              // Em7
+      { bass: [45, 52], chord: [55, 60, 64, 67], mel: [76, 74, 72, 0, 74, 0, 76, 0] },              // Am9
+      { bass: [50, 45], chord: [57, 60, 66, 71], mel: [74, 0, 76, 0, 78, 0, 0, 0] },                // D13
+      // B 파트 (9~16마디): "따뜻한 원두 향기와 함께 즐거운 하루 시작"
+      { bass: [48, 43], chord: [55, 60, 64, 67], mel: [79, 0, 83, 0, 81, 79, 76, 0], chime: true }, // Cmaj7
+      { bass: [48, 50], chord: [57, 62, 66, 69], mel: [78, 0, 81, 0, 79, 78, 74, 0] },              // D/C
+      { bass: [47, 54], chord: [54, 59, 62, 66], mel: [78, 0, 74, 0, 76, 78, 79, 0] },              // Bm7
+      { bass: [40, 47], chord: [55, 59, 62, 64], mel: [76, 0, 74, 71, 74, 0, 0, 0] },               // Em7
+      { bass: [45, 52], chord: [55, 60, 64, 67], mel: [72, 0, 76, 0, 79, 76, 74, 0] },              // Am7
+      { bass: [50, 45], chord: [57, 60, 62, 66], mel: [74, 76, 78, 0, 81, 0, 78, 0] },              // D7
+      { bass: [43, 50], chord: [55, 59, 62, 66], mel: [79, 0, 83, 0, 86, 0, 83, 79] },              // Gmaj9
+      { bass: [50, 45], chord: [57, 60, 64, 67], mel: [78, 0, 74, 0, 76, 0, 0, 0] }                 // D9sus4
+    ]
+  };
+
   // 트랙 1: 'cafe' — 진안고원 아침 보사노바 (94 BPM, F Major, 16마디 루프)
   const CAFE_TRACK = {
     id: 'cafe',
@@ -70,6 +99,7 @@
   };
 
   const TRACKS = {
+    welcome: WELCOME_TRACK,
     cafe: CAFE_TRACK,
     puzzle: PUZZLE_TRACK
   };
@@ -81,16 +111,33 @@
     // BGM 엔진 상태
     bgmEnabled: true,
     bgmVolume: 0.55,
-    bgmTrackId: 'cafe',
+    bgmTrackId: 'welcome',
     bgmRunning: false,
     bgmPausedByVisibility: false,
     bgmUnlocked: false,
+    bgmAutoplayBlocked: false,
     bgmBus: null,
     bgmMasterGain: null,
     bgmNoiseBuf: null,
     bgmTimer: null,
     bgmNextStepTime: 0,
     bgmStepIndex: 0,
+    _bgmListeners: [],
+
+    onBgmStateChange(fn) {
+      if (typeof fn === 'function') this._bgmListeners.push(fn);
+    },
+
+    _notifyBgmChange() {
+      const snap = this.getBgmState();
+      this._bgmListeners.forEach((fn) => {
+        try {
+          fn(snap);
+        } catch {
+          // ignore
+        }
+      });
+    },
 
     setMuted(flag) {
       this.muted = Boolean(flag);
@@ -100,6 +147,7 @@
       } else if (this.bgmEnabled && this.bgmUnlocked && !this.bgmPausedByVisibility) {
         this._startBgmLoop();
       }
+      this._notifyBgmChange();
     },
 
     setBgmEnabled(flag) {
@@ -110,6 +158,7 @@
       } else if (!this.muted && this.bgmUnlocked && !this.bgmPausedByVisibility) {
         this._startBgmLoop();
       }
+      this._notifyBgmChange();
     },
 
     setBgmVolume(vol) {
@@ -117,17 +166,21 @@
       if (!Number.isFinite(v)) return;
       this.bgmVolume = v;
       this._syncBgmGain();
+      this._notifyBgmChange();
     },
 
     getBgmState() {
-      const tr = TRACKS[this.bgmTrackId] || CAFE_TRACK;
+      const tr = TRACKS[this.bgmTrackId] || WELCOME_TRACK;
+      const ctxRunning = Boolean(this.ctx && this.ctx.state === 'running');
+      const playing = Boolean(this.bgmRunning && ctxRunning && !this.muted && this.bgmEnabled && !this.bgmPausedByVisibility);
       return {
         enabled: this.bgmEnabled,
         muted: this.muted,
         volume: this.bgmVolume,
         trackId: tr.id,
         trackTitle: tr.title,
-        playing: Boolean(this.bgmRunning && !this.muted && this.bgmEnabled && !this.bgmPausedByVisibility)
+        playing,
+        needsGesture: Boolean(this.bgmEnabled && !this.muted && !playing && (this.bgmAutoplayBlocked || !this.bgmUnlocked))
       };
     },
 
@@ -140,9 +193,61 @@
         this.ctx = new AC();
       }
       if (this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.bgmAutoplayBlocked = false;
+            this.bgmUnlocked = true;
+            this._notifyBgmChange();
+          }
+        }).catch(() => {});
       }
       return this.ctx;
+    },
+
+    // 오프닝 진입 직후 자동재생 시도 (브라우저가 허용하면 즉시 웰컴 음악 시작, 차단 시 첫 터치 대기 상태 알림)
+    tryAutoplayBgm(trackId = 'welcome') {
+      if (trackId && TRACKS[trackId]) {
+        this.bgmTrackId = trackId;
+      }
+      if (this.muted || !this.bgmEnabled || this.bgmPausedByVisibility) {
+        this._notifyBgmChange();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!this.ctx) {
+        try {
+          this.ctx = new AC();
+        } catch {
+          this.bgmAutoplayBlocked = true;
+          this._notifyBgmChange();
+          return;
+        }
+      }
+      const startIfRunning = () => {
+        if (!this.ctx || this.muted || !this.bgmEnabled || this.bgmPausedByVisibility) return;
+        if (this.ctx.state === 'running') {
+          this.bgmUnlocked = true;
+          this.bgmAutoplayBlocked = false;
+          this._ensureBgmGraph(this.ctx);
+          this._startBgmLoop();
+          this._notifyBgmChange();
+        } else {
+          this.bgmAutoplayBlocked = true;
+          this._notifyBgmChange();
+        }
+      };
+
+      if (this.ctx.state === 'running') {
+        startIfRunning();
+      } else {
+        this.bgmAutoplayBlocked = true;
+        this._notifyBgmChange();
+        this.ctx.resume().then(startIfRunning).catch(() => {
+          this.bgmAutoplayBlocked = true;
+          this._notifyBgmChange();
+        });
+      }
     },
 
     // 첫 사용자 터치/클릭 시 오디오 컨텍스트 잠금 해제 + BGM 자연 시작
@@ -151,7 +256,11 @@
         this.bgmTrackId = trackId;
       }
       this.bgmUnlocked = true;
-      if (this.muted || !this.bgmEnabled || this.bgmPausedByVisibility) return;
+      this.bgmAutoplayBlocked = false;
+      if (this.muted || !this.bgmEnabled || this.bgmPausedByVisibility) {
+        this._notifyBgmChange();
+        return;
+      }
       const ctx = this.ensure(true);
       if (!ctx) return;
       this._ensureBgmGraph(ctx);
@@ -160,20 +269,23 @@
       } else {
         this._syncBgmGain();
       }
+      this._notifyBgmChange();
     },
 
-    // 카페 <-> 사천성 퍼즐 화면 전환 시 부드럽게 트랙 전환
+    // 오프닝 <-> 카페 <-> 사천성 퍼즐 화면 전환 시 부드럽게 트랙 전환
     setBgmTrack(trackId) {
       if (!TRACKS[trackId]) return;
       if (this.bgmTrackId === trackId) {
         if (this.bgmUnlocked && this.bgmEnabled && !this.muted && !this.bgmPausedByVisibility && !this.bgmRunning) {
           this._startBgmLoop();
         }
+        this._notifyBgmChange();
         return;
       }
       this.bgmTrackId = trackId;
       if (!this.bgmRunning || !this.ctx || !this.bgmMasterGain) {
         this.bgmStepIndex = 0;
+        this._notifyBgmChange();
         return;
       }
       // 짧은 크로스페이드 느낌으로 다음 마디부터 새 트랙 자연 전환
@@ -190,6 +302,7 @@
       }
       this.bgmStepIndex = 0;
       this.bgmNextStepTime = now + 0.24;
+      this._notifyBgmChange();
     },
 
     pauseBgmForVisibility() {
@@ -335,6 +448,43 @@
       const eighth = 60 / tr.bpm / 2;
       const swingOffset = stepInBar % 2 === 1 ? tr.swing : 0;
       const t = baseTime + swingOffset;
+
+      // 0) 오프닝 웰컴 전용: 포근한 웰컴 오르골 + 하프 아르페지오 + 카페 종소리
+      if (tr.id === 'welcome') {
+        // 부드러운 왈츠 느낌 베이스 (0, 4)
+        if (stepInBar === 0) this._playBass(ctx, bus, midiToFreq(bar.bass[0]), t, eighth * 3.4, 0.2);
+        else if (stepInBar === 4) this._playBass(ctx, bus, midiToFreq(bar.bass[1]), t, eighth * 2.8, 0.16);
+
+        // 포근한 로즈 코드 쿠션 (0, 4)
+        if (stepInBar === 0 || stepInBar === 4) {
+          const chordDur = stepInBar === 0 ? eighth * 3.2 : eighth * 2.6;
+          const chordVel = stepInBar === 0 ? 0.08 : 0.056;
+          this._playRhodesChord(ctx, bus, bar.chord.map(midiToFreq), t, chordDur, chordVel);
+        }
+
+        // 어쿠스틱 하프/기타 반짝이는 아르페지오 (모든 8분음표에 부드럽게 흐름)
+        const arpIdx = stepInBar % bar.chord.length;
+        const arpMidi = bar.chord[arpIdx] + (stepInBar >= 4 ? 12 : 0);
+        this._playAcousticArp(ctx, bus, midiToFreq(arpMidi), t, eighth * 1.9, stepInBar % 2 === 0 ? 0.048 : 0.036);
+
+        // 반짝이는 오르골/첼레스타 웰컴 멜로디
+        const melNote = bar.mel[stepInBar];
+        if (melNote && melNote > 0) {
+          const isStrong = stepInBar === 0 || stepInBar === 4;
+          this._playCelestaBell(ctx, bus, midiToFreq(melNote), t, eighth * 2.8, isStrong ? 0.145 : 0.115);
+        }
+
+        // 1마디, 9마디 시작 시 카페 문 열리는 반짝임 차임벨
+        if (bar.chime && stepInBar === 0) {
+          this._playWelcomeChime(ctx, bus, t);
+        }
+
+        // 아주 잔잔한 깃털 브러시 셰이커 (2, 6)
+        if (stepInBar === 2 || stepInBar === 6) {
+          this._playBrush(ctx, bus, t, 0.018);
+        }
+        return;
+      }
 
       // 1) 업라이트 우드 베이스 (보사노바: 0, 3, 4 / 스윙: 0, 4, 6)
       if (tr.id === 'cafe') {
@@ -516,6 +666,86 @@
       osc.stop(t + 0.04);
     },
 
+    // 오프닝 웰컴 전용: 맑고 영롱한 오르골/첼레스타 멜로디 신스
+    _playCelestaBell(ctx, dest, freq, t, dur, vel) {
+      const osc = ctx.createOscillator();
+      const harm2 = ctx.createOscillator();
+      const harm4 = ctx.createOscillator();
+      const g = ctx.createGain();
+      const g2 = ctx.createGain();
+      const g4 = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      harm2.type = 'sine';
+      harm2.frequency.setValueAtTime(freq * 2, t);
+
+      harm4.type = 'triangle';
+      harm4.frequency.setValueAtTime(freq * 4, t);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vel, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(vel * 0.36, t + dur * 0.38);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.linearRampToValueAtTime(vel * 0.24, t + 0.005);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.26, dur * 0.5));
+
+      g4.gain.setValueAtTime(0.0001, t);
+      g4.gain.linearRampToValueAtTime(vel * 0.08, t + 0.003);
+      g4.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+
+      osc.connect(g);
+      harm2.connect(g2);
+      harm4.connect(g4);
+      g2.connect(dest);
+      g4.connect(dest);
+      g.connect(dest);
+
+      osc.start(t);
+      harm2.start(t);
+      harm4.start(t);
+      osc.stop(t + dur + 0.04);
+      harm2.stop(t + Math.min(0.3, dur + 0.04));
+      harm4.stop(t + 0.11);
+    },
+
+    // 오프닝 웰컴 전용: 부드럽게 흐르는 어쿠스틱 하프/나일론 아르페지오
+    _playAcousticArp(ctx, dest, freq, t, dur, vel) {
+      const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2100, t);
+      lp.frequency.exponentialRampToValueAtTime(920, t + dur);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vel, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(dest);
+
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    },
+
+    // 오프닝 웰컴 전용: 카페 환영 풍경(윈드차임) 반짝임
+    _playWelcomeChime(ctx, dest, t) {
+      const sparkle = [79, 83, 86, 91]; // G5, B5, D6, G6
+      sparkle.forEach((m, i) => {
+        const st = t + i * 0.075;
+        this._playCelestaBell(ctx, dest, midiToFreq(m), st, 0.45, 0.045);
+      });
+    },
+
     // ==================== 기존 효과음 (SFX) ====================
     tone(freq, dur, type = 'sine', vol = 0.08, delay = 0, freqEnd = null) {
       const ctx = this.ensure();
@@ -646,6 +876,13 @@
     // 중력 밀림 '툭!' 착지음
     gravityThud() {
       this.tone(190, 0.075, 'sine', 0.065, 0, 95);
+    },
+
+    // 오프닝에서 매장 문 열 때 울리는 따뜻한 카페 문종 소리 (딸랑~)
+    doorBell() {
+      this.tone(987.77, 0.24, 'sine', 0.08, 0);        // B5
+      this.tone(1318.51, 0.32, 'sine', 0.085, 0.075);  // E6
+      this.tone(1567.98, 0.42, 'triangle', 0.06, 0.15);// G6
     }
   };
 

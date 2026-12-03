@@ -1119,7 +1119,7 @@
       window.scrollTo(0, 0);
     }
     if (AudioFX && AudioFX.setBgmTrack) {
-      AudioFX.setBgmTrack(isCafe ? 'cafe' : 'puzzle');
+      AudioFX.setBgmTrack(inTitleScreen ? 'welcome' : (isCafe ? 'cafe' : 'puzzle'));
     }
 
     Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
@@ -2808,10 +2808,33 @@
     }
   }
 
+  function syncTitleBgmPill() {
+    const pill = $('titleBgmPill');
+    const txt = $('titleBgmPillText');
+    if (!pill || !txt || !AudioFX || !AudioFX.getBgmState) return;
+    const b = AudioFX.getBgmState();
+    const ico = pill.querySelector('.tbp-ico');
+    pill.classList.remove('is-waiting', 'is-playing', 'is-muted');
+    if (b.muted || !b.enabled) {
+      pill.classList.add('is-muted');
+      if (ico) ico.textContent = '🔇';
+      txt.textContent = '웰컴 음악 꺼짐';
+    } else if (b.playing) {
+      pill.classList.add('is-playing');
+      if (ico) ico.textContent = '🎶';
+      txt.textContent = '웰컴 음악 재생 중';
+    } else {
+      pill.classList.add('is-waiting');
+      if (ico) ico.textContent = '🎵';
+      txt.textContent = '웰컴 음악 듣기';
+    }
+  }
+
   async function enterGameFromTitle(syncCloudFirst = false) {
     if (enteringGame || !inTitleScreen) return;
     enteringGame = true;
-    AudioFX.click();
+    if (AudioFX && AudioFX.doorBell) AudioFX.doorBell();
+    else AudioFX.click();
 
     const overlay = $('titleEnteringOverlay');
     const titleEl = $('title-screen');
@@ -2878,7 +2901,8 @@
     inTitleScreen = true;
     enteringGame = false;
     Puzzle.setPaused(true);
-    if (AudioFX && AudioFX.setBgmTrack) AudioFX.setBgmTrack('cafe');
+    if (AudioFX && AudioFX.setBgmTrack) AudioFX.setBgmTrack('welcome');
+    syncTitleBgmPill();
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
     if (Interior) Interior.setActive(false);
@@ -4469,6 +4493,31 @@
       renderSettingsModal();
       openModal('settingsModal');
     });
+    if ($('titleBgmPill')) {
+      $('titleBgmPill').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const st = State.get();
+        const b = AudioFX.getBgmState ? AudioFX.getBgmState() : { enabled: true, muted: false, playing: false, needsGesture: true };
+        if (b.muted || !b.enabled) {
+          st.muted = false;
+          st.bgmEnabled = true;
+          AudioFX.setMuted(false);
+          if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(true);
+          if (AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm('welcome');
+          State.save();
+          showToast('🎶 오프닝 웰컴 음악이 흘러나와요!');
+        } else if (b.needsGesture || !b.playing) {
+          if (AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm('welcome');
+          showToast('🎶 진안고원 웰컴 음악을 재생했어요!');
+        } else {
+          st.bgmEnabled = false;
+          if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(false);
+          State.save();
+          showToast('🔇 웰컴 음악을 잠시 껐어요 (다시 누르면 켜집니다)');
+        }
+        syncTitleBgmPill();
+      });
+    }
     $('titleSwitchAccountBtn').addEventListener('click', () => {
       AudioFX.click();
       openAccountModal('login');
@@ -4803,11 +4852,26 @@
       AudioFX.setBgmVolume(Number.isFinite(Number(st.bgmVolume)) ? Number(st.bgmVolume) : 0.55);
     }
 
-    // 브라우저 자동재생 정책 준수: 첫 터치/클릭 순간 따뜻한 오리지널 카페 BGM 자연 시작
-    const bootBgmOnFirstGesture = () => {
-      if (AudioFX && AudioFX.unlockAndStartBgm) {
-        AudioFX.unlockAndStartBgm(activeTab === 'puzzle' && !inTitleScreen ? 'puzzle' : 'cafe');
+    if (AudioFX.onBgmStateChange) {
+      AudioFX.onBgmStateChange(() => {
+        syncTitleBgmPill();
+      });
+    }
+
+    // 오프닝 화면 웰컴 음악 자동재생 즉시 시도 + 브라우저 정책 차단 시 첫 터치 즉시 시작
+    if (AudioFX.tryAutoplayBgm) {
+      AudioFX.tryAutoplayBgm('welcome');
+    }
+    syncTitleBgmPill();
+
+    const bootBgmOnFirstGesture = (ev) => {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('#titleBgmPill')) {
+        return;
       }
+      if (AudioFX && AudioFX.unlockAndStartBgm) {
+        AudioFX.unlockAndStartBgm(inTitleScreen ? 'welcome' : (activeTab === 'puzzle' ? 'puzzle' : 'cafe'));
+      }
+      syncTitleBgmPill();
       window.removeEventListener('pointerdown', bootBgmOnFirstGesture);
       window.removeEventListener('touchstart', bootBgmOnFirstGesture);
       window.removeEventListener('keydown', bootBgmOnFirstGesture);
