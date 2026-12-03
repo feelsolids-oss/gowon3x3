@@ -1376,6 +1376,11 @@
       openModal('settingsModal');
     });
     $('installAppBtn').addEventListener('click', () => handleInstallAppClick());
+    $('openInstallGuideBtn').addEventListener('click', () => {
+      AudioFX.click();
+      closeModal('settingsModal');
+      openModal('iosInstallModal');
+    });
     $('settingsSoundToggleBtn').addEventListener('click', () => {
       const st = State.get();
       st.muted = !st.muted;

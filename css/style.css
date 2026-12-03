@@ -2101,11 +2101,55 @@ button, select {
   margin-top: 4px;
 }
 
+.install-guide-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 6px 0 12px;
+  padding-right: 2px;
+  text-align: left;
+}
+
+.install-tip-banner {
+  padding: 9px 11px;
+  border-radius: 13px;
+  border: 2px solid var(--espresso);
+  background: #fff4cf;
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: var(--espresso);
+  line-height: 1.4;
+}
+
+.install-os-box {
+  padding: 10px 10px 8px;
+  border-radius: 16px;
+  border: 2px solid var(--espresso);
+  background: #fffdf7;
+}
+
+.install-os-box.is-galaxy {
+  background: #f2f8ff;
+}
+
+.install-os-box.is-iphone {
+  background: #fff9f2;
+}
+
+.install-os-title {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
 .ios-guide-steps {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin: 8px 0 14px;
+  gap: 7px;
+  margin: 0;
   text-align: left;
 }
 
@@ -2113,29 +2157,33 @@ button, select {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 15px;
+  padding: 9px 11px;
+  border-radius: 14px;
   border: 2px solid var(--espresso);
-  background: var(--cream-warm);
+  background: #ffffff;
 }
 
 .ios-step-num {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid var(--espresso);
   background: var(--yellow);
   color: var(--espresso);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 900;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
+.ios-step-num.galaxy {
+  background: #a5d8ff;
+}
+
 .ios-step-card strong {
   display: block;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   color: var(--espresso);
 }
 
@@ -2143,6 +2191,9 @@ button, select {
   font-size: 0.75rem;
   font-weight: 700;
   color: var(--espresso-soft);
+  line-height: 1.35;
+  display: block;
+  margin-top: 2px;
 }
 
 @keyframes hintBlink {
