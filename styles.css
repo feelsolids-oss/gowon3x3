@@ -103,6 +103,46 @@ button {
   font-weight: 600;
 }
 
+.hud-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hud-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--ink-dark);
+  color: #fff8ee;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.hud-stage-pill.is-endless {
+  background: linear-gradient(135deg, #6e2d6e 0%, #b84a39 100%);
+  box-shadow: 0 3px 10px rgba(184, 74, 57, 0.28);
+}
+
+.hud-mult-txt {
+  background: rgba(255, 224, 130, 0.22);
+  color: #ffe082;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
 .sound-btn {
   width: 36px;
   height: 36px;
@@ -637,6 +677,87 @@ button {
   box-shadow: var(--shadow-sm);
 }
 
+.puzzle-mode-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed var(--border-soft);
+  flex-wrap: wrap;
+}
+
+.mode-switch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--bg-soft);
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--border-soft);
+}
+
+.mode-seg {
+  border: none;
+  background: transparent;
+  color: var(--ink-mid);
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.mode-seg.active {
+  background: var(--ink-dark);
+  color: #fff9f0;
+  box-shadow: 0 2px 6px rgba(50, 33, 23, 0.2);
+}
+
+.mode-seg#modeRelaxBtn.active {
+  background: var(--accent-sage);
+}
+
+.stage-select {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+  background: #fffaf2;
+  color: var(--ink-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.stage-title-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-spec-line {
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.stage-badge.is-endless {
+  background: linear-gradient(135deg, #6e2d6e 0%, #b84a39 100%);
+  color: #fff5d1;
+}
+
+.kpi-box.relax-mode {
+  background: #eef7f0;
+  border-color: #b7d9bf;
+}
+
+.kpi-box.relax-mode strong {
+  color: #2f693e;
+}
+
 .puzzle-header-bar {
   display: flex;
   align-items: center;
@@ -1016,6 +1137,23 @@ button {
 .modal-ribbon.warn {
   background: #fde8e8;
   color: #9e2d2d;
+}
+
+.modal-ribbon.endless {
+  background: linear-gradient(135deg, #6e2d6e 0%, #c9563a 100%);
+  color: #fff4cf;
+}
+
+.btn-solid-sage {
+  width: 100%;
+  padding: 12px;
+  border-radius: 13px;
+  border: none;
+  background: linear-gradient(180deg, #5d916b 0%, #457251 100%);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .modal-card h2 {

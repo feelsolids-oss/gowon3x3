@@ -10,7 +10,8 @@
     TILE_MAP,
     CAFE_ITEMS,
     ITEM_MAP,
-    CAFE_LEVELS
+    CAFE_LEVELS,
+    getStageSpec
   } = window.CoffeeBrewData;
 
   const {
@@ -98,7 +99,10 @@
       beans: GAME_CONFIG.startingBeans,
       gold: GAME_CONFIG.startingGold,
       stage: 1,
+      highestUnlockedStage: 1,
       clearedStages: 0,
+      puzzleMode: 'timeAttack', // 'timeAttack' | 'relax'
+      endlessUnlocked: false,
       soundEnabled: true,
       owned,
       lastSavedAt: Date.now()
@@ -116,6 +120,12 @@
         ...parsed,
         owned: { ...def.owned, ...(parsed.owned || {}) }
       };
+      if (!merged.highestUnlockedStage || merged.highestUnlockedStage < merged.stage) {
+        merged.highestUnlockedStage = merged.stage;
+      }
+      if (merged.highestUnlockedStage > GAME_CONFIG.basicStageCount) {
+        merged.endlessUnlocked = true;
+      }
       CAFE_ITEMS.forEach((item) => {
         if (typeof merged.owned[item.id] !== 'number') {
           merged.owned[item.id] = item.defaultLevel || 0;
@@ -151,7 +161,7 @@
   let isAnimatingMatch = false;
   let stageHintsLeft = GAME_CONFIG.initialHints;
   let stageShufflesLeft = GAME_CONFIG.initialShuffles;
-  let timeRemainingSec = GAME_CONFIG.puzzleTimeLimitSec;
+  let timeRemainingSec = 120;
   let comboCount = 0;
   let maxCombo = 1;
   let comboExpiresAt = 0;
@@ -164,6 +174,9 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     cafeLevelLabel: $('cafeLevelLabel'),
+    hudStagePill: $('hudStagePill'),
+    hudStageBadge: $('hudStageBadge'),
+    hudMultBadge: $('hudMultBadge'),
     soundToggleBtn: $('soundToggleBtn'),
     hudBeansChip: $('hudBeansChip'),
     hudGoldChip: $('hudGoldChip'),
@@ -186,15 +199,21 @@
     levelProgressVal: $('levelProgressVal'),
     levelProgressFill: $('levelProgressFill'),
     goPuzzleCtaBtn: $('goPuzzleCtaBtn'),
+    goPuzzleCtaSub: $('goPuzzleCtaSub'),
 
     shopTabFacility: $('shopTabFacility'),
     shopTabProp: $('shopTabProp'),
     unlockedMenuSummary: $('unlockedMenuSummary'),
     cafeItemList: $('cafeItemList'),
 
+    modeTimeAttackBtn: $('modeTimeAttackBtn'),
+    modeRelaxBtn: $('modeRelaxBtn'),
+    stageSelect: $('stageSelect'),
     puzzleStageBadge: $('puzzleStageBadge'),
     puzzleStageName: $('puzzleStageName'),
+    puzzleSpecLine: $('puzzleSpecLine'),
     timerKpiBox: $('timerKpiBox'),
+    timerKpiLabel: $('timerKpiLabel'),
     puzzleTimerVal: $('puzzleTimerVal'),
     puzzleRemainVal: $('puzzleRemainVal'),
     puzzleComboVal: $('puzzleComboVal'),
@@ -227,7 +246,12 @@
 
     timeoutModal: $('timeoutModal'),
     extendTimeBtn: $('extendTimeBtn'),
+    switchRelaxFromTimeoutBtn: $('switchRelaxFromTimeoutBtn'),
     retryStageBtn: $('retryStageBtn'),
+
+    endlessUnlockModal: $('endlessUnlockModal'),
+    startEndlessBtn: $('startEndlessBtn'),
+    endlessGoCafeBtn: $('endlessGoCafeBtn'),
 
     flyingRewardLayer: $('flyingRewardLayer'),
     toastContainer: $('toastContainer')
@@ -330,17 +354,47 @@
     setTimeout(() => chipEl.classList.remove('pop'), 220);
   }
 
+  function formatStageBadge(stageNum) {
+    const spec = getStageSpec(stageNum);
+    return spec.isEndless ? `Stage ${stageNum} · 무한` : `Stage ${stageNum}`;
+  }
+
+  function formatMultiplier(mult) {
+    return `${Number(mult.toFixed(2))}x`;
+  }
+
+  function renderStageSelectOptions() {
+    const maxStage = Math.max(1, state.highestUnlockedStage || state.stage);
+    const options = [];
+    for (let s = 1; s <= maxStage; s++) {
+      const sp = getStageSpec(s);
+      const label = sp.isEndless
+        ? `Stage ${s} · 무한 (${sp.cols}×${sp.rows}, ${formatMultiplier(sp.rewardMultiplier)})`
+        : `Stage ${s} (${sp.cols}×${sp.rows} · ${sp.tileTypes}종 · ${formatMultiplier(sp.rewardMultiplier)})`;
+      options.push(`<option value="${s}" ${s === state.stage ? 'selected' : ''}>${label}</option>`);
+    }
+    el.stageSelect.innerHTML = options.join('');
+  }
+
   function updateHud() {
     const m = getCafeMetrics();
+    const activeStage = boardState ? boardState.stageNum : state.stage;
+    const spec = getStageSpec(activeStage);
+
     el.cafeLevelLabel.textContent = `${m.curLevel.title} · 진안군`;
+    el.hudStageBadge.textContent = formatStageBadge(activeStage);
+    el.hudMultBadge.textContent = formatMultiplier(spec.rewardMultiplier);
+    el.hudStagePill.classList.toggle('is-endless', spec.isEndless);
+
     el.hudBeansVal.textContent = Math.floor(state.beans).toLocaleString();
     el.hudGoldVal.textContent = Math.floor(state.gold).toLocaleString();
     el.hudScoreVal.textContent = m.interiorScore;
     el.hudLevelShort.textContent = `Lv.${m.curLevel.level}`;
     el.soundToggleBtn.textContent = Sound.enabled ? '🔊' : '🔇';
 
-    el.navStageTag.textContent = `${state.stage}단계`;
+    el.navStageTag.textContent = spec.isEndless ? `${activeStage}·무한` : `${activeStage}단계`;
     el.navUpgradeDot.classList.toggle('hidden', !hasAnyAffordableItem());
+    el.goPuzzleCtaSub.textContent = `${formatStageBadge(activeStage)} · 보상 ${formatMultiplier(spec.rewardMultiplier)} · ${spec.cols}×${spec.rows} (${spec.tileTypes}종)`;
 
     // 매장 메타 바
     el.idleRateText.textContent = `+${m.idlePerMin} 🪙`;
@@ -667,14 +721,25 @@
     }
   }
 
-  // ==================== 8. 진안군 6x8 사천성 퍼즐 컨트롤러 ====================
+  // ==================== 8. 진안군 사천성 퍼즐 컨트롤러 ====================
+  function syncModeButtons() {
+    const isRelax = state.puzzleMode === 'relax';
+    el.modeTimeAttackBtn.classList.toggle('active', !isRelax);
+    el.modeRelaxBtn.classList.toggle('active', isRelax);
+  }
+
   function startPuzzleStage(stageNum) {
+    state.stage = stageNum;
+    saveState();
+
     boardState = createBoard(stageNum);
+    const spec = boardState.spec;
+
     selectedCell = null;
     isAnimatingMatch = false;
     stageHintsLeft = GAME_CONFIG.initialHints;
     stageShufflesLeft = GAME_CONFIG.initialShuffles;
-    timeRemainingSec = GAME_CONFIG.puzzleTimeLimitSec;
+    timeRemainingSec = spec.timeLimitSec;
     comboCount = 0;
     maxCombo = 1;
     comboExpiresAt = 0;
@@ -682,27 +747,36 @@
 
     el.clearModal.classList.add('hidden');
     el.timeoutModal.classList.add('hidden');
-    el.puzzleStageBadge.textContent = `Stage ${stageNum}`;
-    el.puzzleStageName.textContent = boardState.stageName;
+    el.endlessUnlockModal.classList.add('hidden');
+
+    el.puzzleStageBadge.textContent = formatStageBadge(stageNum);
+    el.puzzleStageBadge.classList.toggle('is-endless', spec.isEndless);
+    el.puzzleStageName.textContent = spec.name;
+    el.puzzleSpecLine.textContent = `${spec.cols}×${spec.rows} · ${spec.tileTypes}종 · 콤보 ${(spec.comboWindowMs / 1000).toFixed(1)}초 · 보상 ${formatMultiplier(spec.rewardMultiplier)}`;
     el.comboMeterFill.style.width = '0%';
 
+    syncModeButtons();
+    renderStageSelectOptions();
     renderPuzzleBoard();
+    updateHud();
     updatePuzzleHud();
   }
 
   function fitPuzzleBoardSize() {
     if (!boardState) return;
     const isNarrow = window.innerWidth <= 480;
-    tileGap = isNarrow ? 4 : 6;
+    tileGap = isNarrow ? 5 : 6;
 
     const availW = Math.min(el.boardViewport.clientWidth || window.innerWidth - 30, 520) - 24;
-    const availH = Math.max(360, window.innerHeight - 315);
+    const availH = Math.max(340, window.innerHeight - 360);
 
     const wByWidth = Math.floor((availW - (boardState.cols - 1) * tileGap) / boardState.cols);
     const hByHeight = Math.floor((availH - (boardState.rows - 1) * tileGap) / boardState.rows);
 
-    tileW = Math.max(40, Math.min(68, wByWidth, Math.floor(hByHeight * 0.94)));
-    tileH = Math.max(44, Math.min(72, Math.round(tileW * 1.07), hByHeight));
+    // 4x6 초반 스테이지는 큼직하고 시원하게, 6x8은 한 화면에 깔끔하게
+    const maxCap = boardState.cols <= 4 ? 82 : 68;
+    tileW = Math.max(40, Math.min(maxCap, wByWidth, Math.floor(hByHeight * 0.94)));
+    tileH = Math.max(44, Math.min(maxCap + 4, Math.round(tileW * 1.07), hByHeight));
 
     el.tileGrid.style.setProperty('--tile-w', `${tileW}px`);
     el.tileGrid.style.setProperty('--tile-h', `${tileH}px`);
@@ -789,7 +863,7 @@
         comboCount = 1;
       }
       maxCombo = Math.max(maxCombo, comboCount);
-      comboExpiresAt = now + GAME_CONFIG.comboWindowMs;
+      comboExpiresAt = now + boardState.spec.comboWindowMs;
 
       // 연속 콤보 시 소량의 원두 즉시 보너스 드롭
       if (comboCount >= 2 && Math.random() < GAME_CONFIG.rewardMultiplier.matchBeanChance) {
@@ -884,8 +958,11 @@
 
   function updatePuzzleHud() {
     if (!boardState) return;
-    el.puzzleTimerVal.textContent = formatTimer(timeRemainingSec);
-    el.timerKpiBox.classList.toggle('warn', timeRemainingSec <= 25);
+    const isRelax = state.puzzleMode === 'relax';
+    el.timerKpiLabel.textContent = isRelax ? '여유 모드' : '남은 시간';
+    el.puzzleTimerVal.textContent = isRelax ? '∞ 무제한' : formatTimer(timeRemainingSec);
+    el.timerKpiBox.classList.toggle('relax-mode', isRelax);
+    el.timerKpiBox.classList.toggle('warn', !isRelax && timeRemainingSec <= 20);
     el.puzzleRemainVal.textContent = boardState.remainingTiles;
     el.puzzleComboVal.textContent = `x${Math.max(1, comboCount)}`;
 
@@ -899,20 +976,24 @@
     if (!boardState || puzzlePaused || activeTab !== 'puzzle' || boardState.remainingTiles <= 0) return;
 
     const now = Date.now();
+    const comboWin = boardState.spec.comboWindowMs;
     if (comboCount > 0 && now < comboExpiresAt) {
-      const pct = ((comboExpiresAt - now) / GAME_CONFIG.comboWindowMs) * 100;
+      const pct = ((comboExpiresAt - now) / comboWin) * 100;
       el.comboMeterFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
     } else {
       comboCount = 0;
       el.comboMeterFill.style.width = '0%';
     }
 
-    timeRemainingSec = Math.max(0, timeRemainingSec - 0.1);
-    updatePuzzleHud();
-
-    if (timeRemainingSec <= 0) {
-      puzzlePaused = true;
-      el.timeoutModal.classList.remove('hidden');
+    if (state.puzzleMode === 'timeAttack') {
+      timeRemainingSec = Math.max(0, timeRemainingSec - 0.1);
+      updatePuzzleHud();
+      if (timeRemainingSec <= 0) {
+        puzzlePaused = true;
+        el.timeoutModal.classList.remove('hidden');
+      }
+    } else {
+      updatePuzzleHud();
     }
   }
 
@@ -953,36 +1034,64 @@
     el.comboMeterFill.style.width = '0%';
     Sound.clear();
 
+    const spec = boardState.spec;
     const rm = GAME_CONFIG.rewardMultiplier;
-    const stIdx = boardState.stageNum - 1;
+    const mult = spec.rewardMultiplier;
+    const isRelax = state.puzzleMode === 'relax';
 
-    const baseBeans = Math.round((rm.stageBaseBeans + stIdx * rm.stageStepBeans) * rm.beans);
-    const baseGold = Math.round((rm.stageBaseGold + stIdx * rm.stageStepGold) * rm.gold);
+    const baseBeans = Math.round(rm.stageBaseBeans * mult * rm.beans);
+    const baseGold = Math.round(rm.stageBaseGold * mult * rm.gold);
 
-    const timeBeans = Math.round(Math.floor(timeRemainingSec / 10) * rm.timeBonusBeansPer10Sec * rm.beans);
-    const timeGold = Math.round(timeRemainingSec * rm.timeBonusGoldPerSec * rm.gold);
-    const comboGold = Math.round(Math.max(0, maxCombo - 1) * rm.comboBonusGold * rm.gold);
+    const timeBeans = isRelax
+      ? 0
+      : Math.round(Math.floor(timeRemainingSec / 10) * rm.timeBonusBeansPer10Sec * mult * rm.beans);
+    const timeGold = isRelax
+      ? 0
+      : Math.round(timeRemainingSec * rm.timeBonusGoldPerSec * mult * rm.gold);
+    const comboGold = Math.round(Math.max(0, maxCombo - 1) * rm.comboBonusGold * mult * rm.gold);
 
     const totalBeans = baseBeans + timeBeans;
     const totalGold = baseGold + timeGold + comboGold;
 
+    const clearedStage = boardState.stageNum;
+    const justUnlockedEndless = clearedStage === GAME_CONFIG.basicStageCount && !state.endlessUnlocked;
+
     state.beans += totalBeans;
     state.gold += totalGold;
     state.clearedStages += 1;
-    state.stage += 1;
+    state.stage = clearedStage + 1;
+    state.highestUnlockedStage = Math.max(state.highestUnlockedStage || 1, state.stage);
+    if (justUnlockedEndless) {
+      state.endlessUnlocked = true;
+    }
     saveState();
+    renderStageSelectOptions();
     updateHud();
 
     // 상단 HUD로 원두 & 골드 날아가는 연출!
     launchFlyingRewards(totalBeans, totalGold);
 
-    el.clearTitle.textContent = `Stage ${boardState.stageNum} 완료!`;
-    el.clearSub.textContent = `"${boardState.stageName}" 퍼즐을 멋지게 클리어했어요.`;
+    if (justUnlockedEndless) {
+      showToast(`🎉 10단계 보상 획득! 🫘 +${totalBeans} · 🪙 +${totalGold}`);
+      setTimeout(() => {
+        el.endlessUnlockModal.classList.remove('hidden');
+      }, 360);
+      return;
+    }
+
+    el.clearTitle.textContent = `${formatStageBadge(clearedStage)} 완료!`;
+    el.clearSub.textContent = `"${spec.name}" · 보상 배율 ${formatMultiplier(mult)} 적용`;
     el.rwBaseText.textContent = `🫘 +${baseBeans} · 🪙 +${baseGold}`;
-    el.rwTimeText.textContent = `🫘 +${timeBeans} · 🪙 +${timeGold}`;
+    el.rwTimeText.textContent = isRelax
+      ? '여유 모드 (시간 제한 없음)'
+      : `🫘 +${timeBeans} · 🪙 +${timeGold}`;
     el.rwComboText.textContent = `🪙 +${comboGold} (최대 x${maxCombo})`;
     el.rwTotalText.textContent = `🫘 +${totalBeans} · 🪙 +${totalGold}`;
     el.clearUpgradeAlert.classList.toggle('hidden', !hasAnyAffordableItem());
+    el.modalNextStageBtn.textContent =
+      state.stage > GAME_CONFIG.basicStageCount
+        ? `🔥 ${formatStageBadge(state.stage)} 도전`
+        : `🧩 Stage ${state.stage} 계속 도전`;
 
     setTimeout(() => {
       el.clearModal.classList.remove('hidden');
@@ -1027,11 +1136,41 @@
       renderShopList();
     });
 
+    el.modeTimeAttackBtn.addEventListener('click', () => {
+      if (state.puzzleMode === 'timeAttack') return;
+      state.puzzleMode = 'timeAttack';
+      saveState();
+      syncModeButtons();
+      Sound.select();
+      if (boardState) {
+        timeRemainingSec = boardState.spec.timeLimitSec;
+        updatePuzzleHud();
+      }
+      showToast('⏱️ 타임어택 모드: 빠르게 깰수록 시간 보너스가 쌓여요!');
+    });
+
+    el.modeRelaxBtn.addEventListener('click', () => {
+      if (state.puzzleMode === 'relax') return;
+      state.puzzleMode = 'relax';
+      saveState();
+      syncModeButtons();
+      Sound.select();
+      updatePuzzleHud();
+      showToast('🌿 여유 모드: 시간제한 없이 느긋하게 즐겨보세요!');
+    });
+
+    el.stageSelect.addEventListener('change', () => {
+      const picked = Number(el.stageSelect.value) || 1;
+      Sound.select();
+      startPuzzleStage(picked);
+      showToast(`${formatStageBadge(picked)}로 이동했어요!`);
+    });
+
     el.hintBtn.addEventListener('click', useHint);
     el.shuffleBtn.addEventListener('click', useShuffle);
     el.restartBtn.addEventListener('click', () => {
       Sound.select();
-      startPuzzleStage(state.stage);
+      startPuzzleStage(boardState ? boardState.stageNum : state.stage);
       showToast('현재 스테이지를 처음부터 다시 시작합니다.');
     });
 
@@ -1047,6 +1186,18 @@
       startPuzzleStage(state.stage);
     });
 
+    el.startEndlessBtn.addEventListener('click', () => {
+      el.endlessUnlockModal.classList.add('hidden');
+      Sound.select();
+      startPuzzleStage(GAME_CONFIG.basicStageCount + 1);
+    });
+    el.endlessGoCafeBtn.addEventListener('click', () => {
+      el.endlessUnlockModal.classList.add('hidden');
+      boardState = null;
+      Sound.select();
+      switchTab('cafe');
+    });
+
     el.extendTimeBtn.addEventListener('click', () => {
       el.timeoutModal.classList.add('hidden');
       timeRemainingSec = 60;
@@ -1055,10 +1206,20 @@
       updatePuzzleHud();
       showToast('⏱️ +60초 연장되었어요! 편하게 이어서 풀어보세요.');
     });
+    el.switchRelaxFromTimeoutBtn.addEventListener('click', () => {
+      el.timeoutModal.classList.add('hidden');
+      state.puzzleMode = 'relax';
+      puzzlePaused = false;
+      saveState();
+      syncModeButtons();
+      Sound.select();
+      updatePuzzleHud();
+      showToast('🌿 여유 모드로 전환했어요! 이어서 느긋하게 풀어보세요.');
+    });
     el.retryStageBtn.addEventListener('click', () => {
       el.timeoutModal.classList.add('hidden');
       Sound.select();
-      startPuzzleStage(state.stage);
+      startPuzzleStage(boardState ? boardState.stageNum : state.stage);
     });
 
     window.addEventListener('resize', () => {
@@ -1069,6 +1230,8 @@
   function init() {
     bindEvents();
     applyOfflineWelcomeIncome();
+    syncModeButtons();
+    renderStageSelectOptions();
     renderCafeAll();
 
     // 첫 입장 시 활기찬 매장 분위기를 위해 손님 1명 즉시 입장

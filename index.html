@@ -22,7 +22,13 @@
             <p id="cafeLevelLabel" class="hud-subtitle">Lv.1 첫 오픈 10평 카페 · 진안군</p>
           </div>
         </div>
-        <button id="soundToggleBtn" class="sound-btn" aria-label="효과음 켜기/끄기" title="효과음 켜기/끄기">🔊</button>
+        <div class="hud-right-tools">
+          <div class="hud-stage-pill" id="hudStagePill" title="현재 사천성 스테이지 및 보상 배율">
+            <span id="hudStageBadge" class="hud-stage-txt">Stage 1</span>
+            <span id="hudMultBadge" class="hud-mult-txt">1.0x</span>
+          </div>
+          <button id="soundToggleBtn" class="sound-btn" aria-label="효과음 켜기/끄기" title="효과음 켜기/끄기">🔊</button>
+        </div>
       </div>
 
       <div class="hud-stats-grid">
@@ -90,7 +96,7 @@
               <span class="cta-ico">🧩</span>
               <span class="cta-texts">
                 <strong>퍼즐 플레이로 원두 모으기</strong>
-                <small>6×8 진안군 사천성 깨고 원두 🫘 + 골드 🪙 받기</small>
+                <small id="goPuzzleCtaSub">Stage 1 · 1.0x 보상으로 원두 🫘 + 골드 🪙 받기</small>
               </span>
               <span class="cta-arrow">→</span>
             </button>
@@ -117,24 +123,39 @@
         </div>
       </section>
 
-      <!-- 2) 진안군 6x8 사천성 퍼즐 뷰 -->
+      <!-- 2) 진안군 사천성 퍼즐 뷰 -->
       <section id="viewPuzzle" class="tab-view" aria-label="진안군 짝맞추기 퍼즐">
         <div class="puzzle-card">
+          <!-- 모드 토글 (타임어택 vs 여유 모드) & 스테이지 선택 -->
+          <div class="puzzle-mode-strip">
+            <div class="mode-switch" role="group" aria-label="게임 모드 선택">
+              <button id="modeTimeAttackBtn" class="mode-seg active">⏱️ 타임어택</button>
+              <button id="modeRelaxBtn" class="mode-seg">🌿 여유 모드</button>
+            </div>
+            <label class="stage-picker-wrap">
+              <span class="sr-only">스테이지 선택</span>
+              <select id="stageSelect" class="stage-select" aria-label="스테이지 선택"></select>
+            </label>
+          </div>
+
           <!-- 퍼즐 상단 정보 -->
           <div class="puzzle-header-bar">
             <div class="stage-info-box">
               <span id="puzzleStageBadge" class="stage-badge">Stage 1</span>
-              <strong id="puzzleStageName" class="stage-name">마이산 벚꽃길 오픈 타임</strong>
+              <div class="stage-title-col">
+                <strong id="puzzleStageName" class="stage-name">진안읍 첫 오픈 워밍업</strong>
+                <span id="puzzleSpecLine" class="stage-spec-line">4×6 · 6종 · 콤보 4.5초 · 보상 1.0x</span>
+              </div>
             </div>
 
             <div class="puzzle-kpis">
               <div class="kpi-box timer-box" id="timerKpiBox">
-                <span class="kpi-lbl">남은 시간</span>
-                <strong id="puzzleTimerVal">03:00</strong>
+                <span id="timerKpiLabel" class="kpi-lbl">남은 시간</span>
+                <strong id="puzzleTimerVal">02:00</strong>
               </div>
               <div class="kpi-box">
                 <span class="kpi-lbl">남은 패</span>
-                <strong id="puzzleRemainVal">48</strong>
+                <strong id="puzzleRemainVal">24</strong>
               </div>
               <div class="kpi-box combo-box">
                 <span class="kpi-lbl">콤보</span>
@@ -236,7 +257,38 @@
       <p class="modal-sub">부담 없이 시간을 연장하거나 새 판으로 다시 도전해 보세요.</p>
       <div class="modal-btn-col">
         <button id="extendTimeBtn" class="btn-solid-primary">⏱️ +60초 무료 연장해서 이어하기</button>
+        <button id="switchRelaxFromTimeoutBtn" class="btn-solid-sage">🌿 시간제한 없는 여유 모드로 전환</button>
         <button id="retryStageBtn" class="btn-solid-outline">↻ 이 스테이지 처음부터 다시</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 10단계 돌파 & 무한 모드 해금 축하 모달 ==================== -->
+  <div id="endlessUnlockModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card endless-modal">
+      <div class="modal-ribbon endless">🏆 10단계 완전 돌파 🏆</div>
+      <h2>10단계 돌파!<br />이제부터 '무한 모드'가 열립니다</h2>
+      <p class="modal-sub">
+        축하합니다! 진안고원 기본 10단계를 모두 정복하셨어요.<br />
+        11단계부터는 끝없는 도전과 더 큰 보상이 기다립니다!
+      </p>
+      <div class="reward-summary">
+        <div class="rw-row">
+          <span>무한 보드 &amp; 그림</span>
+          <strong>6×8 고정 · 최대 16종</strong>
+        </div>
+        <div class="rw-row">
+          <span>제한 시간 규칙</span>
+          <strong>83초 시작 (최소 65초 하한)</strong>
+        </div>
+        <div class="rw-row rw-total">
+          <span>무한 보상 배율</span>
+          <strong>2.5x 이상 계속 상승 ✨</strong>
+        </div>
+      </div>
+      <div class="modal-btn-col">
+        <button id="startEndlessBtn" class="btn-solid-primary">🔥 Stage 11 · 무한 모드 도전하기</button>
+        <button id="endlessGoCafeBtn" class="btn-solid-outline">☕ 커피브루 매장 업그레이드하기</button>
       </div>
     </div>
   </div>

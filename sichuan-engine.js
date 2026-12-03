@@ -17,18 +17,23 @@
   }
 
   /**
-   * 6x8 사천성 보드 생성 (외곽 1칸 패딩 포함)
+   * 단계별 사천성 보드 생성 (4x6 -> 6x6 -> 6x8, 외곽 1칸 패딩 포함)
    */
   function createBoard(stageNum) {
-    const { GAME_CONFIG, TILE_THEMES, PUZZLE_STAGES } = global.CoffeeBrewData;
-    const cols = GAME_CONFIG.puzzleCols; // 6
-    const rows = GAME_CONFIG.puzzleRows; // 8
-    const totalTiles = cols * rows;      // 48
-    const pairCount = totalTiles / 2;    // 24쌍 (12종 x 각 2쌍 = 4장씩 균등 분배)
+    const { TILE_THEMES, getStageSpec } = global.CoffeeBrewData;
+    const spec = getStageSpec(stageNum);
+    const cols = spec.cols;
+    const rows = spec.rows;
+    const totalTiles = cols * rows;
+    const pairCount = totalTiles / 2;
+
+    // 단계별 그림 종류 수(6종 ~ 최대 16종)만큼 선택해 짝 구성
+    const typeCount = Math.min(spec.tileTypes, TILE_THEMES.length, pairCount);
+    const chosenThemes = shuffleArray([...TILE_THEMES]).slice(0, typeCount);
 
     const pool = [];
     for (let i = 0; i < pairCount; i++) {
-      const tile = TILE_THEMES[i % TILE_THEMES.length];
+      const tile = chosenThemes[i % chosenThemes.length];
       pool.push(tile.id, tile.id);
     }
 
@@ -46,11 +51,10 @@
       if (findAnyValidPair(grid)) break;
     }
 
-    const stageName = PUZZLE_STAGES[(stageNum - 1) % PUZZLE_STAGES.length];
-
     return {
-      stageNum,
-      stageName,
+      stageNum: spec.stage,
+      stageName: spec.name,
+      spec,
       rows,
       cols,
       grid,
