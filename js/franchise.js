@@ -12,13 +12,13 @@
   const LOGICAL_W = 640;
   const LOGICAL_H = 360;
 
-  // 고정 5개 슬롯 좌표 (마름모 우드 데크 cx=320, cy=248, hw=246, hh=96 안쪽 정밀 배치!)
+  // 고정 5개 슬롯 좌표 (마름모 우드 데크 cx=320, cy=252, hw=256, hh=98 내부에 모든 밑면 모서리가 100% 안착!)
   const SLOT_POS = {
-    landmark: { x: 168, y: 248, hitR: 46 },
-    building: { x: 320, y: 214, hitR: 60 },
-    manager:  { x: 320, y: 236, hitR: 30 },
-    pickup:   { x: 470, y: 248, hitR: 46 },
-    terrace:  { x: 320, y: 296, hitR: 54 }
+    landmark: { x: 162, y: 256, hitR: 44 },
+    building: { x: 320, y: 244, hitR: 58 },
+    manager:  { x: 320, y: 260, hitR: 28 },
+    pickup:   { x: 478, y: 256, hitR: 44 },
+    terrace:  { x: 320, y: 304, hitR: 52 }
   };
 
   // 본점 외부 손그림 스프라이트 재활용 (외부·내부·지점 화풍 100% 통일!)
@@ -578,9 +578,9 @@
     // ==================== 2. 14x14 감성 고정 우드 데크 ====================
     drawBranchWoodDeck(ctx, isOpen, isComplete, hasStringLights, ts) {
       const cx = 320;
-      const cy = 248;
-      const hw = 246;
-      const hh = 96;
+      const cy = 252;
+      const hw = 256;
+      const hh = 98;
 
       // 데크 아래 그림자 & 측면 나무 두께
       ctx.save();
@@ -739,14 +739,25 @@
 
     drawHqPreview(ctx, buildingStage, ts) {
       const key = buildingStage >= 3 ? 'b3' : buildingStage >= 2 ? 'b2' : 'b1';
-      this.drawSpriteAnchored(ctx, key, 320, 226, buildingStage >= 3 ? 190 : 152, 148);
-      this.drawSpriteAnchored(ctx, 'parasol', 252, 294, 62, 62);
-      this.drawSpriteAnchored(ctx, 'parasol', 388, 294, 62, 62);
+      // 마름모 접지 그림자
+      ctx.save();
+      ctx.fillStyle = 'rgba(54, 32, 16, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(320, 246);
+      ctx.lineTo(392, 218);
+      ctx.lineTo(320, 190);
+      ctx.lineTo(248, 218);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      this.drawSpriteAnchored(ctx, key, 320, 244, buildingStage >= 3 ? 176 : 142, 136);
+      this.drawSpriteAnchored(ctx, 'parasol', 258, 300, 56, 56);
+      this.drawSpriteAnchored(ctx, 'parasol', 382, 300, 56, 56);
       if (buildingStage >= 4) {
-        this.drawSpriteAnchored(ctx, 'truck', 468, 256, 102, 98);
+        this.drawSpriteAnchored(ctx, 'truck', 474, 260, 96, 92);
       }
       const bob = Math.sin(ts * 0.004) * 2;
-      this.drawSpriteAnchored(ctx, 'baristaF', 320, 240 + bob, 38, 46);
+      this.drawSpriteAnchored(ctx, 'baristaF', 320, 260 + bob, 36, 44);
     },
 
     drawSpriteAnchored(ctx, key, x, y, maxW, maxH) {
@@ -804,40 +815,46 @@
     },
 
     // ==================== 5개 고정 슬롯 렌더러 ====================
-    // 1) 중앙 안쪽: 지점 본채 건물 (tier 1 -> 3)
+    // 1) 중앙 안쪽: 지점 본채 건물 (tier 1 -> 3, 데크 위 마름모 접지 그림자로 완벽 안착!)
     drawBuildingSlot(ctx, tier, wv, ts) {
       const p = SLOT_POS.building;
-      this.hitZones.push({ slotId: 'building', x: p.x, y: p.y - 44, r: p.hitR, lv: tier });
+      this.hitZones.push({ slotId: 'building', x: p.x, y: p.y - 46, r: p.hitR, lv: tier });
       const { sx, sy } = this.getPopScale('building');
 
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.scale(sx, sy);
 
-      // 접지 그림자
-      ctx.fillStyle = 'rgba(54, 32, 16, 0.22)';
+      // 데크 각도와 100% 일치하는 아이소메트릭 접지 그림자 (공중 부유감 0%!)
+      const shW = tier >= 3 ? 82 : tier >= 2 ? 66 : 54;
+      const shH = tier >= 3 ? 32 : tier >= 2 ? 26 : 21;
+      ctx.fillStyle = 'rgba(54, 32, 16, 0.28)';
       ctx.beginPath();
-      ctx.ellipse(0, -2, tier >= 3 ? 88 : 66, 26, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, 4);
+      ctx.lineTo(shW, 4 - shH);
+      ctx.lineTo(0, 4 - shH * 2);
+      ctx.lineTo(-shW, 4 - shH);
+      ctx.closePath();
       ctx.fill();
 
       // Lv.2+ 야간/비 따뜻한 창문 후광
       if (tier >= 2 && (wv.timePhase === 'night' || wv.weather === 'RAIN')) {
-        const glow = ctx.createRadialGradient(0, -40, 8, 0, -40, 86);
+        const glow = ctx.createRadialGradient(0, -44, 8, 0, -44, 82);
         glow.addColorStop(0, 'rgba(255, 224, 120, 0.44)');
         glow.addColorStop(1, 'rgba(255, 200, 80, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(0, -40, 86, 0, Math.PI * 2);
+        ctx.arc(0, -44, 82, 0, Math.PI * 2);
         ctx.fill();
       }
 
       const key = tier >= 3 ? 'b3' : tier >= 2 ? 'b2' : 'b1';
-      const w = tier >= 3 ? 186 : tier >= 2 ? 148 : 124;
-      const h = tier >= 3 ? 142 : tier >= 2 ? 132 : 114;
-      this.drawSpriteAnchored(ctx, key, 0, 10, w, h);
+      const w = tier >= 3 ? 174 : tier >= 2 ? 140 : 118;
+      const h = tier >= 3 ? 132 : tier >= 2 ? 122 : 108;
+      this.drawSpriteAnchored(ctx, key, 0, 2, w, h);
 
-      // 레벨 배지
-      this.drawLevelPill(ctx, 0, 10, tier >= 3 ? '👑본채 Lv.3' : `본채 Lv.${tier}`, tier >= 3);
+      // 레벨 배지 (건물 하단 앞쪽)
+      this.drawLevelPill(ctx, 0, 7, tier >= 3 ? '👑본채 Lv.3' : `본채 Lv.${tier}`, tier >= 3);
       ctx.restore();
       void ts;
     },
@@ -858,26 +875,26 @@
 
       if (lv === 1) {
         // 원형 우드 테이블 2세트 + 착석 손님 2명 (데크 앞마당 안쪽 정렬)
-        [-42, 42].forEach((tx, idx) => {
-          this.drawCuteBistroSet(ctx, tx, -4, true, idx, ts);
+        [-40, 40].forEach((tx, idx) => {
+          this.drawCuteBistroSet(ctx, tx, -2, true, idx, ts);
         });
       } else {
         // Lv.2~3: 노란 파라솔 테이블 4세트 + 북적이는 손님 (데크 앞마당 마름모 안쪽 정밀 배치)
         const coords = [
-          { x: -64, y: -14 },
-          { x: 64, y: -14 },
-          { x: -28, y: 10 },
-          { x: 28, y: 10 }
+          { x: -58, y: -10 },
+          { x: 58, y: -10 },
+          { x: -25, y: 9 },
+          { x: 25, y: 9 }
         ];
         coords.forEach((c, idx) => {
-          this.drawSpriteAnchored(ctx, 'parasol', c.x, c.y + 6, 56, 56);
+          this.drawSpriteAnchored(ctx, 'parasol', c.x, c.y + 4, 52, 52);
           if (idx < (lv >= 3 ? 4 : 2)) {
-            this.drawMiniGuest(ctx, c.x + (idx % 2 === 0 ? -14 : 14), c.y + 1, idx, ts);
+            this.drawMiniGuest(ctx, c.x + (idx % 2 === 0 ? -13 : 13), c.y, idx, ts);
           }
         });
       }
 
-      this.drawLevelPill(ctx, 0, 22, lv >= 3 ? '✨테라스 Lv.3' : `테라스 Lv.${lv}`, lv >= 3);
+      this.drawLevelPill(ctx, 0, 20, lv >= 3 ? '✨테라스 Lv.3' : `테라스 Lv.${lv}`, lv >= 3);
       ctx.restore();
       void wv;
     },
