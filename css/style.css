@@ -26,6 +26,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
+body {
+  width: 100%;
+  overflow-x: hidden;
+  word-break: keep-all;
+}
+
 body {
   font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
   background: linear-gradient(180deg, #cbe9ed 0%, #eaf6ef 45%, #f7ebd7 100%);
@@ -36,7 +43,7 @@ body {
   line-height: 1.4;
 }
 
-button, select {
+button, select, input, textarea {
   font-family: inherit;
 }
 
@@ -44,7 +51,7 @@ button, select {
   display: none !important;
 }
 
-/* ==================== 9:16 중앙 앱 뷰포트 (최대 폭 520px) ==================== */
+/* ==================== 적응형 중앙 앱 뷰포트 (모바일 풀폭 / PC·태블릿 520~560px) ==================== */
 .app-viewport {
   width: 100%;
   max-width: 520px;
@@ -55,8 +62,9 @@ button, select {
   box-shadow: 0 0 38px rgba(74, 49, 35, 0.16);
   display: flex;
   flex-direction: column;
-  padding-bottom: 80px;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   position: relative;
+  overflow-x: hidden;
 }
 
 /* ==================== 상단 고정 HUD (파스텔 SNG 캡슐 스타일) ==================== */
@@ -69,7 +77,7 @@ button, select {
   border-bottom: 2.5px solid var(--espresso);
   border-bottom-left-radius: 20px;
   border-bottom-right-radius: 20px;
-  padding: 10px 12px 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
   box-shadow: 0 4px 0 rgba(74, 49, 35, 0.12);
 }
 
@@ -84,7 +92,14 @@ button, select {
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-text {
+  min-width: 0;
+  flex: 1;
 }
 
 .brand-badge {
@@ -97,25 +112,41 @@ button, select {
   display: grid;
   place-items: center;
   font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 .app-title {
   font-family: 'Gowun Batang', serif;
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
 .app-sub {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--espresso-soft);
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.hud-top-right {
+.hud-top-badges {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+}
+
+.hud-top-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .stage-chip {
@@ -127,8 +158,10 @@ button, select {
   border: 2px solid var(--espresso);
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stage-chip.is-endless {
@@ -140,21 +173,23 @@ button, select {
   color: var(--espresso);
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 900;
+  white-space: nowrap;
 }
 
 .icon-circle-btn {
-  width: 36px;
-  height: 36px;
+  width: 35px;
+  height: 35px;
   border-radius: 50%;
   border: 2.2px solid var(--espresso);
   background: var(--cream);
   box-shadow: 0 2.5px 0 var(--espresso);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   cursor: pointer;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 
 .icon-circle-btn:active {
@@ -164,7 +199,7 @@ button, select {
 
 .hud-resource-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   margin-bottom: 8px;
 }
@@ -173,6 +208,8 @@ button, select {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
   padding: 6px 9px;
   border-radius: 999px;
   border: 2.2px solid var(--espresso);
@@ -189,11 +226,18 @@ button, select {
 .res-gold  { background: #fff8cf; }
 .res-score { background: #eaf9ec; }
 
-.res-ico { font-size: 1.15rem; }
-.res-col { display: flex; flex-direction: column; min-width: 0; }
-.res-lbl { font-size: 0.65rem; font-weight: 800; color: var(--espresso-soft); line-height: 1.05; }
-.res-col strong { font-size: 0.9rem; font-weight: 900; color: var(--espresso); white-space: nowrap; }
-.res-col small { font-size: 0.7rem; color: var(--mint-deep); font-weight: 900; }
+.res-ico { font-size: 1.12rem; flex-shrink: 0; }
+.res-col { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.res-lbl { font-size: 0.64rem; font-weight: 800; color: var(--espresso-soft); line-height: 1.05; white-space: nowrap; }
+.res-col strong {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.res-col small { font-size: 0.68rem; color: var(--mint-deep); font-weight: 900; }
 
 /* 가이드 퀘스트 바 (둥근 크림 캡슐) */
 .quest-bar {
@@ -2211,4 +2255,408 @@ button, select {
   0%, 100% { transform: translateY(0); }
   35% { transform: translateY(5px); }
   65% { transform: translateY(-2px); }
+}
+
+/* ==================== 적응형 반응형 (PC · 태블릿 · 스마트폰 · 소형폰) ==================== */
+
+/* 1) PC · 태블릿 웹페이지 (768px 이상): 쾌적한 중앙 앱 카드 프레임 */
+@media (min-width: 768px) {
+  body {
+    padding: 12px 16px;
+  }
+
+  .app-viewport {
+    max-width: 560px;
+    min-height: calc(100dvh - 24px);
+    border: 2.5px solid rgba(74, 49, 35, 0.24);
+    border-radius: 26px;
+  }
+
+  .top-hud {
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+  }
+
+  .bottom-nav {
+    max-width: 560px;
+    bottom: 12px;
+    border: 2.5px solid var(--espresso);
+    border-radius: 22px;
+    box-shadow: 0 4px 16px rgba(74, 49, 35, 0.16);
+  }
+}
+
+/* 2) 모바일 풀폭 (520px 이하): 좌우 외곽선 제거로 엣지-투-엣지 활용 */
+@media (max-width: 520px) {
+  .app-viewport {
+    max-width: 100%;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
+
+  .bottom-nav {
+    max-width: 100%;
+  }
+}
+
+/* 3) 스마트폰 핵심 적응형 (480px 이하: 아이폰·갤럭시 전 기종 여백/줄바꿈 완벽 보정) */
+@media (max-width: 480px) {
+  .top-hud {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 9px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+  }
+
+  /* 상단 헤더 2단 깔끔 정렬: 1행(브랜드 + 음소거/설정) / 2행(일일미션 + 스테이지) */
+  .hud-row-top {
+    flex-wrap: wrap;
+    row-gap: 7px;
+    column-gap: 6px;
+    margin-bottom: 7px;
+  }
+
+  .brand-lockup {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .hud-top-icons {
+    order: 2;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .hud-top-badges {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    font-size: 1.12rem;
+  }
+
+  .app-title {
+    font-size: 1.02rem;
+  }
+
+  .app-sub {
+    font-size: 0.69rem;
+  }
+
+  .icon-circle-btn {
+    width: 33px;
+    height: 33px;
+    font-size: 0.9rem;
+  }
+
+  .daily-mission-btn {
+    padding: 4px 10px;
+    font-size: 0.72rem;
+  }
+
+  .stage-chip {
+    padding: 4px 9px;
+    font-size: 0.72rem;
+  }
+
+  /* 3열 자원 칩: 360px 화면에서도 1px도 안 잘리고 균등 맞춤 */
+  .hud-resource-row {
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+
+  .res-box {
+    padding: 5px 7px;
+    gap: 4px;
+    border-width: 2px;
+  }
+
+  .res-ico {
+    font-size: 0.96rem;
+  }
+
+  .res-lbl {
+    font-size: 0.6rem;
+  }
+
+  .res-col strong {
+    font-size: 0.8rem;
+  }
+
+  .res-col small {
+    font-size: 0.63rem;
+  }
+
+  /* 목표 퀘스트 바 */
+  .quest-bar {
+    padding: 5px 9px;
+    gap: 6px;
+  }
+
+  .quest-tag {
+    font-size: 0.64rem;
+    padding: 1px 6px;
+  }
+
+  .quest-title {
+    font-size: 0.76rem;
+  }
+
+  .quest-pill {
+    font-size: 0.68rem;
+    padding: 2px 8px;
+  }
+
+  .main-body {
+    padding: 8px 9px 14px;
+  }
+
+  /* 매장 상태 알약 5개 한 줄 균형 정렬 */
+  .cafe-status-strip {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    margin-bottom: 7px;
+  }
+
+  .cafe-status-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .status-tag {
+    padding: 3px 6px;
+    font-size: 0.68rem;
+    border-width: 1.8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* 캔버스 카메라 & 포토카드 버튼 */
+  .cam-floating-controls {
+    top: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .cam-mini-btn {
+    min-width: 30px;
+    height: 29px;
+    padding: 0 7px;
+    font-size: 0.72rem;
+  }
+
+  .cam-photo-btn {
+    bottom: 7px;
+    right: 7px;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 0.72rem;
+  }
+
+  /* 6대 경영 버튼 & 하단 컨트롤 */
+  .cafe-action-grid {
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .action-tile-btn {
+    padding: 7px 3px;
+    border-radius: 15px;
+    font-size: 0.74rem;
+  }
+
+  .act-ico {
+    font-size: 1.18rem;
+  }
+
+  .cafe-bottom-controls {
+    gap: 6px;
+    margin-top: 9px;
+  }
+
+  .btn-primary-wide,
+  .btn-secondary-wide,
+  .btn-sage-wide {
+    padding: 11px 8px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  /* 퍼즐 모드 바 & 정보 카드 & 도구 */
+  .puzzle-mode-bar {
+    gap: 5px;
+  }
+
+  .mode-btn {
+    font-size: 0.71rem;
+    padding: 5px 7px;
+  }
+
+  .stage-select {
+    font-size: 0.72rem;
+    padding: 6px 8px;
+    max-width: 148px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .puzzle-info-card {
+    padding: 8px 10px;
+  }
+
+  .p-stage-name {
+    font-size: 0.82rem;
+  }
+
+  .p-kpi {
+    padding: 3px 6px;
+    min-width: 44px;
+  }
+
+  .p-kpi strong {
+    font-size: 0.8rem;
+  }
+
+  .puzzle-tool-row {
+    grid-template-columns: 1fr 1fr 44px;
+    gap: 6px;
+  }
+
+  .tool-big-btn {
+    padding: 10px 6px;
+    font-size: 0.8rem;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .tool-reset-btn {
+    font-size: 1.12rem;
+  }
+
+  /* 하단 고정 탭바 */
+  .bottom-nav {
+    gap: 7px;
+    padding: 7px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+  }
+
+  .bnav-btn {
+    padding: 9px 6px;
+    gap: 5px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .bnav-ico {
+    font-size: 1.05rem;
+  }
+
+  .nav-stage-pill {
+    font-size: 0.65rem;
+    padding: 1px 5px;
+  }
+
+  /* 모달 & 랭킹 폼 모바일 최적화 */
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-sheet,
+  .modal-card {
+    padding: 14px 12px;
+    border-radius: 20px;
+    max-height: 88dvh;
+  }
+
+  .modal-head h2 {
+    font-size: 1.02rem;
+  }
+
+  .rank-profile-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .rank-profile-form input,
+  .rank-profile-form select {
+    min-width: 0;
+    font-size: 0.76rem;
+    padding: 6px 8px;
+  }
+
+  .lc-btn-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* 4) 초소형 스마트폰 (370px 이하: 360px 갤럭시 / 소형 아이폰 미세 여백 보정) */
+@media (max-width: 370px) {
+  .top-hud {
+    padding: calc(7px + env(safe-area-inset-top, 0px)) 8px 8px;
+  }
+
+  .brand-badge {
+    width: 31px;
+    height: 31px;
+    font-size: 1rem;
+    border-radius: 10px;
+  }
+
+  .app-title {
+    font-size: 0.95rem;
+  }
+
+  .app-sub {
+    font-size: 0.65rem;
+  }
+
+  .icon-circle-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.84rem;
+  }
+
+  .res-box {
+    padding: 4px 5px;
+    gap: 3px;
+  }
+
+  .res-ico {
+    font-size: 0.86rem;
+  }
+
+  .res-col strong {
+    font-size: 0.75rem;
+  }
+
+  .res-col small {
+    font-size: 0.6rem;
+  }
+
+  .status-tag {
+    padding: 2.5px 5px;
+    font-size: 0.63rem;
+  }
+
+  .bnav-btn {
+    font-size: 0.77rem;
+    padding: 8px 5px;
+    gap: 4px;
+  }
+
+  .modal-tabs-3 .modal-tab-btn {
+    font-size: 0.67rem;
+    padding: 6px 2px;
+  }
 }
