@@ -2,7 +2,7 @@
 // sw.js — 커피브루 키우기 PWA 서비스 워커 (코드 Network-First + 에셋 캐시 갱신)
 // ============================================================================
 
-const CACHE_VERSION = 'coffeebrew-pwa-v6';
+const CACHE_VERSION = 'coffeebrew-pwa-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -53,10 +53,10 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.css') ||
     url.pathname.endsWith('.json');
 
-  // HTML/JS/CSS/manifest: Network-First (항상 최신 업데이트 우선 반영, 오프라인 시 캐시 폴백)
+  // HTML/JS/CSS/manifest: Network-First + no-cache 재검증 (항상 최신 업데이트 우선 반영)
   if (isCodeOrDoc) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();

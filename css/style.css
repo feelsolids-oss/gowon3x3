@@ -83,18 +83,21 @@ button, select, input, textarea {
 
 .hud-row-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  row-gap: 7px;
+  column-gap: 8px;
   margin-bottom: 8px;
 }
 
 .brand-lockup {
+  order: 1;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .brand-text {
@@ -117,7 +120,7 @@ button, select, input, textarea {
 
 .app-title {
   font-family: 'Gowun Batang', serif;
-  font-size: 1.08rem;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--espresso);
   white-space: nowrap;
@@ -127,7 +130,7 @@ button, select, input, textarea {
 }
 
 .app-sub {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: var(--espresso-soft);
   font-weight: 700;
   white-space: nowrap;
@@ -135,18 +138,23 @@ button, select, input, textarea {
   text-overflow: ellipsis;
 }
 
-.hud-top-badges {
+.hud-top-icons {
+  order: 2;
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
 }
 
-.hud-top-icons {
+.hud-top-badges {
+  order: 3;
+  width: 100%;
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .stage-chip {
@@ -319,19 +327,29 @@ button, select, input, textarea {
 /* ==================== 1) 커피브루 매장 (쿼터뷰) ==================== */
 .cafe-status-strip {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 5px;
   margin-bottom: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cafe-status-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .status-tag {
   background: var(--cream);
   border: 2px solid var(--espresso);
   border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 0.74rem;
+  padding: 3px 8px;
+  font-size: 0.72rem;
   color: var(--espresso);
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .decorate-banner {
