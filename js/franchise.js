@@ -1,0 +1,1297 @@
+// ============================================================================
+// js/franchise.js — 11개 읍·면 지점 전용 2.5D 쿼터뷰 고정 슬롯 데크 캔버스 엔진
+// (자유 드래그·땅확장 없음 / 본점 손그림 화풍 100% 통일 / 5개 고정 구역 단계별 진화)
+// ============================================================================
+
+(function (global) {
+  'use strict';
+
+  const { FRANCHISE_BRANCH_MAP, FRANCHISE_SLOT_DEFS, FRANCHISE_THEMES } = global.CBConfig;
+  const State = global.CBState;
+
+  const LOGICAL_W = 640;
+  const LOGICAL_H = 360;
+
+  // 고정 5개 슬롯 좌표 (14x14 감성 아담한 우드 데크 위 고정 배치!)
+  const SLOT_POS = {
+    landmark: { x: 162, y: 204, hitR: 46 },
+    building: { x: 318, y: 186, hitR: 62 },
+    manager:  { x: 320, y: 218, hitR: 34 },
+    pickup:   { x: 474, y: 214, hitR: 48 },
+    terrace:  { x: 318, y: 282, hitR: 56 }
+  };
+
+  // 본점 외부 손그림 스프라이트 재활용 (외부·내부·지점 화풍 100% 통일!)
+  const SPRITE_PATHS = {
+    b1: 'assets/building_stage1_mini.png',
+    b2: 'assets/building_stage2_yellow.png',
+    b3: 'assets/building_stage3_hall.png',
+    parasol: 'assets/prop_yellow_parasol.png',
+    menuSign: 'assets/prop_menu_plants.png',
+    truck: 'assets/special_coffeebureung_truck.png',
+    fountain: 'assets/special_maisan_fountain.png',
+    baristaF: 'assets/char_barista_wife.png',
+    baristaM: 'assets/char_barista_husband.png'
+  };
+
+  function buildCutout(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const maxDim = 360;
+    const sc = Math.min(1, maxDim / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * sc));
+    const ch = Math.max(1, Math.round(h * sc));
+
+    const work = document.createElement('canvas');
+    work.width = cw;
+    work.height = ch;
+    const wctx = work.getContext('2d', { willReadFrequently: true });
+    wctx.drawImage(img, 0, 0, cw, ch);
+
+    let minX = cw;
+    let minY = ch;
+    let maxX = -1;
+    let maxY = -1;
+
+    try {
+      const imgData = wctx.getImageData(0, 0, cw, ch);
+      const data = imgData.data;
+      const visited = new Uint8Array(cw * ch);
+      const queue = new Int32Array(cw * ch);
+      let head = 0;
+      let tail = 0;
+
+      const isBg = (idx) => {
+        const p = idx * 4;
+        if (data[p + 3] < 24) return true;
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        return r >= 238 && g >= 238 && b >= 238 && (maxC - minC) <= 20;
+      };
+
+      const pushIfBg = (x, y) => {
+        const idx = y * cw + x;
+        if (visited[idx]) return;
+        if (isBg(idx)) {
+          visited[idx] = 1;
+          queue[tail++] = idx;
+        }
+      };
+
+      for (let x = 0; x < cw; x++) {
+        pushIfBg(x, 0);
+        pushIfBg(x, ch - 1);
+      }
+      for (let y = 1; y < ch - 1; y++) {
+        pushIfBg(0, y);
+        pushIfBg(cw - 1, y);
+      }
+
+      while (head < tail) {
+        const idx = queue[head++];
+        data[idx * 4 + 3] = 0;
+        const x = idx % cw;
+        const y = (idx - x) / cw;
+        if (x > 0) pushIfBg(x - 1, y);
+        if (x + 1 < cw) pushIfBg(x + 1, y);
+        if (y > 0) pushIfBg(x, y - 1);
+        if (y + 1 < ch) pushIfBg(x, y + 1);
+      }
+
+      wctx.putImageData(imgData, 0, 0);
+
+      for (let y = 0; y < ch; y++) {
+        for (let x = 0; x < cw; x++) {
+          if (data[(y * cw + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+    } catch {
+      return work;
+    }
+
+    if (maxX < minX || maxY < minY) return work;
+    const out = document.createElement('canvas');
+    out.width = maxX - minX + 1;
+    out.height = maxY - minY + 1;
+    out.getContext('2d').drawImage(work, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function getWeatherVisual() {
+    if (global.CBWeather && typeof global.CBWeather.getVisualState === 'function') {
+      return global.CBWeather.getVisualState();
+    }
+    return { enabled: true, weather: 'CLEAR', timePhase: 'day', isPreview: false };
+  }
+
+  const FranchiseView = {
+    canvas: null,
+    ctx: null,
+    callbacks: {},
+    active: false,
+    rafId: null,
+    lastTs: 0,
+    selectedBranchId: 'maryeong',
+
+    sprites: {},
+    popAnims: {},
+    floatEffects: [],
+    inspectBubble: null,
+    hitZones: [],
+    effectAccum: 0,
+
+    init(canvasEl, callbacks = {}) {
+      this.canvas = canvasEl;
+      if (!canvasEl) return;
+      this.ctx = canvasEl.getContext('2d');
+      this.callbacks = callbacks || {};
+
+      Object.keys(SPRITE_PATHS).forEach((k) => {
+        const img = new Image();
+        img.onload = () => {
+          this.sprites[k] = buildCutout(img);
+        };
+        img.src = SPRITE_PATHS[k];
+      });
+
+      canvasEl.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
+      window.addEventListener('resize', () => {
+        if (this.active) this.resizeCanvas();
+      });
+      this.resizeCanvas();
+    },
+
+    setBranch(branchId) {
+      if (FRANCHISE_BRANCH_MAP[branchId]) {
+        this.selectedBranchId = branchId;
+        this.inspectBubble = null;
+        this.popAnims = {};
+      }
+    },
+
+    resizeCanvas() {
+      if (!this.canvas) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const tw = Math.round(LOGICAL_W * dpr);
+      const th = Math.round(LOGICAL_H * dpr);
+      if (this.canvas.width !== tw || this.canvas.height !== th) {
+        this.canvas.width = tw;
+        this.canvas.height = th;
+      }
+    },
+
+    setActive(isActive) {
+      const next = Boolean(isActive);
+      if (this.active === next) return;
+      this.active = next;
+      if (next) {
+        this.resizeCanvas();
+        this.lastTs = performance.now();
+        const loop = (ts) => {
+          if (!this.active) {
+            this.rafId = null;
+            return;
+          }
+          const dt = Math.min(0.06, Math.max(0.001, (ts - this.lastTs) / 1000));
+          this.lastTs = ts;
+          this.update(dt, ts);
+          this.render(ts);
+          this.rafId = requestAnimationFrame(loop);
+        };
+        this.rafId = requestAnimationFrame(loop);
+      } else if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    },
+
+    triggerPop(slotId, newLv) {
+      this.popAnims[slotId] = { t: 0 };
+      const pos = SLOT_POS[slotId] || SLOT_POS.building;
+      for (let i = 0; i < 18; i++) {
+        const ang = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.25;
+        const spd = 28 + Math.random() * 48;
+        this.floatEffects.push({
+          x: pos.x + (Math.random() - 0.5) * 20,
+          y: pos.y - 26 + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 24,
+          life: 0,
+          maxLife: 0.78 + Math.random() * 0.38,
+          kind: i % 3 === 0 ? 'smoke' : 'sparkle',
+          color: i % 2 === 0 ? '#ffd43b' : '#fff5c0',
+          size: i % 3 === 0 ? 7 + Math.random() * 4 : 4.5 + Math.random() * 3.5
+        });
+      }
+
+      const sDef = FRANCHISE_SLOT_DEFS[slotId];
+      const spec = sDef && newLv > 0 ? sDef.tiers[newLv - 1] : null;
+      if (sDef && spec) {
+        this.inspectBubble = {
+          text: `${sDef.icon} Lv.${newLv} ${spec.title}`,
+          x: pos.x,
+          y: Math.max(52, pos.y - 68),
+          untilTs: performance.now() + 3400
+        };
+      }
+    },
+
+    handlePointerDown(e) {
+      if (!this.canvas || !this.hitZones.length) return;
+      const rect = this.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const ly = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+
+      let best = null;
+      let bestDist = Infinity;
+      for (const hz of this.hitZones) {
+        const d = Math.hypot(lx - hz.x, ly - hz.y);
+        if (d <= hz.r && d < bestDist) {
+          best = hz;
+          bestDist = d;
+        }
+      }
+
+      if (!best) {
+        this.inspectBubble = null;
+        return;
+      }
+
+      const sDef = FRANCHISE_SLOT_DEFS[best.slotId];
+      if (!sDef) return;
+
+      if (best.lv === 0) {
+        this.inspectBubble = null;
+        if (this.callbacks.onEmptyPinTap) this.callbacks.onEmptyPinTap(best.slotId, sDef);
+      } else {
+        const spec = sDef.tiers[Math.max(0, best.lv - 1)];
+        const br = FRANCHISE_BRANCH_MAP[this.selectedBranchId];
+        const th = FRANCHISE_THEMES[this.selectedBranchId];
+        const title =
+          best.slotId === 'landmark' && best.lv >= 3 && th
+            ? th.landmarkName
+            : (spec ? spec.title : sDef.name);
+        this.inspectBubble = {
+          text: `${sDef.icon} ${br ? br.town : ''} Lv.${best.lv} · ${title}`,
+          x: best.x,
+          y: Math.max(52, best.y - 36),
+          untilTs: performance.now() + 3400
+        };
+        if (this.callbacks.onSlotTap) this.callbacks.onSlotTap(best.slotId, sDef, best.lv);
+      }
+    },
+
+    update(dt, ts) {
+      Object.keys(this.popAnims).forEach((k) => {
+        this.popAnims[k].t += dt * 1.9;
+        if (this.popAnims[k].t >= 1) delete this.popAnims[k];
+      });
+
+      const br = FRANCHISE_BRANCH_MAP[this.selectedBranchId];
+      const bs = State.getBranchState(this.selectedBranchId);
+      const isOpen = br && (br.isHeadquarters || bs.tier >= 1);
+
+      this.effectAccum += dt;
+      if (isOpen && this.effectAccum >= Math.max(1.0, 2.5 - (bs.managerLv + bs.terraceLv) * 0.2)) {
+        this.effectAccum = 0;
+        // 바리스타 추출 하트/골드
+        const mp = SLOT_POS.manager;
+        const isHeart = Math.random() < 0.55;
+        this.floatEffects.push({
+          x: mp.x + (Math.random() - 0.5) * 26,
+          y: mp.y - 32,
+          vx: (Math.random() - 0.5) * 10,
+          vy: -22 - Math.random() * 10,
+          life: 0,
+          maxLife: 1.4,
+          kind: isHeart ? 'heart' : 'coin',
+          color: isHeart ? '#ff6b8b' : '#ffd43b',
+          size: 11
+        });
+        // 테라스 손님 하트
+        if (bs.terraceLv >= 1) {
+          const tp = SLOT_POS.terrace;
+          this.floatEffects.push({
+            x: tp.x + (Math.random() - 0.5) * 90,
+            y: tp.y - 20,
+            vx: (Math.random() - 0.5) * 8,
+            vy: -18 - Math.random() * 8,
+            life: 0,
+            maxLife: 1.45,
+            kind: 'heart',
+            color: '#ff6b8b',
+            size: 11
+          });
+        }
+        // Lv.3 랜드마크 손님 사진 찰칵 플래시!
+        if (bs.landmarkLv >= 3 && Math.random() < 0.5) {
+          const lp = SLOT_POS.landmark;
+          this.floatEffects.push({
+            x: lp.x + 12,
+            y: lp.y - 42,
+            vx: 0,
+            vy: -16,
+            life: 0,
+            maxLife: 1.1,
+            kind: 'camera',
+            color: '#fff',
+            size: 13
+          });
+        }
+      }
+
+      if (this.inspectBubble && ts > this.inspectBubble.untilTs) {
+        this.inspectBubble = null;
+      }
+
+      for (let i = this.floatEffects.length - 1; i >= 0; i--) {
+        const fx = this.floatEffects[i];
+        fx.life += dt;
+        if (fx.life >= fx.maxLife) {
+          this.floatEffects.splice(i, 1);
+          continue;
+        }
+        fx.x += fx.vx * dt;
+        fx.y += fx.vy * dt;
+        if (fx.kind === 'sparkle') fx.vy += 44 * dt;
+      }
+    },
+
+    getPopScale(slotId) {
+      const pop = this.popAnims[slotId];
+      if (!pop) return { sx: 1, sy: 1 };
+      const t = pop.t;
+      const b = 1 + Math.sin(t * Math.PI * 2.5) * (1 - t) * 0.34;
+      return { sx: b, sy: 2 - b * 0.92 };
+    },
+
+    render(ts) {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      const dpr = this.canvas.width / LOGICAL_W;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const br = FRANCHISE_BRANCH_MAP[this.selectedBranchId] || FRANCHISE_BRANCH_MAP.maryeong;
+      const theme = FRANCHISE_THEMES[br.id] || FRANCHISE_THEMES.maryeong;
+      const bs = State.getBranchState(br.id);
+      const isOpen = br.isHeadquarters || bs.tier >= 1;
+      const isComplete = State.isBranchCompleteLandmark(br.id);
+      const wv = getWeatherVisual();
+
+      // 1) 읍·면별 자연 배경 (마이산 / 벚꽃언덕 / 용담호 / 운일암 계곡 / 편백숲 등) + KST 하늘
+      this.drawTownBackdrop(ctx, theme, wv, ts);
+
+      // 2) 14x14 감성의 아담한 고정 우드 데크
+      this.drawBranchWoodDeck(ctx, isOpen, isComplete, bs.terraceLv >= 3, ts);
+
+      // 3) 본점(진안읍) 선택 시에는 본점 실제 건축 단계를 아름답게 미리보기
+      this.hitZones = [];
+      if (br.isHeadquarters) {
+        const st = State.get();
+        this.drawHqPreview(ctx, st.buildingStage, ts);
+      } else if (!isOpen) {
+        // 미개설 지점: 비어있는 우드 데크 터 + 수풀 & 자연 풍경만 깔끔히 표시
+        this.drawEmptyLotBushes(ctx, ts);
+      } else {
+        // 4) 5개 고정 슬롯 (뒤 -> 앞 아이소메트릭 깊이 순)
+        this.drawLandmarkSlot(ctx, br, theme, bs.landmarkLv, ts);
+        this.drawBuildingSlot(ctx, bs.tier, wv, ts);
+        this.drawManagerSlot(ctx, br.order, bs.managerLv, ts);
+        this.drawPickupSlot(ctx, bs.pickupLv, ts);
+        this.drawTerraceSlot(ctx, bs.terraceLv, wv, ts);
+      }
+
+      // 5) 파티클 & 말풍선
+      this.drawFloatEffects(ctx);
+      if (this.inspectBubble) this.drawInspectBubble(ctx, this.inspectBubble);
+
+      ctx.restore();
+    },
+
+    // ==================== 1. 읍·면별 자연 배경 (KST 시간·날씨 연동) ====================
+    drawTownBackdrop(ctx, theme, wv, ts) {
+      const sky = ctx.createLinearGradient(0, 0, 0, 210);
+      if (wv.timePhase === 'night') {
+        sky.addColorStop(0, '#182142');
+        sky.addColorStop(0.65, '#2f3d6e');
+        sky.addColorStop(1, '#4c5784');
+      } else if (wv.timePhase === 'sunset' || theme.bgType === 'sunset') {
+        sky.addColorStop(0, '#4f4478');
+        sky.addColorStop(0.55, '#eb8a65');
+        sky.addColorStop(1, '#ffd98a');
+      } else if (wv.weather === 'RAIN') {
+        sky.addColorStop(0, '#6a8298');
+        sky.addColorStop(0.65, '#9db3c6');
+        sky.addColorStop(1, '#c8d7e4');
+      } else if (wv.weather === 'SNOW') {
+        sky.addColorStop(0, '#96bce0');
+        sky.addColorStop(0.65, '#d5e8fa');
+        sky.addColorStop(1, '#f3f9ff');
+      } else {
+        sky.addColorStop(0, '#86c5f4');
+        sky.addColorStop(0.58, theme.skyTint || '#d8f0ff');
+        sky.addColorStop(1, '#fff6df');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // 밤하늘 별빛
+      if (wv.timePhase === 'night') {
+        for (let i = 0; i < 24; i++) {
+          const sx = (i * 73 + 29) % LOGICAL_W;
+          const sy = (i * 31 + 14) % 115;
+          const tw = 0.4 + 0.6 * Math.sin(ts * 0.003 + i * 1.3);
+          ctx.fillStyle = `rgba(255, 248, 198, ${tw.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 먼 산맥 & 지점별 고유 자연 지형
+      const h1 = wv.timePhase === 'night' ? '#24314a' : (wv.weather === 'SNOW' ? '#95b2cc' : theme.hill1);
+      const h2 = wv.timePhase === 'night' ? '#1d2b3b' : (wv.weather === 'SNOW' ? '#d4e6f7' : theme.hill2);
+
+      if (theme.bgType === 'maisan') {
+        // 마이산 암마이봉 & 수마이봉 쌍봉!
+        ctx.fillStyle = h1;
+        ctx.beginPath();
+        ctx.moveTo(0, 178);
+        ctx.lineTo(100, 130);
+        ctx.quadraticCurveTo(160, 56, 200, 118);
+        ctx.lineTo(240, 128);
+        ctx.quadraticCurveTo(300, 38, 354, 120);
+        ctx.quadraticCurveTo(465, 108, 640, 146);
+        ctx.lineTo(640, 360);
+        ctx.lineTo(0, 360);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // 부드러운 진안고원 능선
+        ctx.fillStyle = h1;
+        ctx.beginPath();
+        ctx.moveTo(0, 155);
+        ctx.quadraticCurveTo(150, 88, 310, 132);
+        ctx.quadraticCurveTo(480, 78, 640, 142);
+        ctx.lineTo(640, 360);
+        ctx.lineTo(0, 360);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 호수 / 계곡 / 벚꽃 / 편백숲 특화 자연 요소
+      if (theme.bgType === 'lake') {
+        // 반짝이는 용담호·금강 호수 물가
+        ctx.fillStyle = wv.timePhase === 'night' ? '#274269' : '#6cb9de';
+        ctx.fillRect(0, 150, LOGICAL_W, 82);
+        for (let i = 0; i < 16; i++) {
+          const rx = ((i * 53 + ts * 0.012) % (LOGICAL_W - 40)) + 20;
+          const ry = 160 + (i % 4) * 14;
+          ctx.fillStyle = 'rgba(255, 250, 210, 0.58)';
+          ctx.fillRect(rx, ry, 18 + (i % 3) * 8, 2);
+        }
+      } else if (theme.bgType === 'valley') {
+        // 운일암·데미샘 계곡 바위 & 청정 물길
+        ctx.fillStyle = wv.timePhase === 'night' ? '#214854' : '#66c7be';
+        ctx.beginPath();
+        ctx.moveTo(0, 170);
+        ctx.quadraticCurveTo(320, 145, 640, 186);
+        ctx.lineTo(640, 240);
+        ctx.lineTo(0, 240);
+        ctx.closePath();
+        ctx.fill();
+        // 계곡 둥근 화강암 바위들
+        [68, 128, 515, 578].forEach((bx, idx) => {
+          ctx.fillStyle = '#8b969c';
+          ctx.beginPath();
+          ctx.ellipse(bx, 178 + (idx % 2) * 10, 26, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 앞쪽 푸른 잔디·언덕 베이스
+      ctx.fillStyle = h2;
+      ctx.beginPath();
+      ctx.moveTo(0, 198);
+      ctx.quadraticCurveTo(320, 168, 640, 198);
+      ctx.lineTo(640, 360);
+      ctx.lineTo(0, 360);
+      ctx.closePath();
+      ctx.fill();
+
+      // 부귀면 벚꽃 언덕 나무 & 흩날리는 분홍 꽃잎
+      if (theme.bgType === 'blossom') {
+        [62, 118, 535, 592].forEach((tx, idx) => {
+          ctx.fillStyle = '#734b30';
+          ctx.fillRect(tx - 4, 152, 8, 28);
+          ctx.fillStyle = idx % 2 === 0 ? '#ffb3d1' : '#ffc8df';
+          ctx.beginPath();
+          ctx.arc(tx, 144, 22, 0, Math.PI * 2);
+          ctx.arc(tx - 14, 150, 14, 0, Math.PI * 2);
+          ctx.arc(tx + 14, 150, 14, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        for (let i = 0; i < 12; i++) {
+          const px = (i * 61 + ts * 0.025) % LOGICAL_W;
+          const py = (i * 29 + ts * 0.018) % 210;
+          ctx.fillStyle = 'rgba(255, 185, 215, 0.85)';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 3.2, 1.8, 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (theme.bgType === 'pine') {
+        // 정천·성수 울창한 편백·소나무 열
+        [44, 86, 126, 518, 558, 598].forEach((tx, i) => {
+          const ty = 176 + (i % 2) * 8;
+          ctx.fillStyle = '#2d5a3f';
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - 44);
+          ctx.lineTo(tx - 18, ty);
+          ctx.lineTo(tx + 18, ty);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+    },
+
+    // ==================== 2. 14x14 감성 고정 우드 데크 ====================
+    drawBranchWoodDeck(ctx, isOpen, isComplete, hasStringLights, ts) {
+      const cx = 320;
+      const cy = 236;
+      const hw = 248;
+      const hh = 104;
+
+      // 데크 아래 그림자 & 측면 나무 두께
+      ctx.save();
+      ctx.fillStyle = 'rgba(38, 24, 12, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh + 14);
+      ctx.lineTo(cx + hw + 6, cy + 14);
+      ctx.lineTo(cx, cy + hh + 16);
+      ctx.lineTo(cx - hw - 6, cy + 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // 데크 측면 좌하 & 우하 받침
+      ctx.fillStyle = '#9a6534';
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, cy);
+      ctx.lineTo(cx, cy + hh);
+      ctx.lineTo(cx, cy + hh + 12);
+      ctx.lineTo(cx - hw, cy + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4a3123';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = '#7e4f25';
+      ctx.beginPath();
+      ctx.moveTo(cx + hw, cy);
+      ctx.lineTo(cx, cy + hh);
+      ctx.lineTo(cx, cy + hh + 12);
+      ctx.lineTo(cx + hw, cy + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 데크 상판 따뜻한 오크 우드 마름모
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx + hw, cy);
+      ctx.lineTo(cx, cy + hh);
+      ctx.lineTo(cx - hw, cy);
+      ctx.closePath();
+      const deckGrad = ctx.createLinearGradient(cx, cy - hh, cx, cy + hh);
+      deckGrad.addColorStop(0, isOpen ? '#ebd0a2' : '#d8c29e');
+      deckGrad.addColorStop(1, isOpen ? '#d5a86b' : '#c0a378');
+      ctx.fillStyle = deckGrad;
+      ctx.fill();
+
+      // 나무 마루 결 라인
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(110, 68, 30, 0.2)';
+      ctx.lineWidth = 1;
+      for (let i = -10; i <= 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(cx - hw + i * 24, cy - hh);
+        ctx.lineTo(cx + hw + i * 24, cy + hh);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 외곽 테두리 (👑 랜드마크 완전 완공 시 황금 빛 테두리!)
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx + hw, cy);
+      ctx.lineTo(cx, cy + hh);
+      ctx.lineTo(cx - hw, cy);
+      ctx.closePath();
+      if (isComplete) {
+        ctx.shadowColor = '#ffd43b';
+        ctx.shadowBlur = 14 + Math.sin(ts * 0.005) * 4;
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 3.2;
+      } else {
+        ctx.strokeStyle = '#5c3b20';
+        ctx.lineWidth = 2.2;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // 앞쪽 입구 계단 2단
+      ctx.fillStyle = '#c89252';
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, cy + hh - 6);
+      ctx.lineTo(cx + 26, cy + hh - 6);
+      ctx.lineTo(cx + 32, cy + hh + 12);
+      ctx.lineTo(cx - 32, cy + hh + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#4a3123';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 테라스 Lv.3: 데크 외곽 기둥 & 따뜻한 알전구 스트링 라이트!
+      if (hasStringLights) {
+        const posts = [
+          { x: cx - hw + 12, y: cy - 2 },
+          { x: cx - hw * 0.5, y: cy - hh * 0.5 - 4 },
+          { x: cx + hw * 0.5, y: cy - hh * 0.5 - 4 },
+          { x: cx + hw - 12, y: cy - 2 }
+        ];
+        posts.forEach((p) => {
+          ctx.fillStyle = '#4a3123';
+          ctx.fillRect(p.x - 2.5, p.y - 44, 5, 44);
+        });
+        for (let i = 0; i < posts.length - 1; i++) {
+          const a = posts[i];
+          const b = posts[i + 1];
+          ctx.strokeStyle = '#3d281a';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y - 42);
+          ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 28, b.x, b.y - 42);
+          ctx.stroke();
+          for (let k = 1; k <= 4; k++) {
+            const t = k / 5;
+            const bx = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * ((a.x + b.x) / 2) + t * t * b.x;
+            const by = (1 - t) * (1 - t) * (a.y - 42) + 2 * (1 - t) * t * ((a.y + b.y) / 2 - 28) + t * t * (b.y - 42);
+            const g = 0.72 + 0.28 * Math.sin(ts * 0.005 + i * 2 + k);
+            const rad = ctx.createRadialGradient(bx, by + 2, 1, bx, by + 2, 11);
+            rad.addColorStop(0, `rgba(255, 245, 165, ${g.toFixed(2)})`);
+            rad.addColorStop(1, 'rgba(255, 210, 90, 0)');
+            ctx.fillStyle = rad;
+            ctx.beginPath();
+            ctx.arc(bx, by + 2, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff5b8';
+            ctx.beginPath();
+            ctx.arc(bx, by + 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    },
+
+    drawEmptyLotBushes(ctx, ts) {
+      const sway = Math.sin(ts * 0.0025) * 2;
+      [
+        { x: 168, y: 204, r: 16 },
+        { x: 468, y: 210, r: 15 },
+        { x: 244, y: 266, r: 12 },
+        { x: 396, y: 268, r: 12 }
+      ].forEach((b) => {
+        ctx.fillStyle = '#5c9c58';
+        ctx.beginPath();
+        ctx.arc(b.x + sway, b.y, b.r, 0, Math.PI * 2);
+        ctx.arc(b.x - 10 + sway, b.y + 4, b.r * 0.72, 0, Math.PI * 2);
+        ctx.arc(b.x + 10 + sway, b.y + 4, b.r * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#3b5e38';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+    },
+
+    drawHqPreview(ctx, buildingStage, ts) {
+      const key = buildingStage >= 3 ? 'b3' : buildingStage >= 2 ? 'b2' : 'b1';
+      this.drawSpriteAnchored(ctx, key, 320, 214, buildingStage >= 3 ? 210 : 162, 165);
+      this.drawSpriteAnchored(ctx, 'parasol', 228, 280, 74, 74);
+      this.drawSpriteAnchored(ctx, 'parasol', 410, 280, 74, 74);
+      if (buildingStage >= 4) {
+        this.drawSpriteAnchored(ctx, 'truck', 480, 224, 108, 108);
+      }
+      const bob = Math.sin(ts * 0.004) * 2;
+      this.drawSpriteAnchored(ctx, 'baristaF', 316, 232 + bob, 42, 52);
+    },
+
+    drawSpriteAnchored(ctx, key, x, y, maxW, maxH) {
+      const sp = this.sprites[key];
+      if (!sp) return false;
+      const asp = sp.width / sp.height;
+      let rw = maxW;
+      let rh = rw / asp;
+      if (rh > maxH) {
+        rh = maxH;
+        rw = rh * asp;
+      }
+      ctx.drawImage(sp, x - rw / 2, y - rh, rw, rh);
+      return true;
+    },
+
+    drawPin(ctx, x, y, label, ts) {
+      const bob = Math.sin(ts * 0.0042 + x * 0.03) * 3.5;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = 'rgba(112, 68, 28, 0.62)';
+      ctx.fillStyle = 'rgba(255, 232, 152, 0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const py = -22 + bob;
+      ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
+      const bw = Math.max(66, ctx.measureText(label).width + 16);
+      const bh = 21;
+      drawRoundRect(ctx, -bw / 2, py - bh / 2, bw, bh, 10.5);
+      ctx.fillStyle = 'rgba(255, 251, 236, 0.96)';
+      ctx.fill();
+      ctx.strokeStyle = '#b9721e';
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-4, py + bh / 2 - 1);
+      ctx.lineTo(4, py + bh / 2 - 1);
+      ctx.lineTo(0, py + bh / 2 + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#5c3310';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 0, py + 0.5);
+      ctx.restore();
+    },
+
+    // ==================== 5개 고정 슬롯 렌더러 ====================
+    // 1) 중앙 안쪽: 지점 본채 건물 (tier 1 -> 3)
+    drawBuildingSlot(ctx, tier, wv, ts) {
+      const p = SLOT_POS.building;
+      this.hitZones.push({ slotId: 'building', x: p.x, y: p.y - 44, r: p.hitR, lv: tier });
+      const { sx, sy } = this.getPopScale('building');
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
+
+      // 접지 그림자
+      ctx.fillStyle = 'rgba(54, 32, 16, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, -2, tier >= 3 ? 88 : 66, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Lv.2+ 야간/비 따뜻한 창문 후광
+      if (tier >= 2 && (wv.timePhase === 'night' || wv.weather === 'RAIN')) {
+        const glow = ctx.createRadialGradient(0, -40, 8, 0, -40, 86);
+        glow.addColorStop(0, 'rgba(255, 224, 120, 0.44)');
+        glow.addColorStop(1, 'rgba(255, 200, 80, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -40, 86, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const key = tier >= 3 ? 'b3' : tier >= 2 ? 'b2' : 'b1';
+      const w = tier >= 3 ? 204 : tier >= 2 ? 156 : 132;
+      const h = tier >= 3 ? 156 : tier >= 2 ? 142 : 124;
+      this.drawSpriteAnchored(ctx, key, 0, 12, w, h);
+
+      // 레벨 배지
+      this.drawLevelPill(ctx, 0, 10, tier >= 3 ? '👑본채 Lv.3' : `본채 Lv.${tier}`, tier >= 3);
+      ctx.restore();
+      void ts;
+    },
+
+    // 2) 앞마당: 야외 테라스 존 (terraceLv 0 -> 3)
+    drawTerraceSlot(ctx, lv, wv, ts) {
+      const p = SLOT_POS.terrace;
+      this.hitZones.push({ slotId: 'terrace', x: p.x, y: p.y - 18, r: p.hitR, lv });
+      if (lv === 0) {
+        this.drawPin(ctx, p.x, p.y, '+ 테라스 설치', ts);
+        return;
+      }
+
+      const { sx, sy } = this.getPopScale('terrace');
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
+
+      if (lv === 1) {
+        // 원형 우드 테이블 2세트 + 착석 손님 2명
+        [-48, 48].forEach((tx, idx) => {
+          this.drawCuteBistroSet(ctx, tx, 0, true, idx, ts);
+        });
+      } else {
+        // Lv.2~3: 노란 파라솔 테이블 4세트 + 화분 + 북적이는 손님
+        const coords = [
+          { x: -82, y: -14 },
+          { x: 82, y: -14 },
+          { x: -38, y: 12 },
+          { x: 38, y: 12 }
+        ];
+        coords.forEach((c, idx) => {
+          this.drawSpriteAnchored(ctx, 'parasol', c.x, c.y + 8, 66, 66);
+          if (idx < (lv >= 3 ? 4 : 2)) {
+            this.drawMiniGuest(ctx, c.x + (idx % 2 === 0 ? -16 : 16), c.y + 2, idx, ts);
+          }
+        });
+      }
+
+      this.drawLevelPill(ctx, 0, 22, lv >= 3 ? '✨테라스 Lv.3' : `테라스 Lv.${lv}`, lv >= 3);
+      ctx.restore();
+      void wv;
+    },
+
+    drawCuteBistroSet(ctx, x, y, withGuest, seed, ts) {
+      ctx.fillStyle = 'rgba(54, 32, 16, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 2, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#5c3b20';
+      ctx.fillRect(x - 2, y - 14, 4, 15);
+      ctx.fillStyle = '#fff5e0';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 15, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#4a3123';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      if (withGuest) this.drawMiniGuest(ctx, x - 16, y - 2, seed, ts);
+    },
+
+    drawMiniGuest(ctx, x, y, seed, ts) {
+      const nod = Math.sin(ts * 0.004 + seed * 1.7) * 1.3;
+      const tops = ['#ff8a80', '#64b5f6', '#aed581', '#ffd54f'];
+      ctx.fillStyle = tops[seed % tops.length];
+      drawRoundRect(ctx, x - 6, y - 15, 12, 13, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#3c271a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe0bd';
+      ctx.beginPath();
+      ctx.arc(x, y - 21 + nod, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#4a2e1d';
+      ctx.beginPath();
+      ctx.arc(x, y - 23 + nod, 6.8, Math.PI, Math.PI * 2);
+      ctx.fill();
+    },
+
+    // 3) 우측: 픽업 & 커피부릉 스테이션 (pickupLv 0 -> 3)
+    drawPickupSlot(ctx, lv, ts) {
+      const p = SLOT_POS.pickup;
+      this.hitZones.push({ slotId: 'pickup', x: p.x, y: p.y - 24, r: p.hitR, lv });
+      if (lv === 0) {
+        this.drawPin(ctx, p.x, p.y, '+ 픽업존 설치', ts);
+        return;
+      }
+
+      const { sx, sy } = this.getPopScale('pickup');
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
+
+      if (lv === 1) {
+        // 나무 입간판 + 대기 벤치
+        this.drawSpriteAnchored(ctx, 'menuSign', -14, 4, 48, 56);
+        ctx.fillStyle = '#c48a4c';
+        drawRoundRect(ctx, 8, -14, 32, 10, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#4a3123';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillRect(11, -4, 4, 7);
+        ctx.fillRect(32, -4, 4, 7);
+      } else if (lv === 2) {
+        // 입간판 + 주문 키오스크 + 디저트 배너
+        this.drawSpriteAnchored(ctx, 'menuSign', -24, 6, 46, 54);
+        // 키오스크 스탠드
+        ctx.fillStyle = '#2f3542';
+        drawRoundRect(ctx, -4, -44, 22, 46, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#1e222b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#74c0fc';
+        ctx.fillRect(0, -38, 14, 20);
+        // 디저트 배너
+        ctx.fillStyle = '#ffe066';
+        drawRoundRect(ctx, 22, -32, 16, 28, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#4a3123';
+        ctx.stroke();
+      } else {
+        // Lv.3: 미니 커피부릉 트럭 + 환영 아치!
+        ctx.strokeStyle = '#8b5a2b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(4, -26, 38, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffd43b';
+        drawRoundRect(ctx, -20, -68, 48, 13, 6);
+        ctx.fill();
+        ctx.strokeStyle = '#4a3123';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.fillStyle = '#361e0c';
+        ctx.font = '900 7.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('WELCOME', 4, -59);
+
+        this.drawSpriteAnchored(ctx, 'truck', 6, 12, 114, 108);
+      }
+
+      this.drawLevelPill(ctx, 0, 14, lv >= 3 ? '🚚픽업 Lv.3' : `픽업 Lv.${lv}`, lv >= 3);
+      ctx.restore();
+    },
+
+    // 4) 좌측: 우리 면 랜드마크 포토존 (landmarkLv 0 -> 3)
+    drawLandmarkSlot(ctx, br, theme, lv, ts) {
+      const p = SLOT_POS.landmark;
+      this.hitZones.push({ slotId: 'landmark', x: p.x, y: p.y - 26, r: p.hitR, lv });
+      if (lv === 0) {
+        this.drawPin(ctx, p.x, p.y, '+ 포토존 설치', ts);
+        return;
+      }
+
+      const { sx, sy } = this.getPopScale('landmark');
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(sx, sy);
+
+      // Lv.1+ 기본 꽃밭 베이스
+      ctx.fillStyle = '#6db35d';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#3f6b36';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      [-18, -6, 8, 20].forEach((fx, i) => {
+        ctx.fillStyle = i % 2 === 0 ? '#ff8fb1' : '#ffe066';
+        ctx.beginPath();
+        ctx.arc(fx, -2 + (i % 2) * 4, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (lv === 1) {
+        // 계절 꽃밭 + 아담한 조경 나무
+        ctx.fillStyle = '#7a4f2b';
+        ctx.fillRect(-3, -32, 6, 30);
+        ctx.fillStyle = '#57a855';
+        ctx.beginPath();
+        ctx.arc(0, -38, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#335c32';
+        ctx.stroke();
+      } else if (lv === 2) {
+        // 감성 포토존 벤치 + 지점 현판
+        ctx.fillStyle = '#c48748';
+        drawRoundRect(ctx, -20, -18, 40, 12, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#4a3123';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        // 지점 현판
+        ctx.fillStyle = '#fff5dc';
+        drawRoundRect(ctx, -24, -44, 48, 18, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#4a3123';
+        ctx.font = '900 8.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${br.town}점`, 0, -32);
+      } else {
+        // Lv.3: 읍·면별 전용 랜드마크 상징물!
+        this.drawTownLandmarkSymbol(ctx, theme.landmarkKind, ts);
+      }
+
+      this.drawLevelPill(ctx, 0, 14, lv >= 3 ? `🗿${theme.landmarkName.slice(0, 7)}` : `포토존 Lv.${lv}`, lv >= 3);
+      ctx.restore();
+    },
+
+    drawTownLandmarkSymbol(ctx, kind, ts) {
+      if (kind === 'pagoda') {
+        if (!this.drawSpriteAnchored(ctx, 'fountain', 0, 6, 86, 88)) {
+          ctx.fillStyle = '#b0a292';
+          ctx.fillRect(-12, -52, 24, 52);
+        }
+      } else if (kind === 'blossom') {
+        // 거대 벚꽃나무
+        ctx.fillStyle = '#6c4529';
+        ctx.fillRect(-6, -40, 12, 40);
+        ctx.fillStyle = '#ffadc9';
+        ctx.beginPath();
+        ctx.arc(0, -52, 26, 0, Math.PI * 2);
+        ctx.arc(-18, -42, 16, 0, Math.PI * 2);
+        ctx.arc(18, -42, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#733e50';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      } else if (kind === 'waterwheel') {
+        // 돌아가는 계곡 물레방아!
+        ctx.fillStyle = '#62c4ba';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 28, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(0, -28);
+        ctx.rotate(ts * 0.0016);
+        ctx.strokeStyle = '#7a4b25';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * i) / 3;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * -22, Math.sin(a) * -22);
+          ctx.lineTo(Math.cos(a) * 22, Math.sin(a) * 22);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (kind === 'pavilion') {
+        // 전통 소나무 정자
+        ctx.fillStyle = '#8b5a2b';
+        ctx.fillRect(-20, -34, 4, 34);
+        ctx.fillRect(16, -34, 4, 34);
+        ctx.fillStyle = '#40534c';
+        ctx.beginPath();
+        ctx.moveTo(-30, -32);
+        ctx.lineTo(0, -56);
+        ctx.lineTo(30, -32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#25312c';
+        ctx.stroke();
+      } else if (kind === 'watermelon') {
+        // 동향 청정 수박 조형물
+        ctx.fillStyle = '#2f9e44';
+        ctx.beginPath();
+        ctx.arc(0, -24, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1b4d24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.strokeStyle = '#1b5e20';
+        ctx.lineWidth = 3;
+        [-10, 0, 10].forEach((ox) => {
+          ctx.beginPath();
+          ctx.moveTo(ox, -44);
+          ctx.quadraticCurveTo(ox * 1.4, -24, ox, -4);
+          ctx.stroke();
+        });
+      } else if (kind === 'lighthouse') {
+        // 금강 호반 미니 등대
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(-7, -50);
+        ctx.lineTo(7, -50);
+        ctx.lineTo(12, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#3c271a';
+        ctx.stroke();
+        ctx.fillStyle = '#e03131';
+        ctx.fillRect(-9, -34, 18, 9);
+        ctx.fillRect(-10, -16, 20, 8);
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(0, -56, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 용담 전망덱 / 성수 기념비 / 백운 샘터 / 안천 골든 아치
+        const isGold = kind === 'gold_arch';
+        ctx.strokeStyle = isGold ? '#e6a800' : '#4a7c92';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, -18, 24, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = isGold ? '#ffd43b' : '#fff5dc';
+        ctx.beginPath();
+        ctx.arc(0, -44, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#4a3123';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    },
+
+    // 5) 부스/매장 앞: 전담 바리스타 (managerLv 1 -> 5)
+    drawManagerSlot(ctx, order, lv, ts) {
+      const p = SLOT_POS.manager;
+      this.hitZones.push({ slotId: 'manager', x: p.x, y: p.y - 22, r: p.hitR, lv });
+      const { sx, sy } = this.getPopScale('manager');
+      const bob = Math.sin(ts * 0.0055) * 2.2;
+      const key = order % 2 === 0 ? 'baristaF' : 'baristaM';
+      const spec = FRANCHISE_SLOT_DEFS.manager.tiers[Math.max(0, Math.min(4, lv - 1))];
+
+      ctx.save();
+      ctx.translate(p.x, p.y + bob);
+      ctx.scale(sx, sy);
+
+      if (lv >= 4) {
+        const rad = ctx.createRadialGradient(0, -24, 4, 0, -24, 30);
+        rad.addColorStop(0, 'rgba(255, 224, 102, 0.45)');
+        rad.addColorStop(1, 'rgba(255, 224, 102, 0)');
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(0, -24, 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      this.drawSpriteAnchored(ctx, key, 0, 2, 40, 50);
+
+      // 머리 위 직급 배지
+      const badge = spec ? spec.badge : `Lv.${lv}`;
+      ctx.font = '900 8px "Noto Sans KR", sans-serif';
+      const bw = ctx.measureText(badge).width + 10;
+      drawRoundRect(ctx, -bw / 2, -62, bw, 13, 6.5);
+      ctx.fillStyle = lv >= 5 ? '#ffd43b' : 'rgba(46, 28, 16, 0.88)';
+      ctx.fill();
+      ctx.fillStyle = lv >= 5 ? '#361e0c' : '#ffe8a3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badge, 0, -55.3);
+
+      ctx.restore();
+    },
+
+    drawLevelPill(ctx, x, y, txt, isMax) {
+      ctx.font = '900 8.5px "Noto Sans KR", sans-serif';
+      const tw = ctx.measureText(txt).width + 10;
+      drawRoundRect(ctx, x - tw / 2, y - 6.5, tw, 13, 6.5);
+      ctx.fillStyle = isMax ? '#ffd43b' : 'rgba(46, 28, 16, 0.84)';
+      ctx.fill();
+      ctx.strokeStyle = isMax ? '#8c4b00' : 'rgba(255, 240, 210, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = isMax ? '#361e0c' : '#fff5dc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, x, y + 0.2);
+    },
+
+    drawFloatEffects(ctx) {
+      this.floatEffects.forEach((fx) => {
+        const p = fx.life / fx.maxLife;
+        const alpha = p < 0.2 ? p / 0.2 : Math.max(0, 1 - (p - 0.2) / 0.8);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(fx.x, fx.y);
+
+        if (fx.kind === 'heart') {
+          ctx.fillStyle = fx.color;
+          ctx.font = '900 13px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('♥', 0, 0);
+        } else if (fx.kind === 'coin') {
+          ctx.fillStyle = '#ffd43b';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#8c5200';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#6b3a00';
+          ctx.font = '900 7px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('G', 0, 0.5);
+        } else if (fx.kind === 'camera') {
+          ctx.font = '900 12px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('📸 찰칵!', 0, 0);
+        } else if (fx.kind === 'smoke') {
+          ctx.fillStyle = 'rgba(255, 250, 238, 0.82)';
+          ctx.beginPath();
+          ctx.arc(0, 0, fx.size * (0.7 + p * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const s = fx.size * (1 - p * 0.4);
+          ctx.fillStyle = fx.color;
+          ctx.beginPath();
+          ctx.moveTo(0, -s);
+          ctx.lineTo(s * 0.35, -s * 0.35);
+          ctx.lineTo(s, 0);
+          ctx.lineTo(s * 0.35, s * 0.35);
+          ctx.lineTo(0, s);
+          ctx.lineTo(-s * 0.35, s * 0.35);
+          ctx.lineTo(-s, 0);
+          ctx.lineTo(-s * 0.35, -s * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    },
+
+    drawInspectBubble(ctx, bub) {
+      ctx.save();
+      ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
+      const tw = Math.min(LOGICAL_W - 36, ctx.measureText(bub.text).width + 22);
+      const bh = 26;
+      const bx = Math.max(tw / 2 + 12, Math.min(LOGICAL_W - tw / 2 - 12, bub.x));
+      const by = Math.max(50, bub.y);
+
+      drawRoundRect(ctx, bx - tw / 2, by - bh / 2, tw, bh, 13);
+      ctx.fillStyle = 'rgba(42, 26, 16, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff5d6';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bub.text, bx, by + 0.5);
+      ctx.restore();
+    }
+  };
+
+  global.CBFranchiseView = FranchiseView;
+})(window);

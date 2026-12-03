@@ -19,9 +19,12 @@
     MENU_CATALOG,
     INTERIOR_EQUIPMENTS,
     FRANCHISE_TIERS,
+    FRANCHISE_SLOT_DEFS,
+    FRANCHISE_THEMES,
     FRANCHISE_BRANCHES,
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
+    getFranchiseSlotCost,
     getSignatureResearchCost,
     MASTER_ACHIEVEMENTS,
     getHonorDonationCost,
@@ -36,11 +39,13 @@
   const Puzzle = window.CBPuzzle;
   const Cafe = window.CBCafe;
   const Interior = window.CBInterior;
+  const FranchiseView = window.CBFranchiseView;
 
   const $ = (id) => document.getElementById(id);
 
   let activeTab = 'cafe';
   let cafeSpaceTab = 'deck'; // 'deck' | 'interior' | 'franchise'
+  let selectedFranchiseId = 'maryeong';
   let menuModalTab = 'roast'; // 'roast' | 'signature'
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
@@ -292,14 +297,9 @@
 
   function getFranchiseRenderKey() {
     const st = State.get();
-    const flags = FRANCHISE_BRANCHES.map((br) => {
-      const bs = State.getBranchState(br.id);
-      const nextCost = !br.isHeadquarters && bs.tier < 5 ? getFranchiseUpgradeCost(br.id, bs.tier + 1) : null;
-      const gOk = nextCost ? (st.gold >= nextCost.goldCost ? 1 : 0) : 2;
-      const bOk = nextCost ? (st.beans >= nextCost.beanCost ? 1 : 0) : 2;
-      return `${bs.tier}.${bs.signatureLv}.${gOk}${bOk}`;
-    }).join('|');
-    return `${st.buildingStage}|${flags}`;
+    const bs = State.getBranchState(selectedFranchiseId);
+    const openFlags = FRANCHISE_BRANCHES.map((b) => State.getBranchState(b.id).tier).join('');
+    return `${st.buildingStage}|${selectedFranchiseId}|${openFlags}|${bs.tier}.${bs.terraceLv}.${bs.pickupLv}.${bs.landmarkLv}.${bs.managerLv}.${bs.signatureLv}|${Math.floor(st.gold / 500)}|${Math.floor(st.beans / 10)}`;
   }
 
   function syncCafeSpaceTabs(forceRender = false) {
@@ -374,6 +374,7 @@
     if (activeTab === 'cafe' && !inTitleScreen) {
       Cafe.setActive(isDeck);
       if (Interior) Interior.setActive(space === 'interior');
+      if (FranchiseView) FranchiseView.setActive(space === 'franchise');
     }
   }
 
@@ -382,12 +383,13 @@
     const fm = State.getFranchiseMetrics();
     const sup = State.getSupplyBoostInfo();
     const st = State.get();
+    const hourlyRoyalty = fm.effectiveRoyaltyPerMin * 60;
 
     if ($('franchiseOpenCountTxt')) {
-      $('franchiseOpenCountTxt').textContent = `운영 지점 ${fm.openTotalCount} / ${FRANCHISE_BRANCHES.length}호점`;
+      $('franchiseOpenCountTxt').textContent = `출점 현황 ${fm.openTotalCount} / ${FRANCHISE_BRANCHES.length}호점`;
     }
     if ($('franchiseRoyaltyRateTxt')) {
-      $('franchiseRoyaltyRateTxt').textContent = `${fm.effectiveRoyaltyPerMin.toLocaleString()}G/분${fm.boostActive ? ' (2x!)' : ''}`;
+      $('franchiseRoyaltyRateTxt').textContent = `${hourlyRoyalty.toLocaleString()}G/시${fm.boostActive ? ' (2x!)' : ''}`;
     }
     if ($('franchiseVaultGoldTxt')) {
       $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G`;
@@ -418,107 +420,307 @@
     }
   }
 
+  function handleUpgradeFranchiseSlot(branchId, slotId) {
+    const res = State.upgradeFranchiseSlot(branchId, slotId);
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      return;
+    }
+    AudioFX.buildFanfare();
+    if (res.justOpened || res.justCompletedLandmark || res.newLv >= res.slotDef.maxLv) {
+      AudioFX.gachaSsrFanfare();
+      launchGoldenConfetti();
+    }
+    if (FranchiseView && FranchiseView.triggerPop) {
+      FranchiseView.triggerPop(slotId, res.newLv);
+    }
+    const stCard = $('franchiseStageCard');
+    if (stCard) stCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    if (res.justOpened) {
+      showToast(`🎉 [${res.branch.branchName}] 첫 오픈! 핸드드립 부스 & 시그니처 [${res.branch.sig.icon} ${res.branch.sig.name}] 해금!`);
+    } else if (res.justCompletedLandmark) {
+      showToast(`👑 [${res.branch.branchName}] 랜드마크 완전 완공!! 황금 테두리 & 로열티 +35% 보너스 점등!`);
+    } else {
+      showToast(`✨ [${res.branch.town}] ${res.slotDef.icon} ${res.slotDef.name} Lv.${res.newLv} 완료!`);
+    }
+
+    lastFranchiseRenderKey = '';
+    syncHud();
+    syncTruckBar();
+    renderFranchisePanel();
+    if (Account) Account.scheduleAutoSave();
+    if (Ranking) Ranking.syncMyScore({ force: false });
+  }
+
   function renderFranchisePanel() {
     syncFranchiseVaultLive();
-    const listEl = $('franchiseBranchList');
-    if (!listEl) return;
 
     const st = State.get();
     const fm = State.getFranchiseMetrics();
+    const br = FRANCHISE_BRANCH_MAP[selectedFranchiseId] || FRANCHISE_BRANCHES[1];
+    selectedFranchiseId = br.id;
+    const bs = State.getBranchState(br.id);
+    const theme = FRANCHISE_THEMES[br.id] || FRANCHISE_THEMES.maryeong;
+    const isOpen = br.isHeadquarters || bs.tier >= 1;
+    const isComplete = State.isBranchCompleteLandmark(br.id);
 
-    listEl.innerHTML = FRANCHISE_BRANCHES.map((br) => {
-      const bs = State.getBranchState(br.id);
-      const isOpen = br.isHeadquarters || bs.tier >= 1;
-      const isMaxTier = !br.isHeadquarters && bs.tier >= 5;
-      const tSpec = bs.tier > 0 ? FRANCHISE_TIERS[Math.min(4, bs.tier - 1)] : null;
-      const nextTier = !br.isHeadquarters && !isMaxTier ? bs.tier + 1 : null;
-      const nextCost = nextTier ? getFranchiseUpgradeCost(br.id, nextTier) : null;
-      const lackGold = nextCost ? st.gold < nextCost.goldCost : false;
-      const lackBeans = nextCost ? st.beans < nextCost.beanCost : false;
-      const canAct = Boolean(nextCost && !lackGold && !lackBeans);
-      const perMin = fm.branchRoyaltyMap[br.id] || 0;
-      const boostedPerMin = fm.boostActive ? perMin * 2 : perMin;
+    // 1) 상단 11개 읍·면 가로 슬라이드 선택 칩
+    const stripEl = $('franchiseTownStrip');
+    if (stripEl) {
+      stripEl.innerHTML = FRANCHISE_BRANCHES.map((item) => {
+        const ibs = State.getBranchState(item.id);
+        const itemOpen = item.isHeadquarters || ibs.tier >= 1;
+        const itemComplete = State.isBranchCompleteLandmark(item.id);
+        const ico = item.isHeadquarters ? '🏠' : itemComplete ? '👑' : itemOpen ? '🟢' : '🔒';
+        const cls = [
+          'fr-town-chip',
+          item.id === selectedFranchiseId ? 'active' : '',
+          itemComplete ? 'is-complete' : itemOpen ? 'is-open' : 'is-locked'
+        ].join(' ');
+        return `<button class="${cls}" type="button" role="tab" data-select-branch="${item.id}">${ico} ${item.town}</button>`;
+      }).join('');
 
-      const sigCls = bs.signatureLv >= 10 ? 'is-master' : bs.signatureLv >= 5 ? 'is-silver' : '';
-      const sigPillLabel = isOpen
-        ? (bs.signatureLv >= 10 ? `${br.sig.icon} 👑★10/10` : `${br.sig.icon} ★${bs.signatureLv}/10`)
-        : `🔒 ${br.sig.icon}`;
+      stripEl.querySelectorAll('[data-select-branch]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.click();
+          selectedFranchiseId = btn.getAttribute('data-select-branch');
+          lastFranchiseRenderKey = '';
+          renderFranchisePanel();
+        });
+      });
+    }
 
-      let actionBtnHtml = '';
-      if (br.isHeadquarters) {
-        actionBtnHtml = `<button class="lc-btn alt" type="button" data-open-sig="${br.id}">${br.sig.icon} 본점 시그니처 연구 (★${bs.signatureLv}/10)</button>`;
-      } else if (isMaxTier) {
-        actionBtnHtml = `<button class="lc-btn" type="button" disabled>👑 Lv.5 지역 랜드마크 달성!</button>`;
+    // 2) 중앙 쿼터뷰 데크 캔버스 동기화 & 상단 오버레이 배지
+    if (FranchiseView && FranchiseView.setBranch) {
+      FranchiseView.setBranch(br.id);
+    }
+    const stageCard = $('franchiseStageCard');
+    if (stageCard) stageCard.classList.toggle('is-complete', !br.isHeadquarters && isComplete);
+
+    const perMin = fm.branchRoyaltyMap[br.id] || 0;
+    const effPerMin = fm.boostActive ? perMin * 2 : perMin;
+    if ($('frStageTitlePill')) {
+      $('frStageTitlePill').textContent = br.isHeadquarters
+        ? '1호점 · 진안읍 본점'
+        : isOpen
+          ? `${br.order}호점 · ${br.town} (+${effPerMin.toLocaleString()}G/분)`
+          : `${br.order}호점 · ${br.branchName} (미개설)`;
+    }
+    if ($('frCompleteBadge')) {
+      $('frCompleteBadge').classList.toggle('hidden', br.isHeadquarters || !isComplete);
+    }
+    const sigBtn = $('frStageSigBtn');
+    if (sigBtn) {
+      sigBtn.textContent = isOpen
+        ? `${br.sig.icon} ${bs.signatureLv >= 10 ? '👑★10' : `★${bs.signatureLv}/10`}`
+        : `🔒 ${br.sig.icon} 시그니처`;
+    }
+
+    // 미개설 지점 중앙 대형 첫 오픈 CTA 오버레이
+    const openOverlay = $('frOpenCtaOverlay');
+    const openSub = $('frOpenCtaSub');
+    const openBtn = $('frOpenCtaBtn');
+    if (openOverlay) {
+      const showOpenCta = !br.isHeadquarters && !isOpen;
+      openOverlay.classList.toggle('hidden', !showOpenCta);
+      if (showOpenCta) {
+        const check = State.canOpenFranchiseBranch(br.id);
+        const cost = getFranchiseSlotCost(br.id, 'building', 1);
+        const canAfford = st.gold >= cost.goldCost && st.beans >= cost.beanCost;
+        if (openSub) {
+          openSub.textContent = check.ok
+            ? `📍 ${br.town} · ${br.landmark} (오픈 시 분당 +${br.baseRoyaltyPerMin.toLocaleString()}G & 시그니처 해금!)`
+            : check.reason;
+        }
+        if (openBtn) {
+          openBtn.classList.toggle('is-locked', !check.ok || !canAfford);
+          openBtn.textContent = check.ok
+            ? `🏕️ ${br.town} 지점 첫 오픈 — 핸드드립 부스 세우기 (🪙 ${cost.goldCost.toLocaleString()}G + 🫘 ${cost.beanCost})`
+            : check.reason;
+        }
+      }
+    }
+
+    // 3) 하단 선택 지점의 5개 고정 슬롯 업그레이드 카드 리스트
+    const listEl = $('franchiseBranchList');
+    if (!listEl) return;
+
+    if (br.isHeadquarters) {
+      listEl.innerHTML = `
+        <article class="eq-card is-master">
+          <div class="eq-top">
+            <div class="eq-title-group">
+              <div class="eq-ico-box">🏠</div>
+              <div class="eq-title-text">
+                <strong>진안읍 본점 (1호점) 직접 운영 중</strong>
+                <small>본점은 외부 데크 자유 꾸미기와 실내 로스팅·바 5대 설비로 키울 수 있어요!</small>
+              </div>
+            </div>
+          </div>
+          <div class="eq-btn-row">
+            <button class="lc-btn" type="button" data-hq-go="deck">🌳 외부 데크</button>
+            <button class="lc-btn alt" type="button" data-hq-go="interior">🏠 내부 바</button>
+            <button class="lc-btn alt" type="button" data-open-sig="jinan">${br.sig.icon} 시그니처 ★${bs.signatureLv}/10</button>
+          </div>
+        </article>`;
+
+      listEl.querySelectorAll('[data-hq-go]').forEach((b) => {
+        b.addEventListener('click', () => {
+          AudioFX.click();
+          switchCafeSpaceTab(b.getAttribute('data-hq-go'));
+        });
+      });
+      listEl.querySelectorAll('[data-open-sig]').forEach((b) => {
+        b.addEventListener('click', () => {
+          AudioFX.click();
+          openMenuModalAtTab('signature', 'jinan');
+        });
+      });
+      return;
+    }
+
+    if (!isOpen) {
+      const check = State.canOpenFranchiseBranch(br.id);
+      const cost = getFranchiseSlotCost(br.id, 'building', 1);
+      listEl.innerHTML = `
+        <article class="eq-card">
+          <div class="eq-top">
+            <div class="eq-title-group">
+              <div class="eq-ico-box">🏕️</div>
+              <div class="eq-title-text">
+                <strong>${br.order}호점 · ${br.branchName} 오픈 안내</strong>
+                <small>📍 ${br.town} · ${br.landmark}</small>
+              </div>
+            </div>
+            <span class="lc-tag">미개설</span>
+          </div>
+          <div class="eq-buff-box">
+            <span>전용 시그니처: <strong>${br.sig.icon} ${br.sig.name}</strong></span>
+            <span>전용 랜드마크: <strong>🗿 ${theme.landmarkName}</strong></span>
+          </div>
+          <div class="eq-btn-row">
+            ${
+              check.ok
+                ? `<button class="lc-btn" type="button" data-upgrade-fr-slot="building">🏕️ 핸드드립 부스 세우기 (🪙 ${cost.goldCost.toLocaleString()}G + 🫘 ${cost.beanCost})</button>`
+                : `<button class="lc-btn alt" type="button" data-jump-prev-branch="${check.prevBranch ? check.prevBranch.id : 'maryeong'}">➡️ 먼저 ${check.prevBranch ? check.prevBranch.town : '이전'} 지점으로 이동</button>`
+            }
+          </div>
+        </article>`;
+
+      listEl.querySelectorAll('[data-upgrade-fr-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => handleUpgradeFranchiseSlot(br.id, 'building'));
+      });
+      listEl.querySelectorAll('[data-jump-prev-branch]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.click();
+          selectedFranchiseId = btn.getAttribute('data-jump-prev-branch');
+          lastFranchiseRenderKey = '';
+          renderFranchisePanel();
+        });
+      });
+      return;
+    }
+
+    // 오픈된 지점: 5개 고정 슬롯 업그레이드 카드 + 완전 완공 배너 + 시그니처 바로가기
+    const slotOrder = ['building', 'terrace', 'pickup', 'landmark', 'manager'];
+    const completeBannerHtml = isComplete
+      ? '<div class="fr-complete-banner">👑 랜드마크 완전 완공 달성! 이 지점 분당 로열티 +35% 보너스 & 황금 테두리 적용 중!</div>'
+      : '';
+
+    const cardsHtml = slotOrder.map((slotId) => {
+      const sDef = FRANCHISE_SLOT_DEFS[slotId];
+      const curLv = bs[sDef.field] || 0;
+      const isMax = curLv >= sDef.maxLv;
+      const curSpec = curLv > 0 ? sDef.tiers[curLv - 1] : null;
+      const nextLv = !isMax ? curLv + 1 : null;
+      const nextSpec = nextLv ? sDef.tiers[nextLv - 1] : null;
+      const cost = nextLv ? getFranchiseSlotCost(br.id, slotId, nextLv) : null;
+      const lackGold = cost ? st.gold < cost.goldCost : false;
+      const lackBeans = cost ? st.beans < cost.beanCost : false;
+      const canUp = Boolean(cost && !lackGold && !lackBeans);
+
+      const curTitle =
+        slotId === 'landmark' && curLv >= 3
+          ? theme.landmarkName
+          : (curSpec ? curSpec.title : '미설치 (Lv.0)');
+      const nextTitle =
+        slotId === 'landmark' && nextLv === 3
+          ? theme.landmarkName
+          : (nextSpec ? nextSpec.title : '');
+
+      const dotsHtml = Array.from({ length: sDef.maxLv }, (_, idx) => {
+        const filled = idx < curLv;
+        return `<span class="eq-dot ${filled ? (isMax ? 'master' : 'filled') : ''}"></span>`;
+      }).join('');
+
+      let btnText = '';
+      if (isMax) {
+        btnText = `👑 Lv.${sDef.maxLv} 최고 단계 완료`;
+      } else if (canUp) {
+        btnText = `${curLv === 0 ? '🛠️ 설치' : `⬆️ Lv.${nextLv} 증축`} (🪙 ${cost.goldCost.toLocaleString()}G + 🫘 ${cost.beanCost.toLocaleString()})`;
+      } else if (lackBeans) {
+        btnText = `원두 ${(cost.beanCost - Math.floor(st.beans)).toLocaleString()}개 부족 (🪙 ${cost.goldCost.toLocaleString()}G + 🫘 ${cost.beanCost.toLocaleString()})`;
       } else {
-        const label =
-          bs.tier === 0
-            ? (canAct
-                ? `🏗️ ${br.town} 지점 오픈 (🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost})`
-                : `오픈 필요: 🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost}`)
-            : (canAct
-                ? `⬆️ Lv.${nextTier} 승급 (🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost})`
-                : `승급 필요: 🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost}`);
-        actionBtnHtml = `
-          <button class="lc-btn ${canAct ? '' : 'eq-btn-shortage'}" type="button" data-upgrade-branch="${br.id}">${label}</button>
-          ${lackBeans ? '<button class="lc-btn alt" type="button" data-go-puzzle-fr="1" style="flex:0 0 auto;padding:7px 9px;">🧩 원두</button>' : ''}`;
+        btnText = `골드 ${(cost.goldCost - Math.floor(st.gold)).toLocaleString()}G 부족 (🪙 ${cost.goldCost.toLocaleString()}G + 🫘 ${cost.beanCost.toLocaleString()})`;
       }
 
       return `
-        <article id="frCard_${br.id}" class="fr-card ${br.isHeadquarters ? 'is-hq' : isOpen ? 'is-open' : 'is-closed'}">
-          <div class="fr-top">
-            <div class="fr-title-wrap">
-              <strong>${br.order}호점 · ${br.branchName}</strong>
-              <small>📍 ${br.town} · ${br.landmark}</small>
+        <article id="frSlotCard_${slotId}" class="eq-card ${isMax ? 'is-master' : ''}">
+          <div class="eq-top">
+            <div class="eq-title-group">
+              <div class="eq-ico-box">${sDef.icon}</div>
+              <div class="eq-title-text">
+                <strong>${sDef.name} · ${curTitle}</strong>
+                <small>${curSpec ? curSpec.desc : `데크 고정 위치에 ${sDef.name}을(를) 세워 수익과 분위기를 높이세요!`}</small>
+              </div>
             </div>
-            <div class="fr-badges">
-              <button class="fr-sig-mini-btn ${sigCls}" type="button" data-open-sig="${br.id}" title="시그니처 메뉴 연구로 이동">${sigPillLabel}</button>
-              <span class="fr-tier-pill ${isOpen ? 'open' : ''}">${br.isHeadquarters ? '본점' : isOpen ? `Lv.${bs.tier}` : '미개설'}</span>
-            </div>
+            <div class="eq-dots" aria-label="레벨 ${curLv} / ${sDef.maxLv}">${dotsHtml}</div>
           </div>
-          <div class="fr-meta-row">
-            <span>${br.isHeadquarters ? '☕ 본점 직접 운영 중' : isOpen ? `💰 ${tSpec.label} · <strong>+${boostedPerMin.toLocaleString()}G/분</strong>` : `🔒 오픈 시 분당 +${br.baseRoyaltyPerMin.toLocaleString()}G & 시그니처 해금`}</span>
-            <span>${br.sig.icon} ${br.sig.name}</span>
+          <div class="eq-buff-box">
+            <span>현재: <strong>${curSpec ? `✨+${curSpec.vibe}${curSpec.royaltyBonusPct > 0 ? ` · 로열티+${Math.round(curSpec.royaltyBonusPct * 100)}%` : ''}` : '미설치'}</strong></span>
+            ${nextSpec ? `<span class="eq-buff-next">다음(Lv.${nextLv}): ${nextTitle}</span>` : '<span class="eq-buff-next">✨ 최고 성능 가동 중!</span>'}
           </div>
-          <div class="eq-btn-row">${actionBtnHtml}</div>
+          <div class="eq-btn-row">
+            <button
+              class="lc-btn ${!isMax && !canUp ? 'eq-btn-shortage' : ''}"
+              type="button"
+              data-upgrade-fr-slot="${slotId}"
+              ${isMax ? 'disabled' : ''}
+            >${btnText}</button>
+            ${lackBeans && !isMax ? '<button class="lc-btn alt" type="button" data-go-puzzle-fr="1" style="flex:0 0 auto;padding:7px 9px;">🧩 원두</button>' : ''}
+          </div>
         </article>`;
     }).join('');
 
-    listEl.querySelectorAll('[data-upgrade-branch]').forEach((btn) => {
+    const sigShortcutHtml = `
+      <article class="eq-card">
+        <div class="eq-top">
+          <div class="eq-title-group">
+            <div class="eq-ico-box">${br.sig.icon}</div>
+            <div class="eq-title-text">
+              <strong>${br.town} 시그니처 · ${br.sig.name} (★${bs.signatureLv}/10)</strong>
+              <small>${br.sig.effectDesc}</small>
+            </div>
+          </div>
+          <button class="lc-btn alt" type="button" data-open-sig="${br.id}" style="flex:0 0 auto;padding:6px 10px;">✨ 연구소</button>
+        </div>
+      </article>`;
+
+    listEl.innerHTML = completeBannerHtml + cardsHtml + sigShortcutHtml;
+
+    listEl.querySelectorAll('[data-upgrade-fr-slot]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const bid = btn.getAttribute('data-upgrade-branch');
-        const res = State.upgradeFranchiseBranch(bid);
-        if (!res.ok) {
-          AudioFX.wrong();
-          showToast(res.reason);
-          return;
-        }
-        AudioFX.buildFanfare();
-        if (res.justOpened || res.newTier >= 5) {
-          AudioFX.gachaSsrFanfare();
-          launchGoldenConfetti();
-        }
-        showToast(
-          res.justOpened
-            ? `🎉 [${res.branch.branchName}] 오픈! 시그니처 [${res.branch.sig.icon} ${res.branch.sig.name}] 연구가 해금되었어요!`
-            : `✨ [${res.branch.branchName}] Lv.${res.newTier} (${res.tierSpec.label}) 승급 완료!`
-        );
-        lastFranchiseRenderKey = '';
-        syncHud();
-        syncTruckBar();
-        renderFranchisePanel();
-        if (Account) Account.scheduleAutoSave();
-        if (Ranking) Ranking.syncMyScore({ force: false });
+        handleUpgradeFranchiseSlot(br.id, btn.getAttribute('data-upgrade-fr-slot'));
       });
     });
-
     listEl.querySelectorAll('[data-open-sig]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const bid = btn.getAttribute('data-open-sig');
         AudioFX.click();
-        openMenuModalAtTab('signature', bid);
+        openMenuModalAtTab('signature', br.id);
       });
     });
-
     listEl.querySelectorAll('[data-go-puzzle-fr]').forEach((btn) => {
       btn.addEventListener('click', () => {
         AudioFX.click();
@@ -711,6 +913,7 @@
 
     Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
     if (Interior) Interior.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'interior');
+    if (FranchiseView) FranchiseView.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'franchise');
     Puzzle.setPaused(isCafe);
     if (!isCafe) {
       renderStageSelect();
@@ -1528,12 +1731,9 @@
         if (State.get().buildingStage < 2) {
           showToast('🏗️ 먼저 본점 건축 2단계(옐로우 컨테이너)를 세우면 11개 읍·면 지점이 열려요!');
         } else {
+          selectedFranchiseId = bid;
           switchCafeSpaceTab('franchise');
           showToast(`🗺️ [${br ? br.town : ''} 지점]을 오픈하면 전용 시그니처 연구가 해금돼요!`);
-          setTimeout(() => {
-            const fc = document.getElementById(`frCard_${bid}`);
-            if (fc) fc.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 80);
         }
       });
     });
@@ -1915,6 +2115,7 @@
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
     if (Interior) Interior.setActive(false);
+    if (FranchiseView) FranchiseView.setActive(false);
     document.documentElement.classList.remove('is-puzzle-mode');
     document.body.classList.remove('is-puzzle-mode');
     const vp = document.querySelector('.app-viewport');
@@ -2564,6 +2765,15 @@
     }
     if ($('franchiseSupplyBoostBtn')) {
       $('franchiseSupplyBoostBtn').addEventListener('click', () => handleDispatchSupplyBoost());
+    }
+    if ($('frOpenCtaBtn')) {
+      $('frOpenCtaBtn').addEventListener('click', () => handleUpgradeFranchiseSlot(selectedFranchiseId, 'building'));
+    }
+    if ($('frStageSigBtn')) {
+      $('frStageSigBtn').addEventListener('click', () => {
+        AudioFX.click();
+        openMenuModalAtTab('signature', selectedFranchiseId);
+      });
     }
     if ($('menuTabRoastBtn')) {
       $('menuTabRoastBtn').addEventListener('click', () => { AudioFX.click(); setMenuModalTab('roast'); });
@@ -3228,6 +3438,32 @@
         }
       });
     }
+    if (FranchiseView && FranchiseView.init) {
+      FranchiseView.init($('franchiseDeckCanvas'), {
+        onEmptyPinTap: (slotId, sDef) => {
+          AudioFX.click();
+          const card = document.getElementById(`frSlotCard_${slotId}`);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.remove('is-highlighted');
+            void card.offsetWidth;
+            card.classList.add('is-highlighted');
+            setTimeout(() => card.classList.remove('is-highlighted'), 1800);
+          }
+          showToast(`🛠️ [${sDef.name}] 카드로 이동했어요! 아래에서 바로 설치해 보세요!`);
+        },
+        onSlotTap: (slotId) => {
+          AudioFX.click();
+          const card = document.getElementById(`frSlotCard_${slotId}`);
+          if (card) {
+            card.classList.remove('is-highlighted');
+            void card.offsetWidth;
+            card.classList.add('is-highlighted');
+            setTimeout(() => card.classList.remove('is-highlighted'), 1200);
+          }
+        }
+      });
+    }
     if (Weather && Weather.init) {
       Weather.init($('jinan-weather-canvas'));
       Weather.onChange(() => {
@@ -3247,6 +3483,7 @@
     Cafe.setLobbyPaused(true);
     Cafe.setActive(false);
     if (Interior) Interior.setActive(false);
+    if (FranchiseView) FranchiseView.setActive(false);
     Puzzle.setPaused(true);
     startTitleArtLoop();
     refreshTitleLiveStatus();

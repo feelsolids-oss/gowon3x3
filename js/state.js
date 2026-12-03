@@ -26,9 +26,11 @@
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
     FRANCHISE_TIERS,
+    FRANCHISE_SLOT_DEFS,
     FRANCHISE_BRANCHES,
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
+    getFranchiseSlotCost,
     getSignatureResearchCost,
     MASTER_SPECIAL_ITEMS,
     MASTER_ACHIEVEMENTS,
@@ -135,11 +137,18 @@
         brewing: 0,
         deli: 0
       },
-      // Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 로컬 시그니처 마스터리 (★0~★10)
+      // Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점(5대 고정 슬롯) & 로컬 시그니처 마스터리 (★0~★10)
       franchises: Object.fromEntries(
         FRANCHISE_BRANCHES.map((b) => [
           b.id,
-          { tier: b.isHeadquarters ? 1 : 0, signatureLv: 0 }
+          {
+            tier: b.isHeadquarters ? 1 : 0,
+            terraceLv: 0,
+            pickupLv: 0,
+            landmarkLv: 0,
+            managerLv: 1,
+            signatureLv: 0
+          }
         ])
       ),
       royaltyVault: {
@@ -261,12 +270,23 @@
           : Number(rawSigMap[br.id] || 0);
         const safeTier = br.isHeadquarters
           ? 1
-          : Math.max(0, Math.min(5, Math.floor(Number(saved.tier) || 0)));
+          : Math.max(0, Math.min(3, Math.floor(Number(saved.tier) || 0)));
+        const safeTerraceLv = Math.max(0, Math.min(3, Math.floor(Number(saved.terraceLv) || 0)));
+        const safePickupLv = Math.max(0, Math.min(3, Math.floor(Number(saved.pickupLv) || 0)));
+        const safeLandmarkLv = Math.max(0, Math.min(3, Math.floor(Number(saved.landmarkLv) || 0)));
+        const safeManagerLv = Math.max(1, Math.min(5, Math.floor(Number(saved.managerLv) || 1)));
         const safeSigLv = Math.max(
           0,
           Math.min(10, Math.floor(Number(saved.signatureLv != null ? saved.signatureLv : fallbackSig) || 0))
         );
-        mergedFranchises[br.id] = { tier: safeTier, signatureLv: safeSigLv };
+        mergedFranchises[br.id] = {
+          tier: safeTier,
+          terraceLv: safeTerraceLv,
+          pickupLv: safePickupLv,
+          landmarkLv: safeLandmarkLv,
+          managerLv: safeManagerLv,
+          signatureLv: safeSigLv
+        };
       });
 
       const rawVault = parsed.royaltyVault && typeof parsed.royaltyVault === 'object' ? parsed.royaltyVault : {};
@@ -969,17 +989,59 @@
   // ==================== Phase 2 & 3: 11개 읍·면 프랜차이즈 지점 · 시그니처 마스터리 · 커피부릉 광역 보급 ====================
   function getBranchState(branchId) {
     const br = FRANCHISE_BRANCH_MAP[branchId];
-    if (!br) return { tier: 0, signatureLv: 0 };
+    if (!br) return { tier: 0, terraceLv: 0, pickupLv: 0, landmarkLv: 0, managerLv: 1, signatureLv: 0 };
     if (!state.franchises || typeof state.franchises !== 'object') state.franchises = {};
     if (!state.franchises[branchId]) {
-      state.franchises[branchId] = { tier: br.isHeadquarters ? 1 : 0, signatureLv: 0 };
+      state.franchises[branchId] = {
+        tier: br.isHeadquarters ? 1 : 0,
+        terraceLv: 0,
+        pickupLv: 0,
+        landmarkLv: 0,
+        managerLv: 1,
+        signatureLv: 0
+      };
     }
     const entry = state.franchises[branchId];
-    const tier = br.isHeadquarters ? 1 : Math.max(0, Math.min(5, Math.floor(Number(entry.tier) || 0)));
-    const signatureLv = Math.max(0, Math.min(10, Math.floor(Number(entry.signatureLv) || 0)));
-    entry.tier = tier;
-    entry.signatureLv = signatureLv;
+    entry.tier = br.isHeadquarters ? 1 : Math.max(0, Math.min(3, Math.floor(Number(entry.tier) || 0)));
+    entry.terraceLv = Math.max(0, Math.min(3, Math.floor(Number(entry.terraceLv) || 0)));
+    entry.pickupLv = Math.max(0, Math.min(3, Math.floor(Number(entry.pickupLv) || 0)));
+    entry.landmarkLv = Math.max(0, Math.min(3, Math.floor(Number(entry.landmarkLv) || 0)));
+    entry.managerLv = Math.max(1, Math.min(5, Math.floor(Number(entry.managerLv) || 1)));
+    entry.signatureLv = Math.max(0, Math.min(10, Math.floor(Number(entry.signatureLv) || 0)));
     return entry;
+  }
+
+  function isBranchCompleteLandmark(branchId) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br) return false;
+    if (br.isHeadquarters) return state.buildingStage >= 3;
+    const bs = getBranchState(branchId);
+    return bs.tier >= 3 && bs.terraceLv >= 3 && bs.pickupLv >= 3 && bs.landmarkLv >= 3;
+  }
+
+  function canOpenFranchiseBranch(branchId) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br) return { ok: false, reason: '존재하지 않는 지점입니다.' };
+    if (br.isHeadquarters) return { ok: true, alreadyOpen: true };
+    if (state.buildingStage < 2) {
+      return { ok: false, reason: '본점 건축 2단계(옐로우 컨테이너) 완공 후 지점을 오픈할 수 있어요!' };
+    }
+    const bs = getBranchState(branchId);
+    if (bs.tier >= 1) return { ok: true, alreadyOpen: true };
+
+    // 이전 호점을 오픈해야 다음 호점 오픈 활성화!
+    const prevBranch = FRANCHISE_BRANCHES.find((b) => b.order === br.order - 1);
+    if (prevBranch && !prevBranch.isHeadquarters) {
+      const prevBs = getBranchState(prevBranch.id);
+      if (prevBs.tier < 1) {
+        return {
+          ok: false,
+          prevBranch,
+          reason: `🔒 먼저 ${prevBranch.order}호점 [${prevBranch.town}] 지점을 오픈해야 열립니다!`
+        };
+      }
+    }
+    return { ok: true, alreadyOpen: false };
   }
 
   function getSignatureBuffs() {
@@ -1057,12 +1119,32 @@
       }
       openExtraCount += 1;
       const tSpec = FRANCHISE_TIERS[Math.max(0, Math.min(FRANCHISE_TIERS.length - 1, bs.tier - 1))];
+      const terSpec = bs.terraceLv > 0 ? FRANCHISE_SLOT_DEFS.terrace.tiers[bs.terraceLv - 1] : null;
+      const pickSpec = bs.pickupLv > 0 ? FRANCHISE_SLOT_DEFS.pickup.tiers[bs.pickupLv - 1] : null;
+      const landSpec = bs.landmarkLv > 0 ? FRANCHISE_SLOT_DEFS.landmark.tiers[bs.landmarkLv - 1] : null;
+      const mgrSpec = FRANCHISE_SLOT_DEFS.manager.tiers[Math.max(0, Math.min(4, bs.managerLv - 1))];
+
+      const slotRoyaltyMult =
+        1 +
+        (terSpec ? terSpec.royaltyBonusPct : 0) +
+        (pickSpec ? pickSpec.royaltyBonusPct : 0) +
+        (landSpec ? landSpec.royaltyBonusPct : 0) +
+        (mgrSpec ? mgrSpec.royaltyBonusPct : 0);
+      const completeMult = isBranchCompleteLandmark(br.id) ? 1.35 : 1.0;
       const branchMult = 1 + (sb.branchRoyaltyBonusMap[br.id] || 0);
       const globalMult = 1 + sb.globalRoyaltyBonusPct;
-      const perMin = Math.round(br.baseRoyaltyPerMin * tSpec.royaltyMult * branchMult * globalMult);
+      const perMin = Math.round(
+        br.baseRoyaltyPerMin * tSpec.royaltyMult * slotRoyaltyMult * completeMult * branchMult * globalMult
+      );
       branchRoyaltyMap[br.id] = perMin;
       baseRoyaltyPerMin += perMin;
-      franchiseVibeBonus += tSpec.vibeBonus;
+      franchiseVibeBonus +=
+        tSpec.vibeBonus +
+        (terSpec ? terSpec.vibe : 0) +
+        (pickSpec ? pickSpec.vibe : 0) +
+        (landSpec ? landSpec.vibe : 0) +
+        (mgrSpec ? mgrSpec.vibe : 0) +
+        (completeMult > 1 ? 45 : 0);
     });
 
     const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
@@ -1135,46 +1217,64 @@
     return { ok: true, collected: accrued };
   }
 
-  function upgradeFranchiseBranch(branchId) {
+  function upgradeFranchiseSlot(branchId, slotId) {
     const br = FRANCHISE_BRANCH_MAP[branchId];
-    if (!br) return { ok: false, reason: '존재하지 않는 지점입니다.' };
-    if (br.isHeadquarters) return { ok: false, reason: '진안읍 본점은 이미 1호점으로 운영 중이에요!' };
-    if (state.buildingStage < 2) {
-      return { ok: false, reason: '건축 2단계(옐로우 컨테이너) 완공 후 읍·면 지점을 오픈할 수 있어요!' };
+    const sDef = FRANCHISE_SLOT_DEFS[slotId];
+    if (!br || !sDef) return { ok: false, reason: '존재하지 않는 지점 시설입니다.' };
+    if (br.isHeadquarters) return { ok: false, reason: '진안읍 본점은 외부 데크·내부 바 탭에서 관리해요!' };
+
+    const bs = getBranchState(branchId);
+    if (slotId === 'building' && bs.tier === 0) {
+      const openCheck = canOpenFranchiseBranch(branchId);
+      if (!openCheck.ok) return { ok: false, locked: true, reason: openCheck.reason };
+    } else if (bs.tier < 1) {
+      return { ok: false, locked: true, reason: `먼저 [${br.town}] 지점 첫 오픈(핸드드립 부스)을 완료해 주세요!` };
+    }
+
+    const curLv = bs[sDef.field] || 0;
+    if (curLv >= sDef.maxLv) {
+      return { ok: false, reason: `이미 [${sDef.name}] 최고 등급(Lv.${sDef.maxLv})을 달성했어요!` };
     }
 
     tickRoyaltyVault(Date.now());
-    const bs = getBranchState(branchId);
-    if (bs.tier >= 5) {
-      return { ok: false, reason: '이미 Lv.5 지역 랜드마크 최고 등급 지점이에요!' };
-    }
-
-    const nextTier = bs.tier + 1;
-    const cost = getFranchiseUpgradeCost(branchId, nextTier);
+    const nextLv = curLv + 1;
+    const cost = getFranchiseSlotCost(branchId, slotId, nextLv);
     const lackGold = state.gold < cost.goldCost;
     const lackBeans = state.beans < cost.beanCost;
     if (lackGold || lackBeans) {
       const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
       const reason =
         missing === 'both'
-          ? `골드(${cost.goldCost.toLocaleString()}G)와 원두(${cost.beanCost}개)가 모두 부족해요!`
+          ? `골드(${cost.goldCost.toLocaleString()}G)와 원두(${cost.beanCost.toLocaleString()}개)가 모두 부족해요!`
           : missing === 'beans'
-            ? `원두가 ${cost.beanCost - Math.floor(state.beans)}개 부족해요! 사천성에서 원두를 모아보세요!`
+            ? `원두가 ${(cost.beanCost - Math.floor(state.beans)).toLocaleString()}개 부족해요! 사천성에서 원두를 모아보세요!`
             : `골드가 ${(cost.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
       return { ok: false, missing, reason, cost };
     }
 
+    const wasComplete = isBranchCompleteLandmark(branchId);
     state.gold -= cost.goldCost;
     state.beans -= cost.beanCost;
-    bs.tier = nextTier;
+    bs[sDef.field] = nextLv;
     save();
+
+    const nowComplete = isBranchCompleteLandmark(branchId);
+    const tierSpec = sDef.tiers[nextLv - 1] || null;
     return {
       ok: true,
       branch: br,
-      newTier: nextTier,
-      justOpened: nextTier === 1,
-      tierSpec: FRANCHISE_TIERS[nextTier - 1]
+      slotId,
+      slotDef: sDef,
+      newLv: nextLv,
+      newTier: slotId === 'building' ? nextLv : bs.tier,
+      justOpened: slotId === 'building' && nextLv === 1,
+      justCompletedLandmark: !wasComplete && nowComplete,
+      tierSpec
     };
+  }
+
+  function upgradeFranchiseBranch(branchId) {
+    return upgradeFranchiseSlot(branchId, 'building');
   }
 
   function upgradeSignatureMenu(branchId) {
@@ -2088,11 +2188,14 @@
     getInteriorBuffs,
     getWeatherBuffs,
     getBranchState,
+    isBranchCompleteLandmark,
+    canOpenFranchiseBranch,
     getSignatureBuffs,
     getFranchiseMetrics,
     tickRoyaltyVault,
     collectRoyaltyVault,
     upgradeFranchiseBranch,
+    upgradeFranchiseSlot,
     upgradeSignatureMenu,
     getSupplyBoostInfo,
     dispatchSupplyBoost,

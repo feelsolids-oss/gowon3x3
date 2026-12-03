@@ -4858,3 +4858,150 @@ body.has-golden-aura .brand-badge {
   font-weight: 800;
   vertical-align: middle;
 }
+
+/* ==================== 11개 읍·면 가로 선택 칩 & 2.5D 쿼터뷰 지점 데크 씬 ==================== */
+.franchise-town-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 1px 5px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.fr-town-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid rgba(74, 49, 35, 0.35);
+  background: #fffaf0;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.fr-town-chip:active {
+  transform: scale(0.96);
+}
+
+.fr-town-chip.is-open {
+  border-color: #2f9e44;
+  background: #f2fbf3;
+}
+
+.fr-town-chip.is-complete {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fffbe6, #ffefc2);
+}
+
+.fr-town-chip.is-locked {
+  opacity: 0.78;
+  background: #f3ece2;
+}
+
+.fr-town-chip.active {
+  border-color: var(--espresso);
+  background: linear-gradient(135deg, #ffd43b 0%, #ffb703 100%);
+  color: #2b1608;
+  font-weight: 900;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.28);
+}
+
+.franchise-stage-card {
+  position: relative;
+  border-radius: 22px;
+  border: 2.8px solid var(--espresso);
+  background: #d8ecfa;
+  overflow: hidden;
+  box-shadow: 0 5px 0 rgba(74, 49, 35, 0.25);
+}
+
+.franchise-stage-card.is-complete {
+  border-color: #d97706;
+  box-shadow:
+    0 0 18px rgba(255, 196, 0, 0.58),
+    0 5px 0 rgba(184, 110, 0, 0.35);
+}
+
+.franchise-deck-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fr-open-cta-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(24, 16, 10, 0.24);
+  z-index: 5;
+}
+
+.fr-open-cta-box {
+  max-width: 92%;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 2.4px solid var(--espresso);
+  background: rgba(255, 252, 244, 0.95);
+  box-shadow: 0 8px 22px rgba(34, 20, 10, 0.32);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.fr-open-cta-sub {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+}
+
+.fr-open-cta-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2.2px solid var(--espresso);
+  background: linear-gradient(135deg, #ffd43b 0%, #ff9f1c 100%);
+  color: #2b1608;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(74, 49, 35, 0.28);
+}
+
+.fr-open-cta-btn:active {
+  transform: translateY(1px);
+}
+
+.fr-open-cta-btn.is-locked {
+  background: #ede4d7;
+  color: #6b5645;
+  box-shadow: none;
+}
+
+.fr-complete-banner {
+  padding: 7px 11px;
+  border-radius: 13px;
+  border: 2px solid #d97706;
+  background: linear-gradient(90deg, #fff4cc, #ffe082, #fff4cc);
+  color: #361e0c;
+  font-size: 0.74rem;
+  font-weight: 900;
+  text-align: center;
+}

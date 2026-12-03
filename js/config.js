@@ -1105,14 +1105,104 @@
 
   const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
 
-  // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 로컬 시그니처 마스터리 (★1~★10) ====================
+  // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 5대 고정 슬롯 & 시그니처 마스터리 ====================
+  // 지점 본채 3단계 진화 (Lv.1 원목 핸드드립 부스 -> Lv.2 시그니처 옐로우 컨테이너 -> Lv.3 블랙 통유리 플래그십)
   const FRANCHISE_TIERS = [
-    { tier: 1, label: '테이크아웃 지점', royaltyMult: 1.0, costMult: 1.0, vibeBonus: 12 },
-    { tier: 2, label: '옐로우 컨테이너점', royaltyMult: 1.65, costMult: 2.2, vibeBonus: 26 },
-    { tier: 3, label: '감성 테라스점', royaltyMult: 2.5, costMult: 4.5, vibeBonus: 44 },
-    { tier: 4, label: '로스터리 라운지점', royaltyMult: 3.6, costMult: 8.8, vibeBonus: 66 },
-    { tier: 5, label: '지역 랜드마크 플래그십', royaltyMult: 5.2, costMult: 16.5, vibeBonus: 95 }
+    { tier: 1, label: '원목 핸드드립 부스', royaltyMult: 1.0, costMult: 1.0, vibeBonus: 14 },
+    { tier: 2, label: '옐로우 컨테이너 매장', royaltyMult: 1.85, costMult: 2.3, vibeBonus: 32 },
+    { tier: 3, label: '블랙 통유리 플래그십', royaltyMult: 3.1, costMult: 4.8, vibeBonus: 58 }
   ];
+
+  // 지점 5개 고정 슬롯 스펙 (자유 드래그·땅 확장 없이 고정 위치에서 단계별 진화!)
+  const FRANCHISE_SLOT_DEFS = {
+    building: {
+      id: 'building',
+      field: 'tier',
+      icon: '⛺',
+      name: '지점 본채 건물',
+      pinLabel: '+ 지점 오픈',
+      minLv: 1,
+      maxLv: 3,
+      tiers: [
+        { lv: 1, title: '원목 핸드드립 야외 부스', desc: '소박하고 귀여운 원목 핸드드립 부스와 간이 파라솔', royaltyBonusPct: 0, vibe: 14 },
+        { lv: 2, title: '시그니처 옐로우 컨테이너', desc: '따뜻한 창문 조명이 켜진 옐로우 컨테이너 매장', royaltyBonusPct: 0.85, vibe: 32 },
+        { lv: 3, title: '블랙 통유리 플래그십 홀', desc: '블랙 통유리 홀 + 루프탑 간판 대형 플래그십 완성', royaltyBonusPct: 2.1, vibe: 58 }
+      ]
+    },
+    terrace: {
+      id: 'terrace',
+      field: 'terraceLv',
+      icon: '🪑',
+      name: '야외 테라스 존',
+      pinLabel: '+ 테라스 설치',
+      minLv: 0,
+      maxLv: 3,
+      tiers: [
+        { lv: 1, title: '우드 원형 테이블 2세트', desc: '데크 앞마당에 원형 테이블과 첫 손님 착석 시작', royaltyBonusPct: 0.18, vibe: 10 },
+        { lv: 2, title: '노란 파라솔 4세트 & 화분', desc: '파라솔 테이블 4세트와 싱그러운 화분 울타리', royaltyBonusPct: 0.38, vibe: 24 },
+        { lv: 3, title: '알전구 감성 풀 테라스', desc: '따뜻한 스트링 라이트 점등 & 북적이는 야외 테라스', royaltyBonusPct: 0.65, vibe: 42 }
+      ]
+    },
+    pickup: {
+      id: 'pickup',
+      field: 'pickupLv',
+      icon: '🚚',
+      name: '픽업 & 커피부릉 존',
+      pinLabel: '+ 픽업존 설치',
+      minLv: 0,
+      maxLv: 3,
+      tiers: [
+        { lv: 1, title: '나무 입간판 & 대기 벤치', desc: '귀여운 메뉴 입간판과 테이크아웃 대기 벤치', royaltyBonusPct: 0.16, vibe: 8 },
+        { lv: 2, title: '전용 키오스크 & 디저트 배너', desc: '빠른 주문 키오스크와 감성 디저트 배너 추가', royaltyBonusPct: 0.34, vibe: 20 },
+        { lv: 3, title: '미니 커피부릉 & 환영 아치', desc: '우측 주차 존에 미니 커피부릉 트럭과 환영 아치 완비', royaltyBonusPct: 0.58, vibe: 38 }
+      ]
+    },
+    landmark: {
+      id: 'landmark',
+      field: 'landmarkLv',
+      icon: '🗿',
+      name: '우리 면 랜드마크 포토존',
+      pinLabel: '+ 포토존 설치',
+      minLv: 0,
+      maxLv: 3,
+      tiers: [
+        { lv: 1, title: '계절 꽃밭 & 나무 조경', desc: '데크 좌측을 감싸는 사계절 꽃밭과 나무 조경', royaltyBonusPct: 0.18, vibe: 12 },
+        { lv: 2, title: '감성 포토 벤치 & 지점 현판', desc: '인증샷 포토존 벤치와 우리 면 지점 현판 설치', royaltyBonusPct: 0.38, vibe: 26 },
+        { lv: 3, title: '우리 면 전용 랜드마크 상징물', desc: '지역 대표 랜드마크 완공 & 손님 찰칵 포토 이펙트!', royaltyBonusPct: 0.70, vibe: 50 }
+      ]
+    },
+    manager: {
+      id: 'manager',
+      field: 'managerLv',
+      icon: '👩‍🍳',
+      name: '전담 바리스타 교육',
+      pinLabel: '바리스타',
+      minLv: 1,
+      maxLv: 5,
+      tiers: [
+        { lv: 1, title: '견습 바리스타', badge: '견습', desc: '정성껏 핸드드립을 내리는 첫 지점 바리스타', royaltyBonusPct: 0, vibe: 4 },
+        { lv: 2, title: '숙련 바리스타', badge: '숙련', desc: '안정적인 추출로 단골 손님 만족도 상승', royaltyBonusPct: 0.14, vibe: 10 },
+        { lv: 3, title: '지점 점장 바리스타', badge: '점장', desc: '매장 운영 노하우로 지점 로열티 크게 향상', royaltyBonusPct: 0.30, vibe: 18 },
+        { lv: 4, title: '수석 로스터 바리스타', badge: '수석', desc: '최상급 원두 블렌딩으로 황금 팁과 하트 폭증', royaltyBonusPct: 0.50, vibe: 28 },
+        { lv: 5, title: '👑 마스터 지점장', badge: '👑마스터', desc: '지역 최고 명장 바리스타! 최상위 로열티 발휘', royaltyBonusPct: 0.75, vibe: 42 }
+      ]
+    }
+  };
+
+  // 11개 읍·면별 자연 배경 테마 & Lv.3 전용 랜드마크 상징물
+  const FRANCHISE_THEMES = {
+    jinan:      { bgType: 'maisan',   skyTint: '#ffd9a0', hill1: '#4d7c6f', hill2: '#699b6a', landmarkName: '마이산 본점 원두 탑',     landmarkKind: 'pagoda' },
+    maryeong:   { bgType: 'maisan',   skyTint: '#ffd6a5', hill1: '#4e786c', hill2: '#6a9668', landmarkName: '마이산 돌탑 분수',       landmarkKind: 'pagoda' },
+    bugwi:      { bgType: 'blossom',  skyTint: '#ffd6e7', hill1: '#6c8c68', hill2: '#95b87a', landmarkName: '메타세쿼이아 벚꽃나무',  landmarkKind: 'blossom' },
+    yongdam:    { bgType: 'lake',     skyTint: '#b8e4ff', hill1: '#4a7a92', hill2: '#5f9eb8', landmarkName: '용담호 윤슬 전망덱',     landmarkKind: 'lake_deck' },
+    jucheon:    { bgType: 'valley',   skyTint: '#c9f0e2', hill1: '#4c7b67', hill2: '#5f9a82', landmarkName: '운일암 계곡 물레방아',   landmarkKind: 'waterwheel' },
+    jeongcheon: { bgType: 'pine',     skyTint: '#d6efd2', hill1: '#35664b', hill2: '#4d825f', landmarkName: '학동 소나무 정자',       landmarkKind: 'pavilion' },
+    seongsu:    { bgType: 'pine',     skyTint: '#ffe3b3', hill1: '#3e6b4f', hill2: '#5a875e', landmarkName: '성수산 왕의숲 기념비',   landmarkKind: 'monument' },
+    baegun:     { bgType: 'valley',   skyTint: '#d0f2ec', hill1: '#3f7668', hill2: '#5da083', landmarkName: '데미샘 맑은 샘터',       landmarkKind: 'spring' },
+    donghyang:  { bgType: 'meadow',   skyTint: '#fff0b8', hill1: '#5d8e52', hill2: '#7fb062', landmarkName: '구량천 청정 수박 조형물', landmarkKind: 'watermelon' },
+    sangjeon:   { bgType: 'lake',     skyTint: '#cde7ff', hill1: '#4e7d94', hill2: '#6aa3b5', landmarkName: '금강 호반 등대',         landmarkKind: 'lighthouse' },
+    ancheon:    { bgType: 'sunset',   skyTint: '#ffc694', hill1: '#59587a', hill2: '#7a728c', landmarkName: '골든 리저브 아치',       landmarkKind: 'gold_arch' }
+  };
 
   // 시그니처 연구 ★1~★10 계단식 비용 배율 (후반 ★7~★10 원두 소모 대폭 강화 → 사천성 무한 모드 동기 부여)
   const SIGNATURE_BEAN_CURVE = [1.0, 1.5, 2.2, 3.1, 4.3, 5.9, 8.2, 11.4, 15.8, 21.5];
@@ -1371,7 +1461,28 @@
     if (!br || !tSpec || br.isHeadquarters) return { goldCost: 0, beanCost: 0 };
     return {
       goldCost: Math.round(br.openGold * tSpec.costMult),
-      beanCost: Math.round(br.openBeans * (1 + (nextTier - 1) * 0.72))
+      beanCost: Math.round(br.openBeans * (1 + (nextTier - 1) * 0.78))
+    };
+  }
+
+  // 지점 고정 서브 슬롯(terrace/pickup/landmark/manager) 비용 — 각 호점 기본 오픈 비용에 비례해 자동 산출!
+  function getFranchiseSlotCost(branchId, slotId, nextLv) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br || br.isHeadquarters) return { goldCost: 0, beanCost: 0 };
+    if (slotId === 'building') return getFranchiseUpgradeCost(branchId, nextLv);
+
+    const slotScaleMap = {
+      terrace:  { g: [0.42, 1.05, 2.3],  b: [0.40, 0.85, 1.55] },
+      pickup:   { g: [0.48, 1.18, 2.55], b: [0.42, 0.90, 1.65] },
+      landmark: { g: [0.55, 1.35, 2.95], b: [0.48, 1.05, 1.85] },
+      manager:  { g: [0, 0.38, 0.92, 1.95, 3.6], b: [0, 0.35, 0.78, 1.4, 2.35] }
+    };
+    const curve = slotScaleMap[slotId];
+    if (!curve) return { goldCost: 0, beanCost: 0 };
+    const idx = Math.max(0, Math.min(curve.g.length - 1, nextLv - 1));
+    return {
+      goldCost: Math.max(500, Math.round(br.openGold * curve.g[idx])),
+      beanCost: Math.max(10, Math.round(br.openBeans * curve.b[idx]))
     };
   }
 
@@ -1608,9 +1719,12 @@
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
     FRANCHISE_TIERS,
+    FRANCHISE_SLOT_DEFS,
+    FRANCHISE_THEMES,
     FRANCHISE_BRANCHES,
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
+    getFranchiseSlotCost,
     getSignatureResearchCost,
     MASTER_SPECIAL_ITEMS,
     MASTER_ACHIEVEMENTS,
