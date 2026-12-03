@@ -330,6 +330,7 @@
     targetCamY: VP_CY,
     zoom: 1.0,
     targetZoom: 1.0,
+    overviewLocked: true, // '🏠 한눈에' 전체보기 상태에서는 카메라 드래그 팬 잠금!
     panDrag: null,
     pinchState: null,
     objectDrag: null,
@@ -431,8 +432,20 @@
       };
     },
 
+    syncOverviewLockUi() {
+      if (this.canvas) {
+        const lockCanvas = Boolean(this.overviewLocked && !this.decorateMode);
+        this.canvas.classList.toggle('is-overview-locked', lockCanvas);
+      }
+      const btn = document.getElementById('camResetBtn');
+      if (btn) {
+        btn.classList.toggle('is-overview-active', Boolean(this.overviewLocked));
+      }
+    },
+
     resetCameraView(instant = false) {
       const def = this.getDefaultCamera();
+      this.overviewLocked = true;
       this.targetCamX = def.x;
       this.targetCamY = def.y;
       this.targetZoom = def.zoom;
@@ -441,16 +454,27 @@
         this.camY = def.y;
         this.zoom = def.zoom;
       }
+      this.syncOverviewLockUi();
     },
 
     zoomIn() {
       const c = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + 0.16);
       this.targetZoom = c.zoom;
+      this.overviewLocked = false;
+      this.syncOverviewLockUi();
     },
 
     zoomOut() {
-      const c = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom - 0.16);
+      const def = this.getDefaultCamera();
+      const nextZ = this.targetZoom - 0.16;
+      if (nextZ <= def.zoom + 0.02) {
+        this.resetCameraView(false);
+        return;
+      }
+      const c = this.clampCamera(this.targetCamX, this.targetCamY, nextZ);
       this.targetZoom = c.zoom;
+      this.overviewLocked = false;
+      this.syncOverviewLockUi();
     },
 
     screenToWorld(sx, sy) {
@@ -532,12 +556,19 @@
     bindViewportInputs() {
       const c = this.canvas;
 
-      // PC 마우스 휠 줌 (0.45x ~ 1.45x)
+      // PC 마우스 휠 줌 (0.45x ~ 1.45x · 기본 한눈에 배율 이하로 축소 시 자동 한눈에 잠금 복귀)
       c.addEventListener('wheel', (e) => {
         e.preventDefault();
+        const def = this.getDefaultCamera();
         const delta = e.deltaY < 0 ? 0.11 : -0.11;
         const clamped = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + delta);
-        this.targetZoom = clamped.zoom;
+        if (clamped.zoom <= def.zoom + 0.02) {
+          this.resetCameraView(false);
+        } else {
+          this.targetZoom = clamped.zoom;
+          this.overviewLocked = false;
+          this.syncOverviewLockUi();
+        }
       }, { passive: false });
 
       // 마우스 드래그 팬 & 꾸미기 건물/가구 드래그 이동
@@ -586,7 +617,10 @@
           return;
         }
         if (e.touches.length === 1) {
-          e.preventDefault();
+          // '한눈에' 고정 + 꾸미기 모드가 아닐 때는 세로 페이지 스크롤을 방해하지 않고 탭만 감지!
+          if (!this.overviewLocked || this.decorateMode) {
+            e.preventDefault();
+          }
           const t = e.touches[0];
           this.onPointerDown(t.clientX, t.clientY);
         }
@@ -604,11 +638,18 @@
           const dxLog = ((midX - this.pinchState.midX) / rect.width) * LOGICAL_W;
           const dyLog = ((midY - this.pinchState.midY) / rect.height) * LOGICAL_H;
           const nextZoom = this.pinchState.startZoom * ratio;
+          const def = this.getDefaultCamera();
+          if (nextZoom <= def.zoom + 0.02) {
+            this.resetCameraView(false);
+            return;
+          }
           const clamped = this.clampCamera(
             this.pinchState.startCamX - dxLog / Math.max(0.45, nextZoom),
             this.pinchState.startCamY - dyLog / Math.max(0.45, nextZoom),
             nextZoom
           );
+          this.overviewLocked = false;
+          this.syncOverviewLockUi();
           this.zoom = clamped.zoom;
           this.targetZoom = clamped.zoom;
           this.camX = clamped.x;
@@ -618,7 +659,9 @@
           return;
         }
         if (e.touches.length === 1 && (this.panDrag || this.objectDrag)) {
-          e.preventDefault();
+          if (this.objectDrag || (this.panDrag && !this.panDrag.locked)) {
+            e.preventDefault();
+          }
           const t = e.touches[0];
           this.onPointerMove(t.clientX, t.clientY);
         }
@@ -704,12 +747,13 @@
         }
       }
 
-      // 그 외 영역 드래그 -> 카메라 팬 (Pan)
+      // 그 외 영역 드래그 -> 카메라 팬 ('🏠 한눈에' 전체보기 상태에서는 카메라 이동 잠금, 단 탭 판정은 유지!)
       this.panDrag = {
         startX: clientX,
         startY: clientY,
         startCamX: this.camX,
         startCamY: this.camY,
+        locked: Boolean(this.overviewLocked),
         moved: false
       };
     },
@@ -726,7 +770,8 @@
         const dxPx = clientX - this.panDrag.startX;
         const dyPx = clientY - this.panDrag.startY;
         if (Math.hypot(dxPx, dyPx) > 6) this.panDrag.moved = true;
-        if (!this.panDrag.moved) return;
+        // '🏠 한눈에' 보기 상태에서는 드래그 카메라 패닝 완전 잠금!
+        if (this.panDrag.locked || !this.panDrag.moved) return;
 
         const rect = this.canvas.getBoundingClientRect();
         const dxLog = (dxPx / rect.width) * LOGICAL_W;
@@ -806,12 +851,14 @@
         this.objectDrag = null;
       }
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+      this.syncOverviewLockUi();
     },
 
     startPlaceNewFurniture(itemId) {
       this.decorateMode = true;
       this.movingFurnUid = null;
       this.movingBuildingKey = null;
+      this.syncOverviewLockUi();
       this.pendingBuyItemId = itemId;
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
     },
@@ -873,11 +920,13 @@
         });
       }
 
-      // 부드럽게(lerp) 넓어진 데크 전체가 한눈에 들어오도록 줌아웃 & 중앙 정렬
+      // 부드럽게(lerp) 넓어진 데크 전체가 한눈에 들어오도록 줌아웃 & 중앙 정렬 + 한눈에 잠금
       const targetCam = this.getDefaultCamera(newSize);
+      this.overviewLocked = true;
       this.targetCamX = targetCam.x;
       this.targetCamY = targetCam.y;
       this.targetZoom = nextSpec.defaultZoom;
+      this.syncOverviewLockUi();
 
       // 건물 새 위치로 부드럽게 안착 & 손님 동선 즉시 동기화
       this.syncGuestsToLayout();

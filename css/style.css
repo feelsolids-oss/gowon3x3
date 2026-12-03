@@ -429,6 +429,21 @@ button, select, input, textarea {
   cursor: grabbing;
 }
 
+.cafe-canvas.is-overview-locked {
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.cafe-canvas.is-overview-locked:active {
+  cursor: default;
+}
+
+.cam-mini-btn.is-overview-active {
+  background: linear-gradient(135deg, #fff3bf 0%, #ffd43b 100%);
+  border-color: var(--espresso);
+  color: #2b1608;
+}
+
 /* 시니어·어린이 친화 우측 상단 원터치 카메라 컨트롤 (🔍+ / 🔍- / 🏠 한눈에) */
 .cam-floating-controls {
   position: absolute;
@@ -4187,6 +4202,10 @@ body.time-night:not(.weather-snow) .deck-canvas-card {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  overflow-x: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
 }
 
 .franchise-vault-card {
@@ -4901,6 +4920,7 @@ body.has-golden-aura .brand-badge {
   overflow-x: auto;
   padding: 2px 1px 5px;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
   scrollbar-width: thin;
 }
 
@@ -4973,12 +4993,14 @@ body.has-golden-aura .brand-badge {
   aspect-ratio: 16 / 9;
   height: auto;
   background: transparent;
-  cursor: grab;
-  touch-action: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .franchise-deck-canvas:active {
-  cursor: grabbing;
+  cursor: pointer;
 }
 
 /* 11개 읍·면 고밀도 SVG 파노라마 통창 뒷배경 (부드러운 페이드 전환) */
@@ -5301,4 +5323,56 @@ body.has-golden-aura .brand-badge {
   color: #8a4b00;
   font-size: 0.71rem;
   font-weight: 800;
+}
+
+/* ==================== 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== */
+.confirm-modal-backdrop {
+  z-index: 2600;
+}
+
+.confirm-modal-card {
+  max-width: 340px;
+  padding: 20px 18px 18px;
+  text-align: center;
+}
+
+.confirm-modal-ico {
+  font-size: 2rem;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.confirm-modal-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.confirm-modal-desc {
+  margin: 0 0 16px;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--espresso-soft);
+  word-break: keep-all;
+}
+
+.confirm-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.confirm-modal-actions .confirm-btn-cancel,
+.confirm-modal-actions .confirm-btn-ok {
+  width: 100%;
+  margin: 0;
+  padding: 11px 10px;
+  font-size: 0.86rem;
+}
+
+.confirm-btn-ok.is-danger {
+  background: linear-gradient(135deg, #ff7b54 0%, #e03131 100%);
+  color: #fffdf7;
+  border-color: #7f1d1d;
 }

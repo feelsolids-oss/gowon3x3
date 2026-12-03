@@ -205,23 +205,13 @@
         img.src = SPRITE_PATHS[k];
       });
 
+      // 11개 지점 캔버스는 좌우/대각선 드래그 패닝 없이 고정 뷰로 유지 (모바일 세로 스크롤 및 슬롯 탭만 매끄럽게 허용)
       canvasEl.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
       canvasEl.addEventListener('pointermove', (e) => this.handlePointerMove(e));
       canvasEl.addEventListener('pointerup', (e) => this.handlePointerUp(e));
-      canvasEl.addEventListener('pointercancel', (e) => this.handlePointerUp(e));
-      canvasEl.addEventListener(
-        'wheel',
-        (e) => {
-          if (!this.active) return;
-          e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.1 : -0.1;
-          const clamped = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + delta);
-          this.targetZoom = clamped.zoom;
-          this.targetCamX = clamped.x;
-          this.targetCamY = clamped.y;
-        },
-        { passive: false }
-      );
+      canvasEl.addEventListener('pointercancel', (e) => {
+        this.panDrag = null;
+      });
       window.addEventListener('resize', () => {
         if (this.active) this.resizeCanvas();
       });
@@ -346,90 +336,26 @@
 
     handlePointerDown(e) {
       if (!this.canvas) return;
-      try {
-        this.canvas.setPointerCapture(e.pointerId);
-      } catch {}
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-      if (this.activePointers.size === 2) {
-        const pts = Array.from(this.activePointers.values());
-        this.panDrag = null;
-        this.pinchState = {
-          startDist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
-          startMidX: (pts[0].x + pts[1].x) / 2,
-          startMidY: (pts[0].y + pts[1].y) / 2,
-          startZoom: this.zoom,
-          startCamX: this.camX,
-          startCamY: this.camY
-        };
-        return;
-      }
-
+      // 세로 페이지 스크롤(touch-action: pan-y)을 막지 않기 위해 setPointerCapture/preventDefault 미사용
       this.panDrag = {
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        startCamX: this.camX,
-        startCamY: this.camY,
         moved: false
       };
     },
 
     handlePointerMove(e) {
-      if (!this.canvas || !this.activePointers.has(e.pointerId)) return;
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const rect = this.canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-
-      if (this.pinchState && this.activePointers.size >= 2) {
-        const pts = Array.from(this.activePointers.values());
-        const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
-        const midX = (pts[0].x + pts[1].x) / 2;
-        const midY = (pts[0].y + pts[1].y) / 2;
-        const nextZoom = this.pinchState.startZoom * (dist / this.pinchState.startDist);
-        const dxLog = ((midX - this.pinchState.startMidX) / rect.width) * LOGICAL_W;
-        const dyLog = ((midY - this.pinchState.startMidY) / rect.height) * LOGICAL_H;
-        const clamped = this.clampCamera(
-          this.pinchState.startCamX - dxLog / Math.max(0.8, nextZoom),
-          this.pinchState.startCamY - dyLog / Math.max(0.8, nextZoom),
-          nextZoom
-        );
-        this.zoom = clamped.zoom;
-        this.targetZoom = clamped.zoom;
-        this.camX = clamped.x;
-        this.camY = clamped.y;
-        this.targetCamX = clamped.x;
-        this.targetCamY = clamped.y;
-        return;
+      if (!this.panDrag || this.panDrag.pointerId !== e.pointerId) return;
+      const dxPx = e.clientX - this.panDrag.startX;
+      const dyPx = e.clientY - this.panDrag.startY;
+      if (!this.panDrag.moved && Math.hypot(dxPx, dyPx) > 9) {
+        this.panDrag.moved = true;
       }
-
-      if (this.panDrag && this.panDrag.pointerId === e.pointerId) {
-        const dxPx = e.clientX - this.panDrag.startX;
-        const dyPx = e.clientY - this.panDrag.startY;
-        if (!this.panDrag.moved && Math.hypot(dxPx, dyPx) > 7) {
-          this.panDrag.moved = true;
-        }
-        if (this.panDrag.moved) {
-          const dxLog = (dxPx / rect.width) * LOGICAL_W;
-          const dyLog = (dyPx / rect.height) * LOGICAL_H;
-          const clamped = this.clampCamera(
-            this.panDrag.startCamX - dxLog / this.zoom,
-            this.panDrag.startCamY - dyLog / this.zoom,
-            this.zoom
-          );
-          this.camX = clamped.x;
-          this.camY = clamped.y;
-          this.targetCamX = clamped.x;
-          this.targetCamY = clamped.y;
-        }
-      }
+      // 11개 지점 탭 맵 카메라 드래그 이동(패닝) 완전 잠금!
     },
 
     handlePointerUp(e) {
-      this.activePointers.delete(e.pointerId);
-      if (this.activePointers.size < 2) {
-        this.pinchState = null;
-      }
       if (!this.panDrag || this.panDrag.pointerId !== e.pointerId) return;
       const wasMoved = this.panDrag.moved;
       this.panDrag = null;

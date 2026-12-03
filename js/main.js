@@ -61,6 +61,61 @@
   let inTitleScreen = true;
   let enteringGame = false;
   let titleArtRaf = null;
+  let activeConfirmState = null;
+
+  function isPuzzleInProgress() {
+    return (
+      activeTab === 'puzzle' &&
+      !inTitleScreen &&
+      Boolean(Puzzle && Puzzle.board && Puzzle.board.remainingTiles > 0)
+    );
+  }
+
+  function closeConfirmModal(runCancel = false) {
+    const cur = activeConfirmState;
+    activeConfirmState = null;
+    const el = $('appConfirmModal');
+    if (el) el.classList.add('hidden');
+    if (cur && cur.resumePuzzleOnCancel && runCancel && activeTab === 'puzzle' && Puzzle && Puzzle.board && Puzzle.board.remainingTiles > 0) {
+      Puzzle.setPaused(false);
+    }
+    if (cur && runCancel && typeof cur.onCancel === 'function') {
+      cur.onCancel();
+    }
+  }
+
+  function openConfirmModal(opts = {}) {
+    const modal = $('appConfirmModal');
+    if (!modal) {
+      if (typeof opts.onConfirm === 'function') opts.onConfirm();
+      return;
+    }
+    const wasRunningPuzzle = Boolean(
+      opts.pausePuzzle && Puzzle && Puzzle.board && !Puzzle.paused && Puzzle.board.remainingTiles > 0
+    );
+    if (wasRunningPuzzle) {
+      Puzzle.setPaused(true);
+    }
+
+    activeConfirmState = {
+      onConfirm: opts.onConfirm || null,
+      onCancel: opts.onCancel || null,
+      resumePuzzleOnCancel: wasRunningPuzzle
+    };
+
+    if ($('appConfirmIcon')) $('appConfirmIcon').textContent = opts.icon || '⚠️';
+    if ($('appConfirmTitle')) $('appConfirmTitle').textContent = opts.title || '정말 종료하시겠어요?';
+    if ($('appConfirmDesc')) {
+      $('appConfirmDesc').textContent = opts.message || '진행 중인 내용은 저장되지 않을 수 있습니다.';
+    }
+    if ($('appConfirmCancelBtn')) $('appConfirmCancelBtn').textContent = opts.cancelText || '취소';
+    if ($('appConfirmOkBtn')) {
+      $('appConfirmOkBtn').textContent = opts.okText || '확인';
+      $('appConfirmOkBtn').classList.toggle('is-danger', Boolean(opts.danger));
+    }
+
+    modal.classList.remove('hidden');
+  }
 
   // ==================== 토스트 & 날아가는 재화 ====================
   function showToast(msg) {
@@ -2908,7 +2963,22 @@
 
   // ==================== 이벤트 연결 & 부트스트랩 ====================
   function bindEvents() {
-    $('tabCafeBtn').addEventListener('click', () => { AudioFX.click(); switchTab('cafe'); });
+    $('tabCafeBtn').addEventListener('click', () => {
+      AudioFX.click();
+      if (isPuzzleInProgress()) {
+        openConfirmModal({
+          icon: '🧩',
+          title: '사천성 퍼즐에서 나가시겠어요?',
+          message: '현재 스테이지를 진행 중입니다. 매장으로 이동하면 타이머가 일시정지됩니다. 정말 나가시겠어요?',
+          cancelText: '취소',
+          okText: '확인',
+          pausePuzzle: true,
+          onConfirm: () => switchTab('cafe')
+        });
+        return;
+      }
+      switchTab('cafe');
+    });
     $('tabPuzzleBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
     $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
     $('spaceTabDeckBtn').addEventListener('click', () => { AudioFX.click(); switchCafeSpaceTab('deck'); });
@@ -3236,11 +3306,21 @@
     });
     $('accountLogoutBtn').addEventListener('click', () => {
       AudioFX.click();
-      Account.logout();
-      syncAccountUI();
-      setAccountTab('login');
-      showToast('🚪 로그아웃했어요. 다른 아이디로 로그인하거나 새 아이디를 만들 수 있어요.');
-      if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(false);
+      openConfirmModal({
+        icon: '🚪',
+        title: '정말 로그아웃하시겠어요?',
+        message: '현재 계정 연결이 해제되며, 다른 아이디로 로그인하거나 새 아이디를 만들 수 있습니다.',
+        cancelText: '취소',
+        okText: '확인',
+        danger: true,
+        onConfirm: () => {
+          Account.logout();
+          syncAccountUI();
+          setAccountTab('login');
+          showToast('🚪 로그아웃했어요. 다른 아이디로 로그인하거나 새 아이디를 만들 수 있어요.');
+          if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(false);
+        }
+      });
     });
     $('confirmCloudOverwriteBtn').addEventListener('click', async () => {
       if (!pendingCloudLogin) return;
@@ -3277,7 +3357,41 @@
       openAccountModal('register');
     });
     $('titleStartGuestBtn').addEventListener('click', () => enterGameFromTitle(false));
-    $('backToTitleBtn').addEventListener('click', () => returnToTitleScreen());
+    $('backToTitleBtn').addEventListener('click', () => {
+      AudioFX.click();
+      openConfirmModal({
+        icon: '🏠',
+        title: '타이틀 화면으로 나가시겠어요?',
+        message: '현재 카페 진행도를 안전하게 저장한 뒤 오프닝 타이틀 로비로 이동합니다.',
+        cancelText: '취소',
+        okText: '확인',
+        onConfirm: () => returnToTitleScreen()
+      });
+    });
+
+    // 공통 2차 확인 모달 버튼 & 배경 클릭 바인딩
+    if ($('appConfirmCancelBtn')) {
+      $('appConfirmCancelBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeConfirmModal(true);
+      });
+    }
+    if ($('appConfirmOkBtn')) {
+      $('appConfirmOkBtn').addEventListener('click', () => {
+        AudioFX.click();
+        const cur = activeConfirmState;
+        closeConfirmModal(false);
+        if (cur && typeof cur.onConfirm === 'function') cur.onConfirm();
+      });
+    }
+    if ($('appConfirmModal')) {
+      $('appConfirmModal').addEventListener('click', (e) => {
+        if (e.target === $('appConfirmModal')) {
+          AudioFX.click();
+          closeConfirmModal(true);
+        }
+      });
+    }
 
     // 설정 모달 · 클라우드 계정 · PWA 설치 · 사운드 · 세이브 코드 백업/복구
     $('openSettingsModalBtn').addEventListener('click', () => {
@@ -3348,6 +3462,17 @@
 
     $('toggleGridMoveBtn').addEventListener('click', () => {
       AudioFX.click();
+      if (Cafe.decorateMode && (Cafe.pendingBuyItemId || Cafe.movingFurnUid !== null || Cafe.movingBuildingKey)) {
+        openConfirmModal({
+          icon: '📦',
+          title: '진행 중인 배치를 취소할까요?',
+          message: '현재 선택 중인 가구/건물 배치를 취소하고 꾸미기 모드를 종료합니다.',
+          cancelText: '취소',
+          okText: '확인',
+          onConfirm: () => Cafe.setDecorateMode(false)
+        });
+        return;
+      }
       Cafe.setDecorateMode(!Cafe.decorateMode);
     });
     $('autoArrangeBtn').addEventListener('click', () => {
@@ -3355,6 +3480,17 @@
     });
     $('exitDecorateBtn').addEventListener('click', () => {
       AudioFX.click();
+      if (Cafe.pendingBuyItemId || Cafe.movingFurnUid !== null || Cafe.movingBuildingKey) {
+        openConfirmModal({
+          icon: '📦',
+          title: '진행 중인 배치를 취소할까요?',
+          message: '선택해 둔 가구/건물 배치가 취소되고 꾸미기 모드를 종료합니다.',
+          cancelText: '취소',
+          okText: '확인',
+          onConfirm: () => Cafe.setDecorateMode(false)
+        });
+        return;
+      }
       Cafe.setDecorateMode(false);
     });
     $('dispatchTruckBtn').addEventListener('click', () => Cafe.dispatchCoffeeTruck());
@@ -3375,15 +3511,48 @@
     $('modeOpenRunBtn').addEventListener('click', () => {
       const st = State.get();
       if (st.puzzleMode === 'openRun') return;
-      st.puzzleMode = 'openRun';
-      State.save();
-      AudioFX.click();
-      Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : st.currentStage);
-      showToast('🔥 오픈런 모드: 시간 보너스 + 총 보상 1.35배!');
+      const doSwitch = () => {
+        st.puzzleMode = 'openRun';
+        State.save();
+        AudioFX.click();
+        Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : st.currentStage);
+        showToast('🔥 오픈런 모드: 시간 보너스 + 총 보상 1.35배!');
+      };
+      if (isPuzzleInProgress() && Puzzle.board.remainingTiles < Puzzle.board.totalTiles) {
+        AudioFX.click();
+        openConfirmModal({
+          icon: '🔥',
+          title: '오픈런 모드로 전환하시겠어요?',
+          message: '진행 중인 현재 스테이지가 처음부터 다시 시작됩니다.',
+          cancelText: '취소',
+          okText: '확인',
+          pausePuzzle: true,
+          onConfirm: doSwitch
+        });
+        return;
+      }
+      doSwitch();
     });
 
     $('stageSelect').addEventListener('change', () => {
       const target = Number($('stageSelect').value) || 1;
+      const prevStage = Puzzle.board ? Puzzle.board.stageNum : State.get().currentStage;
+      if (isPuzzleInProgress() && target !== prevStage && Puzzle.board.remainingTiles < Puzzle.board.totalTiles) {
+        AudioFX.click();
+        openConfirmModal({
+          icon: '🧩',
+          title: `Stage ${target}(으)로 이동하시겠어요?`,
+          message: '진행 중인 현재 스테이지 내용은 저장되지 않습니다.',
+          cancelText: '취소',
+          okText: '확인',
+          pausePuzzle: true,
+          onConfirm: () => Puzzle.startStage(target),
+          onCancel: () => {
+            $('stageSelect').value = String(prevStage);
+          }
+        });
+        return;
+      }
       AudioFX.click();
       Puzzle.startStage(target);
     });
@@ -3392,7 +3561,19 @@
     $('shuffleBtn').addEventListener('click', () => Puzzle.useShuffle());
     $('restartPuzzleBtn').addEventListener('click', () => {
       AudioFX.click();
-      Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : State.get().currentStage);
+      openConfirmModal({
+        icon: '↻',
+        title: '현재 스테이지를 다시 시작할까요?',
+        message: '진행 중인 내용은 저장되지 않으며, 콤보와 남은 패가 초기화됩니다.',
+        cancelText: '취소',
+        okText: '확인',
+        danger: true,
+        pausePuzzle: true,
+        onConfirm: () => {
+          Puzzle.setPaused(false);
+          Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : State.get().currentStage);
+        }
+      });
     });
 
     // 클리어 / 무한 해금 / 시간초과 모달 버튼
