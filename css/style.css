@@ -2678,3 +2678,84 @@ button, select, input, textarea {
     padding: 6px 2px;
   }
 }
+
+/* ==================== 사천성 퍼즐 집중 모드 (상단 HUD 숨김 + 스크롤 완전 잠금) ==================== */
+html.is-puzzle-mode,
+body.is-puzzle-mode {
+  height: 100dvh;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+
+.app-viewport.is-puzzle-mode {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .app-viewport.is-puzzle-mode {
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+.app-viewport.is-puzzle-mode .top-hud {
+  display: none !important;
+}
+
+.app-viewport.is-puzzle-mode .main-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
+}
+
+.app-viewport.is-puzzle-mode #viewPuzzle.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-mode-bar {
+  flex-shrink: 0;
+  margin-bottom: 6px;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-info-card {
+  flex-shrink: 0;
+  padding: 8px 11px;
+  margin-bottom: 6px;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-info-top {
+  margin-bottom: 6px;
+}
+
+.app-viewport.is-puzzle-mode .board-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px 4px;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.app-viewport.is-puzzle-mode .board-stage-inner {
+  padding: 8px;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-tool-row {
+  flex-shrink: 0;
+  margin-top: 8px;
+}
+
+.app-viewport.is-puzzle-mode .tile-btn {
+  touch-action: manipulation;
+}

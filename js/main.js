@@ -64,9 +64,10 @@
     const sy = window.innerHeight * 0.5;
 
     const send = (emoji, targetEl, count, delay) => {
-      const r = targetEl.getBoundingClientRect();
-      const ex = r.left + r.width / 2;
-      const ey = r.top + r.height / 2;
+      const r = targetEl ? targetEl.getBoundingClientRect() : { width: 0, height: 0, left: 0, top: 0 };
+      const isVisibleTarget = r.width > 0 && r.height > 0;
+      const ex = isVisibleTarget ? r.left + r.width / 2 : window.innerWidth / 2;
+      const ey = isVisibleTarget ? r.top + r.height / 2 : 24;
       for (let i = 0; i < count; i++) {
         const tok = document.createElement('div');
         tok.className = 'fly-tok';
@@ -86,7 +87,7 @@
         );
         anim.onfinish = () => {
           tok.remove();
-          if (i === count - 1) popChip(targetEl);
+          if (i === count - 1 && isVisibleTarget) popChip(targetEl);
         };
       }
     };
@@ -211,10 +212,15 @@
     $('stageSelect').innerHTML = opts.join('');
   }
 
-  // ==================== 탭 전환 ====================
+  // ==================== 탭 전환 (사천성 진입 시 게임 집중 모드: 상단 HUD 숨김 & 스크롤 잠금) ====================
   function switchTab(tab) {
     activeTab = tab;
     const isCafe = tab === 'cafe';
+    document.documentElement.classList.toggle('is-puzzle-mode', !isCafe);
+    document.body.classList.toggle('is-puzzle-mode', !isCafe);
+    const vp = document.querySelector('.app-viewport');
+    if (vp) vp.classList.toggle('is-puzzle-mode', !isCafe);
+
     $('viewCafe').classList.toggle('active', isCafe);
     $('viewPuzzle').classList.toggle('active', !isCafe);
     $('tabCafeBtn').classList.toggle('active', isCafe);
@@ -222,10 +228,17 @@
     $('tabCafeBtn').setAttribute('aria-selected', String(isCafe));
     $('tabPuzzleBtn').setAttribute('aria-selected', String(!isCafe));
 
+    if (!isCafe) {
+      window.scrollTo(0, 0);
+    }
+
     Cafe.setActive(isCafe);
     Puzzle.setPaused(isCafe);
     if (!isCafe) {
       renderStageSelect();
+      requestAnimationFrame(() => {
+        if (Puzzle.board) Puzzle.fitBoardSize();
+      });
     }
     syncHud();
   }
@@ -1609,14 +1622,17 @@
           const sx = window.innerWidth / 2;
           const sy = window.innerHeight * 0.55;
           const targetRect = $('chipGold').getBoundingClientRect();
+          const hasTarget = targetRect.width > 0 && targetRect.height > 0;
+          const ex = hasTarget ? targetRect.left : sx;
+          const ey = hasTarget ? targetRect.top : 24;
           tok.style.left = `${sx}px`;
           tok.style.top = `${sy}px`;
           layer.appendChild(tok);
           const anim = tok.animate(
             [
               { transform: 'translate(-50%,-50%) scale(0.9)', opacity: 1 },
-              { transform: `translate(${(targetRect.left - sx) * 0.4}px, -90px) scale(1.5)`, opacity: 1, offset: 0.5 },
-              { transform: `translate(${targetRect.left - sx}px, ${targetRect.top - sy}px) scale(0.6)`, opacity: 0.2 }
+              { transform: `translate(${(ex - sx) * 0.4}px, -90px) scale(1.5)`, opacity: 1, offset: 0.5 },
+              { transform: `translate(${ex - sx}px, ${ey - sy}px) scale(0.6)`, opacity: 0.2 }
             ],
             { duration: 760, easing: 'cubic-bezier(0.22,0.85,0.36,1)', fill: 'forwards' }
           );

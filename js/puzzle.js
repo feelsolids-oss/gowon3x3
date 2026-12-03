@@ -382,15 +382,17 @@
       const isNarrow = window.innerWidth <= 420;
       this.tileGap = isNarrow ? 4 : 5;
 
-      const vpW = Math.min(this.dom.boardViewport.clientWidth || window.innerWidth - 24, 488) - 22;
-      const vpH = Math.max(320, window.innerHeight - 365);
+      const vpEl = this.dom.boardViewport;
+      const vpW = Math.min(vpEl.clientWidth || window.innerWidth - 20, 508) - 22;
+      const measuredH = vpEl.clientHeight > 140 ? vpEl.clientHeight - 22 : Math.max(260, window.innerHeight - 280);
+      const vpH = Math.max(180, measuredH);
 
       const maxCap = this.board.cols <= 4 ? 86 : 68;
       const byW = Math.floor((vpW - (this.board.cols - 1) * this.tileGap) / this.board.cols);
       const byH = Math.floor((vpH - (this.board.rows - 1) * this.tileGap) / this.board.rows);
 
-      this.tileW = Math.max(40, Math.min(maxCap, byW, Math.floor(byH * 0.94)));
-      this.tileH = Math.max(44, Math.min(maxCap + 6, Math.round(this.tileW * 1.08), byH));
+      this.tileW = Math.max(32, Math.min(maxCap, byW, Math.floor(byH * 0.94)));
+      this.tileH = Math.max(36, Math.min(maxCap + 6, Math.round(this.tileW * 1.08), byH));
 
       const gridEl = this.dom.tileGrid;
       gridEl.style.setProperty('--tile-w', `${this.tileW}px`);
