@@ -18,6 +18,11 @@
     getWeeklyPickupInfo,
     MENU_CATALOG,
     INTERIOR_EQUIPMENTS,
+    FRANCHISE_TIERS,
+    FRANCHISE_BRANCHES,
+    FRANCHISE_BRANCH_MAP,
+    getFranchiseUpgradeCost,
+    getSignatureResearchCost,
     getStageSpec
   } = window.CBConfig;
 
@@ -33,7 +38,8 @@
   const $ = (id) => document.getElementById(id);
 
   let activeTab = 'cafe';
-  let cafeSpaceTab = 'deck'; // 'deck' | 'interior'
+  let cafeSpaceTab = 'deck'; // 'deck' | 'interior' | 'franchise'
+  let menuModalTab = 'roast'; // 'roast' | 'signature'
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
@@ -168,30 +174,90 @@
     bar.classList.toggle('ready', q.completed);
   }
 
+  function formatBoostMmSs(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
   function syncTruckBar() {
     const st = State.get();
     const bar = $('truckBar');
-    const isUnlocked = st.buildingStage >= 4;
-    bar.classList.toggle('hidden', !isUnlocked);
-    if (!isUnlocked) return;
+    const fm = State.getFranchiseMetrics ? State.getFranchiseMetrics() : { openTotalCount: 1, boostActive: false, boostRemainMs: 0 };
+    const sup = State.getSupplyBoostInfo ? State.getSupplyBoostInfo() : { unlocked: false, beanCost: 50, instantGold: 0, boostActive: false, boostRemainMs: 0 };
+    const cateringUnlocked = st.buildingStage >= 4;
+    const isVisible = cateringUnlocked || sup.unlocked;
+    bar.classList.toggle('hidden', !isVisible);
+    if (!isVisible) return;
 
     const now = Date.now();
     const btn = $('dispatchTruckBtn');
-    if (st.truckDispatched && now < st.truckReadyAt) {
+    const supBtn = $('dispatchSupplyBoostBtn');
+    const boostBadge = $('truckSupplyBoostBadge');
+
+    if (boostBadge) {
+      if (sup.boostActive) {
+        boostBadge.textContent = `🔥 보급 2x · ${formatBoostMmSs(sup.boostRemainMs)}`;
+        boostBadge.classList.remove('hidden');
+      } else {
+        boostBadge.classList.add('hidden');
+      }
+    }
+
+    if (!cateringUnlocked) {
+      $('truckStatusText').textContent = `2호점+ 특별 보급 가능! (일반 케이터링은 4차 완공 시 개방)`;
+      btn.disabled = true;
+      btn.textContent = '🔒 4차 완공';
+    } else if (st.truckDispatched && now < st.truckReadyAt) {
       const left = Math.ceil((st.truckReadyAt - now) / 1000);
-      $('truckStatusText').textContent = `진안군 케이터링 중! (${left}초 후 보너스 싣고 귀환)`;
+      const town = st.truckTargetTown || '진안군';
+      $('truckStatusText').textContent = `[${town}] 마을 축제 케이터링 중! (${left}초 후 보너스 귀환)`;
       btn.disabled = true;
       btn.textContent = `🚚 ${left}초`;
     } else {
       const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
-      $('truckStatusText').textContent = `클릭 시 ${GAME_CONFIG.truckCooldownSec}초 후 +${rewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘 귀환!`;
+      $('truckStatusText').textContent = `${fm.openTotalCount}개 지점 연동! 출동 시 +${rewardGold.toLocaleString()}G +${GAME_CONFIG.truckRewardBeans}🫘`;
       btn.disabled = false;
-      btn.textContent = `🚚 출동 (+${rewardGold}G)`;
+      btn.textContent = `🚚 출동 (+${rewardGold.toLocaleString()}G)`;
+    }
+
+    if (supBtn) {
+      if (sup.unlocked) {
+        supBtn.classList.remove('hidden');
+        supBtn.disabled = st.beans < sup.beanCost;
+        supBtn.textContent = sup.boostActive
+          ? `📦 보급 연장 (🫘${sup.beanCost})`
+          : `📦 특별 보급 (🫘${sup.beanCost})`;
+      } else {
+        supBtn.classList.add('hidden');
+      }
     }
   }
 
-  // ==================== Phase 1: [외부 데크] <-> [내부 로스팅·바] 공간 전환 & 5대 설비 UI ====================
+  function handleDispatchSupplyBoost() {
+    const res = State.dispatchSupplyBoost();
+    if (!res.ok) {
+      AudioFX.wrong();
+      showToast(res.reason);
+      if (res.missing === 'beans') {
+        showToast('💡 사천성 퍼즐에서 원두를 모으면 전 지점 로열티 2배 특별 보급을 보낼 수 있어요!');
+      }
+      return;
+    }
+    AudioFX.gachaSsrFanfare();
+    launchGoldenConfetti();
+    flyRewards(0, res.instantGold);
+    showToast(`📦 커피부릉이 ${res.openTotalCount}개 지점에 원두 보급 완료! 즉시 +${res.instantGold.toLocaleString()}G · 30분간 로열티 2배!`);
+    syncHud();
+    syncTruckBar();
+    if (cafeSpaceTab === 'franchise') renderFranchisePanel(true);
+    if (Account) Account.scheduleAutoSave();
+  }
+
+  // ==================== Phase 1·2·3: [외부 데크] <-> [내부 바] <-> [11개 읍·면 지점] 공간 전환 ====================
   let lastInteriorRenderKey = '';
+  let lastFranchiseRenderKey = '';
 
   function getInteriorRenderKey() {
     const st = State.get();
@@ -206,46 +272,78 @@
     return `${st.buildingStage}|${flags}`;
   }
 
+  function getFranchiseRenderKey() {
+    const st = State.get();
+    const flags = FRANCHISE_BRANCHES.map((br) => {
+      const bs = State.getBranchState(br.id);
+      const nextCost = !br.isHeadquarters && bs.tier < 5 ? getFranchiseUpgradeCost(br.id, bs.tier + 1) : null;
+      const gOk = nextCost ? (st.gold >= nextCost.goldCost ? 1 : 0) : 2;
+      const bOk = nextCost ? (st.beans >= nextCost.beanCost ? 1 : 0) : 2;
+      return `${bs.tier}.${bs.signatureLv}.${gOk}${bOk}`;
+    }).join('|');
+    return `${st.buildingStage}|${flags}`;
+  }
+
   function syncCafeSpaceTabs(forceRender = false) {
     const st = State.get();
     const unlocked = st.buildingStage >= 2;
     const deckBtn = $('spaceTabDeckBtn');
     const intBtn = $('spaceTabInteriorBtn');
+    const frBtn = $('spaceTabFranchiseBtn');
     const lockBadge = $('interiorLockBadge');
+    const frLockBadge = $('franchiseLockBadge');
 
     if (lockBadge) lockBadge.classList.toggle('hidden', unlocked);
+    if (frLockBadge) frLockBadge.classList.toggle('hidden', unlocked);
     if (intBtn) intBtn.classList.toggle('is-locked', !unlocked);
+    if (frBtn) frBtn.classList.toggle('is-locked', !unlocked);
 
-    if (!unlocked && cafeSpaceTab === 'interior') {
+    if (!unlocked && cafeSpaceTab !== 'deck') {
       cafeSpaceTab = 'deck';
     }
 
     const isDeck = cafeSpaceTab === 'deck';
+    const isInterior = cafeSpaceTab === 'interior';
+    const isFranchise = cafeSpaceTab === 'franchise';
+
     if (deckBtn) {
       deckBtn.classList.toggle('active', isDeck);
       deckBtn.setAttribute('aria-selected', String(isDeck));
     }
     if (intBtn) {
-      intBtn.classList.toggle('active', !isDeck);
-      intBtn.setAttribute('aria-selected', String(!isDeck));
+      intBtn.classList.toggle('active', isInterior);
+      intBtn.setAttribute('aria-selected', String(isInterior));
+    }
+    if (frBtn) {
+      frBtn.classList.toggle('active', isFranchise);
+      frBtn.setAttribute('aria-selected', String(isFranchise));
     }
     if ($('cafeDeckPanel')) $('cafeDeckPanel').classList.toggle('hidden', !isDeck);
-    if ($('cafeInteriorPanel')) $('cafeInteriorPanel').classList.toggle('hidden', isDeck);
+    if ($('cafeInteriorPanel')) $('cafeInteriorPanel').classList.toggle('hidden', !isInterior);
+    if ($('cafeFranchisePanel')) $('cafeFranchisePanel').classList.toggle('hidden', !isFranchise);
 
-    if (!isDeck && unlocked) {
+    if (isInterior && unlocked) {
       const nextKey = getInteriorRenderKey();
       if (forceRender || nextKey !== lastInteriorRenderKey) {
         lastInteriorRenderKey = nextKey;
         renderInteriorPanel();
+      }
+    } else if (isFranchise && unlocked) {
+      const nextKey = getFranchiseRenderKey();
+      if (forceRender || nextKey !== lastFranchiseRenderKey) {
+        lastFranchiseRenderKey = nextKey;
+        renderFranchisePanel();
+      } else {
+        syncFranchiseVaultLive();
       }
     }
   }
 
   function switchCafeSpaceTab(space) {
     const st = State.get();
-    if (space === 'interior' && st.buildingStage < 2) {
+    if (space !== 'deck' && st.buildingStage < 2) {
       AudioFX.wrong();
-      showToast('🏗️ 건축 2단계(옐로우 컨테이너)를 세우면 실내 로스팅·바 공간이 열립니다!');
+      showToast('🏗️ 건축 2단계(옐로우 컨테이너)를 세우면 실내 바 & 11개 읍·면 지점이 열립니다!');
       return;
     }
     cafeSpaceTab = space;
@@ -254,11 +352,161 @@
       Cafe.setDecorateMode(false);
     }
     syncCafeSpaceTabs(true);
-    // 외부 데크 시뮬레이션·수익 타이머는 계속 유지(lobbyPaused=false)하고, 캔버스 렌더만 효율적으로 전환!
+    // 외부 데크 시뮬레이션·수익 타이머는 계속 유지하고, 캔버스 렌더만 효율적으로 전환!
     if (activeTab === 'cafe' && !inTitleScreen) {
       Cafe.setActive(isDeck);
-      if (Interior) Interior.setActive(!isDeck);
+      if (Interior) Interior.setActive(space === 'interior');
     }
+  }
+
+  function syncFranchiseVaultLive() {
+    const accrued = State.tickRoyaltyVault(Date.now());
+    const fm = State.getFranchiseMetrics();
+    const sup = State.getSupplyBoostInfo();
+    const st = State.get();
+
+    if ($('franchiseOpenCountTxt')) {
+      $('franchiseOpenCountTxt').textContent = `운영 지점 ${fm.openTotalCount} / ${FRANCHISE_BRANCHES.length}호점`;
+    }
+    if ($('franchiseRoyaltyRateTxt')) {
+      $('franchiseRoyaltyRateTxt').textContent = `${fm.effectiveRoyaltyPerMin.toLocaleString()}G/분${fm.boostActive ? ' (2x!)' : ''}`;
+    }
+    if ($('franchiseVaultGoldTxt')) {
+      $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G`;
+    }
+    const boostBanner = $('franchiseBoostBanner');
+    if (boostBanner) {
+      boostBanner.classList.toggle('hidden', !fm.boostActive);
+      if (fm.boostActive && $('franchiseBoostTimerTxt')) {
+        $('franchiseBoostTimerTxt').textContent = formatBoostMmSs(fm.boostRemainMs);
+      }
+    }
+    const collectBtn = $('collectRoyaltyBtn');
+    if (collectBtn) {
+      collectBtn.disabled = accrued <= 0;
+      collectBtn.textContent = accrued > 0 ? `💰 정산 (+${accrued.toLocaleString()}G)` : '💰 정산 대기';
+    }
+    const supBtn = $('franchiseSupplyBoostBtn');
+    if (supBtn) {
+      if (!sup.unlocked) {
+        supBtn.disabled = true;
+        supBtn.textContent = '🔒 2호점+ 보급';
+      } else {
+        supBtn.disabled = st.beans < sup.beanCost;
+        supBtn.textContent = sup.boostActive
+          ? `📦 보급 연장 (🫘${sup.beanCost})`
+          : `📦 특별 보급 (🫘${sup.beanCost})`;
+      }
+    }
+  }
+
+  function renderFranchisePanel() {
+    syncFranchiseVaultLive();
+    const listEl = $('franchiseBranchList');
+    if (!listEl) return;
+
+    const st = State.get();
+    const fm = State.getFranchiseMetrics();
+
+    listEl.innerHTML = FRANCHISE_BRANCHES.map((br) => {
+      const bs = State.getBranchState(br.id);
+      const isOpen = br.isHeadquarters || bs.tier >= 1;
+      const isMaxTier = !br.isHeadquarters && bs.tier >= 5;
+      const tSpec = bs.tier > 0 ? FRANCHISE_TIERS[Math.min(4, bs.tier - 1)] : null;
+      const nextTier = !br.isHeadquarters && !isMaxTier ? bs.tier + 1 : null;
+      const nextCost = nextTier ? getFranchiseUpgradeCost(br.id, nextTier) : null;
+      const lackGold = nextCost ? st.gold < nextCost.goldCost : false;
+      const lackBeans = nextCost ? st.beans < nextCost.beanCost : false;
+      const canAct = Boolean(nextCost && !lackGold && !lackBeans);
+      const perMin = fm.branchRoyaltyMap[br.id] || 0;
+      const boostedPerMin = fm.boostActive ? perMin * 2 : perMin;
+
+      const sigCls = bs.signatureLv >= 10 ? 'is-master' : bs.signatureLv >= 5 ? 'is-silver' : '';
+      const sigPillLabel = isOpen
+        ? (bs.signatureLv >= 10 ? `${br.sig.icon} 👑★10/10` : `${br.sig.icon} ★${bs.signatureLv}/10`)
+        : `🔒 ${br.sig.icon}`;
+
+      let actionBtnHtml = '';
+      if (br.isHeadquarters) {
+        actionBtnHtml = `<button class="lc-btn alt" type="button" data-open-sig="${br.id}">${br.sig.icon} 본점 시그니처 연구 (★${bs.signatureLv}/10)</button>`;
+      } else if (isMaxTier) {
+        actionBtnHtml = `<button class="lc-btn" type="button" disabled>👑 Lv.5 지역 랜드마크 달성!</button>`;
+      } else {
+        const label =
+          bs.tier === 0
+            ? (canAct
+                ? `🏗️ ${br.town} 지점 오픈 (🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost})`
+                : `오픈 필요: 🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost}`)
+            : (canAct
+                ? `⬆️ Lv.${nextTier} 승급 (🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost})`
+                : `승급 필요: 🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost}`);
+        actionBtnHtml = `
+          <button class="lc-btn ${canAct ? '' : 'eq-btn-shortage'}" type="button" data-upgrade-branch="${br.id}">${label}</button>
+          ${lackBeans ? '<button class="lc-btn alt" type="button" data-go-puzzle-fr="1" style="flex:0 0 auto;padding:7px 9px;">🧩 원두</button>' : ''}`;
+      }
+
+      return `
+        <article id="frCard_${br.id}" class="fr-card ${br.isHeadquarters ? 'is-hq' : isOpen ? 'is-open' : 'is-closed'}">
+          <div class="fr-top">
+            <div class="fr-title-wrap">
+              <strong>${br.order}호점 · ${br.branchName}</strong>
+              <small>📍 ${br.town} · ${br.landmark}</small>
+            </div>
+            <div class="fr-badges">
+              <button class="fr-sig-mini-btn ${sigCls}" type="button" data-open-sig="${br.id}" title="시그니처 메뉴 연구로 이동">${sigPillLabel}</button>
+              <span class="fr-tier-pill ${isOpen ? 'open' : ''}">${br.isHeadquarters ? '본점' : isOpen ? `Lv.${bs.tier}` : '미개설'}</span>
+            </div>
+          </div>
+          <div class="fr-meta-row">
+            <span>${br.isHeadquarters ? '☕ 본점 직접 운영 중' : isOpen ? `💰 ${tSpec.label} · <strong>+${boostedPerMin.toLocaleString()}G/분</strong>` : `🔒 오픈 시 분당 +${br.baseRoyaltyPerMin.toLocaleString()}G & 시그니처 해금`}</span>
+            <span>${br.sig.icon} ${br.sig.name}</span>
+          </div>
+          <div class="eq-btn-row">${actionBtnHtml}</div>
+        </article>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-upgrade-branch]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-upgrade-branch');
+        const res = State.upgradeFranchiseBranch(bid);
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.buildFanfare();
+        if (res.justOpened || res.newTier >= 5) {
+          AudioFX.gachaSsrFanfare();
+          launchGoldenConfetti();
+        }
+        showToast(
+          res.justOpened
+            ? `🎉 [${res.branch.branchName}] 오픈! 시그니처 [${res.branch.sig.icon} ${res.branch.sig.name}] 연구가 해금되었어요!`
+            : `✨ [${res.branch.branchName}] Lv.${res.newTier} (${res.tierSpec.label}) 승급 완료!`
+        );
+        lastFranchiseRenderKey = '';
+        syncHud();
+        syncTruckBar();
+        renderFranchisePanel();
+        if (Account) Account.scheduleAutoSave();
+        if (Ranking) Ranking.syncMyScore({ force: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-open-sig]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-open-sig');
+        AudioFX.click();
+        openMenuModalAtTab('signature', bid);
+      });
+    });
+
+    listEl.querySelectorAll('[data-go-puzzle-fr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        switchTab('puzzle');
+      });
+    });
   }
 
   function renderInteriorPanel() {
@@ -1127,8 +1375,192 @@
         : `미션 ${dm.missions.filter((m) => m.progress >= m.target).length}/3 완료 시 해금`;
   }
 
-  // 3) 원두 로스팅 & 메뉴 모달 (퍼즐 2x2 시트 추출 아이콘 재사용)
+  // 3) 원두 로스팅 재고 & 11개 읍·면 시그니처 연구소 2탭 모달
+  function setMenuModalTab(tab) {
+    menuModalTab = tab === 'signature' ? 'signature' : 'roast';
+    const isRoast = menuModalTab === 'roast';
+    if ($('menuTabRoastBtn')) $('menuTabRoastBtn').classList.toggle('active', isRoast);
+    if ($('menuTabSignatureBtn')) $('menuTabSignatureBtn').classList.toggle('active', !isRoast);
+    if ($('menuRoastPanel')) $('menuRoastPanel').classList.toggle('hidden', !isRoast);
+    if ($('menuSignaturePanel')) $('menuSignaturePanel').classList.toggle('hidden', isRoast);
+    if (isRoast) renderMenuRoastList();
+    else renderSignatureLab();
+  }
+
+  function openMenuModalAtTab(tab = 'roast', focusBranchId = null) {
+    setMenuModalTab(tab);
+    openModal('menuModal');
+    if (tab === 'signature' && focusBranchId) {
+      setTimeout(() => {
+        const el = document.getElementById(`sigCard_${focusBranchId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('is-highlighted');
+          setTimeout(() => el.classList.remove('is-highlighted'), 1600);
+        }
+      }, 80);
+    }
+  }
+
   function renderMenuModal() {
+    if (menuModalTab === 'signature') renderSignatureLab();
+    else renderMenuRoastList();
+  }
+
+  function renderSignatureLab() {
+    const st = State.get();
+    const sb = State.getSignatureBuffs();
+
+    if ($('sigTotalStarsTxt')) {
+      $('sigTotalStarsTxt').textContent = `✨ 시그니처 마스터리 총 ★${sb.totalStars} / ${sb.maxStars} · MASTER ${sb.masterCount}/11`;
+    }
+    if ($('sigSummaryDesc')) {
+      $('sigSummaryDesc').textContent = `해금 레시피 ${sb.unlockedCount}/11종 · 보유 원두 🫘 ${Math.floor(st.beans).toLocaleString()} · 골드 🪙 ${Math.floor(st.gold).toLocaleString()}G`;
+    }
+
+    const listEl = $('signatureRecipeList');
+    if (!listEl) return;
+
+    listEl.innerHTML = FRANCHISE_BRANCHES.map((br) => {
+      const bs = State.getBranchState(br.id);
+      const isUnlocked = br.isHeadquarters || bs.tier >= 1;
+      const lv = bs.signatureLv;
+      const isMaster = lv >= 10;
+      const isSilver = lv >= 5 && lv < 10;
+
+      if (!isUnlocked) {
+        return `
+          <article id="sigCard_${br.id}" class="sig-card is-locked" data-goto-franchise="${br.id}">
+            <div class="sig-top">
+              <div class="sig-left">
+                <div class="sig-ico-box">${br.sig.icon}</div>
+                <div class="sig-title-box">
+                  <strong>${br.sig.name}</strong>
+                  <small>📍 ${br.town} 전용 · ${br.sig.effectDesc}</small>
+                </div>
+              </div>
+              <span class="sig-rank-emblem locked">🔒 [${br.town} 지점] 오픈 시 해금</span>
+            </div>
+          </article>`;
+      }
+
+      const starsHtml = Array.from({ length: 10 }, (_, idx) => {
+        const filled = idx < lv;
+        return `<span class="sig-star ${filled ? (isMaster ? 'master' : 'on') : ''}">★</span>`;
+      }).join('');
+
+      const emblemHtml = isMaster
+        ? '<span class="sig-rank-emblem master">👑 MASTER RECIPE</span>'
+        : isSilver
+          ? `<span class="sig-rank-emblem silver">🥈 실버 ★${lv}/10</span>`
+          : `<span class="sig-rank-emblem">${lv === 0 ? 'Lv.0 미연구' : `★${lv} / 10`}</span>`;
+
+      const nextLv = !isMaster ? lv + 1 : null;
+      const cost = nextLv ? getSignatureResearchCost(br.id, nextLv) : null;
+      const lackBeans = cost ? st.beans < cost.beanCost : false;
+      const lackGold = cost ? st.gold < cost.goldCost : false;
+      const canUp = Boolean(cost && !lackBeans && !lackGold);
+
+      const btnText = isMaster
+        ? '👑 ★10 MASTER RECIPE 완성!'
+        : canUp
+          ? `${lv === 0 ? '🔬 ★1 첫 연구' : `⬆️ ★${nextLv} 연구 승급`} (🫘 ${cost.beanCost.toLocaleString()} + 🪙 ${cost.goldCost.toLocaleString()}G)`
+          : lackBeans && lackGold
+            ? `원두·골드 부족 (🫘 ${cost.beanCost.toLocaleString()} + 🪙 ${cost.goldCost.toLocaleString()}G)`
+            : lackBeans
+              ? `원두 ${(cost.beanCost - Math.floor(st.beans)).toLocaleString()}개 부족 (🫘 ${cost.beanCost.toLocaleString()} + 🪙 ${cost.goldCost.toLocaleString()}G)`
+              : `골드 ${(cost.goldCost - Math.floor(st.gold)).toLocaleString()}G 부족 (🫘 ${cost.beanCost.toLocaleString()} + 🪙 ${cost.goldCost.toLocaleString()}G)`;
+
+      return `
+        <article id="sigCard_${br.id}" class="sig-card ${isMaster ? 'is-master' : isSilver ? 'is-silver' : ''}">
+          <div class="sig-top">
+            <div class="sig-left">
+              <div class="sig-ico-box">${br.sig.icon}</div>
+              <div class="sig-title-box">
+                <strong>${br.sig.name}</strong>
+                <small>📍 ${br.town} · ${br.branchName}</small>
+              </div>
+            </div>
+            ${emblemHtml}
+          </div>
+          <div class="sig-stars-bar" aria-label="별 등급 ${lv} / 10">${starsHtml}</div>
+          <div class="sig-effect-box">
+            <span>현재: <strong>${lv > 0 ? br.sig.formatEffect(lv) : '미연구 (효과 없음)'}</strong></span>
+            ${nextLv ? `<span class="eq-buff-next">다음(★${nextLv}): ${br.sig.formatEffect(nextLv)}</span>` : '<span class="eq-buff-next">✨ 마스터 레시피 최고 효율!</span>'}
+          </div>
+          <div class="eq-btn-row">
+            <button
+              class="lc-btn ${!isMaster && !canUp ? 'eq-btn-shortage' : ''}"
+              type="button"
+              data-upgrade-sig="${br.id}"
+              ${isMaster ? 'disabled' : ''}
+            >${btnText}</button>
+            ${lackBeans && !isMaster ? '<button class="lc-btn alt" type="button" data-go-puzzle-sig="1" style="flex:0 0 auto;padding:7px 9px;">🧩 원두</button>' : ''}
+          </div>
+        </article>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-goto-franchise]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const bid = card.getAttribute('data-goto-franchise');
+        const br = FRANCHISE_BRANCH_MAP[bid];
+        AudioFX.click();
+        closeModal('menuModal');
+        switchTab('cafe');
+        if (State.get().buildingStage < 2) {
+          showToast('🏗️ 먼저 본점 건축 2단계(옐로우 컨테이너)를 세우면 11개 읍·면 지점이 열려요!');
+        } else {
+          switchCafeSpaceTab('franchise');
+          showToast(`🗺️ [${br ? br.town : ''} 지점]을 오픈하면 전용 시그니처 연구가 해금돼요!`);
+          setTimeout(() => {
+            const fc = document.getElementById(`frCard_${bid}`);
+            if (fc) fc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-upgrade-sig]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bid = btn.getAttribute('data-upgrade-sig');
+        const res = State.upgradeSignatureMenu(bid);
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.buildFanfare();
+        if (res.justSilver || res.justMaster) {
+          AudioFX.gachaSsrFanfare();
+          launchGoldenConfetti();
+        }
+        showToast(
+          res.justMaster
+            ? `👑 [${res.branch.sig.icon} ${res.branch.sig.name}] ★10 MASTER RECIPE 완성!!`
+            : res.justSilver
+              ? `🥈 [${res.branch.sig.name}] ★5 실버 등급 달성! (${res.branch.sig.formatEffect(res.newLv)})`
+              : `✨ [${res.branch.sig.name}] ★${res.newLv} 연구 완료! (${res.branch.sig.formatEffect(res.newLv)})`
+        );
+        lastFranchiseRenderKey = '';
+        syncHud();
+        syncTruckBar();
+        renderSignatureLab();
+        if (cafeSpaceTab === 'franchise') renderFranchisePanel();
+        if (Account) Account.scheduleAutoSave();
+        if (Ranking) Ranking.syncMyScore({ force: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-go-puzzle-sig]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('menuModal');
+        switchTab('puzzle');
+      });
+    });
+  }
+
+  function renderMenuRoastList() {
     const st = State.get();
     $('menuShopList').innerHTML = MENU_CATALOG.map((m) => {
       const ms = st.menus[m.id];
@@ -1954,6 +2386,34 @@
     $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
     $('spaceTabDeckBtn').addEventListener('click', () => { AudioFX.click(); switchCafeSpaceTab('deck'); });
     $('spaceTabInteriorBtn').addEventListener('click', () => { switchCafeSpaceTab('interior'); });
+    if ($('spaceTabFranchiseBtn')) {
+      $('spaceTabFranchiseBtn').addEventListener('click', () => { switchCafeSpaceTab('franchise'); });
+    }
+    if ($('collectRoyaltyBtn')) {
+      $('collectRoyaltyBtn').addEventListener('click', () => {
+        const res = State.collectRoyaltyVault();
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.coin();
+        flyRewards(0, res.collected);
+        showToast(`💰 진안군 프랜차이즈 로열티 +${res.collected.toLocaleString()}G 정산 완료!`);
+        syncHud();
+        syncFranchiseVaultLive();
+        if (Account) Account.scheduleAutoSave();
+      });
+    }
+    if ($('franchiseSupplyBoostBtn')) {
+      $('franchiseSupplyBoostBtn').addEventListener('click', () => handleDispatchSupplyBoost());
+    }
+    if ($('menuTabRoastBtn')) {
+      $('menuTabRoastBtn').addEventListener('click', () => { AudioFX.click(); setMenuModalTab('roast'); });
+    }
+    if ($('menuTabSignatureBtn')) {
+      $('menuTabSignatureBtn').addEventListener('click', () => { AudioFX.click(); setMenuModalTab('signature'); });
+    }
 
     $('muteBtn').addEventListener('click', () => {
       const st = State.get();
@@ -2311,6 +2771,9 @@
       Cafe.setDecorateMode(false);
     });
     $('dispatchTruckBtn').addEventListener('click', () => Cafe.dispatchCoffeeTruck());
+    if ($('dispatchSupplyBoostBtn')) {
+      $('dispatchSupplyBoostBtn').addEventListener('click', () => handleDispatchSupplyBoost());
+    }
 
     // 퍼즐 모드 전환 & 스테이지 선택 & 보조 도구
     $('modeRelaxBtn').addEventListener('click', () => {
@@ -2536,7 +2999,8 @@
           $('rwCombo').textContent = `🪙 +${res.comboGold}G (최대 x${res.maxCombo})`;
           const roasterTxt = res.roasterBonusBeans > 0 ? ` (🔥로스터 +${res.roasterBonusBeans})` : '';
           const weatherTxt = res.weatherBonusBeans > 0 ? ` (❄️설경 +${res.weatherBonusBeans})` : '';
-          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt} · 🪙 +${res.totalGold}G`;
+          const sigTxt = res.sigBonusBeans > 0 ? ` (🧊시그니처 +${res.sigBonusBeans})` : '';
+          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt}${sigTxt} · 🪙 +${res.totalGold}G`;
           setTimeout(() => openModal('clearModal'), 340);
         }
       }
@@ -2596,9 +3060,13 @@
       });
     }
 
-    // 커피부릉 쿨타임 & 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
+    // 커피부릉 쿨타임 · 프랜차이즈 로열티 금고 · 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
     setInterval(() => {
+      State.tickRoyaltyVault(Date.now());
       syncTruckBar();
+      if (cafeSpaceTab === 'franchise' && activeTab === 'cafe' && !inTitleScreen) {
+        syncFranchiseVaultLive();
+      }
       const gm = $('gachaModal');
       if (gm && !gm.classList.contains('hidden')) {
         syncGachaCountdown();

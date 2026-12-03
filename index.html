@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203n" />
+  <link rel="stylesheet" href="css/style.css?v=20261203p" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -226,14 +226,18 @@
           <span id="jinanWeatherPreviewTag" class="jw-preview-tag hidden"></span>
         </button>
 
-        <!-- 2단 공간 전환 탭 -->
-        <div class="cafe-space-tabs" role="tablist" aria-label="매장 공간 전환">
+        <!-- 3단 공간 전환 탭 (외부 데크 / 내부 로스팅·바 / 11개 읍·면 지점) -->
+        <div class="cafe-space-tabs cafe-space-tabs-3" role="tablist" aria-label="매장 공간 전환">
           <button id="spaceTabDeckBtn" class="space-tab-btn active" role="tab" aria-selected="true">
             🌳 외부 데크
           </button>
           <button id="spaceTabInteriorBtn" class="space-tab-btn" role="tab" aria-selected="false">
-            <span>🏠 내부 로스팅·바</span>
-            <span id="interiorLockBadge" class="space-lock-badge">🔒 Lv.2 해금</span>
+            <span>🏠 내부 바</span>
+            <span id="interiorLockBadge" class="space-lock-badge">🔒 Lv.2</span>
+          </button>
+          <button id="spaceTabFranchiseBtn" class="space-tab-btn" role="tab" aria-selected="false">
+            <span>🗺️ 11개 지점</span>
+            <span id="franchiseLockBadge" class="space-lock-badge">🔒 Lv.2</span>
           </button>
         </div>
 
@@ -267,13 +271,19 @@
             <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
           </div>
 
-          <!-- Stage 4 커피부릉 파견 바 -->
+          <!-- Stage 4 커피부릉 광역 케이터링 & 전 지점 원두 보급 바 -->
           <div id="truckBar" class="truck-bar hidden">
             <div class="truck-info">
-              <strong>🚚 모바일 커피트럭 [커피부릉]</strong>
+              <div class="truck-title-row">
+                <strong>🚚 커피부릉 광역 물류</strong>
+                <span id="truckSupplyBoostBadge" class="truck-boost-pill hidden">🔥 보급 2x · 30:00</span>
+              </div>
               <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
             </div>
-            <button id="dispatchTruckBtn" class="btn-truck">출동 (+480G)</button>
+            <div class="truck-btn-group">
+              <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
+              <button id="dispatchSupplyBoostBtn" class="btn-truck-supply hidden" title="보유 원두를 싣고 전 지점에 보급해 30분간 로열티 2배!">📦 특별 보급</button>
+            </div>
           </div>
 
           <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
@@ -345,6 +355,41 @@
 
           <!-- 하단 5대 설비 업그레이드 관리 카드 리스트 (컴팩트 레이아웃) -->
           <div id="interiorEquipList" class="interior-equip-list"></div>
+        </div>
+
+        <!-- (1-C) Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 로열티 금고 패널 -->
+        <div id="cafeFranchisePanel" class="franchise-panel hidden">
+          <!-- 로열티 금고 & 전 지점 보급 버프 현황 카드 -->
+          <div class="franchise-vault-card">
+            <div class="fv-top">
+              <div>
+                <span class="fv-eyebrow">🗺️ 진안군 11개 읍·면 프랜차이즈 본부</span>
+                <strong id="franchiseOpenCountTxt" class="fv-title">운영 지점 1 / 11호점</strong>
+              </div>
+              <div class="fv-rate-pill">
+                <small>분당 로열티</small>
+                <strong id="franchiseRoyaltyRateTxt">0G/분</strong>
+              </div>
+            </div>
+
+            <div id="franchiseBoostBanner" class="fv-boost-banner hidden">
+              🔥 전 지점 원두 보급 버프 가동 중 <strong id="franchiseBoostTimerTxt">30:00</strong> (로열티 2배!)
+            </div>
+
+            <div class="fv-vault-row">
+              <div class="fv-vault-amount">
+                <span>🏦 누적 로열티 금고</span>
+                <strong id="franchiseVaultGoldTxt">🪙 0G</strong>
+              </div>
+              <div class="fv-vault-actions">
+                <button id="collectRoyaltyBtn" class="lc-btn" type="button">💰 정산</button>
+                <button id="franchiseSupplyBoostBtn" class="lc-btn fv-supply-btn" type="button">📦 특별 보급</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 11개 읍·면 지점 리스트 (진안읍 본점 + 10개 읍·면 분점 + 시그니처 ★X/10 연동) -->
+          <div id="franchiseBranchList" class="franchise-branch-list"></div>
         </div>
       </section>
 
@@ -623,15 +668,34 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 3: 원두 로스팅 & 메뉴 관리 ==================== -->
+  <!-- ==================== 모달 3: 원두 로스팅 재고 & 11개 읍·면 시그니처 연구소 ==================== -->
   <div id="menuModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
+    <div class="modal-sheet gacha-sheet">
       <div class="modal-head">
-        <h2>☕ 원두 로스팅 &amp; 카페 메뉴</h2>
+        <h2>☕ 카페 메뉴 &amp; 시그니처 연구소</h2>
         <button class="modal-close" data-close-modal="menuModal" aria-label="닫기">✕</button>
       </div>
-      <p class="modal-desc">사천성으로 얻은 <strong>원두</strong>로 메뉴 재고를 준비하면 손님 판매 단가가 <strong>2배</strong>로 뜁니다!</p>
-      <div id="menuShopList" class="modal-list"></div>
+
+      <!-- 2단 서브 탭 -->
+      <div class="modal-tabs" role="tablist">
+        <button id="menuTabRoastBtn" class="modal-tab-btn active" role="tab">🫘 일일 원두 재고 준비</button>
+        <button id="menuTabSignatureBtn" class="modal-tab-btn" role="tab">✨ 11개 읍·면 시그니처 연구</button>
+      </div>
+
+      <!-- 탭 1: 기존 일일 원두 재고 준비 -->
+      <div id="menuRoastPanel">
+        <p class="modal-desc">사천성으로 얻은 <strong>원두</strong>로 메뉴 재고를 준비하면 손님 판매 단가가 <strong>2배</strong>로 뜁니다!</p>
+        <div id="menuShopList" class="modal-list"></div>
+      </div>
+
+      <!-- 탭 2: Phase 3 — 11개 읍·면 로컬 시그니처 마스터리 연구 (★1~★10) -->
+      <div id="menuSignaturePanel" class="hidden">
+        <div id="sigSummaryBanner" class="sig-summary-banner">
+          <strong id="sigTotalStarsTxt">✨ 시그니처 마스터리 총 ★0 / 110</strong>
+          <small id="sigSummaryDesc">각 읍·면 지점을 오픈하면 전용 시그니처가 해금! 원두로 ★10 MASTER RECIPE에 도전하세요.</small>
+        </div>
+        <div id="signatureRecipeList" class="modal-list"></div>
+      </div>
     </div>
   </div>
 
@@ -975,14 +1039,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 9개 JS 모듈 -->
-  <script src="js/config.js?v=20261203n"></script>
-  <script src="js/audio.js?v=20261203n"></script>
-  <script src="js/weather.js?v=20261203n"></script>
-  <script src="js/state.js?v=20261203n"></script>
-  <script src="js/ranking.js?v=20261203n"></script>
-  <script src="js/puzzle.js?v=20261203n"></script>
-  <script src="js/cafe.js?v=20261203n"></script>
-  <script src="js/interior.js?v=20261203n"></script>
-  <script src="js/main.js?v=20261203n"></script>
+  <script src="js/config.js?v=20261203p"></script>
+  <script src="js/audio.js?v=20261203p"></script>
+  <script src="js/weather.js?v=20261203p"></script>
+  <script src="js/state.js?v=20261203p"></script>
+  <script src="js/ranking.js?v=20261203p"></script>
+  <script src="js/puzzle.js?v=20261203p"></script>
+  <script src="js/cafe.js?v=20261203p"></script>
+  <script src="js/interior.js?v=20261203p"></script>
+  <script src="js/main.js?v=20261203p"></script>
 </body>
 </html>

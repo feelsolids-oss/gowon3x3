@@ -937,7 +937,9 @@
         return false;
       }
 
+      const targetTown = State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍';
       st.truckDispatched = true;
+      st.truckTargetTown = targetTown;
       st.truckReadyAt = now + GAME_CONFIG.truckCooldownSec * 1000;
       State.save();
 
@@ -945,14 +947,15 @@
       this.truckAnimStart = performance.now();
       AudioFX.shuffle();
       const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 10, base.y - 34, `🚚 부릉부릉! 진안군 출동!`, '#D97214');
-      this.callbacks.onToast(`🚚 커피부릉 출발! ${GAME_CONFIG.truckCooldownSec}초 후 보너스를 싣고 돌아옵니다.`);
+      this.spawnFloat(base.x - 10, base.y - 34, `🚚 ${targetTown} 케이터링 출동!`, '#D97214');
+      this.callbacks.onToast(`🚚 커피부릉이 [${targetTown}] 마을 축제로 출발했어요! (${GAME_CONFIG.truckCooldownSec}초 후 귀환)`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
       return true;
     },
 
     completeTruckReturn(ts) {
       const st = State.get();
+      const targetTown = st.truckTargetTown || (State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍');
       const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
       st.truckDispatched = false;
       st.truckReadyAt = 0;
@@ -964,8 +967,8 @@
       this.truckAnimStart = ts;
       AudioFX.stageClear();
       const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 12, base.y - 38, `🎉 케이터링 완료! +${rewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
-      this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${rewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
+      this.spawnFloat(base.x - 12, base.y - 38, `🎉 ${targetTown} 완료! +${rewardGold.toLocaleString()}G`, '#D96A14');
+      this.callbacks.onToast(`🚚 커피부릉이 [${targetTown}] 마을 축제 케이터링을 다녀왔습니다! (+${rewardGold.toLocaleString()}G · 원두 +${GAME_CONFIG.truckRewardBeans})`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 

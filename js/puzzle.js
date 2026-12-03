@@ -1203,7 +1203,10 @@
         : { puzzleBeanBonusPct: 0 };
       const weatherBeanBonusPct = wb.puzzleBeanBonusPct || 0;
       const weatherBonusBeans = weatherBeanBonusPct > 0 ? Math.round(rawBeans * weatherBeanBonusPct) : 0;
-      const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans;
+      const sb = State.getSignatureBuffs ? State.getSignatureBuffs() : { puzzleBeanBonusPct: 0 };
+      const sigBeanBonusPct = sb.puzzleBeanBonusPct || 0;
+      const sigBonusBeans = sigBeanBonusPct > 0 ? Math.round(rawBeans * sigBeanBonusPct) : 0;
+      const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans + sigBonusBeans;
       const totalGold = baseGold + timeGold + comboGold;
 
       const clearedStage = this.board.stageNum;
@@ -1237,6 +1240,8 @@
           roasterBonusPct,
           weatherBonusBeans,
           weatherBeanBonusPct,
+          sigBonusBeans,
+          sigBeanBonusPct,
           totalBeans,
           totalGold,
           justUnlockedEndless

@@ -994,6 +994,286 @@
 
   const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
 
+  // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 로컬 시그니처 마스터리 (★1~★10) ====================
+  const FRANCHISE_TIERS = [
+    { tier: 1, label: '테이크아웃 지점', royaltyMult: 1.0, costMult: 1.0, vibeBonus: 12 },
+    { tier: 2, label: '옐로우 컨테이너점', royaltyMult: 1.65, costMult: 2.2, vibeBonus: 26 },
+    { tier: 3, label: '감성 테라스점', royaltyMult: 2.5, costMult: 4.5, vibeBonus: 44 },
+    { tier: 4, label: '로스터리 라운지점', royaltyMult: 3.6, costMult: 8.8, vibeBonus: 66 },
+    { tier: 5, label: '지역 랜드마크 플래그십', royaltyMult: 5.2, costMult: 16.5, vibeBonus: 95 }
+  ];
+
+  // 시그니처 연구 ★1~★10 계단식 비용 배율 (후반 ★7~★10 원두 소모 대폭 강화 → 사천성 무한 모드 동기 부여)
+  const SIGNATURE_BEAN_CURVE = [1.0, 1.5, 2.2, 3.1, 4.3, 5.9, 8.2, 11.4, 15.8, 21.5];
+  const SIGNATURE_GOLD_CURVE = [1.0, 1.8, 3.0, 4.8, 7.5, 11.5, 17.5, 26.0, 38.0, 56.0];
+
+  const FRANCHISE_BRANCHES = [
+    {
+      id: 'jinan',
+      order: 1,
+      town: '진안읍',
+      branchName: '진안읍 본점 (1호점)',
+      landmark: '커피브루 본점 데크 · 로스터리 랩',
+      isHeadquarters: true,
+      openGold: 0,
+      openBeans: 0,
+      baseRoyaltyPerMin: 0,
+      sig: {
+        name: '고원 시그니처 블렌드',
+        icon: '☕',
+        baseBeans: 25,
+        baseGold: 1500,
+        branchRoyaltyPerLv: 0,
+        globalEffectType: 'drinkPrice',
+        globalEffectPerLv: 0.08,
+        effectDesc: '본점 기본 음료 판매 단가 레벨당 +8% (★10 시 +80%)',
+        formatEffect: (lv) => `본점 음료 단가 +${lv * 8}%`
+      }
+    },
+    {
+      id: 'maryeong',
+      order: 2,
+      town: '마령면',
+      branchName: '마령 마이산점 (2호점)',
+      landmark: '마이산 남부 탑사 입구',
+      isHeadquarters: false,
+      openGold: 3500,
+      openBeans: 30,
+      baseRoyaltyPerMin: 48,
+      sig: {
+        name: '마이산 홍삼 크림라떼',
+        icon: '🍯',
+        baseBeans: 28,
+        baseGold: 1850,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'globalRoyalty',
+        globalEffectPerLv: 0.02,
+        effectDesc: '마령점 로열티 +12%/Lv & 전 지점 로열티 +2%/Lv',
+        formatEffect: (lv) => `마령점 +${lv * 12}% · 전 지점 로열티 +${lv * 2}%`
+      }
+    },
+    {
+      id: 'bugwi',
+      order: 3,
+      town: '부귀면',
+      branchName: '부귀 메타세쿼이아점 (3호점)',
+      landmark: '모래재 메타세쿼이아 길',
+      isHeadquarters: false,
+      openGold: 8500,
+      openBeans: 55,
+      baseRoyaltyPerMin: 92,
+      sig: {
+        name: '메타세쿼이아 벚꽃 피치티',
+        icon: '🌸',
+        baseBeans: 31,
+        baseGold: 2250,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'vibe',
+        globalEffectPerLv: 5,
+        effectDesc: '부귀점 로열티 +12%/Lv & 매장 ✨분위기 +5/Lv',
+        formatEffect: (lv) => `부귀점 +${lv * 12}% · ✨분위기 +${lv * 5}`
+      }
+    },
+    {
+      id: 'yongdam',
+      order: 4,
+      town: '용담면',
+      branchName: '용담호 윤슬점 (4호점)',
+      landmark: '용담호 드라이브 전망대',
+      isHeadquarters: false,
+      openGold: 18000,
+      openBeans: 90,
+      baseRoyaltyPerMin: 160,
+      sig: {
+        name: '용담호 윤슬 수제청 레몬에이드',
+        icon: '🍋',
+        baseBeans: 34,
+        baseGold: 2650,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'speed',
+        globalEffectPerLv: 0.02,
+        effectDesc: '용담점 로열티 +12%/Lv & 본점 손님 회전 속도 +2%/Lv',
+        formatEffect: (lv) => `용담점 +${lv * 12}% · 회전 속도 +${lv * 2}%`
+      }
+    },
+    {
+      id: 'jucheon',
+      order: 5,
+      town: '주천면',
+      branchName: '주천 운일암점 (5호점)',
+      landmark: '운일암 반일암 계곡',
+      isHeadquarters: false,
+      openGold: 34000,
+      openBeans: 135,
+      baseRoyaltyPerMin: 265,
+      sig: {
+        name: '운일암 계곡 생수박 주스',
+        icon: '🍉',
+        baseBeans: 37,
+        baseGold: 3100,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'truckGold',
+        globalEffectPerLv: 0.04,
+        effectDesc: '주천점 로열티 +12%/Lv & 커피부릉 출동 골드 +4%/Lv',
+        formatEffect: (lv) => `주천점 +${lv * 12}% · 커피부릉 +${lv * 4}%`
+      }
+    },
+    {
+      id: 'jeongcheon',
+      order: 6,
+      town: '정천면',
+      branchName: '정천 학동숲점 (6호점)',
+      landmark: '학동 생태 숲속 산책로',
+      isHeadquarters: false,
+      openGold: 62000,
+      openBeans: 190,
+      baseRoyaltyPerMin: 420,
+      sig: {
+        name: '학동 숲속 고원 콜드브루',
+        icon: '🧊',
+        baseBeans: 40,
+        baseGold: 3600,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'puzzleBeans',
+        globalEffectPerLv: 0.02,
+        effectDesc: '정천점 로열티 +12%/Lv & 사천성 클리어 원두 +2%/Lv',
+        formatEffect: (lv) => `정천점 +${lv * 12}% · 사천성 원두 +${lv * 2}%`
+      }
+    },
+    {
+      id: 'seongsu',
+      order: 7,
+      town: '성수면',
+      branchName: '성수 외궁점 (7호점)',
+      landmark: '성수산 왕의 숲 외궁길',
+      isHeadquarters: false,
+      openGold: 108000,
+      openBeans: 260,
+      baseRoyaltyPerMin: 660,
+      sig: {
+        name: '외궁 고소한 흑임자 슈페너',
+        icon: '🌾',
+        baseBeans: 43,
+        baseGold: 4100,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'globalRoyalty',
+        globalEffectPerLv: 0.03,
+        effectDesc: '성수점 로열티 +12%/Lv & 전 지점 로열티 +3%/Lv',
+        formatEffect: (lv) => `성수점 +${lv * 12}% · 전 지점 로열티 +${lv * 3}%`
+      }
+    },
+    {
+      id: 'baegun',
+      order: 8,
+      town: '백운면',
+      branchName: '백운 데미샘점 (8호점)',
+      landmark: '섬진강 발원지 데미샘 자연휴양림',
+      isHeadquarters: false,
+      openGold: 175000,
+      openBeans: 340,
+      baseRoyaltyPerMin: 1020,
+      sig: {
+        name: '데미샘 애플 캐모마일 티',
+        icon: '🍎',
+        baseBeans: 46,
+        baseGold: 4650,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'vibe',
+        globalEffectPerLv: 10,
+        effectDesc: '백운점 로열티 +12%/Lv & 매장 ✨분위기 +10/Lv',
+        formatEffect: (lv) => `백운점 +${lv * 12}% · ✨분위기 +${lv * 10}`
+      }
+    },
+    {
+      id: 'donghyang',
+      order: 9,
+      town: '동향면',
+      branchName: '동향 구량천점 (9호점)',
+      landmark: '구량천 수박·청정 계곡길',
+      isHeadquarters: false,
+      openGold: 270000,
+      openBeans: 430,
+      baseRoyaltyPerMin: 1560,
+      sig: {
+        name: '구량천 진한 수제 핫초코',
+        icon: '🍫',
+        baseBeans: 49,
+        baseGold: 5200,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'brunchChance',
+        globalEffectPerLv: 0.02,
+        effectDesc: '동향점 로열티 +12%/Lv & 실내 브런치 세트 확률 +2%/Lv',
+        formatEffect: (lv) => `동향점 +${lv * 12}% · 브런치 2배 +${lv * 2}%`
+      }
+    },
+    {
+      id: 'sangjeon',
+      order: 10,
+      town: '상전면',
+      branchName: '상전 호반점 (10호점)',
+      landmark: '금강 상류 호반 드라이브',
+      isHeadquarters: false,
+      openGold: 410000,
+      openBeans: 540,
+      baseRoyaltyPerMin: 2380,
+      sig: {
+        name: '호반 수제 샌드위치 케이터링 박스',
+        icon: '🥪',
+        baseBeans: 52,
+        baseGold: 5750,
+        branchRoyaltyPerLv: 0.12,
+        globalEffectType: 'truckGold',
+        globalEffectPerLv: 0.06,
+        effectDesc: '상전점 로열티 +12%/Lv & 커피부릉 출동 골드 +6%/Lv',
+        formatEffect: (lv) => `상전점 +${lv * 12}% · 커피부릉 +${lv * 6}%`
+      }
+    },
+    {
+      id: 'ancheon',
+      order: 11,
+      town: '안천면',
+      branchName: '안천 리저브점 (11호점)',
+      landmark: '용담댐 최상류 진안고원 리저브',
+      isHeadquarters: false,
+      openGold: 620000,
+      openBeans: 680,
+      baseRoyaltyPerMin: 3650,
+      sig: {
+        name: '진안고원 골든 리저브 드립',
+        icon: '👑',
+        baseBeans: 56,
+        baseGold: 6250,
+        branchRoyaltyPerLv: 0.15,
+        globalEffectType: 'globalRoyalty',
+        globalEffectPerLv: 0.05,
+        effectDesc: '안천점 로열티 +15%/Lv & 전 지점 총 로열티 +5%/Lv',
+        formatEffect: (lv) => `안천점 +${lv * 15}% · 전 지점 로열티 +${lv * 5}%`
+      }
+    }
+  ];
+
+  const FRANCHISE_BRANCH_MAP = Object.fromEntries(FRANCHISE_BRANCHES.map((b) => [b.id, b]));
+
+  function getFranchiseUpgradeCost(branchId, nextTier) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    const tSpec = FRANCHISE_TIERS[Math.max(0, Math.min(FRANCHISE_TIERS.length - 1, nextTier - 1))];
+    if (!br || !tSpec || br.isHeadquarters) return { goldCost: 0, beanCost: 0 };
+    return {
+      goldCost: Math.round(br.openGold * tSpec.costMult),
+      beanCost: Math.round(br.openBeans * (1 + (nextTier - 1) * 0.72))
+    };
+  }
+
+  function getSignatureResearchCost(branchId, nextLv) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br || nextLv < 1 || nextLv > 10) return { beanCost: 0, goldCost: 0 };
+    const idx = nextLv - 1;
+    return {
+      beanCost: Math.round(br.sig.baseBeans * SIGNATURE_BEAN_CURVE[idx]),
+      goldCost: Math.round(br.sig.baseGold * SIGNATURE_GOLD_CURVE[idx])
+    };
+  }
+
   // 상단 가이드 퀘스트 (어르신·아이도 단계별로 따라갈 수 있게 안내)
   const QUEST_LIST = [
     {
@@ -1216,6 +1496,11 @@
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
+    FRANCHISE_TIERS,
+    FRANCHISE_BRANCHES,
+    FRANCHISE_BRANCH_MAP,
+    getFranchiseUpgradeCost,
+    getSignatureResearchCost,
     QUEST_LIST,
     CAFE_LEVELS,
     getStageSpec

@@ -25,6 +25,11 @@
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
+    FRANCHISE_TIERS,
+    FRANCHISE_BRANCHES,
+    FRANCHISE_BRANCH_MAP,
+    getFranchiseUpgradeCost,
+    getSignatureResearchCost,
     CAFE_LEVELS,
     QUEST_LIST,
     DECK_ZONES
@@ -127,8 +132,18 @@
         brewing: 0,
         deli: 0
       },
-      // 향후 분점/프랜차이즈 확장 대비 예약 필드
-      franchises: {},
+      // Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 로컬 시그니처 마스터리 (★0~★10)
+      franchises: Object.fromEntries(
+        FRANCHISE_BRANCHES.map((b) => [
+          b.id,
+          { tier: b.isHeadquarters ? 1 : 0, signatureLv: 0 }
+        ])
+      ),
+      royaltyVault: {
+        accruedGold: 0,
+        lastTickAt: Date.now()
+      },
+      supplyBoostUntil: 0,
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -225,10 +240,34 @@
         brewing: clampEqLv(pie.brewing),
         deli: clampEqLv(pie.deli)
       };
-      const mergedFranchises =
+      const rawFr =
         parsed.franchises && typeof parsed.franchises === 'object' && !Array.isArray(parsed.franchises)
-          ? { ...parsed.franchises }
+          ? parsed.franchises
           : {};
+      const rawSigMap =
+        parsed.signatureMenus && typeof parsed.signatureMenus === 'object' ? parsed.signatureMenus : {};
+      const mergedFranchises = {};
+      FRANCHISE_BRANCHES.forEach((br) => {
+        const saved = rawFr[br.id] && typeof rawFr[br.id] === 'object' ? rawFr[br.id] : {};
+        const fallbackSig = br.isHeadquarters
+          ? Number(parsed.jinanSignatureLv || rawSigMap[br.id] || 0)
+          : Number(rawSigMap[br.id] || 0);
+        const safeTier = br.isHeadquarters
+          ? 1
+          : Math.max(0, Math.min(5, Math.floor(Number(saved.tier) || 0)));
+        const safeSigLv = Math.max(
+          0,
+          Math.min(10, Math.floor(Number(saved.signatureLv != null ? saved.signatureLv : fallbackSig) || 0))
+        );
+        mergedFranchises[br.id] = { tier: safeTier, signatureLv: safeSigLv };
+      });
+
+      const rawVault = parsed.royaltyVault && typeof parsed.royaltyVault === 'object' ? parsed.royaltyVault : {};
+      const mergedVault = {
+        accruedGold: Math.max(0, Number(rawVault.accruedGold) || 0),
+        lastTickAt: Number(rawVault.lastTickAt) > 0 ? Number(rawVault.lastTickAt) : Date.now()
+      };
+      const mergedSupplyBoostUntil = Math.max(0, Number(parsed.supplyBoostUntil) || 0);
 
       state = {
         ...def,
@@ -244,6 +283,8 @@
         weeklyRecord: mergedWeekly,
         interiorEquipments: mergedInteriorEquipments,
         franchises: mergedFranchises,
+        royaltyVault: mergedVault,
+        supplyBoostUntil: mergedSupplyBoostUntil,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -909,18 +950,337 @@
     };
   }
 
+  // ==================== Phase 2 & 3: 11개 읍·면 프랜차이즈 지점 · 시그니처 마스터리 · 커피부릉 광역 보급 ====================
+  function getBranchState(branchId) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br) return { tier: 0, signatureLv: 0 };
+    if (!state.franchises || typeof state.franchises !== 'object') state.franchises = {};
+    if (!state.franchises[branchId]) {
+      state.franchises[branchId] = { tier: br.isHeadquarters ? 1 : 0, signatureLv: 0 };
+    }
+    const entry = state.franchises[branchId];
+    const tier = br.isHeadquarters ? 1 : Math.max(0, Math.min(5, Math.floor(Number(entry.tier) || 0)));
+    const signatureLv = Math.max(0, Math.min(10, Math.floor(Number(entry.signatureLv) || 0)));
+    entry.tier = tier;
+    entry.signatureLv = signatureLv;
+    return entry;
+  }
+
+  function getSignatureBuffs() {
+    let drinkPriceBonusPct = 0;
+    let globalRoyaltyBonusPct = 0;
+    let vibeBonus = 0;
+    let speedBonusPct = 0;
+    let truckGoldBonusPct = 0;
+    let puzzleBeanBonusPct = 0;
+    let brunchSetChanceBonus = 0;
+    let totalStars = 0;
+    let masterCount = 0;
+    let unlockedCount = 0;
+    const branchRoyaltyBonusMap = {};
+
+    FRANCHISE_BRANCHES.forEach((br) => {
+      const bs = getBranchState(br.id);
+      const isUnlocked = br.isHeadquarters || bs.tier >= 1;
+      if (isUnlocked) unlockedCount += 1;
+      const lv = bs.signatureLv;
+      totalStars += lv;
+      if (lv >= 10) masterCount += 1;
+      branchRoyaltyBonusMap[br.id] = lv * (br.sig.branchRoyaltyPerLv || 0);
+
+      if (lv > 0) {
+        const t = br.sig.globalEffectType;
+        const val = lv * br.sig.globalEffectPerLv;
+        if (t === 'drinkPrice') drinkPriceBonusPct += val;
+        else if (t === 'globalRoyalty') globalRoyaltyBonusPct += val;
+        else if (t === 'vibe') vibeBonus += val;
+        else if (t === 'speed') speedBonusPct += val;
+        else if (t === 'truckGold') truckGoldBonusPct += val;
+        else if (t === 'puzzleBeans') puzzleBeanBonusPct += val;
+        else if (t === 'brunchChance') brunchSetChanceBonus += val;
+      }
+    });
+
+    return {
+      drinkPriceBonusPct,
+      globalRoyaltyBonusPct,
+      vibeBonus,
+      speedBonusPct,
+      truckGoldBonusPct,
+      puzzleBeanBonusPct,
+      brunchSetChanceBonus,
+      branchRoyaltyBonusMap,
+      totalStars,
+      maxStars: FRANCHISE_BRANCHES.length * 10,
+      masterCount,
+      unlockedCount
+    };
+  }
+
+  function getFranchiseMetrics(nowMs = Date.now()) {
+    const sb = getSignatureBuffs();
+    let openTotalCount = 0;
+    let openExtraCount = 0;
+    let baseRoyaltyPerMin = 0;
+    let franchiseVibeBonus = 0;
+    const openTownNames = [];
+    const branchRoyaltyMap = {};
+
+    FRANCHISE_BRANCHES.forEach((br) => {
+      const bs = getBranchState(br.id);
+      const isOpen = br.isHeadquarters || bs.tier >= 1;
+      if (!isOpen) {
+        branchRoyaltyMap[br.id] = 0;
+        return;
+      }
+      openTotalCount += 1;
+      openTownNames.push(br.town);
+      if (br.isHeadquarters) {
+        branchRoyaltyMap[br.id] = 0;
+        return;
+      }
+      openExtraCount += 1;
+      const tSpec = FRANCHISE_TIERS[Math.max(0, Math.min(FRANCHISE_TIERS.length - 1, bs.tier - 1))];
+      const branchMult = 1 + (sb.branchRoyaltyBonusMap[br.id] || 0);
+      const globalMult = 1 + sb.globalRoyaltyBonusPct;
+      const perMin = Math.round(br.baseRoyaltyPerMin * tSpec.royaltyMult * branchMult * globalMult);
+      branchRoyaltyMap[br.id] = perMin;
+      baseRoyaltyPerMin += perMin;
+      franchiseVibeBonus += tSpec.vibeBonus;
+    });
+
+    const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
+    const boostActive = boostUntil > nowMs;
+    const boostRemainMs = boostActive ? boostUntil - nowMs : 0;
+    const boostMult = boostActive ? 2 : 1;
+    const effectiveRoyaltyPerMin = Math.round(baseRoyaltyPerMin * boostMult);
+
+    return {
+      openTotalCount,
+      openExtraCount,
+      openTownNames,
+      baseRoyaltyPerMin,
+      effectiveRoyaltyPerMin,
+      branchRoyaltyMap,
+      franchiseVibeBonus,
+      boostActive,
+      boostUntil,
+      boostRemainMs,
+      boostMult
+    };
+  }
+
+  function tickRoyaltyVault(nowMs = Date.now()) {
+    if (!state.royaltyVault || typeof state.royaltyVault !== 'object') {
+      state.royaltyVault = { accruedGold: 0, lastTickAt: nowMs };
+    }
+    const last = Number(state.royaltyVault.lastTickAt) || nowMs;
+    if (nowMs <= last) {
+      state.royaltyVault.lastTickAt = nowMs;
+      return Math.floor(state.royaltyVault.accruedGold || 0);
+    }
+
+    const fm = getFranchiseMetrics(nowMs);
+    if (fm.baseRoyaltyPerMin > 0) {
+      const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
+      // 부스트 만료 시점을 기준으로 2배 구간과 1배 구간을 정밀 분리 정산!
+      let boostedMs = 0;
+      let normalMs = 0;
+      if (boostUntil > last) {
+        boostedMs = Math.min(nowMs, boostUntil) - last;
+        normalMs = Math.max(0, nowMs - boostUntil);
+      } else {
+        normalMs = nowMs - last;
+      }
+      const maxElapsedMs = 12 * 60 * 60 * 1000; // 최대 12시간분 금고 적립 상한
+      const totalMs = boostedMs + normalMs;
+      const scale = totalMs > maxElapsedMs ? maxElapsedMs / totalMs : 1;
+      const gained =
+        ((boostedMs * scale) / 60000) * (fm.baseRoyaltyPerMin * 2) +
+        ((normalMs * scale) / 60000) * fm.baseRoyaltyPerMin;
+      const capGold = Math.max(5000, fm.baseRoyaltyPerMin * 60 * 12 * 2);
+      state.royaltyVault.accruedGold = Math.min(capGold, (Number(state.royaltyVault.accruedGold) || 0) + gained);
+    }
+    state.royaltyVault.lastTickAt = nowMs;
+    return Math.floor(state.royaltyVault.accruedGold || 0);
+  }
+
+  function collectRoyaltyVault() {
+    const accrued = tickRoyaltyVault(Date.now());
+    if (accrued <= 0) {
+      return { ok: false, reason: '아직 정산할 로열티 수익이 모이지 않았어요!' };
+    }
+    state.gold += accrued;
+    state.royaltyVault.accruedGold = Math.max(0, (state.royaltyVault.accruedGold || 0) - accrued);
+    save();
+    return { ok: true, collected: accrued };
+  }
+
+  function upgradeFranchiseBranch(branchId) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br) return { ok: false, reason: '존재하지 않는 지점입니다.' };
+    if (br.isHeadquarters) return { ok: false, reason: '진안읍 본점은 이미 1호점으로 운영 중이에요!' };
+    if (state.buildingStage < 2) {
+      return { ok: false, reason: '건축 2단계(옐로우 컨테이너) 완공 후 읍·면 지점을 오픈할 수 있어요!' };
+    }
+
+    tickRoyaltyVault(Date.now());
+    const bs = getBranchState(branchId);
+    if (bs.tier >= 5) {
+      return { ok: false, reason: '이미 Lv.5 지역 랜드마크 최고 등급 지점이에요!' };
+    }
+
+    const nextTier = bs.tier + 1;
+    const cost = getFranchiseUpgradeCost(branchId, nextTier);
+    const lackGold = state.gold < cost.goldCost;
+    const lackBeans = state.beans < cost.beanCost;
+    if (lackGold || lackBeans) {
+      const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
+      const reason =
+        missing === 'both'
+          ? `골드(${cost.goldCost.toLocaleString()}G)와 원두(${cost.beanCost}개)가 모두 부족해요!`
+          : missing === 'beans'
+            ? `원두가 ${cost.beanCost - Math.floor(state.beans)}개 부족해요! 사천성에서 원두를 모아보세요!`
+            : `골드가 ${(cost.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+      return { ok: false, missing, reason, cost };
+    }
+
+    state.gold -= cost.goldCost;
+    state.beans -= cost.beanCost;
+    bs.tier = nextTier;
+    save();
+    return {
+      ok: true,
+      branch: br,
+      newTier: nextTier,
+      justOpened: nextTier === 1,
+      tierSpec: FRANCHISE_TIERS[nextTier - 1]
+    };
+  }
+
+  function upgradeSignatureMenu(branchId) {
+    const br = FRANCHISE_BRANCH_MAP[branchId];
+    if (!br) return { ok: false, reason: '존재하지 않는 시그니처 메뉴입니다.' };
+    const bs = getBranchState(branchId);
+    if (!br.isHeadquarters && bs.tier < 1) {
+      return { ok: false, locked: true, reason: `🔒 [${br.town} 지점]을 먼저 오픈하면 연구가 해금돼요!` };
+    }
+    if (bs.signatureLv >= 10) {
+      return { ok: false, reason: '👑 이미 ★10 MASTER RECIPE를 완성했어요!' };
+    }
+
+    tickRoyaltyVault(Date.now());
+    const nextLv = bs.signatureLv + 1;
+    const cost = getSignatureResearchCost(branchId, nextLv);
+    const lackBeans = state.beans < cost.beanCost;
+    const lackGold = state.gold < cost.goldCost;
+    if (lackBeans || lackGold) {
+      const missing = lackBeans && lackGold ? 'both' : lackBeans ? 'beans' : 'gold';
+      const reason =
+        missing === 'both'
+          ? `원두(${cost.beanCost}개)와 골드(${cost.goldCost.toLocaleString()}G)가 부족해요!`
+          : missing === 'beans'
+            ? `원두가 ${cost.beanCost - Math.floor(state.beans)}개 부족해요! 사천성 퍼즐에서 원두를 모아보세요!`
+            : `골드가 ${(cost.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+      return { ok: false, missing, reason, cost };
+    }
+
+    state.beans -= cost.beanCost;
+    state.gold -= cost.goldCost;
+    bs.signatureLv = nextLv;
+    save();
+    return {
+      ok: true,
+      branch: br,
+      newLv: nextLv,
+      justSilver: nextLv === 5,
+      justMaster: nextLv === 10,
+      cost
+    };
+  }
+
   function getTruckRewardGold() {
     const ib = getInteriorBuffs();
     const wb = getWeatherBuffs();
-    return Math.round(GAME_CONFIG.truckRewardGold * (1 + ib.truckGoldBonusPct + wb.truckGoldBonusPct));
+    const sb = getSignatureBuffs();
+    const fm = getFranchiseMetrics();
+    // 기본 보상 × (1 + 지점당 +25% + 델리 쇼케이스 + 진안 맑음 + 주천/상전 시그니처) + 지점 로열티 광역 시너지!
+    const mult =
+      1 +
+      fm.openExtraCount * 0.25 +
+      ib.truckGoldBonusPct +
+      wb.truckGoldBonusPct +
+      sb.truckGoldBonusPct;
+    const baseScaled = Math.round(GAME_CONFIG.truckRewardGold * mult);
+    const regionalSynergy = Math.round(fm.baseRoyaltyPerMin * 2.2 * (1 + ib.truckGoldBonusPct + sb.truckGoldBonusPct));
+    return baseScaled + regionalSynergy;
   }
 
-  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 진안군 실시간 날씨 반영)
+  function pickRandomOpenTown() {
+    const fm = getFranchiseMetrics();
+    if (fm.openTownNames.length === 0) return '진안읍';
+    // 추가 지점이 열려 있으면 가급적 지점 지역명을 생생하게 노출!
+    const pool = fm.openTownNames.length > 1
+      ? fm.openTownNames.filter((t) => t !== '진안읍')
+      : fm.openTownNames;
+    return pool[Math.floor(Math.random() * pool.length)] || '진안읍';
+  }
+
+  function getSupplyBoostInfo(nowMs = Date.now()) {
+    const fm = getFranchiseMetrics(nowMs);
+    const unlocked = fm.openTotalCount >= 2;
+    const beanCost = fm.openTotalCount * 25;
+    const instantGold = Math.round(getTruckRewardGold() * 0.75 + fm.baseRoyaltyPerMin * 8);
+    return {
+      unlocked,
+      openTotalCount: fm.openTotalCount,
+      beanCost,
+      instantGold,
+      boostActive: fm.boostActive,
+      boostRemainMs: fm.boostRemainMs,
+      boostUntil: fm.boostUntil
+    };
+  }
+
+  function dispatchSupplyBoost() {
+    const now = Date.now();
+    tickRoyaltyVault(now);
+    const info = getSupplyBoostInfo(now);
+    if (!info.unlocked) {
+      return { ok: false, reason: '2호점 이상 오픈하면 [📦 전 지점 특별 보급]을 보낼 수 있어요!' };
+    }
+    if (state.beans < info.beanCost) {
+      return {
+        ok: false,
+        missing: 'beans',
+        reason: `보급용 원두가 ${info.beanCost - Math.floor(state.beans)}개 부족해요! (필요: 🫘 ${info.beanCost}개)`
+      };
+    }
+
+    state.beans -= info.beanCost;
+    state.gold += info.instantGold;
+    const baseTime = Math.max(now, Number(state.supplyBoostUntil) || 0);
+    const maxCap = now + 60 * 60 * 1000; // 연속 보급 시 최대 60분까지 누적 허용
+    state.supplyBoostUntil = Math.min(maxCap, baseTime + 30 * 60 * 1000);
+    save();
+    return {
+      ok: true,
+      beanCost: info.beanCost,
+      instantGold: info.instantGold,
+      openTotalCount: info.openTotalCount,
+      boostUntil: state.supplyBoostUntil
+    };
+  }
+
+  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 실시간 날씨 + 프랜차이즈/시그니처 반영)
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
     const wb = getWeatherBuffs();
-    let interiorScore = bStage.interiorBonus + ib.vibeBonus + (wb.vibeBonus || 0);
+    const sb = getSignatureBuffs();
+    const fm = getFranchiseMetrics();
+    let interiorScore =
+      bStage.interiorBonus + ib.vibeBonus + (wb.vibeBonus || 0) + sb.vibeBonus + fm.franchiseVibeBonus;
     let tipChance = GAME_CONFIG.baseTipChance;
     let extraSeats = 0;
     let salesBonus = 0;
@@ -955,13 +1315,14 @@
       }
     }
 
-    // 분위기 점수 + 입간판/황금 힙망이 + 실내 그라인더(5%~30% 단축) 반영
+    // 분위기 점수 + 입간판/황금 힙망이 + 실내 그라인더 + 용담면 시그니처 회전속도 반영
+    const totalSpeedPct = Math.min(0.55, ib.speedReductionPct + sb.speedBonusPct);
     const rawSpawnMs = Math.max(
       GAME_CONFIG.minGuestSpawnMs - 450,
       Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5 - spawnSpeedBonusMs)
     );
-    const guestSpawnMs = Math.max(850, Math.round(rawSpawnMs * (1 - ib.speedReductionPct)));
-    const idleIntervalMs = Math.max(2200, Math.round(GAME_CONFIG.idleTickMs * (1 - ib.speedReductionPct)));
+    const guestSpawnMs = Math.max(760, Math.round(rawSpawnMs * (1 - totalSpeedPct)));
+    const idleIntervalMs = Math.max(1900, Math.round(GAME_CONFIG.idleTickMs * (1 - totalSpeedPct)));
 
     const maxGuests = bStage.maxSeatsBase + extraSeats;
     const unlockedZones = new Set(bStage.unlockedZones);
@@ -978,8 +1339,13 @@
       salesBonus,
       idleGoldBonus,
       extraDropGold,
-      interiorBuffs: ib,
+      interiorBuffs: {
+        ...ib,
+        brunchSetChance: Math.min(0.85, ib.brunchSetChance + sb.brunchSetChanceBonus)
+      },
       weatherBuffs: wb,
+      signatureBuffs: sb,
+      franchiseMetrics: fm,
       unlockedZones
     };
   }
@@ -1253,7 +1619,7 @@
     return { ok: true, zone: primaryZone };
   }
 
-  // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 & 진안군 비날씨 음료 단가 보너스 + 설비 보너스 + 재고 유무 2배)
+  // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 & 진안군 비날씨 & 진안읍 시그니처 블렌드 단가 보너스 + 재고 유무 2배)
   const DRINK_MENU_IDS = new Set(['brew_americano', 'creamy_latte', 'lemon_ade', 'jinan_hongsam_latte']);
   function getMenuUnitPrice(menuId, hasStock) {
     const def = MENU_MAP[menuId] || MENU_CATALOG[0];
@@ -1261,7 +1627,8 @@
     const m = getMetrics();
     const interiorDrinkPct = m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0;
     const weatherDrinkPct = m.weatherBuffs ? m.weatherBuffs.drinkPriceBonusPct : 0;
-    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + interiorDrinkPct + weatherDrinkPct) : 1;
+    const sigDrinkPct = m.signatureBuffs ? m.signatureBuffs.drinkPriceBonusPct : 0;
+    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct) : 1;
     const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
@@ -1519,6 +1886,16 @@
     getMetrics,
     getInteriorBuffs,
     getWeatherBuffs,
+    getBranchState,
+    getSignatureBuffs,
+    getFranchiseMetrics,
+    tickRoyaltyVault,
+    collectRoyaltyVault,
+    upgradeFranchiseBranch,
+    upgradeSignatureMenu,
+    getSupplyBoostInfo,
+    dispatchSupplyBoost,
+    pickRandomOpenTown,
     upgradeInteriorEquipment,
     getTruckRewardGold,
     getDeckSpec,

@@ -4086,3 +4086,486 @@ body.time-night:not(.weather-snow) .deck-canvas-card {
     padding: 7px 6px;
   }
 }
+
+/* ==================== Phase 2 & 3: 3단 공간 탭 · 11개 읍·면 지점 · 시그니처 연구소 · 커피부릉 보급 ==================== */
+.cafe-space-tabs.cafe-space-tabs-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cafe-space-tabs-3 .space-tab-btn {
+  font-size: 0.75rem;
+  padding: 8px 4px;
+  gap: 3px;
+}
+
+/* 커피부릉 광역 물류 & 보급 버프 바 */
+.truck-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.truck-boost-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff6b35, #ff9f1c);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  animation: pulseSoft 1.6s ease-in-out infinite;
+}
+
+.truck-btn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-truck-supply {
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(135deg, #ffe066 0%, #ff922b 100%);
+  color: #361e0c;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(74, 49, 35, 0.25);
+  white-space: nowrap;
+}
+
+.btn-truck-supply:active {
+  transform: translateY(1px);
+}
+
+.btn-truck-supply:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+/* 11개 읍·면 프랜차이즈 지점 패널 & 로열티 금고 카드 */
+.franchise-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.franchise-vault-card {
+  background: linear-gradient(145deg, #2d2018 0%, #442f21 60%, #593b25 100%);
+  border: 2.6px solid var(--espresso);
+  border-radius: 20px;
+  padding: 12px 13px;
+  color: #fffdf7;
+  box-shadow: 0 4px 0 rgba(74, 49, 35, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fv-eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffd98a;
+}
+
+.fv-title {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #fffdf7;
+}
+
+.fv-rate-pill {
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(255, 224, 102, 0.16);
+  border: 1.5px solid rgba(255, 224, 102, 0.48);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.fv-rate-pill small {
+  display: block;
+  font-size: 0.62rem;
+  color: #ffe8a3;
+}
+
+.fv-rate-pill strong {
+  font-size: 0.86rem;
+  color: #ffd43b;
+  font-weight: 900;
+}
+
+.fv-boost-banner {
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: linear-gradient(90deg, #ff6b35 0%, #f59f00 100%);
+  color: #fff;
+  font-size: 0.73rem;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(255, 107, 53, 0.45);
+}
+
+.fv-vault-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(18, 12, 9, 0.42);
+  border: 1.4px solid rgba(255, 228, 168, 0.28);
+}
+
+.fv-vault-amount span {
+  display: block;
+  font-size: 0.66rem;
+  color: rgba(255, 245, 225, 0.8);
+}
+
+.fv-vault-amount strong {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #ffe066;
+}
+
+.fv-vault-actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.fv-vault-actions .lc-btn {
+  padding: 7px 10px;
+  font-size: 0.74rem;
+}
+
+.fv-supply-btn {
+  background: linear-gradient(135deg, #ffe066, #ff922b) !important;
+  color: #361e0c !important;
+}
+
+.franchise-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fr-card {
+  background: var(--cream);
+  border: 2.2px solid var(--espresso);
+  border-radius: 16px;
+  padding: 9px 11px;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fr-card.is-open {
+  background: linear-gradient(135deg, #fffdf7 0%, #fff7e0 100%);
+}
+
+.fr-card.is-hq {
+  background: linear-gradient(135deg, #fffbe8 0%, #ffefc2 100%);
+  border-color: #c97a00;
+}
+
+.fr-card.is-closed {
+  background: #f6efe4;
+  border-style: dashed;
+  border-color: rgba(74, 49, 35, 0.42);
+}
+
+.fr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fr-title-wrap {
+  min-width: 0;
+}
+
+.fr-title-wrap strong {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.fr-title-wrap small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.fr-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.fr-tier-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  background: #ede0cc;
+  color: var(--espresso);
+}
+
+.fr-tier-pill.open {
+  background: #2f9e44;
+  color: #fff;
+}
+
+.fr-sig-mini-btn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(74, 49, 35, 0.35);
+  background: #fff4d4;
+  color: #5c3310;
+  font-family: inherit;
+  font-size: 0.65rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.fr-sig-mini-btn.is-silver {
+  border-color: #868e96;
+  background: linear-gradient(135deg, #f8f9fa, #dee2e6);
+  color: #2b3035;
+}
+
+.fr-sig-mini-btn.is-master {
+  border-color: #d97706;
+  background: linear-gradient(90deg, #ffe066, #ff922b);
+  color: #2b1608;
+}
+
+.fr-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(255, 245, 224, 0.72);
+}
+
+/* ==================== Phase 3: 11개 읍·면 시그니처 마스터리 연구소 카드 ==================== */
+.sig-summary-banner {
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(135deg, #fff9e6 0%, #ffefc2 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sig-summary-banner strong {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.sig-summary-banner small {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+  line-height: 1.35;
+}
+
+.sig-card {
+  background: var(--cream);
+  border: 2.3px solid var(--espresso);
+  border-radius: 16px;
+  padding: 10px 11px;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 미개설 지점 잠금(실루엣) 카드 */
+.sig-card.is-locked {
+  background: #f2ece3;
+  border-style: dashed;
+  border-color: rgba(74, 49, 35, 0.35);
+  cursor: pointer;
+}
+
+.sig-card.is-locked .sig-ico-box {
+  background: #e2d8ca;
+  filter: grayscale(1) brightness(0.65);
+  opacity: 0.75;
+}
+
+/* ★5 ~ ★9 실버 등급 테두리 */
+.sig-card.is-silver {
+  border-color: #8c99a6;
+  background: linear-gradient(135deg, #ffffff 0%, #eef2f6 55%, #e2e8f0 100%);
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.9) inset,
+    0 3px 10px rgba(108, 122, 137, 0.28);
+}
+
+/* ★10 MASTER RECIPE 황금빛 엠블럼 카드 */
+.sig-card.is-master {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fffdf0 0%, #fff1b8 52%, #ffe082 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 245, 190, 0.92) inset,
+    0 0 16px rgba(255, 184, 0, 0.55);
+}
+
+.sig-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sig-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sig-ico-box {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 2px solid var(--espresso);
+  background: #fff3c7;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.sig-title-box {
+  min-width: 0;
+}
+
+.sig-title-box strong {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.sig-title-box small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--espresso-soft);
+}
+
+.sig-rank-emblem {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  background: #efe3cf;
+  color: var(--espresso);
+}
+
+.sig-rank-emblem.silver {
+  background: linear-gradient(135deg, #f1f3f5, #ced4da);
+  border: 1.4px solid #868e96;
+  color: #212529;
+}
+
+.sig-rank-emblem.master {
+  background: linear-gradient(90deg, #f59f00, #ffd43b, #ff922b);
+  border: 1.5px solid #9c4d00;
+  color: #2b1608;
+  box-shadow: 0 0 10px rgba(255, 196, 0, 0.65);
+}
+
+.sig-rank-emblem.locked {
+  background: #ded4c6;
+  color: #6b5645;
+}
+
+.sig-stars-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+.sig-star {
+  color: #d6c5ad;
+}
+
+.sig-star.on {
+  color: #f59f00;
+}
+
+.sig-star.master {
+  color: #e67700;
+  text-shadow: 0 0 5px rgba(255, 200, 0, 0.7);
+}
+
+.sig-effect-box {
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 248, 232, 0.85);
+  border: 1.4px solid rgba(74, 49, 35, 0.2);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--espresso);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+@media (max-width: 420px) {
+  .cafe-space-tabs-3 .space-tab-btn {
+    font-size: 0.68rem;
+    padding: 7px 2px;
+  }
+
+  .fv-vault-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fv-vault-actions {
+    justify-content: stretch;
+  }
+
+  .fv-vault-actions .lc-btn {
+    flex: 1;
+  }
+}
