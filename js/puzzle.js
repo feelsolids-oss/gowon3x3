@@ -1185,7 +1185,10 @@
       const totalMult = spec.rewardMultiplier * modeMult;
 
       const baseBeans = Math.round(GAME_CONFIG.baseStageBeans * totalMult);
-      const baseGold = Math.round(GAME_CONFIG.baseStageGold * totalMult);
+      const rawBaseGold = Math.round(GAME_CONFIG.baseStageGold * totalMult);
+      const ms = State.getMasterStatus ? State.getMasterStatus() : { puzzleGoldBonusPct: 0 };
+      const masterGoldBonus = ms.puzzleGoldBonusPct > 0 ? Math.round(rawBaseGold * ms.puzzleGoldBonusPct) : 0;
+      const baseGold = rawBaseGold + masterGoldBonus;
       const timeBeans = isOpenRun
         ? Math.round(Math.floor(this.timeLeftSec / 10) * GAME_CONFIG.openRunTimeBonusBeansPer10Sec * spec.rewardMultiplier)
         : 0;
@@ -1232,6 +1235,7 @@
           isOpenRun,
           baseBeans,
           baseGold,
+          masterGoldBonus,
           timeBeans,
           timeGold,
           comboGold,

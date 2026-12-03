@@ -809,13 +809,25 @@
       ctx.fillStyle = 'rgba(55, 32, 16, 0.2)';
       ctx.fill();
 
-      // 칠판 원목 테두리 + 짙은 초크보드
+      // 칠판 원목 테두리 + 짙은 초크보드 (🥈 로스터리 명장 달성 시 황금 네온 간판 점등!)
+      const ms = State.getMasterStatus ? State.getMasterStatus() : null;
+      const neonOn = Boolean((ms && ms.isNeonSignUnlocked) || ib.isMasterFlagship);
       isoPoly(ctx, [c0, c1, c2, c3]);
-      ctx.fillStyle = '#2b332d';
+      ctx.fillStyle = neonOn ? '#1d2128' : '#2b332d';
       ctx.fill();
-      ctx.strokeStyle = '#9e6836';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      if (neonOn) {
+        ctx.save();
+        ctx.shadowColor = '#ffd43b';
+        ctx.shadowBlur = 12 + Math.sin(ts * 0.006) * 4;
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = '#9e6836';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
 
       // 칠판 안쪽 텍스트 (아이소메트릭 좌벽 기울기 투영!)
       ctx.save();
@@ -823,9 +835,17 @@
       ctx.translate(mid.x, mid.y);
       ctx.transform(1, -0.5, 0, 1, 0, 0); // 좌벽 기울기 (-26.5도)
       ctx.textAlign = 'center';
-      ctx.fillStyle = ib.isMasterFlagship ? '#ffe066' : '#fff2c2';
-      ctx.font = '900 11px "Noto Sans KR", sans-serif';
-      ctx.fillText('BREW LABS', 0, -6);
+      if (neonOn) {
+        ctx.shadowColor = '#ffae00';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#fff3a1';
+        ctx.font = '900 11.5px "Noto Sans KR", sans-serif';
+        ctx.fillText('★ BREW LABS ★', 0, -7);
+      } else {
+        ctx.fillStyle = '#fff2c2';
+        ctx.font = '900 11px "Noto Sans KR", sans-serif';
+        ctx.fillText('BREW LABS', 0, -6);
+      }
 
       ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.font = '700 7px "Noto Sans KR", sans-serif';

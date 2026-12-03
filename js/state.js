@@ -30,6 +30,9 @@
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
     getSignatureResearchCost,
+    MASTER_SPECIAL_ITEMS,
+    MASTER_ACHIEVEMENTS,
+    getHonorDonationCost,
     CAFE_LEVELS,
     QUEST_LIST,
     DECK_ZONES
@@ -144,6 +147,10 @@
         lastTickAt: Date.now()
       },
       supplyBoostUntil: 0,
+      // Phase 4: 마스터 명예 전당 업적 수령, 황금 플래그십 오라, 무한 명예 후원 레벨
+      claimedMasterRewards: {},
+      honorDonationLv: 0,
+      goldenAuraEnabled: true,
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -268,6 +275,12 @@
         lastTickAt: Number(rawVault.lastTickAt) > 0 ? Number(rawVault.lastTickAt) : Date.now()
       };
       const mergedSupplyBoostUntil = Math.max(0, Number(parsed.supplyBoostUntil) || 0);
+      const mergedClaimedMaster =
+        parsed.claimedMasterRewards && typeof parsed.claimedMasterRewards === 'object'
+          ? { ...parsed.claimedMasterRewards }
+          : {};
+      const mergedHonorLv = Math.max(0, Math.floor(Number(parsed.honorDonationLv) || 0));
+      const mergedGoldenAura = parsed.goldenAuraEnabled !== false;
 
       state = {
         ...def,
@@ -285,6 +298,9 @@
         franchises: mergedFranchises,
         royaltyVault: mergedVault,
         supplyBoostUntil: mergedSupplyBoostUntil,
+        claimedMasterRewards: mergedClaimedMaster,
+        honorDonationLv: mergedHonorLv,
+        goldenAuraEnabled: mergedGoldenAura,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -1053,20 +1069,23 @@
     const boostActive = boostUntil > nowMs;
     const boostRemainMs = boostActive ? boostUntil - nowMs : 0;
     const boostMult = boostActive ? 2 : 1;
-    const effectiveRoyaltyPerMin = Math.round(baseRoyaltyPerMin * boostMult);
+    const gmRoyaltyMult = (state.claimedMasterRewards && state.claimedMasterRewards.m4_grand_master) ? 1.5 : 1.0;
+    const totalBaseRoyaltyPerMin = Math.round(baseRoyaltyPerMin * gmRoyaltyMult);
+    const effectiveRoyaltyPerMin = Math.round(totalBaseRoyaltyPerMin * boostMult);
 
     return {
       openTotalCount,
       openExtraCount,
       openTownNames,
-      baseRoyaltyPerMin,
+      baseRoyaltyPerMin: totalBaseRoyaltyPerMin,
       effectiveRoyaltyPerMin,
       branchRoyaltyMap,
       franchiseVibeBonus,
       boostActive,
       boostUntil,
       boostRemainMs,
-      boostMult
+      boostMult,
+      grandMasterRoyaltyMult: gmRoyaltyMult
     };
   }
 
@@ -1272,15 +1291,196 @@
     };
   }
 
-  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 실시간 날씨 + 프랜차이즈/시그니처 반영)
+  // ==================== Phase 4: 마스터 업적 · 명예 전당 · 황금 오라 · 무한 명예 후원 ====================
+  function getMasterStatus() {
+    const ib = getInteriorBuffs();
+    const sb = getSignatureBuffs();
+    const claimed = state.claimedMasterRewards && typeof state.claimedMasterRewards === 'object'
+      ? state.claimedMasterRewards
+      : {};
+
+    let openTotalCount = 0;
+    let landmarkLv3Count = 0;
+    FRANCHISE_BRANCHES.forEach((br) => {
+      const bs = getBranchState(br.id);
+      const isOpen = br.isHeadquarters || bs.tier >= 1;
+      if (isOpen) openTotalCount += 1;
+      const isLv3 = br.isHeadquarters ? state.buildingStage >= 3 : bs.tier >= 3;
+      if (isLv3) landmarkLv3Count += 1;
+    });
+
+    const m1Done = openTotalCount >= 5;
+    const m2Done = ib.totalLevel >= 25;
+    const m3Done = landmarkLv3Count >= 11;
+    const m4Done = m3Done && sb.masterCount >= 11;
+
+    const progressMap = {
+      m1_pioneer: { cur: Math.min(5, openTotalCount), target: 5, text: `${openTotalCount} / 5개 읍·면 오픈`, achieved: m1Done },
+      m2_roaster_master: { cur: Math.min(25, ib.totalLevel), target: 25, text: `실내 설비 Lv.${ib.totalLevel} / 25`, achieved: m2Done },
+      m3_coffee_king: { cur: Math.min(11, landmarkLv3Count), target: 11, text: `Lv.3 완공 ${landmarkLv3Count} / 11개 지점`, achieved: m3Done },
+      m4_grand_master: {
+        cur: Math.min(22, landmarkLv3Count + sb.masterCount),
+        target: 22,
+        text: `지점 Lv.3 (${landmarkLv3Count}/11) · 시그니처 ★10 (${sb.masterCount}/11)`,
+        achieved: m4Done
+      }
+    };
+
+    let achievedTier = 0;
+    let claimedTier = 0;
+    let hasClaimable = false;
+
+    const achievements = MASTER_ACHIEVEMENTS.map((def) => {
+      const p = progressMap[def.id];
+      const isClaimed = Boolean(claimed[def.id]);
+      if (p.achieved && def.tier > achievedTier) achievedTier = def.tier;
+      if (isClaimed && def.tier > claimedTier) claimedTier = def.tier;
+      const canClaim = Boolean(p.achieved && !isClaimed);
+      if (canClaim) hasClaimable = true;
+      return {
+        ...def,
+        cur: p.cur,
+        target: p.target,
+        pct: Math.min(100, Math.round((p.cur / p.target) * 100)),
+        progressText: p.text,
+        achieved: p.achieved,
+        claimed: isClaimed,
+        canClaim
+      };
+    });
+
+    const honorLv = Math.max(0, Math.floor(Number(state.honorDonationLv) || 0));
+    // 그랜드 마스터 달성 OR (본점 최종 완공 Stage 4 + 11개 전 지점 오픈) 시 무한 나눔 출동 개방
+    const honorUnlocked = Boolean(m4Done || (state.buildingStage >= 4 && openTotalCount >= 11));
+    const highestTier = Math.max(claimedTier, achievedTier);
+
+    const titleMap = {
+      1: { tier: 1, label: '🥉개척자', cls: 'title-pioneer' },
+      2: { tier: 2, label: '☕명장', cls: 'title-artisan' },
+      3: { tier: 3, label: '👑진안 커피왕', cls: 'title-king' },
+      4: { tier: 4, label: '💎고원 레전드', cls: 'title-legend' }
+    };
+    const highestTitle = titleMap[highestTier] || null;
+
+    const isNeonSignUnlocked = Boolean(claimed.m2_roaster_master);
+    const isGoldenAuraUnlocked = Boolean(claimed.m3_coffee_king);
+    const isGoldenAuraActive = Boolean(isGoldenAuraUnlocked && state.goldenAuraEnabled !== false);
+    const puzzleGoldBonusPct = claimed.m2_roaster_master ? 0.15 : 0;
+    const permanentVibeBonus = (claimed.m1_pioneer ? 120 : 0) + honorLv * 25;
+    const grandMasterRoyaltyBonusPct = claimed.m4_grand_master ? 0.5 : 0;
+    // 랭킹 전송용 통합 master_tier: 0~4(기본 업적 등급) + 명예 후원 레벨 반영(4 + honorLv)
+    const rankingMasterTier = honorLv > 0 ? Math.max(4, highestTier) + honorLv : highestTier;
+
+    return {
+      achievements,
+      achievedTier,
+      claimedTier,
+      highestTier,
+      rankingMasterTier,
+      hasClaimable,
+      highestTitle,
+      isNeonSignUnlocked,
+      isGoldenAuraUnlocked,
+      isGoldenAuraActive,
+      puzzleGoldBonusPct,
+      permanentVibeBonus,
+      grandMasterRoyaltyBonusPct,
+      honorUnlocked,
+      honorLv,
+      openTotalCount,
+      landmarkLv3Count
+    };
+  }
+
+  function claimMasterReward(achId) {
+    const status = getMasterStatus();
+    const target = status.achievements.find((a) => a.id === achId);
+    if (!target) return { ok: false, reason: '알 수 없는 업적입니다.' };
+    if (target.claimed) return { ok: false, reason: '이미 보상을 수령한 마스터 업적이에요!' };
+    if (!target.achieved) return { ok: false, reason: '아직 달성 조건을 충족하지 못했어요!' };
+
+    if (!state.claimedMasterRewards || typeof state.claimedMasterRewards !== 'object') {
+      state.claimedMasterRewards = {};
+    }
+    state.claimedMasterRewards[achId] = true;
+
+    let grantedSpecial = null;
+    if (target.rewardSpecialId && SPECIAL_MAP[target.rewardSpecialId]) {
+      const itemDef = SPECIAL_MAP[target.rewardSpecialId];
+      grantSpecialCopy(itemDef);
+      grantedSpecial = itemDef;
+    }
+    if (achId === 'm3_coffee_king') {
+      state.goldenAuraEnabled = true;
+    }
+
+    save();
+    return {
+      ok: true,
+      achievement: target,
+      grantedSpecial,
+      isCoffeeKingCelebration: achId === 'm3_coffee_king'
+    };
+  }
+
+  function toggleGoldenAura() {
+    state.goldenAuraEnabled = !(state.goldenAuraEnabled !== false);
+    save();
+    return state.goldenAuraEnabled;
+  }
+
+  function donateHonorCharity() {
+    const ms = getMasterStatus();
+    if (!ms.honorUnlocked) {
+      return {
+        ok: false,
+        reason: '본점 4차 최종 완공 + 11개 전 지점 오픈(또는 그랜드 마스터) 시 무한 나눔 출동이 열립니다!'
+      };
+    }
+    const nextLv = ms.honorLv + 1;
+    const cost = getHonorDonationCost(nextLv);
+    const lackGold = state.gold < cost.goldCost;
+    const lackBeans = state.beans < cost.beanCost;
+    if (lackGold || lackBeans) {
+      const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
+      const reason =
+        missing === 'both'
+          ? `골드(${cost.goldCost.toLocaleString()}G)와 원두(${cost.beanCost.toLocaleString()}개)가 부족해요!`
+          : missing === 'beans'
+            ? `원두가 ${(cost.beanCost - Math.floor(state.beans)).toLocaleString()}개 부족해요!`
+            : `골드가 ${(cost.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+      return { ok: false, missing, reason, cost };
+    }
+
+    state.gold -= cost.goldCost;
+    state.beans -= cost.beanCost;
+    state.honorDonationLv = nextLv;
+    state.gachaState.stamps = (state.gachaState.stamps || 0) + cost.stampReward;
+    save();
+    return {
+      ok: true,
+      newLv: nextLv,
+      stampReward: cost.stampReward,
+      vibeGain: cost.vibeGain,
+      totalStamps: state.gachaState.stamps
+    };
+  }
+
+  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 + 실시간 날씨 + 프랜차이즈/시그니처 + 마스터 명예 반영)
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
     const wb = getWeatherBuffs();
     const sb = getSignatureBuffs();
     const fm = getFranchiseMetrics();
+    const ms = getMasterStatus();
     let interiorScore =
-      bStage.interiorBonus + ib.vibeBonus + (wb.vibeBonus || 0) + sb.vibeBonus + fm.franchiseVibeBonus;
+      bStage.interiorBonus +
+      ib.vibeBonus +
+      (wb.vibeBonus || 0) +
+      sb.vibeBonus +
+      fm.franchiseVibeBonus +
+      ms.permanentVibeBonus;
     let tipChance = GAME_CONFIG.baseTipChance;
     let extraSeats = 0;
     let salesBonus = 0;
@@ -1346,6 +1546,7 @@
       weatherBuffs: wb,
       signatureBuffs: sb,
       franchiseMetrics: fm,
+      masterStatus: ms,
       unlockedZones
     };
   }
@@ -1896,6 +2097,10 @@
     getSupplyBoostInfo,
     dispatchSupplyBoost,
     pickRandomOpenTown,
+    getMasterStatus,
+    claimMasterReward,
+    toggleGoldenAura,
+    donateHonorCharity,
     upgradeInteriorEquipment,
     getTruckRewardGold,
     getDeckSpec,

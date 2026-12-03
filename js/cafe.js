@@ -2167,6 +2167,47 @@
         }
         ctx.restore();
       }
+
+      // Phase 4: 진안 11개 읍·면 커피왕 달성 시 본점 건물 간판 위 [✨ 황금 플래그십 오라] 점등 (설정에서 ON/OFF)
+      const ms = State.getMasterStatus ? State.getMasterStatus() : null;
+      if (ms && ms.isGoldenAuraActive) {
+        const fp = State.getBuildingFootprint('main');
+        const centerPt = gridToIso(fp.r + fp.spanR * 0.5, fp.c + fp.spanC * 0.5);
+        const auraY = centerPt.y - (bStage >= 2 ? 96 : 62);
+        const pulse = 0.78 + 0.22 * Math.sin(ts * 0.004);
+
+        ctx.save();
+        const halo = ctx.createRadialGradient(centerPt.x, auraY, 8, centerPt.x, auraY, 108);
+        halo.addColorStop(0, `rgba(255, 240, 145, ${(0.52 * pulse).toFixed(2)})`);
+        halo.addColorStop(0.5, `rgba(255, 198, 56, ${(0.24 * pulse).toFixed(2)})`);
+        halo.addColorStop(1, 'rgba(255, 198, 56, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(centerPt.x, auraY, 108, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 상승하는 황금 반짝임 별빛 파티클 8개
+        for (let i = 0; i < 8; i++) {
+          const ph = ((ts * 0.00055 + i * 0.137) % 1);
+          const sx = centerPt.x + Math.sin(i * 1.9 + ph * 4) * 54;
+          const sy = auraY + 26 - ph * 64;
+          const a = Math.sin(ph * Math.PI);
+          const sz = 4 + (i % 3) * 1.8;
+          ctx.fillStyle = `rgba(255, 236, 128, ${(a * 0.95).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sz);
+          ctx.lineTo(sx + sz * 0.35, sy - sz * 0.35);
+          ctx.lineTo(sx + sz, sy);
+          ctx.lineTo(sx + sz * 0.35, sy + sz * 0.35);
+          ctx.lineTo(sx, sy + sz);
+          ctx.lineTo(sx - sz * 0.35, sy + sz * 0.35);
+          ctx.lineTo(sx - sz, sy);
+          ctx.lineTo(sx - sz * 0.35, sy - sz * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       void N;
     },
 
@@ -3537,7 +3578,7 @@
       }
 
       // 기본 그림자
-      const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa'].includes(itemId);
+      const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
       ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
       ctx.beginPath();
       ctx.ellipse(0, 4, isBig ? 34 : 18, isBig ? 16 : 8.5, 0, 0, Math.PI * 2);
@@ -3721,6 +3762,107 @@
         ctx.fillStyle = `rgba(255, 200, 72, ${1 - ember / 24})`;
         ctx.beginPath(); ctx.arc(-4 + Math.sin(ember * 0.4) * 5, -28 - ember, 1.8, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(5 - Math.cos(ember * 0.4) * 4, -22 - ember * 0.8, 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (itemId === 'maisan_gold_bean_tower') {
+        // Phase 4: 마이산 황금 원두 석탑 (1x1)
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.9;
+        // 3단 마이산 돌탑 베이스
+        [
+          { y: -4, rx: 16, ry: 7, col: '#9B8F82' },
+          { y: -12, rx: 13, ry: 5.8, col: '#ACA092' },
+          { y: -19, rx: 10, ry: 4.8, col: '#BDB1A3' },
+          { y: -25, rx: 7.5, ry: 3.8, col: '#CFC3B4' }
+        ].forEach((tier) => {
+          ctx.fillStyle = tier.col;
+          ctx.beginPath();
+          ctx.ellipse(0, tier.y, tier.rx, tier.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+        // 정상 24K 황금 원두 오브제
+        const bob = Math.sin(ts * 0.004) * 2.2;
+        ctx.fillStyle = '#FFD43B';
+        ctx.beginPath();
+        ctx.ellipse(0, -35 + bob, 7.5, 9.5, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#8C5200';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-1, -43 + bob);
+        ctx.quadraticCurveTo(3, -35 + bob, -1, -27 + bob);
+        ctx.stroke();
+        // 반짝임
+        const spA = 0.55 + 0.45 * Math.sin(ts * 0.008);
+        ctx.fillStyle = `rgba(255, 250, 195, ${spA.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(9, -39 + bob, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (itemId === 'golden_vroom_trophy') {
+        // Phase 4: 2x2 전설 조형물 [🏆 황금 커피부릉 마스터 트로피]
+        ctx.strokeStyle = '#6B4200';
+        ctx.lineWidth = 2;
+        // 대리석 & 황금 2단 명예 좌대
+        ctx.fillStyle = '#FFFDF5';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 34, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F5B82E';
+        ctx.beginPath();
+        ctx.ellipse(0, -6, 28, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 24K 순금 커피부릉 트럭 본체
+        const shimmer = 0.78 + 0.22 * Math.sin(ts * 0.006);
+        const bodyGrad = ctx.createLinearGradient(-22, -40, 22, -10);
+        bodyGrad.addColorStop(0, '#FFF5A8');
+        bodyGrad.addColorStop(0.5, '#FFD43B');
+        bodyGrad.addColorStop(1, '#E08E00');
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.roundRect(-21, -33, 30, 21, 5);
+        ctx.fill();
+        ctx.stroke();
+        // 운전석 캡
+        ctx.beginPath();
+        ctx.roundRect(7, -27, 14, 15, 4);
+        ctx.fill();
+        ctx.stroke();
+        // 황금 서빙 창 & 왕관 간판
+        ctx.fillStyle = '#FFF9DB';
+        ctx.fillRect(-16, -29, 18, 9);
+        ctx.strokeRect(-16, -29, 18, 9);
+        // 바퀴 2개
+        ctx.fillStyle = '#4A2C00';
+        ctx.beginPath();
+        ctx.arc(-11, -11, 4.5, 0, Math.PI * 2);
+        ctx.arc(13, -11, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        // 지붕 위 황금 왕관!
+        ctx.fillStyle = '#FFE066';
+        ctx.beginPath();
+        ctx.moveTo(-12, -33);
+        ctx.lineTo(-10, -44);
+        ctx.lineTo(-4, -38);
+        ctx.lineTo(1, -46);
+        ctx.lineTo(6, -38);
+        ctx.lineTo(10, -44);
+        ctx.lineTo(10, -33);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 끊임없이 피어오르는 황금 반짝임 파티클!
+        for (let i = 0; i < 6; i++) {
+          const ph = ((ts * 0.0008 + i * 0.17) % 1);
+          const px = Math.sin(i * 2.1 + ph * 4) * 26;
+          const py = -16 - ph * 38;
+          ctx.fillStyle = `rgba(255, 240, 130, ${(Math.sin(ph * Math.PI) * shimmer).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.2 + (i % 2), 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (itemId === 'sr_oak_sofa') {
         // SR: 프리미엄 호두나무 소파석 (2x2)
         ctx.fillStyle = '#7A4C2C';
@@ -3768,7 +3910,7 @@
         const w = canvasEl.width;
         const h = canvasEl.height;
         ctx.clearRect(0, 0, w, h);
-        const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa'].includes(itemId);
+        const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
         const sc = isBig ? (w / 122) : (w / 78);
         this.drawSpecialStructureArt(ctx, itemId, w / 2, h * 0.74, sc, performance.now(), stars);
       };

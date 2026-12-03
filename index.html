@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203p" />
+  <link rel="stylesheet" href="css/style.css?v=20261203q" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -157,11 +157,18 @@
         <div class="brand-lockup">
           <div class="brand-badge">☕</div>
           <div class="brand-text">
-            <h1 class="app-title">커피브루 &amp; 진안고원 사천성</h1>
+            <div class="app-title-row">
+              <h1 class="app-title">커피브루 &amp; 진안고원 사천성</h1>
+              <span id="hudTitleBadge" class="hud-title-badge hidden"></span>
+            </div>
             <p id="hudCafeSubtitle" class="app-sub">Lv.1 데크 스타터 · 진안군</p>
           </div>
         </div>
         <div class="hud-top-badges">
+          <button id="openHallOfFameBtn" class="daily-mission-btn hall-btn" title="진안고원 커피왕 마스터 명예 전당">
+            <span>👑 명예 전당</span>
+            <span id="hallReadyDot" class="daily-red-dot hidden"></span>
+          </button>
           <button id="openDailyMissionBtn" class="daily-mission-btn" title="매일 자정(KST) 갱신 일일 미션">
             <span>📋 일일 미션</span>
             <span id="dailyMissionDot" class="daily-red-dot hidden"></span>
@@ -366,9 +373,12 @@
                 <span class="fv-eyebrow">🗺️ 진안군 11개 읍·면 프랜차이즈 본부</span>
                 <strong id="franchiseOpenCountTxt" class="fv-title">운영 지점 1 / 11호점</strong>
               </div>
-              <div class="fv-rate-pill">
-                <small>분당 로열티</small>
-                <strong id="franchiseRoyaltyRateTxt">0G/분</strong>
+              <div class="fv-top-right">
+                <button id="franchiseOpenHallBtn" class="fv-hall-btn" type="button">👑 명예 전당</button>
+                <div class="fv-rate-pill">
+                  <small>분당 로열티</small>
+                  <strong id="franchiseRoyaltyRateTxt">0G/분</strong>
+                </div>
               </div>
             </div>
 
@@ -800,6 +810,15 @@
           <p class="lc-desc">타일 클릭, 콤보 피버, 건물 완공, 캡슐 뽑기 효과음을 켜거나 끕니다.</p>
         </article>
 
+        <!-- 2-B. Phase 4: 황금 플래그십 오라 ON/OFF -->
+        <article id="settingsAuraCard" class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">✨ 황금 플래그십 오라</span>
+            <button id="settingsAuraToggleBtn" class="btn-xs-dark" disabled>🔒 미해금</button>
+          </div>
+          <p id="settingsAuraDesc" class="lc-desc">🥇 진안 11개 읍·면 커피왕 달성 시 본점 건물 간판과 상단 헤더의 황금 오라 효과를 켜고 끌 수 있어요.</p>
+        </article>
+
         <!-- 3. 내 카페 세이브 코드 백업 / 복구 -->
         <article class="list-card">
           <div class="lc-top">
@@ -1030,6 +1049,62 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 8: Phase 4 마스터 업적 & 명예의 전당 + 무한 명예 후원 ==================== -->
+  <div id="hallOfFameModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet gacha-sheet">
+      <div class="modal-head">
+        <h2>👑 진안고원 명예의 전당</h2>
+        <button class="modal-close" data-close-modal="hallOfFameModal" aria-label="닫기">✕</button>
+      </div>
+
+      <div id="hofHeroCard" class="hof-hero-card">
+        <div class="hof-hero-top">
+          <span class="hof-eyebrow">🏆 나의 마스터 칭호</span>
+          <span id="hofTitlePill" class="hof-title-pill">🌱 진안고원 도전자</span>
+        </div>
+        <p id="hofHeroSub" class="hof-hero-sub">4단계 마스터 업적을 달성하고 황금 플래그십 오라와 전설 조형물을 획득하세요!</p>
+      </div>
+
+      <!-- 4단계 마스터 업적 리스트 -->
+      <div id="hofAchievementList" class="modal-list"></div>
+
+      <!-- 무한 엔드콘텐츠: 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.1 ~ ∞) -->
+      <section id="honorDonationSection" class="honor-card">
+        <div class="honor-head">
+          <div>
+            <span class="honor-eyebrow">🌟 무한 명예 후원</span>
+            <strong id="honorLvTitle">🚐 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.0)</strong>
+          </div>
+          <span id="honorVibeTotalTag" class="lc-tag ok">영구 ✨ +0</span>
+        </div>
+        <p id="honorDesc" class="lc-desc">
+          남는 골드와 원두로 진안군 어르신·이웃에게 무료 커피차 봉사를 출동시키세요! 레벨당 <strong>✨분위기 +25 영구</strong> &amp; <strong>🏅 황금 스탬프</strong> 지급!
+        </p>
+        <div class="eq-btn-row">
+          <button id="donateHonorBtn" class="lc-btn" type="button">🚐 나눔 출동하기</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 9: 🥇 진안 11개 읍·면 커피왕 달성 대축하 팝업 ==================== -->
+  <div id="coffeeKingCelebrationModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card king-celebration-card">
+      <div class="ribbon ribbon-king">👑 진안 11개 읍·면 커피왕 달성! 👑</div>
+      <div class="king-trophy-hero" aria-hidden="true">🏆✨☕</div>
+      <h2>진안고원의 전설이 되셨습니다!</h2>
+      <p class="modal-desc">
+        11개 전 읍·면 랜드마크 완공을 축하합니다!<br />
+        본점 건물과 상단 헤더에 <strong>✨ 황금 플래그십 오라</strong>가 점등되었고,<br />
+        한정판 보관함에 2×2 전설 조형물 <strong>[🏆 황금 커피부릉 마스터 트로피]</strong>가 지급되었어요!
+      </p>
+      <div class="modal-btn-stack">
+        <button id="kingGoStorageBtn" class="btn-primary-wide">✨ 한정판 보관함에서 트로피 배치하기</button>
+        <button class="btn-secondary-wide" data-close-modal="coffeeKingCelebrationModal">👑 명예의 전당으로 돌아가기</button>
+      </div>
+    </div>
+  </div>
+
   <canvas id="jinan-weather-canvas" class="jinan-weather-canvas" aria-hidden="true"></canvas>
   <canvas id="confettiCanvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
   <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
@@ -1039,14 +1114,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 9개 JS 모듈 -->
-  <script src="js/config.js?v=20261203p"></script>
-  <script src="js/audio.js?v=20261203p"></script>
-  <script src="js/weather.js?v=20261203p"></script>
-  <script src="js/state.js?v=20261203p"></script>
-  <script src="js/ranking.js?v=20261203p"></script>
-  <script src="js/puzzle.js?v=20261203p"></script>
-  <script src="js/cafe.js?v=20261203p"></script>
-  <script src="js/interior.js?v=20261203p"></script>
-  <script src="js/main.js?v=20261203p"></script>
+  <script src="js/config.js?v=20261203q"></script>
+  <script src="js/audio.js?v=20261203q"></script>
+  <script src="js/weather.js?v=20261203q"></script>
+  <script src="js/state.js?v=20261203q"></script>
+  <script src="js/ranking.js?v=20261203q"></script>
+  <script src="js/puzzle.js?v=20261203q"></script>
+  <script src="js/cafe.js?v=20261203q"></script>
+  <script src="js/interior.js?v=20261203q"></script>
+  <script src="js/main.js?v=20261203q"></script>
 </body>
 </html>

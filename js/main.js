@@ -23,6 +23,8 @@
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
     getSignatureResearchCost,
+    MASTER_ACHIEVEMENTS,
+    getHonorDonationCost,
     getStageSpec
   } = window.CBConfig;
 
@@ -145,15 +147,31 @@
     $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
     $('cafeHeartsText').textContent = st.hearts;
 
-    // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 배지
+    // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
     const expandReady = Boolean(nextDeck && st.gold >= nextDeck.cost);
     const dailyReady = State.hasClaimableDailyMission();
+    const ms = m.masterStatus || (State.getMasterStatus ? State.getMasterStatus() : null);
+
     $('buildReadyBadge').classList.toggle('hidden', !buildReady);
     if ($('expandReadyBadge')) $('expandReadyBadge').classList.toggle('hidden', !expandReady);
     if ($('dailyMissionDot')) $('dailyMissionDot').classList.toggle('hidden', !dailyReady);
+    if ($('hallReadyDot') && ms) $('hallReadyDot').classList.toggle('hidden', !ms.hasClaimable);
     $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
     $('navStagePill').textContent = spec.isEndless ? `${stageNum}·무한` : `${stageNum}단계`;
+
+    const titleBadge = $('hudTitleBadge');
+    if (titleBadge && ms) {
+      if (ms.highestTitle) {
+        titleBadge.textContent = ms.highestTitle.label;
+        titleBadge.className = `hud-title-badge ${ms.highestTitle.cls}`;
+      } else {
+        titleBadge.className = 'hud-title-badge hidden';
+      }
+    }
+    if (ms) {
+      document.body.classList.toggle('has-golden-aura', Boolean(ms.isGoldenAuraActive));
+    }
 
     syncQuestBar();
     syncTruckBar();
@@ -2073,6 +2091,23 @@
     return `<span class="rank-medal">#${idx + 1}</span>`;
   }
 
+  function rankingMasterBadgeHtml(masterTier) {
+    const t = Number(masterTier) || 0;
+    if (t >= 4) {
+      const honorExtra = t > 4 ? ` · 🌟Lv.${t - 4}` : '';
+      return `<span class="rank-master-badge tier-4">💎고원 레전드${honorExtra}</span>`;
+    }
+    if (t === 3) return '<span class="rank-master-badge tier-3">👑진안 커피왕</span>';
+    if (t === 2) return '<span class="rank-master-badge tier-2">☕명장</span>';
+    if (t === 1) return '<span class="rank-master-badge tier-1">🥉개척자</span>';
+    return '';
+  }
+
+  function rankingBranchPillHtml(branchCount) {
+    const bc = Math.max(1, Math.min(11, Number(branchCount) || 1));
+    return `<span class="rank-branch-pill">🏘️ ${bc}/11호점</span>`;
+  }
+
   function drawRankingList(data) {
     const el = $('rankingContent');
     const footerEl = $('rankingMyFooter');
@@ -2097,12 +2132,12 @@
         el.innerHTML = data.individual
           .map(
             (row, idx) => `
-              <article class="list-card ${row.isMe ? 'done' : ''}">
+              <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
                 <div class="lc-top">
-                  <span class="lc-title">${medalBadgeHtml(idx)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}</span>
+                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
                   <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
                 </div>
-                <div class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}</div>
+                <div class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</div>
               </article>`
           )
           .join('');
@@ -2168,13 +2203,13 @@
                 ? `♥ 응원 완료 (${row.likes_count})`
                 : `♥ 응원 (${row.likes_count})`;
             return `
-              <article class="list-card ${row.isMe ? 'done' : ''}">
+              <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
                 <div class="lc-top">
-                  <span class="lc-title">${medalBadgeHtml(idx)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (내 카페)' : ''}</span>
+                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (내 카페)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
                   <span class="lc-tag ${row.isMe ? 'ok' : ''}">✨ ${row.cafe_vibe.toLocaleString()}</span>
                 </div>
                 <div class="rank-cafe-bottom">
-                  <span class="lc-desc">🏗️ ${escapeHtml(stageLabel)} · 📐 ${row.deck_size}×${row.deck_size}</span>
+                  <span class="lc-desc">🏗️ ${escapeHtml(stageLabel)} · 📐 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
                   <button
                     class="rank-like-btn ${likedToday ? 'is-liked' : ''}"
                     data-like-player="${escapeHtml(row.player_id)}"
@@ -2322,13 +2357,135 @@
     });
   }
 
+  // ==================== Phase 4: 마스터 명예 전당 & 무한 명예 후원 ====================
+  function renderHallOfFameModal() {
+    const st = State.get();
+    const ms = State.getMasterStatus();
+
+    const titleEl = $('hofTitlePill');
+    if (titleEl) {
+      titleEl.textContent = ms.highestTitle
+        ? `${ms.highestTitle.label}${ms.honorLv > 0 ? ` · 🌟나눔 Lv.${ms.honorLv}` : ''}`
+        : '🌱 진안고원 도전자';
+    }
+    const subEl = $('hofHeroSub');
+    if (subEl) {
+      subEl.textContent = `운영 지점 ${ms.openTotalCount}/11 · Lv.3 랜드마크 ${ms.landmarkLv3Count}/11 · 누적 명예 분위기 보너스 +${ms.permanentVibeBonus}✨`;
+    }
+
+    const listEl = $('hofAchievementList');
+    if (listEl) {
+      listEl.innerHTML = ms.achievements
+        .map((a) => {
+          const stateCls = a.claimed ? 'is-claimed' : a.canClaim ? 'is-claimable' : '';
+          const statusTag = a.claimed
+            ? '<span class="lc-tag ok">✅ 수령 완료</span>'
+            : a.canClaim
+              ? '<span class="lc-tag" style="background:#ffd43b;color:#361e0c;">🎁 수령 가능!</span>'
+              : `<span class="lc-tag">${a.pct}%</span>`;
+
+          const btnHtml = a.claimed
+            ? '<button class="lc-btn alt" type="button" disabled>✅ 마스터 보상 적용 중</button>'
+            : a.canClaim
+              ? `<button class="lc-btn" type="button" data-claim-master="${a.id}">🎁 ${a.medal} 마스터 보상 수령하기!</button>`
+              : `<button class="lc-btn eq-btn-shortage" type="button" disabled>진행 중 (${a.progressText})</button>`;
+
+          return `
+            <article class="hof-card ${stateCls}">
+              <div class="lc-top">
+                <span class="lc-title">${a.medal} ${a.title}</span>
+                ${statusTag}
+              </div>
+              <p class="lc-desc">조건: ${a.condText} (<strong>${a.progressText}</strong>)</p>
+              <div class="hof-progress-track">
+                <div class="hof-progress-fill" style="width:${a.pct}%"></div>
+              </div>
+              <div class="hof-reward-line">🎁 보상: ${a.rewardText}</div>
+              <div class="eq-btn-row">${btnHtml}</div>
+            </article>`;
+        })
+        .join('');
+
+      listEl.querySelectorAll('[data-claim-master]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const achId = btn.getAttribute('data-claim-master');
+          const res = State.claimMasterReward(achId);
+          if (!res.ok) {
+            AudioFX.wrong();
+            showToast(res.reason);
+            return;
+          }
+          AudioFX.gachaSsrFanfare();
+          launchGoldenConfetti();
+          renderHallOfFameModal();
+          syncHud();
+          if (cafeSpaceTab === 'franchise') renderFranchisePanel();
+          if (Account) Account.scheduleAutoSave();
+          if (Ranking) Ranking.syncMyScore({ force: true });
+
+          if (res.isCoffeeKingCelebration) {
+            openModal('coffeeKingCelebrationModal');
+          } else {
+            showToast(`👑 [${res.achievement.title}] 보상 수령 완료! ${res.achievement.rewardText}`);
+          }
+        });
+      });
+    }
+
+    // 하단: 무한 명예 후원 (커피부릉 진안군 이웃사랑 나눔 출동)
+    const honorSec = $('honorDonationSection');
+    const honorTitle = $('honorLvTitle');
+    const honorTag = $('honorVibeTotalTag');
+    const honorDesc = $('honorDesc');
+    const honorBtn = $('donateHonorBtn');
+
+    if (honorSec) honorSec.classList.toggle('is-locked', !ms.honorUnlocked);
+    if (honorTitle) honorTitle.textContent = `🚐 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.${ms.honorLv})`;
+    if (honorTag) honorTag.textContent = `영구 ✨ +${ms.honorLv * 25}`;
+
+    const nextCost = getHonorDonationCost(ms.honorLv + 1);
+    if (honorDesc) {
+      honorDesc.innerHTML = ms.honorUnlocked
+        ? `다음 Lv.${ms.honorLv + 1} 나눔 출동 보상: <strong>영구 ✨분위기 +${nextCost.vibeGain}</strong> &amp; <strong>🏅 황금 스탬프 +${nextCost.stampReward}개</strong>! (끝없이 베스트 카페 1위에 도전하세요)`
+        : `🔒 <strong>본점 4차 최종 완공 + 11개 전 지점 오픈</strong>(또는 그랜드 마스터) 달성 시 남는 골드와 원두로 무한 명예 나눔을 출동시킬 수 있어요!`;
+    }
+    if (honorBtn) {
+      if (!ms.honorUnlocked) {
+        honorBtn.disabled = true;
+        honorBtn.textContent = '🔒 본점 최종 완공 + 11개 지점 오픈 시 해금';
+        honorBtn.classList.add('eq-btn-shortage');
+      } else {
+        const canAfford = st.gold >= nextCost.goldCost && st.beans >= nextCost.beanCost;
+        honorBtn.disabled = false;
+        honorBtn.classList.toggle('eq-btn-shortage', !canAfford);
+        honorBtn.textContent = `🚐 Lv.${ms.honorLv + 1} 나눔 출동 (🪙 ${nextCost.goldCost.toLocaleString()}G + 🫘 ${nextCost.beanCost.toLocaleString()})`;
+      }
+    }
+  }
+
   function renderSettingsModal() {
     syncAccountUI();
     syncWeatherUI();
     const st = State.get();
+    const ms = State.getMasterStatus ? State.getMasterStatus() : null;
     const sndBtn = $('settingsSoundToggleBtn');
     if (sndBtn) {
       sndBtn.textContent = st.muted ? '꺼짐 (OFF)' : '켜짐 (ON)';
+    }
+    const auraBtn = $('settingsAuraToggleBtn');
+    const auraDesc = $('settingsAuraDesc');
+    if (auraBtn && ms) {
+      auraBtn.disabled = !ms.isGoldenAuraUnlocked;
+      auraBtn.textContent = !ms.isGoldenAuraUnlocked
+        ? '🔒 커피왕 해금'
+        : ms.isGoldenAuraActive
+          ? '켜짐 (✨ON)'
+          : '꺼짐 (OFF)';
+    }
+    if (auraDesc && ms) {
+      auraDesc.textContent = ms.isGoldenAuraUnlocked
+        ? '✨ 진안 11개 읍·면 커피왕 특전! 본점 건물 간판과 상단 헤더의 황금 플래그십 오라를 켜고 끌 수 있어요.'
+        : '🥇 진안 11개 읍·면 커피왕(11개 전 지점 Lv.3 완공) 달성 시 황금 플래그십 오라가 해금됩니다.';
     }
     const instBtn = $('installAppBtn');
     if (instBtn) {
@@ -2450,6 +2607,50 @@
       renderDailyMissionModal();
       openModal('dailyMissionModal');
     });
+    const openHall = () => {
+      AudioFX.click();
+      renderHallOfFameModal();
+      openModal('hallOfFameModal');
+    };
+    if ($('openHallOfFameBtn')) $('openHallOfFameBtn').addEventListener('click', openHall);
+    if ($('franchiseOpenHallBtn')) $('franchiseOpenHallBtn').addEventListener('click', openHall);
+    if ($('donateHonorBtn')) {
+      $('donateHonorBtn').addEventListener('click', () => {
+        const res = State.donateHonorCharity();
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.gachaSsrFanfare();
+        launchGoldenConfetti();
+        showToast(`🚐 진안군 이웃사랑 나눔 Lv.${res.newLv} 달성! ✨분위기 +${res.vibeGain} · 🏅 황금 스탬프 +${res.stampReward}개!`);
+        renderHallOfFameModal();
+        syncHud();
+        if (Account) Account.scheduleAutoSave();
+        if (Ranking) Ranking.syncMyScore({ force: false });
+      });
+    }
+    if ($('kingGoStorageBtn')) {
+      $('kingGoStorageBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('coffeeKingCelebrationModal');
+        closeModal('hallOfFameModal');
+        switchTab('cafe');
+        switchCafeSpaceTab('deck');
+        setFurnitureModalTab('special');
+        openModal('furnitureModal');
+      });
+    }
+    if ($('settingsAuraToggleBtn')) {
+      $('settingsAuraToggleBtn').addEventListener('click', () => {
+        const on = State.toggleGoldenAura();
+        AudioFX.click();
+        syncHud();
+        renderSettingsModal();
+        showToast(on ? '✨ 황금 플래그십 오라를 켰어요!' : '✨ 황금 플래그십 오라를 잠시 껐어요.');
+      });
+    }
     $('claimDailyAllClearBtn').addEventListener('click', () => {
       const res = State.claimDailyAllClear();
       if (!res.ok) {
@@ -3000,7 +3201,8 @@
           const roasterTxt = res.roasterBonusBeans > 0 ? ` (🔥로스터 +${res.roasterBonusBeans})` : '';
           const weatherTxt = res.weatherBonusBeans > 0 ? ` (❄️설경 +${res.weatherBonusBeans})` : '';
           const sigTxt = res.sigBonusBeans > 0 ? ` (🧊시그니처 +${res.sigBonusBeans})` : '';
-          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt}${sigTxt} · 🪙 +${res.totalGold}G`;
+          const masterGoldTxt = res.masterGoldBonus > 0 ? ` (🥈명장 +${res.masterGoldBonus}G)` : '';
+          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt}${sigTxt} · 🪙 +${res.totalGold}G${masterGoldTxt}`;
           setTimeout(() => openModal('clearModal'), 340);
         }
       }

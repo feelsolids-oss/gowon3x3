@@ -771,9 +771,120 @@
     ]
   };
 
+  // Phase 4: 마스터 명예 전당 전용 전설 조형물 (한정판 보관함·배치·애칭 시스템과 100% 호환)
+  const MASTER_SPECIAL_ITEMS = [
+    {
+      id: 'maisan_gold_bean_tower',
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      isMasterReward: true,
+      titleTag: '로컬개척자',
+      nickname: '황금 원두 석탑',
+      badgeColor: '#C2820A',
+      name: '마이산 황금 원두 석탑',
+      shortName: '황금 원두 석탑',
+      icon: '🗿',
+      spanR: 1,
+      spanC: 1,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 120,
+      tipBonus: 0.06,
+      salesBonus: 20,
+      seats: 0,
+      accent: '#C2820A',
+      buffLabel: '데크 배치 시 ✨분위기 +120 · 팁 +6% · 단가 +20G',
+      desc: '진안 로컬 개척자 달성 기념 특별 조형물! 마이산 탑사 돌탑 꼭대기에 24K 황금 원두가 빛납니다.'
+    },
+    {
+      id: 'golden_vroom_trophy',
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      isMasterReward: true,
+      titleTag: '진안커피왕',
+      nickname: '황금 커피부릉',
+      badgeColor: '#D97706',
+      name: '황금 커피부릉 마스터 트로피',
+      shortName: '황금 커피부릉',
+      icon: '🏆',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 500,
+      tipBonus: 0.12,
+      salesBonus: 50,
+      extraDropGold: 45,
+      seats: 0,
+      accent: '#D97706',
+      buffLabel: '데크 배치 시 ✨분위기 +500 · 황금 파티클 · 손님당 +45G',
+      desc: '진안 11개 읍·면 커피왕만을 위한 2×2 전설 조형물! 대리석 좌대 위 24K 황금 커피부릉에서 찬란한 빛이 쏟아집니다.'
+    }
+  ];
+
+  // Phase 4: 4단계 진안고원 마스터 업적 & 명예 전당 정의
+  const MASTER_ACHIEVEMENTS = [
+    {
+      id: 'm1_pioneer',
+      tier: 1,
+      medal: '🥉',
+      title: '진안 로컬 개척자',
+      badgeLabel: '🥉개척자',
+      condText: '프랜차이즈 5개 읍·면 이상 오픈 (본점 포함)',
+      rewardText: '🗿 마이산 황금 원두 석탑 지급 + 영구 ✨분위기 +120',
+      rewardSpecialId: 'maisan_gold_bean_tower',
+      vibeBonus: 120
+    },
+    {
+      id: 'm2_roaster_master',
+      tier: 2,
+      medal: '🥈',
+      title: '브루랩스 로스터리 명장',
+      badgeLabel: '☕명장',
+      condText: '본점 실내 5대 설비 총합 Lv.25 (전부 Lv.5) 달성',
+      rewardText: '실내 바 황금 네온 간판 + 사천성 클리어 기본 골드 +15% 영구',
+      puzzleGoldBonusPct: 0.15
+    },
+    {
+      id: 'm3_coffee_king',
+      tier: 3,
+      medal: '🥇',
+      title: '진안 11개 읍·면 커피왕',
+      badgeLabel: '👑진안 커피왕',
+      condText: '11개 전 읍·면 지점 모두 Lv.3 랜드마크 완공',
+      rewardText: '✨ 황금 플래그십 오라 + 🏆 2×2 황금 커피부릉 마스터 트로피 + 칭호',
+      rewardSpecialId: 'golden_vroom_trophy'
+    },
+    {
+      id: 'm4_grand_master',
+      tier: 4,
+      medal: '💎',
+      title: '진안고원 그랜드 마스터',
+      badgeLabel: '💎고원 레전드',
+      condText: '11개 전 지점 Lv.3 완공 AND 11종 시그니처 전부 ★10 마스터',
+      rewardText: '전 지점 로열티 영구 +50% + 전설 칭호 [💎고원 레전드]',
+      royaltyBonusPct: 0.5
+    }
+  ];
+
+  function getHonorDonationCost(nextLv) {
+    const lv = Math.max(1, Math.floor(Number(nextLv) || 1));
+    return {
+      goldCost: Math.round(50000 * Math.pow(1.22, lv - 1)),
+      beanCost: Math.round(120 + (lv - 1) * 45),
+      stampReward: lv % 5 === 0 ? 5 : 2,
+      vibeGain: 25
+    };
+  }
+
   // 전체 가구·스페셜 구조물 통합 조회 맵
   const SPECIAL_ITEMS_LIST = [
     ...WEEKLY_GACHA_POOL,
+    ...MASTER_SPECIAL_ITEMS,
     ...COMMON_GACHA_POOL.SR.filter((x) => x.isSpecial),
     ...COMMON_GACHA_POOL.R.filter((x) => x.isSpecial)
   ];
@@ -1501,6 +1612,9 @@
     FRANCHISE_BRANCH_MAP,
     getFranchiseUpgradeCost,
     getSignatureResearchCost,
+    MASTER_SPECIAL_ITEMS,
+    MASTER_ACHIEVEMENTS,
+    getHonorDonationCost,
     QUEST_LIST,
     CAFE_LEVELS,
     getStageSpec

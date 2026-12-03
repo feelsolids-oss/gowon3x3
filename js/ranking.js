@@ -512,6 +512,10 @@
     const rawTown = sess ? sess.town : (prof.town || prof.region || '진안읍');
     const safeTown = JINAN_REGIONS.includes(rawTown) ? rawTown : '진안읍';
 
+    const fm = State.getFranchiseMetrics ? State.getFranchiseMetrics() : { openTotalCount: 1 };
+    const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { totalLevel: 0 };
+    const ms = State.getMasterStatus ? State.getMasterStatus() : { rankingMasterTier: 0 };
+
     return {
       player_id: sess ? sess.user_id : State.getPlayerId(),
       week_key: wr.weekKey || getKstWeekKey(),
@@ -522,8 +526,25 @@
       cafe_vibe: Math.max(10, Math.round(m.interiorScore || 10)),
       build_level: Math.max(0, Number(st.buildingStage) || 0),
       deck_size: Math.max(14, Number(State.getGridSize()) || 14),
+      branch_count: Math.max(1, Math.min(11, Number(fm.openTotalCount) || 1)),
+      equip_total_lv: Math.max(0, Math.min(25, Number(ib.totalLevel) || 0)),
+      master_tier: Math.max(0, Number(ms.rankingMasterTier) || 0),
       updated_at: new Date().toISOString()
     };
+  }
+
+  function stripExtendedRankingCols(payload) {
+    const { branch_count, equip_total_lv, master_tier, ...base } = payload;
+    void branch_count;
+    void equip_total_lv;
+    void master_tier;
+    return base;
+  }
+
+  function isMissingColumnError(err) {
+    if (!err) return false;
+    const msg = String(err.message || err.details || err.code || '').toLowerCase();
+    return msg.includes('column') || msg.includes('42703') || msg.includes('schema cache') || msg.includes('branch_count') || msg.includes('master_tier');
   }
 
   function seededRand(seed) {
@@ -586,6 +607,9 @@
           cafe_vibe: cafeVibe,
           build_level: buildLevel,
           deck_size: deckSize,
+          branch_count: Math.min(11, Math.max(1, Math.round(1 + r1 * 10))),
+          equip_total_lv: Math.min(25, Math.max(0, Math.round(r2 * 25))),
+          master_tier: r1 > 0.88 ? 4 : r1 > 0.72 ? 3 : r2 > 0.65 ? 2 : r3 > 0.5 ? 1 : 0,
           likes_count: baseLikes + (likesMap[pid] || 0),
           isMe: false
         });
@@ -668,9 +692,17 @@
       const payload = buildMyRankingPayload();
       lastRankingSyncAt = now;
       try {
-        const { error } = await client
+        let { error } = await client
           .from('gowon_rankings')
           .upsert(payload, { onConflict: 'player_id,week_key' });
+        // 안전 폴백: DB에 아직 branch_count/equip_total_lv/master_tier 컬럼이 없으면 기본 컬럼만으로 즉시 재시도!
+        if (error && isMissingColumnError(error)) {
+          const fallbackPayload = stripExtendedRankingCols(payload);
+          const retry = await client
+            .from('gowon_rankings')
+            .upsert(fallbackPayload, { onConflict: 'player_id,week_key' });
+          error = retry.error;
+        }
         if (error) {
           console.warn('[Ranking] Supabase upsert failed:', error.message);
           return { ok: false, error: error.message };
@@ -682,7 +714,7 @@
       }
     },
 
-    // 3개 리더보드 실시간 조회 (로그인·게스트 모두 조회 가능, 오류 시 오프라인 연습 리그 폴백)
+    // 3개 리더보드 실시간 조회 (로그인·게스트 모두 조회 가능, 확장 컬럼 미존재 시 자동 기본 컬럼 재시도)
     async loadBoards() {
       const pickup = getWeeklyPickupInfo();
       const weekKey = pickup.weekKey || getKstWeekKey();
@@ -696,12 +728,14 @@
       const sess = loadSession();
       const myPayload = buildMyRankingPayload();
       const myId = myPayload.player_id;
+      const BASE_COLS = 'player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count';
+      const EXT_COLS = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
 
-      try {
+      const fetchBoardsWithCols = async (selectCols) => {
         const queries = [
           client
             .from('gowon_rankings')
-            .select('player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count')
+            .select(selectCols)
             .eq('week_key', weekKey)
             .order('weekly_score', { ascending: false })
             .order('max_stage', { ascending: false })
@@ -712,7 +746,7 @@
             .eq('week_key', weekKey),
           client
             .from('gowon_rankings')
-            .select('player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count')
+            .select(selectCols)
             .eq('week_key', weekKey)
             .order('cafe_vibe', { ascending: false })
             .order('likes_count', { ascending: false })
@@ -723,14 +757,20 @@
           queries.push(
             client
               .from('gowon_rankings')
-              .select('player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count')
+              .select(selectCols)
               .eq('week_key', weekKey)
               .eq('player_id', myId)
               .maybeSingle()
           );
         }
+        return Promise.all(queries);
+      };
 
-        const [indivRes, townRes, cafeRes, myRes] = await Promise.all(queries);
+      try {
+        let [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(EXT_COLS);
+        if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
+          [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(BASE_COLS);
+        }
 
         if (indivRes.error || townRes.error || cafeRes.error) {
           throw new Error((indivRes.error || townRes.error || cafeRes.error).message);
@@ -746,6 +786,9 @@
           cafe_vibe: Number(r.cafe_vibe) || 10,
           build_level: Number(r.build_level) || 0,
           deck_size: Number(r.deck_size) || 14,
+          branch_count: Math.max(1, Math.min(11, Number(r.branch_count) || 1)),
+          equip_total_lv: Math.max(0, Math.min(25, Number(r.equip_total_lv) || 0)),
+          master_tier: Math.max(0, Number(r.master_tier) || 0),
           likes_count: Number(r.likes_count) || 0,
           isMe: Boolean(sess && r.player_id === myId)
         });
