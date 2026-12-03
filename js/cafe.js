@@ -29,12 +29,13 @@
   const DECK_DEPTH_PX = 14;
   const OUTLINE = '#4A3123';
 
-  // 2등신(Chibi) 손님 4종 (단발 소녀, 안경 직장인, 모자 어르신, 배낭 마이산 등산객)
+  // Step 3 손님 4종 (2인 합본 이미지에서 좌/우 50% 자동 분할 등록)
+  // naturalFacing: 원본 일러스트가 자연스럽게 바라보는 가로 방향 (+1=오른쪽, -1=왼쪽)
   const CHIBI_GUESTS = [
-    { id: 'girl',   role: '단발 소녀',     hair: '#6B4634', shirt: '#F699A8', skin: '#FFE4CE', bobHair: true },
-    { id: 'office', role: '안경 직장인',   hair: '#2E2A2B', shirt: '#6F93B5', skin: '#FCE0C8', glasses: true },
-    { id: 'senior', role: '모자 어르신',   hair: '#D6D2CE', shirt: '#82A37D', skin: '#F9DAC0', hat: '#C7A27C' },
-    { id: 'hiker',  role: '마이산 등산객', hair: '#453126', shirt: '#E57A5C', skin: '#FAD6B8', backpack: '#558B62' }
+    { id: 'young_woman', role: '단발 여성',     spriteKey: 'young_woman', naturalFacing: 1,  targetH: 48, hair: '#6B4634', shirt: '#F699A8', skin: '#FFE4CE', bobHair: true },
+    { id: 'kid',         role: '어린이 손님',   spriteKey: 'kid',         naturalFacing: -1, targetH: 40, hair: '#3B3230', shirt: '#FFF0A8', skin: '#FFE4CE', backpack: '#F07A7A' },
+    { id: 'hiker',       role: '마이산 등산객', spriteKey: 'hiker',       naturalFacing: 1,  targetH: 50, hair: '#453126', shirt: '#E57A5C', skin: '#FAD6B8', hat: '#C7A27C', backpack: '#558B62' },
+    { id: 'senior',      role: '동네 어르신',   spriteKey: 'senior',      naturalFacing: -1, targetH: 48, hair: '#D6D2CE', shirt: '#B58457', skin: '#F9DAC0' }
   ];
 
   // ==================== 하이브리드 스프라이트 로더 (흰 배경 자동 투명화 전처리 포함) ====================
@@ -43,9 +44,10 @@
   // - 1px 소프트 안티앨리어싱 페더링 + 비투명 영역 자동 트림(Bounding Box Crop)
   const SpriteLoader = {
     cache: new Map(),
+    namedSprites: new Map(),
 
     /**
-     * 로드된 HTMLImageElement에서 외곽 흰색 배경을 투명 처리하고 여백을 트림한 오프스크린 캔버스 반환
+     * 로드된 이미지(또는 분할된 오프스크린 캔버스)에서 외곽 흰색 배경(#FAFAFA 이상)을 투명 처리하고 여백을 트림
      */
     preprocessWhiteKey(img, whiteThreshold = 244) {
       const w = img.naturalWidth || img.width;
@@ -191,6 +193,39 @@
       };
       img.src = path;
       return null;
+    },
+
+    /**
+     * 2인 합본 이미지(좌 0~50%, 우 50~100%)를 오프스크린 Canvas에서 절반씩 분할 + 흰 배경 자동 투명화 후 등록
+     */
+    loadSplitPair(path, leftKey, rightKey) {
+      if (!path || this.namedSprites.has(leftKey)) return;
+      this.namedSprites.set(leftKey, null);
+      this.namedSprites.set(rightKey, null);
+
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        const halfW = Math.floor(w / 2);
+        if (halfW <= 0 || h <= 0) return;
+
+        const sliceHalf = (sx, sw) => {
+          const c = document.createElement('canvas');
+          c.width = sw;
+          c.height = h;
+          c.getContext('2d').drawImage(img, sx, 0, sw, h, 0, 0, sw, h);
+          return this.preprocessWhiteKey(c, 244);
+        };
+
+        this.namedSprites.set(leftKey, sliceHalf(0, halfW));
+        this.namedSprites.set(rightKey, sliceHalf(halfW, w - halfW));
+      };
+      img.src = path;
+    },
+
+    getNamed(key) {
+      return this.namedSprites.get(key) || null;
     }
   };
 
@@ -295,6 +330,10 @@
     truckRumble: 0,
     photoFlashes: [],
 
+    // 바리스타 부부 반응 애니메이션 타이머
+    husbandActiveUntil: 0,
+    wifeActiveUntil: 0,
+
     // 손님 AI & 플로팅 이펙트
     guests: [],
     guestSeq: 1,
@@ -319,6 +358,12 @@
       SpriteLoader.get(ASSET_PATHS.furniture.stand_sign);
       SpriteLoader.get(ASSET_PATHS.furniture.hipmangi_standee);
       SpriteLoader.get(ASSET_PATHS.truck);
+
+      // Step 3 캐릭터 에셋 프리로드 + 2인 합본 좌/우 50% 자동 분할 등록
+      SpriteLoader.get(ASSET_PATHS.characters.baristaHusband);
+      SpriteLoader.get(ASSET_PATHS.characters.baristaWife);
+      SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersYoung, 'young_woman', 'kid');
+      SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersLocal, 'hiker', 'senior');
 
       // 저장된 커피부릉 파견 상태 복원
       const initSt = State.get();
@@ -626,6 +671,7 @@
         menu,
         r: 14.9,
         c: 8.2 + (Math.random() - 0.5) * 1.1,
+        facing: 1, // 화면 가로 이동 방향 (+1=오른쪽, -1=왼쪽)
         state: 'entering_stairs',
         stateTimer: 0,
         orderC: 5.2 + Math.random() * 2.6,
@@ -684,6 +730,12 @@
       if (hadStock) menuSt.stock -= 1;
 
       let earned = State.getMenuUnitPrice(guest.menu.id, hadStock);
+      // Stage 3 사모님 합류 시 브런치/델리 메뉴(샌드위치·샐러드·수제청) 추가 단가 보너스
+      const isBrunchMenu = ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(guest.menu.id);
+      if (st.buildingStage >= 3 && isBrunchMenu) {
+        earned += GAME_CONFIG.wifeBrunchBonusGold;
+        this.wifeActiveUntil = performance.now() + 1800;
+      }
       const isTip = Math.random() < m.tipChance;
       if (isTip) earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
       const heartsGain = isTip ? 3 : 1;
@@ -704,6 +756,11 @@
       const dr = tr - g.r;
       const dc = tc - g.c;
       const dist = Math.hypot(dr, dc);
+      // 아이소메트릭 화면 X축 이동 방향: screenDx ~ (dc - dr)
+      const screenDx = dc - dr;
+      if (Math.abs(screenDx) > 0.02) {
+        g.facing = screenDx >= 0 ? 1 : -1;
+      }
       const step = GAME_CONFIG.guestWalkSpeed * dt;
       if (dist <= step) {
         g.r = tr;
@@ -780,10 +837,16 @@
             g.stateTimer = 0;
             g.bubbleIcon = g.menu.icon;
             g.bubbleSub = g.menu.shortName;
+            // 손님 주문 시 커피 담당 대표(남편 바리스타) & 브런치 담당 사모님 반응 트리거!
+            this.husbandActiveUntil = ts + 1500;
+            if (st.buildingStage >= 3 && ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(g.menu.id)) {
+              this.wifeActiveUntil = ts + 1600;
+            }
           }
         } else if (g.state === 'ordering') {
           g.stateTimer += dt * 1000;
-          if (g.stateTimer >= 1350) {
+          const orderDur = st.buildingStage >= 3 ? GAME_CONFIG.wifeBrunchOrderMs : 1350;
+          if (g.stateTimer >= orderDur) {
             const seat = this.findAvailableSeat();
             if (seat) {
               g.seatTarget = seat;
@@ -889,12 +952,21 @@
         });
       }
 
-      // (D) 후면 컨테이너 앞 귀여운 2등신 바리스타 캐릭터 (Stage 1+)
+      // (D) 바리스타 부부 스태프 배치
+      // Stage 1+: 노란 컨테이너 픽업 창구 앞 커피 담당 대표 (남편 바리스타)
       if (bStage >= 1) {
         queue.push({
-          depth: 4.9 + 6.4,
+          depth: 4.5 + 5.3,
           sub: 2,
-          draw: () => this.drawChibiBarista(ctx, 4.9, 6.4, ts)
+          draw: () => this.drawChibiBarista(ctx, 4.5, 5.3, ts)
+        });
+      }
+      // Stage 3+: 우측 블랙 통유리 홀 입구 브런치·델리 담당 사모님 (아내 바리스타)
+      if (bStage >= 3) {
+        queue.push({
+          depth: 6.9 + 9.1,
+          sub: 2,
+          draw: () => this.drawBaristaWife(ctx, 6.9, 9.1, ts)
         });
       }
 
@@ -1974,116 +2046,169 @@
       ctx.restore();
     },
 
-    // 참고 일러스트의 귀여운 2등신 바리스타
+    // Stage 1+ 커피 담당 대표 (char_barista_husband.png) — 주문 시 통통 바운스 + ☕ 이펙트
     drawChibiBarista(ctx, row, col, ts) {
       const pt = gridToIso(row, col);
-      const bob = Math.sin(ts * 0.005) * 1.6;
-      ctx.save();
-      ctx.translate(pt.x, pt.y - bob);
-
-      // 그림자
-      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
-      ctx.beginPath(); ctx.ellipse(0, 2, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-
-      // 몸통(흰 셔츠 + 갈색 앞치마)
-      ctx.fillStyle = '#FFFDF7';
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.roundRect(-8, -16, 16, 16, 6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#8C5E3C';
-      ctx.beginPath(); ctx.roundRect(-6, -13, 12, 13, 3); ctx.fill(); ctx.stroke();
-
-      // 2등신 큰 머리
-      ctx.fillStyle = '#FFE4CE';
-      ctx.beginPath(); ctx.arc(0, -24, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#5C3C2B';
-      ctx.beginPath(); ctx.arc(0, -26, 11.5, Math.PI * 0.92, Math.PI * 2.08); ctx.fill(); ctx.stroke();
-      // 눈 & 볼터치
-      ctx.fillStyle = OUTLINE;
-      ctx.beginPath(); ctx.arc(-3.8, -23.5, 1.5, 0, Math.PI * 2); ctx.arc(3.8, -23.5, 1.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(244, 148, 160, 0.55)';
-      ctx.beginPath(); ctx.arc(-6.5, -21, 2.2, 0, Math.PI * 2); ctx.arc(6.5, -21, 2.2, 0, Math.PI * 2); ctx.fill();
-      // 손에 든 작은 커피컵
-      ctx.fillStyle = '#E0A868';
-      ctx.fillRect(-13, -14, 6, 8);
-      ctx.strokeRect(-13, -14, 6, 8);
-      ctx.restore();
-    },
-
-    // 2등신(Chibi) 손님 캐릭터 + 보행 Bobbing + 크림색 말풍선
-    drawChibiGuest(ctx, g, ts) {
-      const pt = gridToIso(g.r + 0.5, g.c + 0.5);
-      const isWalking = g.state !== 'drinking' && g.state !== 'ordering';
-      const bob = isWalking ? Math.abs(Math.sin(ts * 0.013 + g.uid)) * 4.5 : 0;
-      const look = g.look;
+      const isActive = ts < this.husbandActiveUntil;
+      const bob = isActive ? Math.abs(Math.sin(ts * 0.02)) * 5.5 : Math.sin(ts * 0.005) * 1.4;
+      const sprite = SpriteLoader.get(ASSET_PATHS.characters.baristaHusband);
 
       ctx.save();
-      ctx.translate(pt.x, pt.y - bob);
+      ctx.translate(pt.x, pt.y);
 
-      // 바닥 타원 그림자
-      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
-      ctx.beginPath(); ctx.ellipse(0, 2 + bob * 0.4, 9.5, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+      // 발밑 타원 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 2, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 등산객 배낭
-      if (look.backpack) {
-        ctx.fillStyle = look.backpack;
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.roundRect(5, -16, 7, 12, 3); ctx.fill(); ctx.stroke();
-      }
-
-      // 2등신 작은 몸통
-      ctx.fillStyle = look.shirt;
-      ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.roundRect(-7.5, -15, 15, 14, 6); ctx.fill(); ctx.stroke();
-
-      // 2등신 동그란 큰 머리
-      ctx.fillStyle = look.skin;
-      ctx.beginPath(); ctx.arc(0, -23, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-      // 머리 스타일 (단발/모자/기본)
-      ctx.fillStyle = look.hair;
-      if (look.bobHair) {
-        ctx.beginPath(); ctx.arc(0, -24, 11.5, Math.PI * 0.78, Math.PI * 2.22); ctx.fill(); ctx.stroke();
+      ctx.save();
+      ctx.translate(0, -bob);
+      if (sprite) {
+        const h = 52;
+        const w = Math.round((sprite.width / sprite.height) * h);
+        ctx.drawImage(sprite, Math.round(-w / 2), -h + 3, w, h);
       } else {
-        ctx.beginPath(); ctx.arc(0, -25.5, 11, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(-8, -16, 16, 16, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8C5E3C';
+        ctx.beginPath(); ctx.roundRect(-6, -13, 12, 13, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE4CE';
+        ctx.beginPath(); ctx.arc(0, -24, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      ctx.restore();
 
-      if (look.hat) {
-        ctx.fillStyle = look.hat;
-        ctx.beginPath(); ctx.ellipse(0, -32, 12.5, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, -33, 7, Math.PI, 0); ctx.fill(); ctx.stroke();
-      }
-
-      // 눈 & 안경 & 볼터치
-      ctx.fillStyle = OUTLINE;
-      ctx.beginPath(); ctx.arc(-3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.arc(3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.fill();
-      if (look.glasses) {
-        ctx.strokeStyle = '#333';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(-6.5, -25, 5, 4.5);
-        ctx.strokeRect(1.5, -25, 5, 4.5);
-        ctx.beginPath(); ctx.moveTo(-1.5, -23); ctx.lineTo(1.5, -23); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(244, 142, 156, 0.52)';
-      ctx.beginPath(); ctx.arc(-6, -20, 2, 0, Math.PI * 2); ctx.arc(6, -20, 2, 0, Math.PI * 2); ctx.fill();
-
-      // 둥근 크림색 말풍선 (☕, 🥪, 🥗, 🍋, ♥)
-      if (g.bubbleIcon) {
-        const hasSub = Boolean(g.bubbleSub);
-        const bw = hasSub ? 52 : 28;
-        const bh = 22;
+      // 주문 처리 중 커피 아이콘 이펙트 말풍선
+      if (isActive) {
+        const floatY = -62 - Math.abs(Math.sin(ts * 0.015)) * 4;
         ctx.fillStyle = '#FFFDF7';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(-bw / 2, -62, bw, bh, 11);
+        ctx.roundRect(-24, floatY, 48, 21, 10);
         ctx.fill();
         ctx.stroke();
-        // 말풍선 꼬리
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '900 11px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('☕ 추출!', 0, floatY + 14.5);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
+    },
+
+    // Stage 3+ 브런치·델리 담당 사모님 (char_barista_wife.png) — 우측 블랙 홀 입구 합류
+    drawBaristaWife(ctx, row, col, ts) {
+      const pt = gridToIso(row, col);
+      const isActive = ts < this.wifeActiveUntil;
+      const bob = isActive ? Math.abs(Math.sin(ts * 0.022)) * 5.5 : Math.sin(ts * 0.005 + 1.5) * 1.4;
+      const sprite = SpriteLoader.get(ASSET_PATHS.characters.baristaWife);
+
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+
+      // 발밑 타원 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
+      ctx.beginPath(); ctx.ellipse(0, 2, 13, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.translate(0, -bob);
+      if (sprite) {
+        const h = 50;
+        const w = Math.round((sprite.width / sprite.height) * h);
+        ctx.drawImage(sprite, Math.round(-w / 2), -h + 3, w, h);
+      } else {
+        ctx.fillStyle = '#FFF7EB';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(-8, -16, 16, 16, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE4CE';
+        ctx.beginPath(); ctx.arc(0, -24, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 브런치 주문 처리 중 반짝 이펙트 말풍선
+      if (isActive) {
+        const floatY = -60 - Math.abs(Math.sin(ts * 0.015)) * 4;
+        ctx.fillStyle = '#FFF4C7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(-3, -40); ctx.lineTo(0, -35); ctx.lineTo(3, -40);
+        ctx.roundRect(-28, floatY, 56, 21, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🥪 브런치!', 0, floatY + 14.5);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
+    },
+
+    // Step 3 손님 4종 (young_woman / kid / hiker / senior) — Bobbing + 가로 반전 + 그림자
+    drawChibiGuest(ctx, g, ts) {
+      const pt = gridToIso(g.r + 0.5, g.c + 0.5);
+      const isWalking = g.state !== 'drinking' && g.state !== 'ordering' && g.state !== 'photo_pose';
+      const bob = isWalking ? Math.abs(Math.sin(ts * 0.014 + g.uid)) * 4.5 : 0;
+      const look = g.look;
+      const sprite = SpriteLoader.getNamed(look.spriteKey);
+
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+
+      // 발밑 반투명 타원 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 11.5 - bob * 0.35, 4.8 - bob * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 캐릭터 본체 (상하 바운스 + 이동 방향에 따른 자연스러운 가로 반전)
+      ctx.save();
+      ctx.translate(0, -bob);
+      if (sprite) {
+        const needFlip = (g.facing || 1) !== (look.naturalFacing || 1);
+        if (needFlip) ctx.scale(-1, 1);
+        const h = look.targetH || 48;
+        const w = Math.round((sprite.width / sprite.height) * h);
+        ctx.drawImage(sprite, Math.round(-w / 2), -h + 3, w, h);
+      } else {
+        // 로드 전 폴백 벡터 치비
+        if (look.backpack) {
+          ctx.fillStyle = look.backpack;
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(5, -16, 7, 12, 3); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = look.shirt;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(-7.5, -15, 15, 14, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = look.skin;
+        ctx.beginPath(); ctx.arc(0, -23, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = look.hair;
+        ctx.beginPath(); ctx.arc(0, -25.5, 11, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = OUTLINE;
+        ctx.beginPath(); ctx.arc(-3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.arc(3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // 둥근 크림색 말풍선 (항상 정방향으로 선명하게 표시)
+      if (g.bubbleIcon) {
+        const headTop = -(look.targetH || 48) - bob;
+        const hasSub = Boolean(g.bubbleSub);
+        const bw = hasSub ? 56 : 28;
+        const bh = 22;
+        const by = headTop - 26;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-bw / 2, by, bw, bh, 11);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-3, by + bh); ctx.lineTo(0, by + bh + 5); ctx.lineTo(3, by + bh);
         ctx.fillStyle = '#FFFDF7';
         ctx.fill();
         ctx.stroke();
@@ -2091,7 +2216,7 @@
         ctx.fillStyle = g.bubbleIcon === '♥' ? '#E55B82' : OUTLINE;
         ctx.font = '800 11px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(hasSub ? `${g.bubbleIcon} ${g.bubbleSub}` : g.bubbleIcon, 0, -47);
+        ctx.fillText(hasSub ? `${g.bubbleIcon} ${g.bubbleSub}` : g.bubbleIcon, 0, by + 15);
         ctx.textAlign = 'left';
       }
 

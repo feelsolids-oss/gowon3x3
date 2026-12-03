@@ -61,6 +61,8 @@
     idleTickMs: 5000,               // 방치 기본 매출 정산 주기
     idleBaseGoldPerTick: 6,         // 기본 아메리카노 방치 매출
     hipmangiPhotoChance: 0.45,      // 힙망이 포토존 앞에서 손님이 멈춰 '📸 찰칵!' 찍을 확률
+    wifeBrunchOrderMs: 920,         // Stage 3 사모님 합류 시 주문 처리 시간 (기본 1350ms -> 920ms 단축)
+    wifeBrunchBonusGold: 18,        // Stage 3 사모님 합류 시 브런치/델리 추가 단가 보너스
     truckCooldownSec: 60,           // Stage 4 커피부릉 케이터링 왕복 시간(초, 테스트용 60초)
     truckRewardGold: 480,           // 커피부릉 귀환 보너스 골드
     truckRewardBeans: 45            // 커피부릉 귀환 보너스 원두
@@ -76,6 +78,12 @@
       1: 'assets/building_stage1_mini.png',
       2: 'assets/building_stage2_yellow.png',
       3: 'assets/building_stage3_hall.png'
+    },
+    characters: {
+      baristaHusband: 'assets/char_barista_husband.png',
+      baristaWife: 'assets/char_barista_wife.png',
+      customersYoung: 'assets/char_customers_young.png',
+      customersLocal: 'assets/char_customers_local.png'
     },
     truck: 'assets/special_coffeebureung_truck.png',
     mascot: 'assets/prop_hipmangi_standee.png',
