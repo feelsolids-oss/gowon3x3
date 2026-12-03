@@ -549,12 +549,18 @@
         if (!used.has(key)) return { r: pf.r + 0.15, c: pf.c + 0.15, key };
       }
 
-      // Stage 2 기본 테라스 미리보기 좌석 & Stage 3 실내 홀 좌석
+      // Stage 3 우측 블랙 홀 기본 좌석 & Stage 4 좌측 브루커피연구소 내부 좌석
       if (st.buildingStage >= 3) {
         const hallSpots = [
           { r: 6.2, c: 10.2, key: 'hall1' },
           { r: 8.6, c: 10.6, key: 'hall2' }
         ];
+        if (st.buildingStage >= 4) {
+          hallSpots.push(
+            { r: 7.8, c: 2.6, key: 'lab1' },
+            { r: 9.5, c: 2.8, key: 'lab2' }
+          );
+        }
         for (const sp of hallSpots) {
           if (!used.has(sp.key)) return sp;
         }
@@ -1295,7 +1301,7 @@
       ctx.restore();
     },
 
-    // Stage 4: 실제 사진 좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 독채 (ㄷ자 완성!)
+    // Stage 4: 실제 사진 좌측 철제 난간 안쪽 [브루커피연구소 7-9] 블랙 통유리 독채 (내부 테이블 투시!)
     drawLeftBlackCabin(ctx, ts) {
       const bounce = this.getBuildBounceTransform(ts);
       const anchor = gridToIso(8.6, 2.4);
@@ -1319,86 +1325,219 @@
         strokeWidth: 2.4
       });
 
-      // 전면 좌하 벽(철제 난간 쪽): 사진 속 가로 긴 창문
-      const fw1 = gridToIso(r + sr, c + 0.45);
-      const fw2 = gridToIso(r + sr, c + sc - 0.45);
-      ctx.fillStyle = '#25282E';
+      // --- 1. 전면 좌하 벽(철제 난간 쪽): 따뜻한 내부가 비치는 가로 창문 ---
+      const fw1 = gridToIso(r + sr, c + 0.42);
+      const fw2 = gridToIso(r + sr, c + sc - 0.42);
+      ctx.fillStyle = '#2B2E35';
       ctx.beginPath();
-      ctx.moveTo(fw1.x, fw1.y - 52);
-      ctx.lineTo(fw2.x, fw2.y - 52);
+      ctx.moveTo(fw1.x, fw1.y - 54);
+      ctx.lineTo(fw2.x, fw2.y - 54);
       ctx.lineTo(fw2.x, fw2.y - 30);
       ctx.lineTo(fw1.x, fw1.y - 30);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // 창 안쪽 따뜻한 실내 조명 반사
-      ctx.fillStyle = 'rgba(255, 226, 168, 0.35)';
+      // 전면 창 안쪽 따뜻한 실내 불빛 + 미니 테이블/펜던트 조명
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(fw1.x + 3, fw1.y - 49);
-      ctx.lineTo(fw2.x - 3, fw2.y - 49);
+      ctx.moveTo(fw1.x + 3, fw1.y - 51);
+      ctx.lineTo(fw2.x - 3, fw2.y - 51);
       ctx.lineTo(fw2.x - 3, fw2.y - 33);
       ctx.lineTo(fw1.x + 3, fw1.y - 33);
       ctx.closePath();
-      ctx.fill();
+      ctx.clip();
 
-      // 실제 사진 속 흰색 '브루커피연구소' 현판 + 파란 '7-9' 도로명 주소판
-      const sg1 = gridToIso(r + sr, c + 0.65);
-      const sg2 = gridToIso(r + sr, c + sc - 0.65);
+      const frontGlow = ctx.createLinearGradient(fw1.x, fw1.y - 52, fw2.x, fw2.y - 32);
+      frontGlow.addColorStop(0, '#FFF1CE');
+      frontGlow.addColorStop(1, '#E6BA86');
+      ctx.fillStyle = frontGlow;
+      ctx.fillRect(fw1.x, fw1.y - 55, fw2.x - fw1.x + 10, 46);
+
+      // 창 안쪽 작은 펜던트 조명 2개 & 테이블 상판 실루엣
+      const fMidX = (fw1.x + fw2.x) / 2;
+      const fMidY = (fw1.y + fw2.y) / 2;
+      ctx.fillStyle = '#FFF9D6';
+      ctx.beginPath();
+      ctx.arc(fMidX - 11, fMidY - 46, 3, 0, Math.PI * 2);
+      ctx.arc(fMidX + 11, fMidY - 40, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#B87C46';
+      ctx.fillRect(fMidX - 18, fMidY - 37, 14, 7);
+      ctx.fillRect(fMidX + 4, fMidY - 31, 14, 7);
+      // 유리 반사 하이라이트
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(fw1.x + 6, fw1.y - 51);
+      ctx.lineTo(fw1.x + 18, fw1.y - 45);
+      ctx.lineTo(fw1.x + 12, fw1.y - 31);
+      ctx.lineTo(fw1.x + 2, fw1.y - 35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 실제 사진 속 흰색 '브루커피연구소' 현판 (여백 넉넉하게) + 파란 '7-9' 주소판
+      const sg1 = gridToIso(r + sr, c + 0.36);
+      const sg2 = gridToIso(r + sr, c + sc - 0.56);
       ctx.fillStyle = '#FFFDF7';
       ctx.beginPath();
-      ctx.moveTo(sg1.x, sg1.y - 24);
-      ctx.lineTo(sg2.x, sg2.y - 24);
-      ctx.lineTo(sg2.x, sg2.y - 12);
-      ctx.lineTo(sg1.x, sg1.y - 12);
+      ctx.moveTo(sg1.x, sg1.y - 25);
+      ctx.lineTo(sg2.x, sg2.y - 25);
+      ctx.lineTo(sg2.x, sg2.y - 11);
+      ctx.lineTo(sg1.x, sg1.y - 11);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       const sAng = Math.atan2(sg2.y - sg1.y, sg2.x - sg1.x);
       ctx.save();
-      ctx.translate((sg1.x + sg2.x) / 2, (sg1.y + sg2.y) / 2 - 18);
+      ctx.translate((sg1.x + sg2.x) / 2, (sg1.y + sg2.y) / 2 - 17.5);
       ctx.rotate(sAng);
       ctx.fillStyle = '#2B2522';
-      ctx.font = '900 7.5px "Noto Sans KR", sans-serif';
+      ctx.font = '900 7.2px "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('브루커피연구소', 0, 0);
       ctx.restore();
 
       // 파란 7-9 도로명 주소판
-      const addrPt = gridToIso(r + sr, c + sc - 0.42);
+      const addrPt = gridToIso(r + sr, c + sc - 0.3);
       ctx.fillStyle = '#2A59A8';
-      ctx.fillRect(addrPt.x - 6, addrPt.y - 11, 11, 9);
+      ctx.fillRect(addrPt.x - 6, addrPt.y - 13, 12, 9);
       ctx.fillStyle = '#FFF';
       ctx.font = 'bold 6px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('7-9', addrPt.x - 0.5, addrPt.y - 4.5);
+      ctx.fillText('7-9', addrPt.x, addrPt.y - 6.5);
       ctx.textAlign = 'left';
 
-      // 우하 벽면(중앙 데크 마당을 바라보는 면): 사진 속 밝은 원목 우드 출입구 & 벽등
-      const rd1 = gridToIso(r + sr - 0.4, c + sc);
-      const rd2 = gridToIso(r + 0.5, c + sc);
-      ctx.fillStyle = '#DFBC92';
+      // --- 2. 우하 벽면(중앙 마당을 마주보는 면): 내부 테이블이 훤히 보이는 대형 통유리창! ---
+      const rd1 = gridToIso(r + sr - 0.35, c + sc);
+      const rd2 = gridToIso(r + 0.4, c + sc);
+
+      // 블랙 외곽 창틀
+      ctx.fillStyle = '#2A2D33';
       ctx.beginPath();
-      ctx.moveTo(rd1.x, rd1.y - 60);
-      ctx.lineTo(rd2.x, rd2.y - 60);
-      ctx.lineTo(rd2.x, rd2.y - 4);
-      ctx.lineTo(rd1.x, rd1.y - 4);
+      ctx.moveTo(rd1.x, rd1.y - 62);
+      ctx.lineTo(rd2.x, rd2.y - 62);
+      ctx.lineTo(rd2.x, rd2.y - 3);
+      ctx.lineTo(rd1.x, rd1.y - 3);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = OUTLINE;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       ctx.stroke();
-      // 따뜻한 출입구 벽등
-      ctx.fillStyle = '#FFE48C';
+
+      // 통유리 안쪽 실내 공간 클리핑 & 따뜻한 인테리어·테이블 2세트 그리기
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(rd1.x + 8, rd1.y - 50, 3.5, 0, Math.PI * 2);
+      ctx.moveTo(rd1.x + 4, rd1.y - 58);
+      ctx.lineTo(rd2.x - 4, rd2.y - 58);
+      ctx.lineTo(rd2.x - 4, rd2.y - 6);
+      ctx.lineTo(rd1.x + 4, rd1.y - 6);
+      ctx.closePath();
+      ctx.clip();
+
+      // 실내 따뜻한 크림 벽면 & 밝은 오크 바닥
+      const inGrad = ctx.createLinearGradient(rd1.x, rd1.y - 60, rd2.x, rd1.y);
+      inGrad.addColorStop(0, '#FFF4DC');
+      inGrad.addColorStop(0.55, '#F5DEC0');
+      inGrad.addColorStop(1, '#DFB686');
+      ctx.fillStyle = inGrad;
+      ctx.fillRect(rd1.x, rd2.y - 64, rd2.x - rd1.x + 6, (rd1.y - rd2.y) + 64);
+
+      // 실내 바닥 라인 (원목 마루 느낌)
+      const fl1 = gridToIso(r + sr - 0.35, c + sc);
+      const fl2 = gridToIso(r + 0.4, c + sc);
+      ctx.fillStyle = '#D9A773';
+      ctx.beginPath();
+      ctx.moveTo(fl1.x, fl1.y - 18);
+      ctx.lineTo(fl2.x, fl2.y - 18);
+      ctx.lineTo(fl2.x, fl2.y - 3);
+      ctx.lineTo(fl1.x, fl1.y - 3);
+      ctx.closePath();
       ctx.fill();
+
+      // 실내 테이블 + 의자 2세트 & 천장 펜던트 조명 2개
+      const drawIndoorTableSet = (tFrac) => {
+        const tx = rd1.x + (rd2.x - rd1.x) * tFrac;
+        const ty = rd1.y + (rd2.y - rd1.y) * tFrac;
+
+        // 천장 펜던트 조명
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - 58);
+        ctx.lineTo(tx, ty - 46);
+        ctx.stroke();
+        ctx.fillStyle = '#FFE484';
+        ctx.beginPath();
+        ctx.arc(tx, ty - 44, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 의자 좌/우
+        ctx.fillStyle = '#EAD2B5';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.roundRect(tx - 15, ty - 24, 7, 12, 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(tx + 8, ty - 26, 7, 12, 2); ctx.fill(); ctx.stroke();
+
+        // 원목 테이블 다리 & 상판
+        ctx.strokeStyle = '#6B4224';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(tx, ty - 21); ctx.lineTo(tx, ty - 11); ctx.stroke();
+        ctx.fillStyle = '#C9894E';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(tx, ty - 22, 11, 5, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 테이블 위 작은 커피잔 2개
+        ctx.fillStyle = '#FFFDF7';
+        ctx.beginPath();
+        ctx.arc(tx - 4, ty - 23, 2.3, 0, Math.PI * 2);
+        ctx.arc(tx + 4, ty - 24, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      };
+
+      drawIndoorTableSet(0.3);
+      drawIndoorTableSet(0.72);
+
+      // 은은한 통유리 반사광 (대각선 유리 광택)
+      ctx.fillStyle = 'rgba(218, 244, 250, 0.22)';
+      ctx.beginPath();
+      ctx.moveTo(rd1.x + 12, rd1.y - 58);
+      ctx.lineTo(rd1.x + 28, rd1.y - 66);
+      ctx.lineTo(rd1.x + 18, rd1.y - 6);
+      ctx.lineTo(rd1.x + 4, rd1.y - 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 통유리 중앙 블랙 세로 멀리언 프레임 (출입문 + 쇼윈도우 분할)
+      const rm = gridToIso(r + sr * 0.5, c + sc);
+      ctx.strokeStyle = '#2A2D33';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(rm.x, rm.y - 60);
+      ctx.lineTo(rm.x, rm.y - 4);
+      ctx.stroke();
+
+      // 출입구 따뜻한 외벽 벽등
+      ctx.fillStyle = '#FFE48C';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(rd1.x + 7, rd1.y - 55, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
 
       ctx.restore();
     },
