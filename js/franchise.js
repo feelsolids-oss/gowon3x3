@@ -14,13 +14,29 @@
   const VP_CX = LOGICAL_W / 2;
   const VP_CY = LOGICAL_H / 2;
 
-  // 고정 5개 슬롯 좌표 (본점과 동일한 정통 2:1 아이소메트릭 마름모 데크 cx=320, cy=236, hw=224, hh=112 내부 100% 안착!)
+  // 고정 5개 슬롯 좌표 (정통 2:1 우드 데크 cx=320, cy=228, hw=216, hh=108 내부 100% 안착 + 하단 기둥·석축 여유 확보)
+  const DECK = { cx: 320, cy: 228, hw: 216, hh: 108 };
   const SLOT_POS = {
-    landmark: { x: 186, y: 248, hitR: 42 },
-    building: { x: 320, y: 242, hitR: 54 },
-    manager:  { x: 320, y: 266, hitR: 26 },
-    pickup:   { x: 454, y: 248, hitR: 42 },
-    terrace:  { x: 320, y: 304, hitR: 48 }
+    landmark: { x: 192, y: 240, hitR: 42 },
+    building: { x: 320, y: 234, hitR: 54 },
+    manager:  { x: 320, y: 258, hitR: 26 },
+    pickup:   { x: 448, y: 240, hitR: 42 },
+    terrace:  { x: 320, y: 294, hitR: 48 }
+  };
+
+  // 읍·면별 데크 하단 자연 지반 타입 (물가 바위 / 마이산 화강암 석축 / 숲속 이끼 바위·수풀)
+  const TOWN_FOUNDATION_KIND = {
+    yongdam: 'water',
+    jucheon: 'water',
+    jeongcheon: 'water',
+    donghyang: 'water',
+    sangjeon: 'water',
+    baegun: 'water',
+    jinan: 'stone',
+    maryeong: 'stone',
+    bugwi: 'forest',
+    seongsu: 'forest',
+    ancheon: 'forest'
   };
 
   // 본점 외부 손그림 스프라이트 재활용 (외부·내부·지점 화풍 100% 통일!)
@@ -611,8 +627,10 @@
         this.drawTownBackdrop(ctx, theme, wv, ts);
       }
 
-      // 2) 14x14 감성의 아담한 고정 우드 데크
-      this.drawBranchWoodDeck(ctx, isOpen, isComplete, bs.terraceLv >= 3, ts);
+      // 2) 배경 지형에 자연스럽게 안착되는 원목 기둥·자연석 기초 + 2:1 우드 데크 + 뒷편 조명 스트링 라이트
+      this.drawDeckFoundation(ctx, br.id, isOpen, wv, ts);
+      this.drawBranchWoodDeck(ctx, isOpen, isComplete, wv, ts);
+      this.drawDeckPerimeterBack(ctx, isOpen, isComplete, bs.terraceLv >= 3, wv, ts);
 
       // 3) 본점(진안읍) 선택 시에는 본점 실제 건축 단계를 아름답게 미리보기
       this.hitZones = [];
@@ -630,6 +648,9 @@
         this.drawPickupSlot(ctx, bs.pickupLv, ts);
         this.drawTerraceSlot(ctx, bs.terraceLv, wv, ts);
       }
+
+      // 4.5) 전경(앞쪽 좌·우 테두리) 따뜻한 우드 랜턴 기둥 (입체 깊이감 + 임팩트 있는 조명 연출!)
+      this.drawDeckPerimeterFront(ctx, isOpen, isComplete, bs.terraceLv >= 3, wv, ts);
 
       // 5) 파티클 & 말풍선 (월드 좌표 연동)
       this.drawFloatEffects(ctx);
@@ -785,43 +806,180 @@
       }
     },
 
-    // ==================== 2. 14x14 감성 정통 2:1 아이소메트릭 고정 우드 데크 ====================
-    drawBranchWoodDeck(ctx, isOpen, isComplete, hasStringLights, ts) {
-      const cx = 320;
-      const cy = 236;
-      const hw = 224;
-      const hh = 112; // 정확히 2:1 (기울기 0.5) -> 모든 건물 스프라이트 밑면 각도와 100% 평행!
+    // ==================== 2A. 배경과 하나처럼 녹아드는 원목 파일링·자연석 기초 ====================
+    drawDeckFoundation(ctx, branchId, isOpen, wv, ts) {
+      const { cx, cy, hw, hh } = DECK;
+      const kind = TOWN_FOUNDATION_KIND[branchId] || 'stone';
+      const isNight = wv && wv.timePhase === 'night';
+      const isSunset = wv && wv.timePhase === 'sunset';
 
-      // 데크 아래 그림자 & 측면 나무 두께
       ctx.save();
-      ctx.fillStyle = 'rgba(38, 24, 12, 0.28)';
+
+      // 1) 데크 아래 지형 접지 그림자 (물가/초원/암반에 자연스럽게 밀착)
+      const ambGrad = ctx.createRadialGradient(cx, cy + hh * 0.38, 30, cx, cy + hh * 0.48, hw * 1.18);
+      ambGrad.addColorStop(0, isNight ? 'rgba(10, 16, 30, 0.62)' : 'rgba(28, 36, 28, 0.36)');
+      ambGrad.addColorStop(0.7, isNight ? 'rgba(10, 18, 34, 0.34)' : 'rgba(28, 36, 28, 0.16)');
+      ambGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = ambGrad;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - hh + 12);
-      ctx.lineTo(cx + hw + 6, cy + 12);
-      ctx.lineTo(cx, cy + hh + 14);
-      ctx.lineTo(cx - hw - 6, cy + 12);
-      ctx.closePath();
+      ctx.ellipse(cx, cy + hh * 0.42, hw * 1.12, hh * 0.82, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 데크 측면 좌하 & 우하 받침
-      ctx.fillStyle = '#9a6534';
+      // 2) 앞쪽 좌하·우하 테두리를 따라 세워진 튼튼한 원목 말뚝 기둥(7개) & 가로 보강 목재
+      const pilingPts = [
+        { x: cx - hw + 6, y: cy + 8, h: 17 },
+        { x: cx - hw * 0.66, y: cy + hh * 0.34 + 8, h: 18 },
+        { x: cx - hw * 0.33, y: cy + hh * 0.67 + 8, h: 19 },
+        { x: cx, y: cy + hh + 8, h: 20 },
+        { x: cx + hw * 0.33, y: cy + hh * 0.67 + 8, h: 19 },
+        { x: cx + hw * 0.66, y: cy + hh * 0.34 + 8, h: 18 },
+        { x: cx + hw - 6, y: cy + 8, h: 17 }
+      ];
+
+      // 말뚝 뒤쪽 하단 보강 목재 빔
+      ctx.strokeStyle = isNight ? '#3a2414' : '#57361a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(pilingPts[0].x, pilingPts[0].y + 9);
+      ctx.lineTo(pilingPts[3].x, pilingPts[3].y + 10);
+      ctx.lineTo(pilingPts[6].x, pilingPts[6].y + 9);
+      ctx.stroke();
+
+      // 3) 읍·면 지형에 맞춘 자연석 석축 / 물가 바위 / 숲속 이끼 바위 군락
+      const rockColorMain =
+        kind === 'water'
+          ? (isNight ? '#3a4c5e' : '#6f818f')
+          : kind === 'forest'
+            ? (isNight ? '#384b3e' : '#6d7c68')
+            : (isNight ? '#4d4745' : '#8d8174');
+      const rockColorHi =
+        kind === 'water'
+          ? (isNight ? '#587188' : '#96aab8')
+          : kind === 'forest'
+            ? (isNight ? '#4f6954' : '#8ea184')
+            : (isNight ? '#6e6560' : '#b2a495');
+
+      const rocks = [
+        { x: cx - hw + 10, y: cy + 22, rx: 22, ry: 10 },
+        { x: cx - hw * 0.72, y: cy + hh * 0.31 + 24, rx: 25, ry: 11 },
+        { x: cx - hw * 0.42, y: cy + hh * 0.62 + 24, rx: 24, ry: 11 },
+        { x: cx - hw * 0.16, y: cy + hh * 0.87 + 23, rx: 22, ry: 10 },
+        { x: cx + 2, y: cy + hh + 24, rx: 24, ry: 10 },
+        { x: cx + hw * 0.22, y: cy + hh * 0.84 + 23, rx: 23, ry: 10 },
+        { x: cx + hw * 0.48, y: cy + hh * 0.58 + 24, rx: 25, ry: 11 },
+        { x: cx + hw * 0.75, y: cy + hh * 0.28 + 23, rx: 23, ry: 10 },
+        { x: cx + hw - 10, y: cy + 21, rx: 21, ry: 10 }
+      ];
+
+      rocks.forEach((r, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? rockColorMain : rockColorHi;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.rx, r.ry, (idx % 3 - 1) * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isNight ? '#1d2430' : '#3d332a';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // 바위 상단 은은한 하이라이트 (밤엔 데크 조명 반사빛!)
+        ctx.fillStyle = isOpen && (isNight || isSunset)
+          ? 'rgba(255, 214, 130, 0.22)'
+          : 'rgba(255, 255, 255, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(r.x - r.rx * 0.18, r.y - r.ry * 0.32, r.rx * 0.45, r.ry * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 원목 말뚝 기둥 본체 (바위 위로 단단히 꽂힌 형태)
+      pilingPts.forEach((p) => {
+        ctx.fillStyle = isNight ? '#5c391d' : '#855329';
+        ctx.fillRect(p.x - 4, p.y, 4.5, p.h);
+        ctx.fillStyle = isNight ? '#3d2411' : '#5e391a';
+        ctx.fillRect(p.x + 0.5, p.y, 3.5, p.h);
+        ctx.strokeStyle = '#2f1a0d';
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(p.x - 4, p.y, 8, p.h);
+      });
+
+      // 4) 지형 특화 디테일: 물가 윤슬 & 조명 수면 반사 / 숲속 덤불
+      if (kind === 'water') {
+        const wave = Math.sin(ts * 0.0024) * 4;
+        ctx.strokeStyle = isNight ? 'rgba(150, 205, 255, 0.32)' : 'rgba(235, 250, 255, 0.55)';
+        ctx.lineWidth = 1.5;
+        [
+          { x: cx - hw * 0.78, y: cy + 36, len: 28 },
+          { x: cx - hw * 0.35, y: cy + hh * 0.72 + 34, len: 34 },
+          { x: cx + hw * 0.32, y: cy + hh * 0.72 + 34, len: 32 },
+          { x: cx + hw * 0.74, y: cy + 35, len: 26 }
+        ].forEach((w, idx) => {
+          ctx.beginPath();
+          ctx.moveTo(w.x - w.len / 2 + wave * (idx % 2 ? -0.6 : 0.6), w.y);
+          ctx.lineTo(w.x + w.len / 2 + wave * (idx % 2 ? -0.6 : 0.6), w.y);
+          ctx.stroke();
+        });
+        // 야간/노을 물 위 따뜻한 황금 조명 반사
+        if (isOpen && (isNight || isSunset)) {
+          pilingPts.forEach((p, idx) => {
+            if (idx % 2 !== 0) return;
+            const g = 0.2 + 0.12 * Math.sin(ts * 0.004 + idx);
+            ctx.fillStyle = `rgba(255, 212, 110, ${g.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y + p.h + 7, 13, 3.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+      } else {
+        // 숲/산악 지점: 바위 틈 사이 아기자기한 초록 수풀 & 이끼 덤불
+        const bushColor = isNight ? '#274a34' : '#4a8544';
+        const bushHi = isNight ? '#386346' : '#68a85c';
+        [
+          { x: cx - hw + 2, y: cy + 16, r: 9 },
+          { x: cx - hw * 0.54, y: cy + hh * 0.48 + 20, r: 10 },
+          { x: cx + hw * 0.54, y: cy + hh * 0.48 + 20, r: 10 },
+          { x: cx + hw - 2, y: cy + 16, r: 9 }
+        ].forEach((b) => {
+          ctx.fillStyle = bushColor;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.arc(b.x - 7, b.y + 3, b.r * 0.72, 0, Math.PI * 2);
+          ctx.arc(b.x + 7, b.y + 3, b.r * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = bushHi;
+          ctx.beginPath();
+          ctx.arc(b.x - 2, b.y - 2, b.r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      ctx.restore();
+    },
+
+    // ==================== 2B. 정통 2:1 아이소메트릭 고정 우드 데크 ====================
+    drawBranchWoodDeck(ctx, isOpen, isComplete, wv, ts) {
+      const { cx, cy, hw, hh } = DECK;
+      const isNight = wv && wv.timePhase === 'night';
+      const isSunset = wv && wv.timePhase === 'sunset';
+
+      ctx.save();
+
+      // 데크 측면 좌하 & 우하 원목 프레임 (두께 11px)
+      ctx.fillStyle = isNight ? '#6e4624' : '#9a6534';
       ctx.beginPath();
       ctx.moveTo(cx - hw, cy);
       ctx.lineTo(cx, cy + hh);
-      ctx.lineTo(cx, cy + hh + 10);
-      ctx.lineTo(cx - hw, cy + 10);
+      ctx.lineTo(cx, cy + hh + 11);
+      ctx.lineTo(cx - hw, cy + 11);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#4a3123';
+      ctx.strokeStyle = '#3b2415';
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      ctx.fillStyle = '#7e4f25';
+      ctx.fillStyle = isNight ? '#523217' : '#7e4f25';
       ctx.beginPath();
       ctx.moveTo(cx + hw, cy);
       ctx.lineTo(cx, cy + hh);
-      ctx.lineTo(cx, cy + hh + 10);
-      ctx.lineTo(cx + hw, cy + 10);
+      ctx.lineTo(cx, cy + hh + 11);
+      ctx.lineTo(cx + hw, cy + 11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -834,18 +992,23 @@
       ctx.lineTo(cx - hw, cy);
       ctx.closePath();
       const deckGrad = ctx.createLinearGradient(cx, cy - hh, cx, cy + hh);
-      deckGrad.addColorStop(0, isOpen ? '#ebd0a2' : '#d8c29e');
-      deckGrad.addColorStop(1, isOpen ? '#d5a86b' : '#c0a378');
+      if (isNight) {
+        deckGrad.addColorStop(0, isOpen ? '#c8a374' : '#9d876a');
+        deckGrad.addColorStop(1, isOpen ? '#a67b4b' : '#826b4e');
+      } else {
+        deckGrad.addColorStop(0, isOpen ? '#edd3a7' : '#d8c29e');
+        deckGrad.addColorStop(1, isOpen ? '#d6a96e' : '#c0a378');
+      }
       ctx.fillStyle = deckGrad;
       ctx.fill();
 
-      // 나무 마루 결 라인 (정확히 2:1 기울기 양방향 목재 격자)
+      // 나무 마루 결 라인 + 중앙 따뜻한 스포트라이트 웜 글로우
       ctx.save();
       ctx.clip();
-      ctx.strokeStyle = 'rgba(110, 68, 30, 0.22)';
+      ctx.strokeStyle = isNight ? 'rgba(64, 38, 16, 0.28)' : 'rgba(110, 68, 30, 0.22)';
       ctx.lineWidth = 1;
       for (let i = -10; i <= 10; i++) {
-        const off = i * 22;
+        const off = i * 21;
         ctx.beginPath();
         ctx.moveTo(cx - hw + off, cy - hh);
         ctx.lineTo(cx + hw + off, cy + hh);
@@ -858,6 +1021,17 @@
         ctx.moveTo(cx + hw + off, cy - hh);
         ctx.lineTo(cx - hw + off, cy + hh);
         ctx.stroke();
+      }
+
+      // 영업 중인 매장 중앙에 퍼지는 따뜻한 조명 스포트라이트 (임팩트 있는 카페 분위기!)
+      if (isOpen) {
+        const spotAlpha = isNight ? 0.34 : isSunset ? 0.24 : 0.16;
+        const spot = ctx.createRadialGradient(cx, cy + 8, 12, cx, cy + 8, hw * 0.88);
+        spot.addColorStop(0, `rgba(255, 232, 162, ${spotAlpha})`);
+        spot.addColorStop(0.55, `rgba(255, 206, 118, ${(spotAlpha * 0.48).toFixed(2)})`);
+        spot.addColorStop(1, 'rgba(255, 190, 90, 0)');
+        ctx.fillStyle = spot;
+        ctx.fillRect(cx - hw, cy - hh, hw * 2, hh * 2);
       }
       ctx.restore();
 
@@ -874,65 +1048,210 @@
         ctx.strokeStyle = '#ffd43b';
         ctx.lineWidth = 3.2;
       } else {
-        ctx.strokeStyle = '#5c3b20';
+        ctx.strokeStyle = '#4e311a';
         ctx.lineWidth = 2.2;
       }
       ctx.stroke();
       ctx.shadowBlur = 0;
 
       // 앞쪽 입구 계단 2단
-      ctx.fillStyle = '#c89252';
+      ctx.fillStyle = isNight ? '#9e6f3d' : '#c89252';
       ctx.beginPath();
-      ctx.moveTo(cx - 24, cy + hh - 5);
-      ctx.lineTo(cx + 24, cy + hh - 5);
-      ctx.lineTo(cx + 29, cy + hh + 10);
-      ctx.lineTo(cx - 29, cy + hh + 10);
+      ctx.moveTo(cx - 22, cy + hh - 4);
+      ctx.lineTo(cx + 22, cy + hh - 4);
+      ctx.lineTo(cx + 27, cy + hh + 11);
+      ctx.lineTo(cx - 27, cy + hh + 11);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#4a3123';
+      ctx.strokeStyle = '#3b2415';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // 테라스 Lv.3: 데크 외곽 기둥 & 따뜻한 알전구 스트링 라이트!
-      if (hasStringLights) {
-        const posts = [
-          { x: cx - hw + 12, y: cy - 2 },
-          { x: cx - hw * 0.5, y: cy - hh * 0.5 - 4 },
-          { x: cx + hw * 0.5, y: cy - hh * 0.5 - 4 },
-          { x: cx + hw - 12, y: cy - 2 }
-        ];
-        posts.forEach((p) => {
-          ctx.fillStyle = '#4a3123';
-          ctx.fillRect(p.x - 2.5, p.y - 44, 5, 44);
-        });
-        for (let i = 0; i < posts.length - 1; i++) {
-          const a = posts[i];
-          const b = posts[i + 1];
-          ctx.strokeStyle = '#3d281a';
-          ctx.lineWidth = 1.4;
+      ctx.restore();
+    },
+
+    // 개별 원목 랜턴 기둥 헬퍼 (따뜻한 등불 빛망울 + 바닥 반사광)
+    drawLanternPost(ctx, x, y, height, isLit, isBright, glowBoost, seed, ts) {
+      ctx.save();
+      // 바닥 접지 그림자
+      ctx.fillStyle = 'rgba(42, 24, 12, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, 6.5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 원목 기둥 본체
+      ctx.fillStyle = '#6c4220';
+      ctx.fillRect(x - 3, y - height, 6, height);
+      ctx.fillStyle = '#925e32';
+      ctx.fillRect(x - 3, y - height, 2.2, height);
+      ctx.strokeStyle = '#2f1a0d';
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(x - 3, y - height, 6, height);
+
+      // 상단 랜턴 하우징 + 갓
+      const lx = x;
+      const ly = y - height - 4;
+      ctx.fillStyle = isLit ? '#fff4b8' : '#b8a995';
+      ctx.fillRect(lx - 3.5, ly - 3, 7, 6.5);
+      ctx.strokeStyle = '#2f1a0d';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(lx - 3.5, ly - 3, 7, 6.5);
+
+      ctx.fillStyle = '#3c2414';
+      ctx.beginPath();
+      ctx.moveTo(lx - 6, ly - 3);
+      ctx.lineTo(lx, ly - 7);
+      ctx.lineTo(lx + 6, ly - 3);
+      ctx.closePath();
+      ctx.fill();
+
+      if (isLit) {
+        const pulse = 0.82 + 0.18 * Math.sin(ts * 0.0042 + seed * 1.15);
+        const rOuter = (isBright ? 24 : 18) * glowBoost;
+        const halo = ctx.createRadialGradient(lx, ly, 1.5, lx, ly, rOuter);
+        halo.addColorStop(0, `rgba(255, 248, 192, ${(0.92 * pulse).toFixed(2)})`);
+        halo.addColorStop(0.35, `rgba(255, 214, 102, ${(0.48 * pulse).toFixed(2)})`);
+        halo.addColorStop(1, 'rgba(255, 190, 60, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(lx, ly, rOuter, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 데크 바닥으로 떨어지는 은은한 조명 풀
+        const pool = ctx.createRadialGradient(x, y + 1, 2, x, y + 1, 18 * glowBoost);
+        pool.addColorStop(0, `rgba(255, 224, 128, ${(0.34 * pulse).toFixed(2)})`);
+        pool.addColorStop(1, 'rgba(255, 200, 90, 0)');
+        ctx.fillStyle = pool;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 1, 18 * glowBoost, 9 * glowBoost, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+
+    // ==================== 2C. 뒷편 테두리 조명 기둥 + 알전구 스트링 라이트 (건물 뒤쪽 깊이) ====================
+    drawDeckPerimeterBack(ctx, isOpen, isComplete, hasExtraLights, wv, ts) {
+      const { cx, cy, hw, hh } = DECK;
+      const isNight = wv && wv.timePhase === 'night';
+      const isSunset = wv && wv.timePhase === 'sunset';
+      const glowBoost = isNight ? 1.25 : isSunset ? 1.05 : 0.78;
+      const postH = 33;
+
+      // 뒷편 좌·우 테두리를 감싸는 7개 원목 랜턴 기둥
+      const backPosts = [
+        { x: cx - hw + 10, y: cy - 2 },
+        { x: cx - hw * 0.67, y: cy - hh * 0.33 - 1 },
+        { x: cx - hw * 0.33, y: cy - hh * 0.67 },
+        { x: cx, y: cy - hh + 4 },
+        { x: cx + hw * 0.33, y: cy - hh * 0.67 },
+        { x: cx + hw * 0.67, y: cy - hh * 0.33 - 1 },
+        { x: cx + hw - 10, y: cy - 2 }
+      ];
+
+      ctx.save();
+
+      // 기둥 사이 로프 난간 + 따뜻한 알전구 스트링 라이트 (영업 중이면 기본 점등 -> 임팩트 극대화!)
+      for (let i = 0; i < backPosts.length - 1; i++) {
+        const a = backPosts[i];
+        const b = backPosts[i + 1];
+        const mx = (a.x + b.x) / 2;
+        const myTop = (a.y + b.y) / 2 - postH + 10;
+
+        // 낮은 목재 로프 난간
+        ctx.strokeStyle = 'rgba(72, 44, 22, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y - 11);
+        ctx.lineTo(b.x, b.y - 11);
+        ctx.stroke();
+
+        if (!isOpen) continue;
+
+        // 상단 스트링 라이트 와이어
+        ctx.strokeStyle = '#3b2414';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y - postH - 2);
+        ctx.quadraticCurveTo(mx, myTop, b.x, b.y - postH - 2);
+        ctx.stroke();
+
+        // 매달린 따뜻한 알전구 (구간당 4~5개)
+        const bulbs = hasExtraLights || isComplete ? 5 : 4;
+        for (let k = 1; k <= bulbs; k++) {
+          const t = k / (bulbs + 1);
+          const bx = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * mx + t * t * b.x;
+          const by =
+            (1 - t) * (1 - t) * (a.y - postH - 2) +
+            2 * (1 - t) * t * myTop +
+            t * t * (b.y - postH - 2);
+          const tw = 0.75 + 0.25 * Math.sin(ts * 0.0052 + i * 1.9 + k * 0.9);
+          const brR = (hasExtraLights || isComplete ? 12.5 : 10) * glowBoost;
+          const rad = ctx.createRadialGradient(bx, by + 1.5, 1, bx, by + 1.5, brR);
+          rad.addColorStop(0, `rgba(255, 248, 188, ${(0.95 * tw).toFixed(2)})`);
+          rad.addColorStop(0.42, `rgba(255, 210, 92, ${(0.45 * tw).toFixed(2)})`);
+          rad.addColorStop(1, 'rgba(255, 186, 52, 0)');
+          ctx.fillStyle = rad;
           ctx.beginPath();
-          ctx.moveTo(a.x, a.y - 42);
-          ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 28, b.x, b.y - 42);
-          ctx.stroke();
-          for (let k = 1; k <= 4; k++) {
-            const t = k / 5;
-            const bx = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * ((a.x + b.x) / 2) + t * t * b.x;
-            const by = (1 - t) * (1 - t) * (a.y - 42) + 2 * (1 - t) * t * ((a.y + b.y) / 2 - 28) + t * t * (b.y - 42);
-            const g = 0.72 + 0.28 * Math.sin(ts * 0.005 + i * 2 + k);
-            const rad = ctx.createRadialGradient(bx, by + 2, 1, bx, by + 2, 11);
-            rad.addColorStop(0, `rgba(255, 245, 165, ${g.toFixed(2)})`);
-            rad.addColorStop(1, 'rgba(255, 210, 90, 0)');
-            ctx.fillStyle = rad;
-            ctx.beginPath();
-            ctx.arc(bx, by + 2, 11, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#fff5b8';
-            ctx.beginPath();
-            ctx.arc(bx, by + 2, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          ctx.arc(bx, by + 1.5, brR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fff9cc';
+          ctx.beginPath();
+          ctx.arc(bx, by + 1.5, hasExtraLights || isComplete ? 2.5 : 2.1, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
+
+      // 뒷편 랜턴 기둥 7개 본체
+      backPosts.forEach((p, idx) => {
+        this.drawLanternPost(ctx, p.x, p.y, postH, isOpen, hasExtraLights || isComplete, glowBoost, idx, ts);
+      });
+
+      ctx.restore();
+    },
+
+    // ==================== 2D. 앞쪽 좌·우 테두리 전경 랜턴 기둥 (입체 깊이 + 사방 조명 완성!) ====================
+    drawDeckPerimeterFront(ctx, isOpen, isComplete, hasExtraLights, wv, ts) {
+      const { cx, cy, hw, hh } = DECK;
+      const isNight = wv && wv.timePhase === 'night';
+      const isSunset = wv && wv.timePhase === 'sunset';
+      const glowBoost = isNight ? 1.22 : isSunset ? 1.02 : 0.74;
+      const postH = 22;
+
+      // 앞쪽 좌측 3개 + 우측 3개 (정중앙 입구 계단은 시원하게 개방!)
+      const leftPosts = [
+        { x: cx - hw * 0.67, y: cy + hh * 0.33 - 1 },
+        { x: cx - hw * 0.36, y: cy + hh * 0.64 - 1 },
+        { x: cx - 32, y: cy + hh - 16 }
+      ];
+      const rightPosts = [
+        { x: cx + 32, y: cy + hh - 16 },
+        { x: cx + hw * 0.36, y: cy + hh * 0.64 - 1 },
+        { x: cx + hw * 0.67, y: cy + hh * 0.33 - 1 }
+      ];
+
+      ctx.save();
+
+      // 좌·우 앞쪽 낮은 목재 로프 연결선
+      const drawFrontRail = (pts, outerX, outerY) => {
+        ctx.strokeStyle = 'rgba(72, 44, 22, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(outerX, outerY - 10);
+        pts.forEach((p) => ctx.lineTo(p.x, p.y - 10));
+        ctx.stroke();
+      };
+      drawFrontRail(leftPosts, cx - hw + 10, cy - 2);
+      drawFrontRail([...rightPosts].reverse(), cx + hw - 10, cy - 2);
+
+      // 앞쪽 전경 랜턴 볼라드 기둥들
+      leftPosts.forEach((p, idx) => {
+        this.drawLanternPost(ctx, p.x, p.y, postH, isOpen, hasExtraLights || isComplete, glowBoost, 10 + idx, ts);
+      });
+      rightPosts.forEach((p, idx) => {
+        this.drawLanternPost(ctx, p.x, p.y, postH, isOpen, hasExtraLights || isComplete, glowBoost, 20 + idx, ts);
+      });
+
       ctx.restore();
     },
 
@@ -958,30 +1277,30 @@
 
     drawHqPreview(ctx, buildingStage, ts) {
       const key = buildingStage >= 3 ? 'b3' : buildingStage >= 2 ? 'b2' : 'b1';
-      const shW = buildingStage >= 3 ? 66 : buildingStage >= 2 ? 56 : 44;
+      const shW = buildingStage >= 3 ? 64 : buildingStage >= 2 ? 54 : 44;
       const shH = shW * 0.5;
       // 정통 2:1 마름모 접지 그림자
       ctx.save();
       ctx.fillStyle = 'rgba(54, 32, 16, 0.25)';
       ctx.beginPath();
-      ctx.moveTo(320, 246);
-      ctx.lineTo(320 + shW, 246 - shH);
-      ctx.lineTo(320, 246 - shH * 2);
-      ctx.lineTo(320 - shW, 246 - shH);
+      ctx.moveTo(320, 238);
+      ctx.lineTo(320 + shW, 238 - shH);
+      ctx.lineTo(320, 238 - shH * 2);
+      ctx.lineTo(320 - shW, 238 - shH);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
       const dx = buildingStage === 2 ? -4 : 0;
-      const w = buildingStage >= 3 ? 148 : buildingStage >= 2 ? 128 : 100;
-      const h = buildingStage >= 3 ? 112 : buildingStage >= 2 ? 104 : 92;
-      this.drawSpriteAnchored(ctx, key, 320 + dx, 246, w, h);
-      this.drawSpriteAnchored(ctx, 'parasol', 266, 300, 50, 50);
-      this.drawSpriteAnchored(ctx, 'parasol', 374, 300, 50, 50);
+      const w = buildingStage >= 3 ? 144 : buildingStage >= 2 ? 124 : 98;
+      const h = buildingStage >= 3 ? 108 : buildingStage >= 2 ? 100 : 90;
+      this.drawSpriteAnchored(ctx, key, 320 + dx, 238, w, h);
+      this.drawSpriteAnchored(ctx, 'parasol', 268, 290, 48, 48);
+      this.drawSpriteAnchored(ctx, 'parasol', 372, 290, 48, 48);
       if (buildingStage >= 4) {
-        this.drawSpriteAnchored(ctx, 'truck', 454, 252, 90, 86);
+        this.drawSpriteAnchored(ctx, 'truck', 448, 244, 86, 82);
       }
       const bob = Math.sin(ts * 0.004) * 2;
-      this.drawSpriteAnchored(ctx, 'baristaF', 320, 266 + bob, 34, 42);
+      this.drawSpriteAnchored(ctx, 'baristaF', 320, 258 + bob, 34, 42);
     },
 
     drawSpriteAnchored(ctx, key, x, y, maxW, maxH) {
