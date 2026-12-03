@@ -250,12 +250,12 @@
     }
   ];
 
-  // 데크 논리 구역 (14x14 그리드 좌표 매핑)
+  // 데크 논리 구역 (14x14 아이소메트릭 그리드 좌표 매핑)
   const DECK_ZONES = {
-    counter: { id: 'counter', name: '후면 카운터존',   rMin: 2, rMax: 4,  cMin: 3,  cMax: 10, reqStage: 1 },
-    terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 5, rMax: 11, cMin: 1,  cMax: 4,  reqStage: 2 },
-    hall:    { id: 'hall',    name: '우측 실내 홀존',  rMin: 5, rMax: 11, cMin: 9,  cMax: 12, reqStage: 3 },
-    plaza:   { id: 'plaza',   name: '중앙 데크 광장',  rMin: 5, rMax: 11, cMin: 5,  cMax: 8,  reqStage: 0 }
+    counter: { id: 'counter', name: '후면 카운터존',   rMin: 4, rMax: 5,  cMin: 2,  cMax: 8,  reqStage: 1 },
+    terrace: { id: 'terrace', name: '좌측 테라스존',   rMin: 6, rMax: 12, cMin: 1,  cMax: 5,  reqStage: 2 },
+    plaza:   { id: 'plaza',   name: '중앙 데크 광장',  rMin: 6, rMax: 12, cMin: 6,  cMax: 8,  reqStage: 0 },
+    hall:    { id: 'hall',    name: '우측 실내 홀존',  rMin: 5, rMax: 11, cMin: 9,  cMax: 12, reqStage: 3 }
   };
 
   // 가구 & 설비 카탈로그 (season: 'basic' 확장 준비 완료)

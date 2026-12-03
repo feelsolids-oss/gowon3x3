@@ -1,5 +1,8 @@
 // ============================================================================
-// js/cafe.js — 14m×14m 우드 데크 5단계 건축 · 그리드 배치 · 손님 AI 엔진
+// js/cafe.js — 《아이러브커피》풍 2D 쿼터뷰(2:1 아이소메트릭) 14×14 우드 데크 엔진
+// - gridToIso(row, col) / isoToGrid(screenX, screenY) (tileW=44, tileH=22 기준)
+// - 매 프레임 Painter's Algorithm (depth = row + col 오름차순) 원근 렌더링
+// - 5단계 둥근 미니어처 건축 + '쿵' 스케일 바운스 + 2등신 치비 손님 AI
 // ============================================================================
 
 (function (global) {
@@ -16,21 +19,99 @@
   const AudioFX = global.CBAudio;
   const State = global.CBState;
 
-  // 논리 캔버스 좌표계 (560 x 560)
-  const LOGICAL_W = 560;
-  const LOGICAL_H = 560;
-  const DECK_LEFT = 28;
-  const DECK_TOP = 84;
-  const CELL_W = 36; // 14 * 36 = 504 (28..532)
-  const CELL_H = 28; // 14 * 28 = 392 (84..476)
+  // 2:1 아이소메트릭 논리 캔버스 좌표계 (반응형 스케일링)
+  const LOGICAL_W = 680;
+  const LOGICAL_H = 540;
+  const TILE_W = 44;
+  const TILE_H = 22;
+  const CENTER_X = 340;
+  const ORIGIN_Y = 178;
+  const DECK_DEPTH_PX = 14;
+  const OUTLINE = '#4A3123';
 
-  const GUEST_PRESETS = [
-    { role: '어린이',   hair: '#4A3327', shirt: '#F09459', skin: '#FCE1CA', size: 0.88 },
-    { role: '직장인',   hair: '#2A2930', shirt: '#547391', skin: '#F9DAC0', size: 1.0 },
-    { role: '어르신',   hair: '#C7C3BE', shirt: '#7C9473', skin: '#F7D7BC', size: 0.98 },
-    { role: '등산객',   hair: '#3E2B22', shirt: '#D15B5B', skin: '#F7D5B8', size: 1.02 },
-    { role: '카페손님', hair: '#5E3B26', shirt: '#D98CA0', skin: '#FDE3CE', size: 0.96 }
+  // 2등신(Chibi) 손님 4종 (단발 소녀, 안경 직장인, 모자 어르신, 배낭 마이산 등산객)
+  const CHIBI_GUESTS = [
+    { id: 'girl',   role: '단발 소녀',     hair: '#6B4634', shirt: '#F699A8', skin: '#FFE4CE', bobHair: true },
+    { id: 'office', role: '안경 직장인',   hair: '#2E2A2B', shirt: '#6F93B5', skin: '#FCE0C8', glasses: true },
+    { id: 'senior', role: '모자 어르신',   hair: '#D6D2CE', shirt: '#82A37D', skin: '#F9DAC0', hat: '#C7A27C' },
+    { id: 'hiker',  role: '마이산 등산객', hair: '#453126', shirt: '#E57A5C', skin: '#FAD6B8', backpack: '#558B62' }
   ];
+
+  // ==================== 2:1 아이소메트릭 좌표 변환 ====================
+  function gridToIso(row, col) {
+    return {
+      x: CENTER_X + (col - row) * (TILE_W / 2),
+      y: ORIGIN_Y + (col + row) * (TILE_H / 2)
+    };
+  }
+
+  function isoToGrid(screenX, screenY) {
+    const dx = screenX - CENTER_X;
+    const dy = screenY - ORIGIN_Y;
+    const col = Math.floor((dx / (TILE_W / 2) + dy / (TILE_H / 2)) / 2);
+    const row = Math.floor((dy / (TILE_H / 2) - dx / (TILE_W / 2)) / 2);
+    return { row, col };
+  }
+
+  // 마름모 타일 폴리곤 헬퍼
+  function traceDiamond(ctx, row, col, spanR = 1, spanC = 1) {
+    const pTop = gridToIso(row, col);
+    const pRight = gridToIso(row, col + spanC);
+    const pBot = gridToIso(row + spanR, col + spanC);
+    const pLeft = gridToIso(row + spanR, col);
+    ctx.beginPath();
+    ctx.moveTo(pTop.x, pTop.y);
+    ctx.lineTo(pRight.x, pRight.y);
+    ctx.lineTo(pBot.x, pBot.y);
+    ctx.lineTo(pLeft.x, pLeft.y);
+    ctx.closePath();
+  }
+
+  // 아이소메트릭 직육면체 그리기 헬퍼 (상판, 좌하 앞면, 우하 옆면)
+  function drawIsoBox(ctx, r, c, spanR, spanC, height, colors) {
+    const pTop = gridToIso(r, c);
+    const pRight = gridToIso(r, c + spanC);
+    const pBot = gridToIso(r + spanR, c + spanC);
+    const pLeft = gridToIso(r + spanR, c);
+
+    // 좌하 앞면 (SW facing: pLeft -> pBot)
+    ctx.fillStyle = colors.left;
+    ctx.beginPath();
+    ctx.moveTo(pLeft.x, pLeft.y - height);
+    ctx.lineTo(pBot.x, pBot.y - height);
+    ctx.lineTo(pBot.x, pBot.y);
+    ctx.lineTo(pLeft.x, pLeft.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = colors.strokeWidth || 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // 우하 옆면 (SE facing: pBot -> pRight)
+    ctx.fillStyle = colors.right;
+    ctx.beginPath();
+    ctx.moveTo(pBot.x, pBot.y - height);
+    ctx.lineTo(pRight.x, pRight.y - height);
+    ctx.lineTo(pRight.x, pRight.y);
+    ctx.lineTo(pBot.x, pBot.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 상판 (Top roof)
+    ctx.fillStyle = colors.top;
+    ctx.beginPath();
+    ctx.moveTo(pTop.x, pTop.y - height);
+    ctx.lineTo(pRight.x, pRight.y - height);
+    ctx.lineTo(pBot.x, pBot.y - height);
+    ctx.lineTo(pLeft.x, pLeft.y - height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    return { pTop, pRight, pBot, pLeft };
+  }
 
   const CafeEngine = {
     canvas: null,
@@ -40,26 +121,29 @@
     lastTs: 0,
     active: true,
 
-    // 꾸미기(그리드 배치/이동) 모드 상태
+    // 꾸미기 모드 상태
     decorateMode: false,
-    pendingBuyItemId: null,   // 새로 구매해서 배치 대기 중인 가구 ID
-    movingFurnUid: null,      // 기존 가구 이동 중인 uid
-    hoverCell: null,          // { r, c }
+    pendingBuyItemId: null,
+    movingFurnUid: null,
+    hoverCell: null,
 
-    // 건물 '쿵!' 착지 바운스 애니메이션 상태
+    // 건물 '쿵!' 스케일 바운스 애니메이션
     buildBounceStart: 0,
     buildDust: [],
 
-    // 커피부릉 트럭 주행 애니메이션 상태
+    // Stage 4 커피부릉 트럭 주행 상태
     truckAnimStart: 0,
-    truckX: 72,
+    truckProgress: 0,
 
-    // 실시간 손님 AI & 플로팅 이펙트
+    // 손님 AI & 플로팅 이펙트
     guests: [],
     guestSeq: 1,
     nextSpawnAt: 0,
     floats: [],
     idleHandle: null,
+
+    gridToIso,
+    isoToGrid,
 
     init(canvasEl, callbacks) {
       this.canvas = canvasEl;
@@ -69,16 +153,18 @@
       this.resizeCanvas();
       window.addEventListener('resize', () => this.resizeCanvas());
 
-      // 캔버스 터치/클릭 이벤트 (그리드 배치, 가구 이동, 커피부릉 파견)
       this.canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
       this.canvas.addEventListener('mousemove', (e) => this.handlePointerMove(e));
+      this.canvas.addEventListener('touchmove', (e) => {
+        if (!this.decorateMode || !e.touches[0]) return;
+        this.handlePointerMove(e.touches[0]);
+      }, { passive: true });
       this.canvas.addEventListener('mouseleave', () => { this.hoverCell = null; });
 
-      // 기본 방치 매출 루프
       this.idleHandle = setInterval(() => this.tickIdleRevenue(), GAME_CONFIG.idleTickMs);
-
-      this.nextSpawnAt = performance.now() + 900;
+      this.nextSpawnAt = performance.now() + 700;
       this.lastTs = performance.now();
+
       const loop = (ts) => {
         const dt = Math.min(0.08, (ts - this.lastTs) / 1000);
         this.lastTs = ts;
@@ -96,23 +182,22 @@
 
     resizeCanvas() {
       if (!this.canvas) return;
-      const parentW = this.canvas.parentElement ? this.canvas.parentElement.clientWidth : 480;
-      const size = Math.max(280, Math.min(520, parentW));
+      const parentW = this.canvas.parentElement ? this.canvas.parentElement.clientWidth : 490;
+      const w = Math.max(290, Math.min(520, parentW));
+      const h = Math.round(w * (LOGICAL_H / LOGICAL_W));
       const dpr = window.devicePixelRatio || 1;
-      this.canvas.width = Math.round(size * dpr);
-      this.canvas.height = Math.round(size * dpr);
-      this.canvas.style.width = `${size}px`;
-      this.canvas.style.height = `${size}px`;
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+      this.canvas.style.width = `${w}px`;
+      this.canvas.style.height = `${h}px`;
     },
 
-    // 화면 클릭 좌표 -> 논리 560x560 및 14x14 그리드 변환
     clientToLogical(e) {
       const rect = this.canvas.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
       const y = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
-      const c = Math.floor((x - DECK_LEFT) / CELL_W);
-      const r = Math.floor((y - DECK_TOP) / CELL_H);
-      return { x, y, r, c };
+      const { row, col } = isoToGrid(x, y);
+      return { x, y, r: row, c: col };
     },
 
     handlePointerMove(e) {
@@ -121,14 +206,9 @@
         return;
       }
       const { r, c } = this.clientToLogical(e);
-      if (r >= 0 && r < 14 && c >= 0 && c < 14) {
-        this.hoverCell = { r, c };
-      } else {
-        this.hoverCell = null;
-      }
+      this.hoverCell = r >= 0 && r < 14 && c >= 0 && c < 14 ? { r, c } : null;
     },
 
-    // 꾸미기 모드 토글 및 배치 준비
     setDecorateMode(flag) {
       this.decorateMode = Boolean(flag);
       if (!this.decorateMode) {
@@ -145,28 +225,22 @@
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
     },
 
-    cancelPendingAction() {
-      this.pendingBuyItemId = null;
-      this.movingFurnUid = null;
-      if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-    },
-
-    // 건물 '쿵!' 착지 애니메이션 트리거
     triggerBuildBounce() {
       this.buildBounceStart = performance.now();
       this.buildDust = [];
+      const anchor = gridToIso(3.5, 5.5);
       for (let i = 0; i < 16; i++) {
+        const ang = (Math.PI * 2 * i) / 16;
         this.buildDust.push({
-          x: 120 + Math.random() * 320,
-          y: 190 + Math.random() * 40,
-          vx: (Math.random() - 0.5) * 90,
-          vy: -15 - Math.random() * 45,
-          r: 5 + Math.random() * 8
+          x: anchor.x + Math.cos(ang) * 40,
+          y: anchor.y + Math.sin(ang) * 18,
+          vx: Math.cos(ang) * (45 + Math.random() * 45),
+          vy: Math.sin(ang) * 20 - 20,
+          r: 6 + Math.random() * 7
         });
       }
     },
 
-    // Stage 4 커피부릉 케이터링 파견
     dispatchCoffeeTruck() {
       const st = State.get();
       if (st.buildingStage < 4) {
@@ -187,8 +261,8 @@
 
       this.truckAnimStart = performance.now();
       AudioFX.coin();
-      this.spawnFloat(280, 515, `🚚 +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#E07A16');
-      this.callbacks.onToast(`🚚 커피부릉 진안군 출동 완료! +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}`);
+      this.spawnFloat(515, 470, `🚚 +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D97214');
+      this.callbacks.onToast(`🚚 커피부릉 진안군 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
       return true;
     },
@@ -197,8 +271,8 @@
       const { x, y, r, c } = this.clientToLogical(e);
       const st = State.get();
 
-      // 도로변 커피부릉 트럭 클릭 체크 (y > 505)
-      if (!this.decorateMode && st.buildingStage >= 4 && y >= 500) {
+      // 우하단 도로변 커피부릉 트럭 클릭 감지
+      if (!this.decorateMode && st.buildingStage >= 4 && x > 430 && y > 435) {
         this.dispatchCoffeeTruck();
         return;
       }
@@ -206,34 +280,29 @@
       if (!this.decorateMode) return;
       if (r < 0 || r >= 14 || c < 0 || c >= 14) return;
 
-      // 1) 신규 가구 구매 후 배치
+      // 1) 신규 가구 구매 & 배치
       if (this.pendingBuyItemId) {
-        const itemDef = FURNITURE_MAP[this.pendingBuyItemId];
+        const def = FURNITURE_MAP[this.pendingBuyItemId];
         const check = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c);
         if (!check.ok) {
           AudioFX.wrong();
           this.callbacks.onToast(check.reason);
           return;
         }
-        if (st.beans < itemDef.beanCost || st.gold < itemDef.goldCost) {
+        if (st.beans < def.beanCost || st.gold < def.goldCost) {
           AudioFX.wrong();
           this.callbacks.onToast('원두 또는 골드가 부족해요!');
           return;
         }
-        st.beans -= itemDef.beanCost;
-        st.gold -= itemDef.goldCost;
-        st.placedFurniture.push({
-          uid: st.nextFurnUid++,
-          itemId: itemDef.id,
-          r,
-          c
-        });
+        st.beans -= def.beanCost;
+        st.gold -= def.goldCost;
+        st.placedFurniture.push({ uid: st.nextFurnUid++, itemId: def.id, r, c });
         State.save();
         AudioFX.coin();
-        const pt = this.gridCenter(r, c);
-        this.spawnFloat(pt.x, pt.y - 12, `${itemDef.icon} 배치! +${itemDef.interiorScore}✨`, '#3B7D4E');
+        const pt = gridToIso(r + 0.5, c + 0.5);
+        this.spawnFloat(pt.x, pt.y - 24, `${def.icon} +${def.interiorScore}✨`, '#3B7D4E');
         this.pendingBuyItemId = null;
-        this.callbacks.onToast(`${itemDef.name}을(를) [${check.zone.name}]에 배치했어요!`);
+        this.callbacks.onToast(`${def.name}을(를) [${check.zone.name}]에 배치했어요!`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
         if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
         return;
@@ -268,29 +337,21 @@
         return;
       }
 
-      // 3) 기존 가구 선택(이동 시작)
+      // 3) 기존 가구 선택
       const hit = st.placedFurniture.find((p) => p.r === r && p.c === c);
       if (hit) {
         this.movingFurnUid = hit.uid;
         AudioFX.click();
         const def = FURNITURE_MAP[hit.itemId];
-        this.callbacks.onToast(`${def.name} 선택됨 — 이동할 빈 칸을 눌러주세요!`);
+        this.callbacks.onToast(`${def.name} 선택됨 — 연두색 마름모 칸을 눌러 이동하세요!`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
       }
     },
 
-    gridCenter(r, c) {
-      return {
-        x: DECK_LEFT + (c + 0.5) * CELL_W,
-        y: DECK_TOP + (r + 0.5) * CELL_H
-      };
-    },
-
     spawnFloat(x, y, text, color = '#945016') {
-      this.floats.push({ x, y, text, color, life: 0, maxLife: 1.45 });
+      this.floats.push({ x, y, text, color, life: 0, maxLife: 1.55 });
     },
 
-    // ==================== 방치 기본 매출 ====================
     tickIdleRevenue() {
       const st = State.get();
       const m = State.getMetrics();
@@ -305,35 +366,34 @@
       const st = State.get();
       const unlocked = MENU_CATALOG.filter((m) => st.menus[m.id] && st.menus[m.id].unlocked);
       const stocked = unlocked.filter((m) => st.menus[m.id].stock > 0);
-      // 재고가 있는 메뉴를 우선 주문해 2배 매출 보상 체감!
       const pool = stocked.length > 0 ? stocked : unlocked;
-      const picked = pool[Math.floor(Math.random() * pool.length)] || MENU_CATALOG[0];
-      return picked;
+      return pool[Math.floor(Math.random() * pool.length)] || MENU_CATALOG[0];
     },
 
     findAvailableSeat() {
       const st = State.get();
-      const usedKeys = new Set(
+      const used = new Set(
         this.guests.filter((g) => g.seatTarget).map((g) => `${g.seatTarget.r},${g.seatTarget.c}`)
       );
 
-      // 배치된 좌석 가구(노란 파라솔 / 원목 테이블) 우선 탐색
+      // 배치된 노란 파라솔 & 원목 테이블 좌석
       const seatFurns = st.placedFurniture.filter((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         return def && def.seats > 0;
       });
       for (const pf of seatFurns) {
-        const k = `${pf.r},${pf.c}`;
-        if (!usedKeys.has(k)) {
-          return { r: pf.r, c: pf.c };
-        }
+        const key = `${pf.r},${pf.c}`;
+        if (!used.has(key)) return { r: pf.r + 0.15, c: pf.c + 0.15, key };
       }
 
-      // Stage 3 이상이면 우측 블랙 홀 기본 좌석 2곳 제공
+      // Stage 2 기본 테라스 미리보기 좌석 & Stage 3 실내 홀 좌석
       if (st.buildingStage >= 3) {
-        const hallSpots = [{ r: 6, c: 10 }, { r: 9, c: 11 }];
+        const hallSpots = [
+          { r: 6.2, c: 10.2, key: 'hall1' },
+          { r: 8.6, c: 10.6, key: 'hall2' }
+        ];
         for (const sp of hallSpots) {
-          if (!usedKeys.has(`${sp.r},${sp.c}`)) return sp;
+          if (!used.has(sp.key)) return sp;
         }
       }
       return null;
@@ -342,22 +402,22 @@
     spawnGuest() {
       const m = State.getMetrics();
       if (this.guests.length >= m.maxGuests) return;
-
-      const look = GUEST_PRESETS[Math.floor(Math.random() * GUEST_PRESETS.length)];
+      const look = CHIBI_GUESTS[Math.floor(Math.random() * CHIBI_GUESTS.length)];
       const menu = this.pickMenuForGuest();
-      const startC = 6 + (Math.random() - 0.5) * 1.4;
 
+      // 전면 2단 계단 (row=14.6, col=8.5~10.5)으로 입장
       this.guests.push({
         uid: this.guestSeq++,
         look,
         menu,
-        r: 14.3,
-        c: startC,
-        state: 'entering_stairs', // entering_stairs -> to_counter -> ordering -> to_seat -> drinking -> exiting_stairs
+        r: 14.9,
+        c: 9.2 + (Math.random() - 0.5) * 1.2,
+        state: 'entering_stairs',
         stateTimer: 0,
-        orderC: 5.2 + Math.random() * 3.6,
+        orderC: 3.4 + Math.random() * 3.4,
         seatTarget: null,
-        bubbleText: ''
+        bubbleIcon: '',
+        bubbleSub: ''
       });
     },
 
@@ -366,14 +426,11 @@
       const m = State.getMetrics();
       const menuSt = st.menus[guest.menu.id] || { stock: 0, level: 1 };
       const hadStock = menuSt.stock > 0;
-      if (hadStock) {
-        menuSt.stock -= 1;
-      }
+      if (hadStock) menuSt.stock -= 1;
+
       let earned = State.getMenuUnitPrice(guest.menu.id, hadStock);
       const isTip = Math.random() < m.tipChance;
-      if (isTip) {
-        earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
-      }
+      if (isTip) earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
       const heartsGain = isTip ? 3 : 1;
 
       st.gold += earned;
@@ -381,63 +438,57 @@
       st.totalGuestsServed += 1;
       State.save();
 
-      const pt = this.gridCenter(guest.r, guest.c);
-      const label = isTip
-        ? `+${earned}G 팁! ♥+${heartsGain}`
-        : hadStock
-          ? `+${earned}G (2배!) ♥+${heartsGain}`
-          : `+${earned}G ♥+${heartsGain}`;
-      this.spawnFloat(pt.x, pt.y - 20, label, isTip ? '#D96B16' : '#3C7A4A');
+      const pt = gridToIso(guest.r + 0.5, guest.c + 0.5);
+      const txt = isTip ? `🪙+${earned}G 팁! ♥+${heartsGain}` : `🪙+${earned}G ♥+${heartsGain}`;
+      this.spawnFloat(pt.x, pt.y - 42, txt, isTip ? '#D96A14' : '#D64F7B');
       if (this.active) AudioFX.coin();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
     },
 
-    moveToward(guest, tr, tc, dt) {
-      const dr = tr - guest.r;
-      const dc = tc - guest.c;
+    moveToward(g, tr, tc, dt) {
+      const dr = tr - g.r;
+      const dc = tc - g.c;
       const dist = Math.hypot(dr, dc);
       const step = GAME_CONFIG.guestWalkSpeed * dt;
       if (dist <= step) {
-        guest.r = tr;
-        guest.c = tc;
+        g.r = tr;
+        g.c = tc;
         return true;
       }
-      guest.r += (dr / dist) * step;
-      guest.c += (dc / dist) * step;
+      g.r += (dr / dist) * step;
+      g.c += (dc / dist) * step;
       return false;
     },
 
     update(dt, ts) {
       const m = State.getMetrics();
-
       if (ts >= this.nextSpawnAt) {
         this.spawnGuest();
         this.nextSpawnAt = ts + m.guestSpawnMs;
       }
 
-      // 커피부릉 주행 애니메이션
       if (this.truckAnimStart > 0) {
         const t = (ts - this.truckAnimStart) / 2200;
         if (t >= 1) {
           this.truckAnimStart = 0;
-          this.truckX = 72;
+          this.truckProgress = 0;
         } else {
-          this.truckX = 72 + Math.sin(t * Math.PI) * 380;
+          this.truckProgress = Math.sin(t * Math.PI);
         }
       }
 
-      // 손님 AI 업데이트
       for (let i = this.guests.length - 1; i >= 0; i--) {
         const g = this.guests[i];
         if (g.state === 'entering_stairs') {
-          if (this.moveToward(g, 11.6, 6.5, dt)) {
+          if (this.moveToward(g, 11.4, 8.8, dt)) {
             g.state = 'to_counter';
           }
         } else if (g.state === 'to_counter') {
-          if (this.moveToward(g, 5.1, g.orderC, dt)) {
+          if (this.moveToward(g, 5.2, g.orderC, dt)) {
             g.state = 'ordering';
             g.stateTimer = 0;
-            g.bubbleText = `${g.menu.icon} ${g.menu.shortName}`;
+            g.bubbleIcon = g.menu.icon;
+            g.bubbleSub = g.menu.shortName;
           }
         } else if (g.state === 'ordering') {
           g.stateTimer += dt * 1000;
@@ -446,11 +497,12 @@
             if (seat) {
               g.seatTarget = seat;
               g.state = 'to_seat';
-              g.bubbleText = g.menu.icon;
+              g.bubbleIcon = g.menu.icon;
+              g.bubbleSub = '';
             } else {
-              // 테이크아웃 즉시 정산 후 퇴장
               this.completeGuestSale(g);
-              g.bubbleText = '💛 감사해요!';
+              g.bubbleIcon = '♥';
+              g.bubbleSub = '맛있어요';
               g.state = 'exiting_stairs';
             }
           }
@@ -458,38 +510,38 @@
           if (this.moveToward(g, g.seatTarget.r, g.seatTarget.c, dt)) {
             g.state = 'drinking';
             g.stateTimer = 0;
-            g.bubbleText = `${g.menu.icon} 힐링 중`;
+            g.bubbleIcon = g.menu.icon;
+            g.bubbleSub = '힐링';
           }
         } else if (g.state === 'drinking') {
           g.stateTimer += dt * 1000;
           if (g.stateTimer >= GAME_CONFIG.guestDrinkDurationMs) {
             this.completeGuestSale(g);
             g.seatTarget = null;
-            g.bubbleText = '♥ 또 올게요!';
+            g.bubbleIcon = '♥';
+            g.bubbleSub = '';
             g.state = 'exiting_stairs';
           }
         } else if (g.state === 'exiting_stairs') {
           if (g.r < 11.6) {
-            this.moveToward(g, 11.8, 6.5, dt);
-          } else if (this.moveToward(g, 14.6, 6.5, dt)) {
+            this.moveToward(g, 11.8, 9.1, dt);
+          } else if (this.moveToward(g, 15.2, 9.5, dt)) {
             this.guests.splice(i, 1);
           }
         }
       }
 
-      // 플로팅 텍스트 업데이트
       for (let i = this.floats.length - 1; i >= 0; i--) {
         const f = this.floats[i];
         f.life += dt;
-        f.y -= 28 * dt;
+        f.y -= 26 * dt;
         if (f.life >= f.maxLife) this.floats.splice(i, 1);
       }
     },
 
-    // ==================== 14m×14m 캔버스 렌더링 ====================
+    // ==================== 아이소메트릭 메인 렌더링 ====================
     render(ts) {
       const ctx = this.ctx;
-      const dpr = window.devicePixelRatio || 1;
       const scale = this.canvas.width / LOGICAL_W;
       ctx.save();
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -498,682 +550,1029 @@
       const st = State.get();
       const bStage = st.buildingStage;
 
-      // 1. 진안고원 배경 하늘 & 마이산 쌍봉 실루엣
-      this.drawJinanSky(ctx);
+      // 1. 참고 일러스트 감성의 민트 하늘 -> 따뜻한 크림 파스텔 배경
+      this.drawPastelBackdrop(ctx);
 
-      // 2. 14m x 14m 우드 데크 (하이브리드: deck_base.jpg 또는 절차적 나무판자 결)
-      this.drawWoodDeck(ctx);
+      // 2. 14x14 아이소메트릭 우드 데크 + 14px 입체 옆면 + 전면 2단 계단
+      this.drawIsometricDeckAndStairs(ctx);
 
-      // 3. 꾸미기 모드 시 14x14 격자 및 구역 가이드
+      // 3. [꾸미기 모드] 반투명 흰색 마름모 가이드 선 & 연두/분홍 하이라이트
       if (this.decorateMode) {
-        this.drawDecorateGrid(ctx, bStage);
+        this.drawIsoDecorateOverlay(ctx, bStage);
       }
 
-      // 4. 건축 단계별 컨테이너 건물 (+ '쿵!' 착지 바운스)
-      this.drawBuildings(ctx, bStage, ts);
+      // 4. Painter's Algorithm 깊이 정렬 큐 (depth = row + col 오름차순)
+      const queue = [];
 
-      // 5. 배치된 가구 & 설비 (14x14 격자 스냅)
-      this.drawPlacedFurniture(ctx, st.placedFurniture);
+      // (A) 후면 건물 (Stage 0~4)
+      queue.push({
+        depth: 3.6 + 5.2,
+        sub: 0,
+        draw: () => this.drawRearBuilding(ctx, bStage, ts)
+      });
 
-      // 6. 손님 캐릭터 AI & 말풍선 (y좌표 정렬로 자연스러운 깊이감)
-      const sortedGuests = [...this.guests].sort((a, b) => a.r - b.r);
-      sortedGuests.forEach((g) => this.drawGuest(ctx, g, ts));
+      // (B) Stage 3+ 우측 블랙 통유리 실내 홀 컨테이너
+      if (bStage >= 3) {
+        queue.push({
+          depth: 6.2 + 11.4,
+          sub: 1,
+          draw: () => this.drawRightBlackHall(ctx, ts)
+        });
+      }
 
-      // 7. 전면 좌우 검정 철제 난간, 중앙 2단 계단, Stage 4 힙망이 입간판 & 스트링 라이트
-      this.drawFrontRailingsAndStairs(ctx, bStage, ts);
+      // (C) 컨테이너 앞 귀여운 2등신 바리스타 캐릭터 (Stage 1+)
+      if (bStage >= 1) {
+        queue.push({
+          depth: 4.8 + 5.6,
+          sub: 2,
+          draw: () => this.drawChibiBarista(ctx, 4.8, 5.6, ts)
+        });
+      }
 
-      // 8. 도로변 & Stage 4 커피부릉 트럭
-      this.drawRoadAndTruck(ctx, bStage, ts);
+      // (D) Stage 2+ 아기자기한 기본 꽃화분 데코 (건물 입구 & 계단 옆)
+      if (bStage >= 2) {
+        queue.push({ depth: 4.2 + 8.1, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, 4.2, 8.1, '#F6A6B2') });
+        queue.push({ depth: 11.8 + 11.6, sub: 2, draw: () => this.drawMiniFlowerPot(ctx, 11.8, 11.6, '#F59B6E') });
+      }
 
-      // 9. 플로팅 매출/하트 텍스트
+      // (E) 플레이어가 배치한 14x14 가구·설비
+      st.placedFurniture.forEach((pf) => {
+        queue.push({
+          depth: pf.r + pf.c + 0.5,
+          sub: 3,
+          draw: () => this.drawIsoFurniture(ctx, pf)
+        });
+      });
+
+      // (F) 이동/착석 중인 2등신 치비 손님들
+      this.guests.forEach((g) => {
+        queue.push({
+          depth: g.r + g.c + 0.6,
+          sub: 4,
+          draw: () => this.drawChibiGuest(ctx, g, ts)
+        });
+      });
+
+      // (G) 좌측 앞쪽 검정 철제 난간 (r=14, c=0..7 및 c=0, r=6..14)
+      queue.push({
+        depth: 13.8 + 3.5,
+        sub: 5,
+        draw: () => this.drawLeftBlackRailing(ctx)
+      });
+
+      // (H) Stage 4 계단 옆 '힙망이' 포토존 입간판
+      if (bStage >= 4) {
+        queue.push({
+          depth: 13.4 + 12.2,
+          sub: 6,
+          draw: () => this.drawHipmangiStandee(ctx, 13.2, 12.2)
+        });
+      }
+
+      // Painter's Algorithm 정렬 및 실행 (뒤쪽 북서 -> 앞쪽 남동 순서)
+      queue.sort((a, b) => (a.depth !== b.depth ? a.depth - b.depth : a.sub - b.sub));
+      queue.forEach((item) => item.draw());
+
+      // 5. Stage 4 데크 상공 감성 스트링 라이트 (최상위 레이어)
+      if (bStage >= 4) {
+        this.drawStringLights(ctx, ts);
+      }
+
+      // 6. Stage 4 우하단 도로변 모바일 커피트럭 '커피부릉'
+      if (bStage >= 4) {
+        this.drawCoffeeVroomTruck(ctx);
+      }
+
+      // 7. 건물 착지 먼지 & 플로팅 코인/하트
+      this.drawBuildDust(ctx, ts);
       this.drawFloats(ctx);
 
       ctx.restore();
-      void dpr;
     },
 
-    drawJinanSky(ctx) {
-      const sky = ctx.createLinearGradient(0, 0, 0, 96);
-      sky.addColorStop(0, '#BCE2F7');
-      sky.addColorStop(1, '#FAF1E2');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, LOGICAL_W, 96);
+    drawPastelBackdrop(ctx) {
+      const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+      grad.addColorStop(0, '#D2EFF2');
+      grad.addColorStop(0.42, '#EAF7F1');
+      grad.addColorStop(1, '#FFF5E4');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-      // 따뜻한 아침 해
-      ctx.fillStyle = '#FFE48C';
+      // 멀리 은은하게 비치는 진안 마이산 실루엣
+      ctx.save();
+      ctx.fillStyle = 'rgba(130, 178, 152, 0.2)';
       ctx.beginPath();
-      ctx.arc(496, 30, 16, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 멀리 보이는 진안 마이산 쌍봉 실루엣
-      ctx.fillStyle = '#7AA384';
-      ctx.beginPath();
-      ctx.moveTo(40, 88);
-      ctx.lineTo(106, 26);
-      ctx.quadraticCurveTo(116, 17, 126, 26);
-      ctx.lineTo(168, 88);
+      ctx.moveTo(42, 220);
+      ctx.lineTo(122, 112);
+      ctx.quadraticCurveTo(135, 98, 148, 112);
+      ctx.lineTo(205, 220);
       ctx.closePath();
       ctx.fill();
-
-      ctx.fillStyle = '#628C6C';
       ctx.beginPath();
-      ctx.moveTo(132, 88);
-      ctx.lineTo(192, 31);
-      ctx.quadraticCurveTo(202, 22, 212, 31);
-      ctx.lineTo(268, 88);
+      ctx.moveTo(160, 220);
+      ctx.lineTo(226, 124);
+      ctx.quadraticCurveTo(238, 110, 250, 124);
+      ctx.lineTo(318, 220);
       ctx.closePath();
       ctx.fill();
-
-      // 고원 초록 숲 능선
-      ctx.fillStyle = '#89B07F';
-      ctx.beginPath();
-      ctx.moveTo(0, 88);
-      ctx.quadraticCurveTo(150, 62, 300, 82);
-      ctx.quadraticCurveTo(430, 60, 560, 84);
-      ctx.lineTo(560, 94);
-      ctx.lineTo(0, 94);
-      ctx.closePath();
-      ctx.fill();
+      ctx.restore();
     },
 
-    drawWoodDeck(ctx) {
-      const deckW = CELL_W * 14;
-      const deckH = CELL_H * 14;
+    drawIsometricDeckAndStairs(ctx) {
+      const pTop = gridToIso(0, 0);
+      const pRight = gridToIso(0, 14);
+      const pBot = gridToIso(14, 14);
+      const pLeft = gridToIso(14, 0);
 
-      // 데크 하단 3D 두께감
-      ctx.fillStyle = '#7D5131';
-      ctx.fillRect(DECK_LEFT - 4, DECK_TOP + deckH, deckW + 8, 12);
+      // 부드러운 전체 데크 바닥 그림자
+      ctx.save();
+      ctx.fillStyle = 'rgba(130, 92, 58, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(pTop.x, pTop.y + 18);
+      ctx.lineTo(pRight.x + 8, pRight.y + 22);
+      ctx.lineTo(pBot.x, pBot.y + 28);
+      ctx.lineTo(pLeft.x - 8, pLeft.y + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
 
-      // 하이브리드 이미지 로더: assets/deck_base.jpg가 있으면 우선 적용
+      // 데크 입체 옆면 (SW 좌하 면 14px)
+      ctx.fillStyle = '#B87B4B';
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y);
+      ctx.lineTo(pBot.x, pBot.y);
+      ctx.lineTo(pBot.x, pBot.y + DECK_DEPTH_PX);
+      ctx.lineTo(pLeft.x, pLeft.y + DECK_DEPTH_PX);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 데크 입체 옆면 (SE 우하 면 14px)
+      ctx.fillStyle = '#9F653A';
+      ctx.beginPath();
+      ctx.moveTo(pBot.x, pBot.y);
+      ctx.lineTo(pRight.x, pRight.y);
+      ctx.lineTo(pRight.x, pRight.y + DECK_DEPTH_PX);
+      ctx.lineTo(pBot.x, pBot.y + DECK_DEPTH_PX);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 옆면 세로 나무판자 결
+      ctx.strokeStyle = 'rgba(74, 49, 35, 0.35)';
+      ctx.lineWidth = 1.2;
+      for (let i = 1; i < 14; i++) {
+        const sw = gridToIso(14, i);
+        ctx.beginPath(); ctx.moveTo(sw.x, sw.y); ctx.lineTo(sw.x, sw.y + DECK_DEPTH_PX); ctx.stroke();
+        const se = gridToIso(i, 14);
+        ctx.beginPath(); ctx.moveTo(se.x, se.y); ctx.lineTo(se.x, se.y + DECK_DEPTH_PX); ctx.stroke();
+      }
+
+      // 데크 윗면 (하이브리드: deck_base.jpg 또는 따뜻한 오크/메이플 나무판자 마름모)
+      ctx.save();
+      traceDiamond(ctx, 0, 0, 14, 14);
+      ctx.clip();
+
       const deckImg = State.ImageCache.get(ASSET_PATHS.deckBase);
       if (deckImg) {
-        ctx.drawImage(deckImg, DECK_LEFT, DECK_TOP, deckW, deckH);
+        ctx.drawImage(deckImg, pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
       } else {
-        // 따뜻한 우드 데크 + 나무판자 결(Plank 라인)
-        const grad = ctx.createLinearGradient(0, DECK_TOP, 0, DECK_TOP + deckH);
-        grad.addColorStop(0, '#DFBE96');
-        grad.addColorStop(1, '#CCA274');
-        ctx.fillStyle = grad;
-        ctx.fillRect(DECK_LEFT, DECK_TOP, deckW, deckH);
+        const woodGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
+        woodGrad.addColorStop(0, '#E9C494');
+        woodGrad.addColorStop(0.5, '#E2B681');
+        woodGrad.addColorStop(1, '#D5A26B');
+        ctx.fillStyle = woodGrad;
+        ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
 
-        // 가로 판자 라인
-        ctx.strokeStyle = 'rgba(110, 68, 36, 0.24)';
-        ctx.lineWidth = 1.2;
-        for (let i = 0; i <= 28; i++) {
-          const py = DECK_TOP + (deckH / 28) * i;
+        // 대각선 나무판자 결(Plank 라인 — row 방향)
+        ctx.strokeStyle = 'rgba(122, 74, 38, 0.25)';
+        ctx.lineWidth = 1.15;
+        for (let r = 0.5; r < 14; r += 0.5) {
+          const a = gridToIso(r, 0);
+          const b = gridToIso(r, 14);
           ctx.beginPath();
-          ctx.moveTo(DECK_LEFT, py);
-          ctx.lineTo(DECK_LEFT + deckW, py);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
           ctx.stroke();
         }
-        // 판자 세로 이음매
-        ctx.strokeStyle = 'rgba(110, 68, 36, 0.14)';
+        // 판자 이음매 (엇갈리게)
+        ctx.strokeStyle = 'rgba(122, 74, 38, 0.16)';
         for (let r = 0; r < 14; r++) {
-          const offset = (r % 2) * 44;
-          for (let x = DECK_LEFT + 60 + offset; x < DECK_LEFT + deckW - 20; x += 110) {
-            ctx.beginPath();
-            ctx.moveTo(x, DECK_TOP + r * CELL_H);
-            ctx.lineTo(x, DECK_TOP + (r + 1) * CELL_H);
-            ctx.stroke();
+          for (let c = (r % 2) + 2; c < 14; c += 3) {
+            const a = gridToIso(r, c);
+            const b = gridToIso(r + 0.5, c);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
           }
         }
       }
+      ctx.restore();
 
-      // 좌/우측 측면 검정 철제 난간
-      ctx.strokeStyle = '#25262A';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(DECK_LEFT, DECK_TOP, deckW, deckH);
+      // 데크 테두리 둥근 에스프레소 외곽선
+      traceDiamond(ctx, 0, 0, 14, 14);
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
 
-      // 14m × 14m 치수 표식 (은은하게)
-      ctx.fillStyle = 'rgba(84, 52, 28, 0.45)';
-      ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
-      ctx.fillText('14m × 14m WOOD DECK', DECK_LEFT + 8, DECK_TOP + deckH - 8);
+      // 전면 중앙 2단 나무 계단 (SW 변 c=7.5..11.5 바깥으로 돌출)
+      const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
+      // 아래쪽 1단(가장 넓은 발판)
+      drawIsoBox(ctx, 14, 7.6, 1.5, 4.0, 5, stairColor);
+      // 위쪽 2단(데크 연결 발판)
+      drawIsoBox(ctx, 14, 7.6, 0.78, 4.0, 10, stairColor);
     },
 
-    drawDecorateGrid(ctx, bStage) {
-      // 4개 구역 하이라이트
+    drawIsoDecorateOverlay(ctx, bStage) {
+      // 구역별 반투명 가이드
       Object.values(DECK_ZONES).forEach((z) => {
         const unlocked = bStage >= z.reqStage;
-        const x = DECK_LEFT + z.cMin * CELL_W;
-        const y = DECK_TOP + z.rMin * CELL_H;
-        const w = (z.cMax - z.cMin + 1) * CELL_W;
-        const h = (z.rMax - z.rMin + 1) * CELL_H;
-
-        ctx.fillStyle = unlocked ? 'rgba(92, 168, 108, 0.16)' : 'rgba(50, 42, 38, 0.28)';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = unlocked ? 'rgba(58, 128, 72, 0.65)' : 'rgba(80, 70, 66, 0.5)';
+        const sr = z.rMax - z.rMin + 1;
+        const sc = z.cMax - z.cMin + 1;
+        traceDiamond(ctx, z.rMin, z.cMin, sr, sc);
+        ctx.fillStyle = unlocked ? 'rgba(139, 224, 152, 0.22)' : 'rgba(90, 74, 68, 0.26)';
+        ctx.fill();
+        ctx.strokeStyle = unlocked ? 'rgba(65, 148, 82, 0.65)' : 'rgba(90, 74, 68, 0.5)';
         ctx.lineWidth = 1.6;
-        ctx.strokeRect(x, y, w, h);
+        ctx.stroke();
 
-        ctx.fillStyle = unlocked ? '#24522E' : '#FFF';
-        ctx.font = 'bold 10.5px "Noto Sans KR", sans-serif';
-        ctx.fillText(unlocked ? z.name : `🔒 ${z.name} (${z.reqStage}차)`, x + 6, y + 14);
+        const mid = gridToIso((z.rMin + z.rMax + 1) / 2, (z.cMin + z.cMax + 1) / 2);
+        ctx.fillStyle = unlocked ? '#24592F' : '#FFFDF7';
+        ctx.font = '800 10.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(unlocked ? z.name : `🔒 ${z.name}`, mid.x, mid.y + 4);
+        ctx.textAlign = 'left';
       });
 
-      // 14x14 논리 그리드 선
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.lineWidth = 0.8;
-      for (let c = 1; c < 14; c++) {
-        const x = DECK_LEFT + c * CELL_W;
-        ctx.beginPath();
-        ctx.moveTo(x, DECK_TOP);
-        ctx.lineTo(x, DECK_TOP + 14 * CELL_H);
-        ctx.stroke();
-      }
-      for (let r = 1; r < 14; r++) {
-        const y = DECK_TOP + r * CELL_H;
-        ctx.beginPath();
-        ctx.moveTo(DECK_LEFT, y);
-        ctx.lineTo(DECK_LEFT + 14 * CELL_W, y);
-        ctx.stroke();
+      // 반투명 흰색 14×14 마름모 가이드 선
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = 0.9;
+      for (let i = 1; i < 14; i++) {
+        const a = gridToIso(i, 0);
+        const b = gridToIso(i, 14);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const c = gridToIso(0, i);
+        const d = gridToIso(14, i);
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
 
-      // 호버 셀 미리보기
+      // 마우스/터치 호버 마름모 하이라이트 (배치 가능=연두, 불가=분홍)
       if (this.hoverCell) {
         const { r, c } = this.hoverCell;
-        let ok = true;
+        let valid = true;
         if (this.pendingBuyItemId) {
-          ok = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c).ok;
+          valid = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c).ok;
         } else if (this.movingFurnUid !== null) {
           const item = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
-          if (item) ok = State.canPlaceFurnitureAt(item.itemId, r, c, item.uid).ok;
+          if (item) valid = State.canPlaceFurnitureAt(item.itemId, r, c, item.uid).ok;
+        } else {
+          const z = State.getZoneAt(r, c);
+          valid = Boolean(z && bStage >= z.reqStage);
         }
-        ctx.fillStyle = ok ? 'rgba(72, 189, 98, 0.42)' : 'rgba(224, 72, 72, 0.42)';
-        ctx.fillRect(DECK_LEFT + c * CELL_W, DECK_TOP + r * CELL_H, CELL_W, CELL_H);
+
+        traceDiamond(ctx, r, c, 1, 1);
+        ctx.fillStyle = valid ? 'rgba(126, 224, 138, 0.62)' : 'rgba(247, 138, 162, 0.62)';
+        ctx.fill();
+        ctx.strokeStyle = valid ? '#2F8A44' : '#C93A5C';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
       }
     },
 
-    drawBuildings(ctx, bStage, ts) {
-      // '쿵!' 착지 바운스 오프셋 계산
-      let dropY = 0;
-      if (this.buildBounceStart > 0) {
-        const t = (ts - this.buildBounceStart) / 680;
-        if (t >= 1) {
-          this.buildBounceStart = 0;
-        } else if (t < 0.35) {
-          const p = t / 0.35;
-          dropY = -78 * (1 - p * p);
-        } else {
-          const bt = (t - 0.35) / 0.65;
-          dropY = -Math.abs(Math.sin(bt * Math.PI * 2)) * 16 * (1 - bt);
-        }
+    // '쿵!' 스케일 바운스 변형 계산
+    getBuildBounceTransform(ts) {
+      if (!this.buildBounceStart) return { dy: 0, sx: 1, sy: 1 };
+      const t = (ts - this.buildBounceStart) / 650;
+      if (t >= 1) {
+        this.buildBounceStart = 0;
+        return { dy: 0, sx: 1, sy: 1 };
       }
+      if (t < 0.32) {
+        const p = t / 0.32;
+        return { dy: -68 * (1 - p * p), sx: 0.94 + 0.06 * p, sy: 1.08 - 0.08 * p };
+      }
+      const bt = (t - 0.32) / 0.68;
+      const squash = Math.sin(bt * Math.PI * 2) * 0.12 * (1 - bt);
+      return { dy: 0, sx: 1 + squash, sy: 1 - squash };
+    },
+
+    // Stage 0~2+ 후면 건물 (가판대 -> 미니 부스 -> 시그니처 옐로우 'BREWCOFFEE Lab' 컨테이너)
+    drawRearBuilding(ctx, bStage, ts) {
+      const bounce = this.getBuildBounceTransform(ts);
+      const anchor = gridToIso(2.5, 5.0);
 
       ctx.save();
-      ctx.translate(0, dropY);
+      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      ctx.scale(bounce.sx, bounce.sy);
+      ctx.translate(-anchor.x, -anchor.y);
 
-      // 하이브리드 빌딩 PNG가 존재하면 바로 렌더링
       const bImg = State.ImageCache.get(ASSET_PATHS.buildings[bStage]);
       if (bImg) {
-        ctx.drawImage(bImg, DECK_LEFT + 20, DECK_TOP - 16, CELL_W * 13, CELL_H * 5.2);
+        ctx.drawImage(bImg, anchor.x - 130, anchor.y - 145, 260, 175);
         ctx.restore();
         return;
       }
 
       if (bStage === 0) {
-        // Stage 0: 소박한 임시 핸드드립 가판대
-        const sx = DECK_LEFT + 5 * CELL_W;
-        const sy = DECK_TOP + 2 * CELL_H;
-        ctx.fillStyle = '#9C6B43';
-        ctx.fillRect(sx, sy + 24, CELL_W * 4, 34);
-        ctx.fillStyle = '#FFF6E8';
-        ctx.fillRect(sx - 6, sy + 18, CELL_W * 4 + 12, 9);
-        // 작은 천막 지붕
-        ctx.fillStyle = '#D99B4E';
-        ctx.beginPath();
-        ctx.moveTo(sx - 8, sy + 2);
-        ctx.lineTo(sx + CELL_W * 4 + 8, sy + 2);
-        ctx.lineTo(sx + CELL_W * 4 + 2, sy + 16);
-        ctx.lineTo(sx - 2, sy + 16);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#4A2E1B';
-        ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+        // Stage 0: 귀퉁이 미니 핸드드립 가판대
+        drawIsoBox(ctx, 2.2, 4.0, 1.5, 2.8, 26, {
+          top: '#FFF6E6',
+          left: '#C78954',
+          right: '#A86E3E'
+        });
+        // 작은 노란 줄무늬 캐노피 지붕
+        drawIsoBox(ctx, 2.0, 3.8, 1.8, 3.2, 7, {
+          top: '#FFD447',
+          left: '#F2B824',
+          right: '#D99E18'
+        });
+        const p = gridToIso(2.8, 5.4);
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '800 10px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('임시 핸드드립 가판대', sx + CELL_W * 2, sy + 44);
+        ctx.fillText('☕ 미니 핸드드립', p.x, p.y - 36);
         ctx.textAlign = 'left';
       } else if (bStage === 1) {
-        // Stage 1: 미니 브루 컨테이너 부스
-        const x = DECK_LEFT + 4 * CELL_W;
-        const y = DECK_TOP + 0.6 * CELL_H;
-        const w = CELL_W * 6;
-        const h = CELL_H * 3.6;
-        ctx.fillStyle = '#E5D3B3';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = '#323438';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, y, w, h);
-        // 컨테이너 주름 라인
-        ctx.strokeStyle = 'rgba(0,0,0,0.08)';
-        ctx.lineWidth = 2;
-        for (let vx = x + 16; vx < x + w - 8; vx += 16) {
-          ctx.beginPath(); ctx.moveTo(vx, y + 4); ctx.lineTo(vx, y + h - 4); ctx.stroke();
-        }
+        // Stage 1: 아담한 소형 크림·옐로우 컨테이너 부스
+        const box = drawIsoBox(ctx, 1.3, 3.2, 2.6, 4.2, 66, {
+          top: '#FFF2BD',
+          left: '#FFE17D',
+          right: '#F2C64D'
+        });
         // 테이크아웃 주문 창구
-        ctx.fillStyle = '#2B2E33';
-        ctx.fillRect(x + 34, y + 28, w - 68, 44);
-        ctx.fillStyle = '#FFF7E8';
-        ctx.fillRect(x + 40, y + 34, w - 80, 32);
-        ctx.fillStyle = '#323438';
-        ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        const w1 = gridToIso(3.9, 4.0);
+        const w2 = gridToIso(3.9, 6.6);
+        ctx.fillStyle = '#3B3D42';
+        ctx.beginPath();
+        ctx.moveTo(w1.x, w1.y - 46);
+        ctx.lineTo(w2.x, w2.y - 46);
+        ctx.lineTo(w2.x, w2.y - 16);
+        ctx.lineTo(w1.x, w1.y - 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFF8EB';
+        ctx.beginPath();
+        ctx.moveTo(w1.x + 3, w1.y - 42);
+        ctx.lineTo(w2.x - 3, w2.y - 42);
+        ctx.lineTo(w2.x - 3, w2.y - 20);
+        ctx.lineTo(w1.x + 3, w1.y - 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '800 10.5px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('MINI BREW CONTAINER', x + w / 2, y + 18);
-        ctx.fillStyle = '#8C5226';
-        ctx.fillText('☕ 주문 창구 OPEN', x + w / 2, y + 54);
+        ctx.fillText('MINI BREW', (box.pLeft.x + box.pBot.x) / 2, (box.pLeft.y + box.pBot.y) / 2 - 53);
         ctx.textAlign = 'left';
       } else {
-        // Stage 2+: 시그니처 옐로우 메인 컨테이너 (노란 외벽 + 블랙 프레임 슬라이딩 통유리 + BREWCOFFEE Lab 간판)
-        const x = DECK_LEFT + 2.2 * CELL_W;
-        const y = DECK_TOP + 0.3 * CELL_H;
-        const w = CELL_W * 8.6;
-        const h = CELL_H * 4.0;
+        // Stage 2+: 참고 일러스트 스타일의 시그니처 옐로우 메인 컨테이너 ('BREWCOFFEE Lab')
+        const r = 0.6;
+        const c = 1.6;
+        const sr = 3.2;
+        const sc = 6.6;
+        const H = 88;
 
-        // 노란 외벽
-        ctx.fillStyle = '#F5C63B';
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = '#23252A';
-        ctx.lineWidth = 3.5;
-        ctx.strokeRect(x, y, w, h);
+        const box = drawIsoBox(ctx, r, c, sr, sc, H, {
+          top: '#FFE26E',
+          left: '#FFD23F',
+          right: '#F0B624',
+          strokeWidth: 2.5
+        });
 
-        // 골판 주름 디테일
-        ctx.strokeStyle = 'rgba(130, 92, 12, 0.16)';
-        ctx.lineWidth = 2;
-        for (let vx = x + 14; vx < x + w - 8; vx += 14) {
-          ctx.beginPath(); ctx.moveTo(vx, y + 3); ctx.lineTo(vx, y + h - 3); ctx.stroke();
+        // 지붕 컨테이너 리브(물결 주름선)
+        ctx.strokeStyle = 'rgba(181, 125, 16, 0.35)';
+        ctx.lineWidth = 1.6;
+        for (let i = 0.6; i < sc; i += 0.65) {
+          const a = gridToIso(r + 0.25, c + i);
+          const b = gridToIso(r + sr - 0.25, c + i);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y - H);
+          ctx.lineTo(b.x, b.y - H);
+          ctx.stroke();
         }
 
-        // 상단 BREWCOFFEE Lab 간판
-        ctx.fillStyle = '#212328';
-        ctx.fillRect(x + 48, y - 18, w - 96, 24);
-        ctx.fillStyle = '#FFE07A';
-        ctx.font = '800 12.5px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('BREWCOFFEE Lab', x + w / 2, y - 2);
-
-        // 블랙 프레임 슬라이딩 통유리창
-        const wx = x + 28;
-        const wy = y + 26;
-        const ww = w - 56;
-        const wh = 62;
-        ctx.fillStyle = '#222429';
-        ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
-        const glassGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-        glassGrad.addColorStop(0, '#FFF4DF');
-        glassGrad.addColorStop(1, '#E6D2B8');
-        ctx.fillStyle = glassGrad;
-        ctx.fillRect(wx, wy, ww, wh);
-        // 슬라이딩 유리창 세로 블랙 프레임
-        ctx.fillStyle = '#222429';
-        ctx.fillRect(wx + ww * 0.33, wy, 4, wh);
-        ctx.fillRect(wx + ww * 0.66, wy, 4, wh);
-        // 창 안쪽 바리스타 실루엣 & 주문바
-        ctx.fillStyle = '#6B4226';
-        ctx.fillRect(wx, wy + wh - 16, ww, 16);
-        ctx.fillStyle = '#3B281E';
+        // 좌측 테이크아웃 창구 (에스프레소 머신 & 컵 보이는 블랙 프레임 창)
+        const tw1 = gridToIso(r + sr, c + 0.45);
+        const tw2 = gridToIso(r + sr, c + 3.1);
+        ctx.fillStyle = '#34363B';
         ctx.beginPath();
-        ctx.arc(wx + ww * 0.5, wy + 26, 9, 0, Math.PI * 2);
+        ctx.moveTo(tw1.x, tw1.y - 62);
+        ctx.lineTo(tw2.x, tw2.y - 62);
+        ctx.lineTo(tw2.x, tw2.y - 20);
+        ctx.lineTo(tw1.x, tw1.y - 20);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#527E5D';
-        ctx.fillRect(wx + ww * 0.5 - 10, wy + 35, 20, 14);
-        ctx.textAlign = 'left';
-      }
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-      // Stage 3+: 우측 블랙 통유리 대형 실내 홀 컨테이너 동
-      if (bStage >= 3) {
-        const hx = DECK_LEFT + 9.0 * CELL_W;
-        const hy = DECK_TOP + 4.6 * CELL_H;
-        const hw = CELL_W * 4.5;
-        const hh = CELL_H * 6.8;
+        // 창 안쪽 따뜻한 카페 내부 & 커피머신
+        ctx.fillStyle = '#F7E7D0';
+        ctx.beginPath();
+        ctx.moveTo(tw1.x + 4, tw1.y - 57);
+        ctx.lineTo(tw2.x - 4, tw2.y - 57);
+        ctx.lineTo(tw2.x - 4, tw2.y - 24);
+        ctx.lineTo(tw1.x + 4, tw1.y - 24);
+        ctx.closePath();
+        ctx.fill();
+        // 에스프레소 머신 미니어처
+        const mx = (tw1.x + tw2.x) / 2 - 12;
+        const my = (tw1.y + tw2.y) / 2 - 44;
+        ctx.fillStyle = '#B8B0A6';
+        ctx.fillRect(mx, my, 20, 14);
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(mx, my, 20, 14);
+        // 픽업 우드 선반
+        ctx.strokeStyle = '#C98E55';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(tw1.x + 2, tw1.y - 21);
+        ctx.lineTo(tw2.x - 2, tw2.y - 21);
+        ctx.stroke();
 
-        ctx.fillStyle = '#2A2C32';
-        ctx.fillRect(hx, hy, hw, hh);
-        ctx.strokeStyle = '#141619';
+        // 우측 블랙 프레임 슬라이딩 통유리 출입문
+        const dw1 = gridToIso(r + sr, c + 3.55);
+        const dw2 = gridToIso(r + sr, c + 6.05);
+        ctx.fillStyle = '#34363B';
+        ctx.beginPath();
+        ctx.moveTo(dw1.x, dw1.y - 66);
+        ctx.lineTo(dw2.x, dw2.y - 66);
+        ctx.lineTo(dw2.x, dw2.y - 2);
+        ctx.lineTo(dw1.x, dw1.y - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#E8F3F5';
+        ctx.beginPath();
+        ctx.moveTo(dw1.x + 4, dw1.y - 61);
+        ctx.lineTo(dw2.x - 4, dw2.y - 61);
+        ctx.lineTo(dw2.x - 4, dw2.y - 5);
+        ctx.lineTo(dw1.x + 4, dw1.y - 5);
+        ctx.closePath();
+        ctx.fill();
+        // 유리 중앙 블랙 프레임
+        const dm = gridToIso(r + sr, c + 4.8);
+        ctx.strokeStyle = '#34363B';
         ctx.lineWidth = 3;
-        ctx.strokeRect(hx, hy, hw, hh);
+        ctx.beginPath();
+        ctx.moveTo(dm.x, dm.y - 62);
+        ctx.lineTo(dm.x, dm.y - 3);
+        ctx.stroke();
 
-        // 대형 통유리 (따뜻한 실내 조명)
-        const hallGrad = ctx.createLinearGradient(hx, hy, hx, hy + hh);
-        hallGrad.addColorStop(0, 'rgba(255, 241, 212, 0.88)');
-        hallGrad.addColorStop(1, 'rgba(235, 208, 174, 0.82)');
-        ctx.fillStyle = hallGrad;
-        ctx.fillRect(hx + 8, hy + 20, hw - 16, hh - 28);
+        // 차콜 어닝(차양막)
+        const aw1 = gridToIso(r + sr, c + 0.1);
+        const aw2 = gridToIso(r + sr, c + 6.4);
+        ctx.fillStyle = '#3D3E44';
+        ctx.beginPath();
+        ctx.moveTo(aw1.x - 6, aw1.y - 72);
+        ctx.lineTo(aw2.x + 4, aw2.y - 72);
+        ctx.lineTo(aw2.x - 4, aw2.y - 61);
+        ctx.lineTo(aw1.x - 14, aw1.y - 61);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
 
-        // 블랙 멀리언 프레임
-        ctx.strokeStyle = '#2A2C32';
-        ctx.lineWidth = 2.5;
-        ctx.strokeRect(hx + 8, hy + 20, (hw - 16) / 2, hh - 28);
+        // 상단 크림 간판: 'BREWCOFFEE Lab' (아이소메트릭 기울기 적용)
+        const s1 = gridToIso(r + sr - 0.15, c + 0.7);
+        const s2 = gridToIso(r + sr - 0.15, c + 6.1);
+        ctx.fillStyle = '#FFF9E8';
+        ctx.beginPath();
+        ctx.moveTo(s1.x, s1.y - H - 24);
+        ctx.lineTo(s2.x, s2.y - H - 24);
+        ctx.lineTo(s2.x, s2.y - H - 2);
+        ctx.lineTo(s1.x, s1.y - H - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
 
-        ctx.fillStyle = '#FFE49E';
-        ctx.font = 'bold 9.5px "Noto Sans KR", sans-serif';
+        // 간판 텍스트를 아이소메트릭 각도(atan2)에 맞춰 선명하게 렌더링
+        const angle = Math.atan2(s2.y - s1.y, s2.x - s1.x);
+        ctx.save();
+        ctx.translate((s1.x + s2.x) / 2, (s1.y + s2.y) / 2 - H - 9);
+        ctx.rotate(angle);
+        ctx.fillStyle = '#4A3123';
+        ctx.font = '900 13px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('BLACK HALL · DELI', hx + hw / 2, hy + 13);
-        ctx.textAlign = 'left';
+        ctx.fillText('BREWCOFFEE Lab', 0, 0);
+        ctx.restore();
+        void box;
       }
 
       ctx.restore();
-
-      // 착지 먼지 파티클
-      if (this.buildBounceStart > 0) {
-        const t = (ts - this.buildBounceStart) / 680;
-        if (t > 0.3 && t < 1) {
-          const dt = (t - 0.3) / 0.7;
-          ctx.fillStyle = `rgba(255, 245, 224, ${(1 - dt) * 0.75})`;
-          this.buildDust.forEach((d) => {
-            ctx.beginPath();
-            ctx.arc(d.x + d.vx * dt, d.y + d.vy * dt, d.r * (1 - dt * 0.4), 0, Math.PI * 2);
-            ctx.fill();
-          });
-        }
-      }
     },
 
-    drawPlacedFurniture(ctx, list) {
-      list.forEach((pf) => {
-        const def = FURNITURE_MAP[pf.itemId];
-        if (!def) return;
-        const pt = this.gridCenter(pf.r, pf.c);
-        const isMoving = this.movingFurnUid === pf.uid;
+    // Stage 3+: 우측 차콜/블랙 둥근 통유리 실내 홀 컨테이너 동
+    drawRightBlackHall(ctx, ts) {
+      const bounce = this.getBuildBounceTransform(ts);
+      const anchor = gridToIso(6.2, 10.8);
 
-        ctx.save();
-        if (isMoving) {
-          ctx.shadowColor = '#F5B82E';
-          ctx.shadowBlur = 12;
-        }
+      ctx.save();
+      ctx.translate(anchor.x, anchor.y + bounce.dy);
+      ctx.scale(bounce.sx, bounce.sy);
+      ctx.translate(-anchor.x, -anchor.y);
 
-        // 하이브리드 가구 PNG 확인
-        const img = State.ImageCache.get(ASSET_PATHS.furniture[pf.itemId]);
-        if (img) {
-          ctx.drawImage(img, pt.x - 18, pt.y - 18, 36, 36);
-        } else {
-          // 내장 고퀄리티 가구 벡터 일러스트
-          this.drawFurnitureVector(ctx, pf.itemId, pt.x, pt.y);
-        }
+      const r = 3.2;
+      const c = 8.8;
+      const sr = 5.4;
+      const sc = 4.0;
+      const H = 76;
 
-        if (isMoving) {
-          ctx.strokeStyle = '#F5B82E';
-          ctx.lineWidth = 2.5;
-          ctx.strokeRect(DECK_LEFT + pf.c * CELL_W + 1, DECK_TOP + pf.r * CELL_H + 1, CELL_W - 2, CELL_H - 2);
-        }
-        ctx.restore();
+      drawIsoBox(ctx, r, c, sr, sc, H, {
+        top: '#4A4D55',
+        left: '#3B3E45',
+        right: '#2C2E34',
+        strokeWidth: 2.5
       });
+
+      // 좌하 앞면: 크림 테두리 통유리 출입문 + 양옆 따뜻한 벽등 2개
+      const d1 = gridToIso(r + sr, c + 0.45);
+      const d2 = gridToIso(r + sr, c + sc - 0.45);
+      ctx.fillStyle = '#EFE6D5';
+      ctx.beginPath();
+      ctx.moveTo(d1.x, d1.y - 64);
+      ctx.lineTo(d2.x, d2.y - 64);
+      ctx.lineTo(d2.x, d2.y - 2);
+      ctx.lineTo(d1.x, d1.y - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // 따뜻한 실내 유리창 (내부 우드 소파 실루엣)
+      ctx.fillStyle = 'rgba(232, 200, 158, 0.85)';
+      ctx.beginPath();
+      ctx.moveTo(d1.x + 6, d1.y - 54);
+      ctx.lineTo(d2.x - 6, d2.y - 54);
+      ctx.lineTo(d2.x - 6, d2.y - 4);
+      ctx.lineTo(d1.x + 6, d1.y - 4);
+      ctx.closePath();
+      ctx.fill();
+      // 따뜻한 벽등 2개
+      ctx.fillStyle = '#FFE68A';
+      ctx.beginPath(); ctx.arc(d1.x + 8, d1.y - 58, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(d2.x - 8, d2.y - 58, 3.5, 0, Math.PI * 2); ctx.fill();
+
+      // 우하 옆면: 대형 통유리창 (내부 원목 테이블 보임)
+      const sw1 = gridToIso(r + sr - 0.5, c + sc);
+      const sw2 = gridToIso(r + 0.6, c + sc);
+      ctx.fillStyle = '#E8CEAA';
+      ctx.beginPath();
+      ctx.moveTo(sw1.x, sw1.y - 54);
+      ctx.lineTo(sw2.x, sw2.y - 54);
+      ctx.lineTo(sw2.x, sw2.y - 12);
+      ctx.lineTo(sw1.x, sw1.y - 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#25272C';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      // 유리 세로 멀리언
+      const sm = gridToIso(r + sr / 2, c + sc);
+      ctx.beginPath();
+      ctx.moveTo(sm.x, sm.y - 54);
+      ctx.lineTo(sm.x, sm.y - 12);
+      ctx.stroke();
+
+      ctx.restore();
     },
 
-    drawFurnitureVector(ctx, itemId, x, y) {
-      // 부드러운 바닥 그림자
-      ctx.fillStyle = 'rgba(54, 34, 18, 0.22)';
+    // 좌측 앞쪽 검정 철제 난간 (참고 일러스트처럼 금색 기둥 캡 포함)
+    drawLeftBlackRailing(ctx) {
+      const drawRailSegment = (p1, p2, posts) => {
+        // 상단 & 중단 가로 바
+        ctx.strokeStyle = '#2E3036';
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y - 26); ctx.lineTo(p2.x, p2.y - 26); ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y - 14); ctx.lineTo(p2.x, p2.y - 14); ctx.stroke();
+
+        // 수직 기둥 + 금색 장식 캡
+        for (let i = 0; i <= posts; i++) {
+          const t = i / posts;
+          const px = p1.x + (p2.x - p1.x) * t;
+          const py = p1.y + (p2.y - p1.y) * t;
+          ctx.strokeStyle = '#26282E';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - 29); ctx.stroke();
+          ctx.fillStyle = '#F2C94C';
+          ctx.beginPath(); ctx.arc(px, py - 30, 2.6, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+
+      // 좌측 앞면 난간 (row=14, col=0..7.4)
+      drawRailSegment(gridToIso(14, 0.1), gridToIso(14, 7.3), 4);
+      // 좌측 측면 난간 일부 (col=0, row=7.5..14)
+      drawRailSegment(gridToIso(7.5, 0.1), gridToIso(14, 0.1), 3);
+    },
+
+    // 아기자기한 배치 가구 아이소메트릭 미니어처 렌더링
+    drawIsoFurniture(ctx, pf) {
+      const pt = gridToIso(pf.r + 0.5, pf.c + 0.5);
+      const isMoving = this.movingFurnUid === pf.uid;
+
+      ctx.save();
+      if (isMoving) {
+        ctx.shadowColor = '#FFD43B';
+        ctx.shadowBlur = 14;
+      }
+
+      // 하이브리드 PNG 스프라이트 지원
+      const png = State.ImageCache.get(ASSET_PATHS.furniture[pf.itemId]);
+      if (png) {
+        ctx.drawImage(png, pt.x - 24, pt.y - 36, 48, 48);
+        ctx.restore();
+        return;
+      }
+
+      // 부드러운 타원형 바닥 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 10, 14, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(pt.x, pt.y + 3, 18, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (itemId === 'yellow_parasol') {
-        // 시그니처 노란 파라솔 테이블 세트
-        ctx.fillStyle = '#8C5A34';
-        ctx.fillRect(x - 1.5, y - 4, 3, 15);
-        ctx.fillStyle = '#F7C93B';
-        ctx.strokeStyle = '#996D12';
-        ctx.lineWidth = 1.6;
+      const id = pf.itemId;
+      if (id === 'yellow_parasol') {
+        // 참고 일러스트 스타일: 노란 원형 테이블 + 노란 의자 2개 + 스캘럽 노란 파라솔!
+        // 좌/우 노란 의자
+        const drawChair = (ox, oy) => {
+          ctx.fillStyle = '#FFD43B';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(pt.x + ox - 5, pt.y + oy - 12, 10, 10, 3); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(pt.x + ox, pt.y + oy, 6.5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        };
+        drawChair(-14, 2);
+        drawChair(14, -2);
+
+        // 원형 노란 테이블
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y + 3); ctx.lineTo(pt.x, pt.y - 9); ctx.stroke();
+        ctx.fillStyle = '#FFE066';
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y - 10, 12, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // 파라솔 기둥 & 둥글고 볼록한 노란 우산 지붕
+        ctx.strokeStyle = '#5E4B41';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 11); ctx.lineTo(pt.x, pt.y - 38); ctx.stroke();
+
+        ctx.fillStyle = '#FFD43B';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(x, y - 4, 16, Math.PI, 0);
+        ctx.moveTo(pt.x - 24, pt.y - 28);
+        ctx.quadraticCurveTo(pt.x, pt.y - 54, pt.x + 24, pt.y - 28);
+        ctx.quadraticCurveTo(pt.x + 12, pt.y - 21, pt.x, pt.y - 23);
+        ctx.quadraticCurveTo(pt.x - 12, pt.y - 21, pt.x - 24, pt.y - 28);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // 작은 의자 2개
-        ctx.fillStyle = '#FFF5E1';
-        ctx.fillRect(x - 15, y + 4, 6, 6);
-        ctx.fillRect(x + 9, y + 4, 6, 6);
-      } else if (itemId === 'planter_pot') {
-        ctx.fillStyle = '#C4734B';
-        ctx.fillRect(x - 7, y + 1, 14, 10);
-        ctx.fillStyle = '#4B8A55';
-        ctx.beginPath(); ctx.arc(x, y - 4, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#73B375';
-        ctx.beginPath(); ctx.arc(x - 5, y - 2, 6, 0, Math.PI * 2); ctx.fill();
-      } else if (itemId === 'wood_table') {
-        ctx.fillStyle = '#B87C46';
-        ctx.strokeStyle = '#5E391B';
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(x - 13, y - 4, 26, 12);
-        ctx.strokeRect(x - 13, y - 4, 26, 12);
-        ctx.fillStyle = '#EAD2B5';
-        ctx.fillRect(x - 16, y - 1, 4, 7);
-        ctx.fillRect(x + 12, y - 1, 4, 7);
-      } else if (itemId === 'deli_showcase') {
-        ctx.fillStyle = '#E8F4FA';
-        ctx.strokeStyle = '#474A52';
-        ctx.lineWidth = 1.8;
-        ctx.fillRect(x - 15, y - 9, 30, 18);
-        ctx.strokeRect(x - 15, y - 9, 30, 18);
-        ctx.fillStyle = '#E59A3E';
-        ctx.fillRect(x - 11, y - 2, 8, 5);
-        ctx.fillStyle = '#64AD5B';
-        ctx.fillRect(x + 1, y - 2, 9, 5);
-      } else if (itemId === 'espresso_machine' || itemId === 'brew_bar') {
-        ctx.fillStyle = '#3C3E45';
-        ctx.fillRect(x - 12, y - 9, 24, 18);
-        ctx.fillStyle = '#F5C43D';
-        ctx.fillRect(x - 8, y - 5, 16, 5);
-        ctx.fillStyle = '#FFF';
-        ctx.fillRect(x - 6, y + 3, 5, 4);
-        ctx.fillRect(x + 2, y + 3, 5, 4);
-      } else if (itemId === 'maisan_frame') {
-        ctx.fillStyle = '#FFF9F0';
-        ctx.strokeStyle = '#7A4F2F';
+
+        // 파스텔 하이라이트 & 파라솔 주름선
+        ctx.strokeStyle = 'rgba(181, 125, 16, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 42); ctx.lineTo(pt.x - 11, pt.y - 24); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 42); ctx.lineTo(pt.x + 11, pt.y - 24); ctx.stroke();
+        ctx.fillStyle = '#FFF3B0';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 42, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'planter_pot') {
+        this.drawMiniFlowerPot(ctx, pf.r + 0.5, pf.c + 0.5, '#72B877', true);
+      } else if (id === 'wood_table') {
+        drawIsoBox(ctx, pf.r + 0.15, pf.c + 0.15, 0.72, 0.72, 13, {
+          top: '#E0AC74',
+          left: '#BD834B',
+          right: '#A16B38',
+          strokeWidth: 1.8
+        });
+        // 위 작은 커피잔 2개
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(pt.x - 4, pt.y - 13, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pt.x + 5, pt.y - 11, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (id === 'deli_showcase') {
+        drawIsoBox(ctx, pf.r + 0.1, pf.c + 0.1, 0.8, 0.85, 22, {
+          top: '#E8F7FA',
+          left: '#D6EEF2',
+          right: '#B7DAE0',
+          strokeWidth: 1.9
+        });
+        ctx.fillStyle = '#E89B42';
+        ctx.beginPath(); ctx.arc(pt.x - 5, pt.y - 12, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6AB862';
+        ctx.beginPath(); ctx.arc(pt.x + 4, pt.y - 10, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'espresso_machine' || id === 'brew_bar') {
+        drawIsoBox(ctx, pf.r + 0.15, pf.c + 0.15, 0.72, 0.76, 20, {
+          top: '#F7E7CE',
+          left: '#5C4438',
+          right: '#453229',
+          strokeWidth: 1.8
+        });
+        ctx.fillStyle = '#FFD43B';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 20, 4.5, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'maisan_frame') {
+        // 이젤형 마이산 수채화 액자
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 2;
-        ctx.fillRect(x - 12, y - 10, 24, 18);
-        ctx.strokeRect(x - 12, y - 10, 24, 18);
-        ctx.fillStyle = '#5B8A66';
-        ctx.beginPath(); ctx.moveTo(x - 9, y + 5); ctx.lineTo(x - 2, y - 5); ctx.lineTo(x + 3, y + 5); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(x - 1, y + 5); ctx.lineTo(x + 5, y - 4); ctx.lineTo(x + 10, y + 5); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(pt.x - 14, pt.y - 30, 28, 22, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#CBEAF5';
+        ctx.fillRect(pt.x - 11, pt.y - 27, 22, 16);
+        ctx.fillStyle = '#5D9169';
+        ctx.beginPath(); ctx.moveTo(pt.x - 10, pt.y - 11); ctx.lineTo(pt.x - 3, pt.y - 22); ctx.lineTo(pt.x + 3, pt.y - 11); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(pt.x - 1, pt.y - 11); ctx.lineTo(pt.x + 5, pt.y - 21); ctx.lineTo(pt.x + 11, pt.y - 11); ctx.fill();
       } else {
-        // stand_sign 등
-        ctx.fillStyle = '#3B2B23';
-        ctx.strokeStyle = '#C99563';
-        ctx.lineWidth = 2;
-        ctx.fillRect(x - 9, y - 10, 18, 20);
-        ctx.strokeRect(x - 9, y - 10, 18, 20);
-        ctx.fillStyle = '#FFE082';
-        ctx.fillRect(x - 5, y - 5, 10, 3);
-        ctx.fillRect(x - 5, y + 1, 10, 2);
+        // stand_sign: 참고 일러스트의 아기자기한 A형 칠판 입간판
+        ctx.fillStyle = '#3B3532';
+        ctx.strokeStyle = '#9E683B';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.roundRect(pt.x - 11, pt.y - 27, 22, 24, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FFE48C';
+        ctx.fillRect(pt.x - 6, pt.y - 21, 12, 2.5);
+        ctx.fillStyle = '#FFF';
+        ctx.fillRect(pt.x - 6, pt.y - 15, 10, 2);
+        ctx.fillRect(pt.x - 6, pt.y - 10, 8, 2);
       }
+
+      ctx.restore();
     },
 
-    drawGuest(ctx, g, ts) {
-      const pt = this.gridCenter(g.r, g.c);
-      const bob = g.state === 'drinking' || g.state === 'ordering' ? 0 : Math.abs(Math.sin(ts * 0.012 + g.uid)) * 3;
-      const sc = g.look.size;
+    drawMiniFlowerPot(ctx, row, col, flowerColor, big = false) {
+      const pt = gridToIso(row, col);
+      const s = big ? 1.25 : 0.9;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#D48A62';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-7, -10); ctx.lineTo(7, -10); ctx.lineTo(5, 1); ctx.lineTo(-5, 1);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#5CA364';
+      ctx.beginPath(); ctx.arc(0, -15, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = flowerColor;
+      ctx.beginPath(); ctx.arc(-4, -18, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4, -17, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -21, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    },
+
+    // 참고 일러스트의 귀여운 2등신 바리스타
+    drawChibiBarista(ctx, row, col, ts) {
+      const pt = gridToIso(row, col);
+      const bob = Math.sin(ts * 0.005) * 1.6;
+      ctx.save();
+      ctx.translate(pt.x, pt.y - bob);
+
+      // 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
+      ctx.beginPath(); ctx.ellipse(0, 2, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 몸통(흰 셔츠 + 갈색 앞치마)
+      ctx.fillStyle = '#FFFDF7';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(-8, -16, 16, 16, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8C5E3C';
+      ctx.beginPath(); ctx.roundRect(-6, -13, 12, 13, 3); ctx.fill(); ctx.stroke();
+
+      // 2등신 큰 머리
+      ctx.fillStyle = '#FFE4CE';
+      ctx.beginPath(); ctx.arc(0, -24, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5C3C2B';
+      ctx.beginPath(); ctx.arc(0, -26, 11.5, Math.PI * 0.92, Math.PI * 2.08); ctx.fill(); ctx.stroke();
+      // 눈 & 볼터치
+      ctx.fillStyle = OUTLINE;
+      ctx.beginPath(); ctx.arc(-3.8, -23.5, 1.5, 0, Math.PI * 2); ctx.arc(3.8, -23.5, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(244, 148, 160, 0.55)';
+      ctx.beginPath(); ctx.arc(-6.5, -21, 2.2, 0, Math.PI * 2); ctx.arc(6.5, -21, 2.2, 0, Math.PI * 2); ctx.fill();
+      // 손에 든 작은 커피컵
+      ctx.fillStyle = '#E0A868';
+      ctx.fillRect(-13, -14, 6, 8);
+      ctx.strokeRect(-13, -14, 6, 8);
+      ctx.restore();
+    },
+
+    // 2등신(Chibi) 손님 캐릭터 + 보행 Bobbing + 크림색 말풍선
+    drawChibiGuest(ctx, g, ts) {
+      const pt = gridToIso(g.r + 0.5, g.c + 0.5);
+      const isWalking = g.state !== 'drinking' && g.state !== 'ordering';
+      const bob = isWalking ? Math.abs(Math.sin(ts * 0.013 + g.uid)) * 4.5 : 0;
+      const look = g.look;
 
       ctx.save();
       ctx.translate(pt.x, pt.y - bob);
-      ctx.scale(sc, sc);
 
-      // 그림자
-      ctx.fillStyle = 'rgba(42, 26, 16, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(0, 11, 9, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // 바닥 타원 그림자
+      ctx.fillStyle = 'rgba(74, 49, 35, 0.22)';
+      ctx.beginPath(); ctx.ellipse(0, 2 + bob * 0.4, 9.5, 4.2, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 몸통
-      ctx.fillStyle = g.look.shirt;
-      ctx.strokeStyle = '#3B281E';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(-8, -2, 16, 13, 5);
-      ctx.fill();
-      ctx.stroke();
+      // 등산객 배낭
+      if (look.backpack) {
+        ctx.fillStyle = look.backpack;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(5, -16, 7, 12, 3); ctx.fill(); ctx.stroke();
+      }
 
-      // 머리
-      ctx.fillStyle = g.look.skin;
-      ctx.beginPath();
-      ctx.arc(0, -9, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      // 2등신 작은 몸통
+      ctx.fillStyle = look.shirt;
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(-7.5, -15, 15, 14, 6); ctx.fill(); ctx.stroke();
 
-      // 머리카락
-      ctx.fillStyle = g.look.hair;
-      ctx.beginPath();
-      ctx.arc(0, -11, 8.5, Math.PI, 0);
-      ctx.fill();
+      // 2등신 동그란 큰 머리
+      ctx.fillStyle = look.skin;
+      ctx.beginPath(); ctx.arc(0, -23, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // 눈
-      ctx.fillStyle = '#2B1B12';
-      ctx.beginPath();
-      ctx.arc(-3, -8.5, 1.2, 0, Math.PI * 2);
-      ctx.arc(3, -8.5, 1.2, 0, Math.PI * 2);
-      ctx.fill();
+      // 머리 스타일 (단발/모자/기본)
+      ctx.fillStyle = look.hair;
+      if (look.bobHair) {
+        ctx.beginPath(); ctx.arc(0, -24, 11.5, Math.PI * 0.78, Math.PI * 2.22); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(0, -25.5, 11, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); ctx.stroke();
+      }
 
-      // 주문/음용 말풍선
-      if (g.bubbleText) {
-        ctx.font = 'bold 9.5px "Noto Sans KR", sans-serif';
-        const tw = ctx.measureText(g.bubbleText).width + 12;
-        ctx.fillStyle = 'rgba(255, 253, 248, 0.95)';
-        ctx.strokeStyle = '#CFAF89';
-        ctx.lineWidth = 1.4;
+      if (look.hat) {
+        ctx.fillStyle = look.hat;
+        ctx.beginPath(); ctx.ellipse(0, -32, 12.5, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -33, 7, Math.PI, 0); ctx.fill(); ctx.stroke();
+      }
+
+      // 눈 & 안경 & 볼터치
+      ctx.fillStyle = OUTLINE;
+      ctx.beginPath(); ctx.arc(-3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.arc(3.6, -22.5, 1.4, 0, Math.PI * 2); ctx.fill();
+      if (look.glasses) {
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-6.5, -25, 5, 4.5);
+        ctx.strokeRect(1.5, -25, 5, 4.5);
+        ctx.beginPath(); ctx.moveTo(-1.5, -23); ctx.lineTo(1.5, -23); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(244, 142, 156, 0.52)';
+      ctx.beginPath(); ctx.arc(-6, -20, 2, 0, Math.PI * 2); ctx.arc(6, -20, 2, 0, Math.PI * 2); ctx.fill();
+
+      // 둥근 크림색 말풍선 (☕, 🥪, 🥗, 🍋, ♥)
+      if (g.bubbleIcon) {
+        const hasSub = Boolean(g.bubbleSub);
+        const bw = hasSub ? 52 : 28;
+        const bh = 22;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect(-tw / 2, -37, tw, 17, 8);
+        ctx.roundRect(-bw / 2, -62, bw, bh, 11);
+        ctx.fill();
+        ctx.stroke();
+        // 말풍선 꼬리
+        ctx.beginPath();
+        ctx.moveTo(-3, -40); ctx.lineTo(0, -35); ctx.lineTo(3, -40);
+        ctx.fillStyle = '#FFFDF7';
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#362217';
+        ctx.fillStyle = g.bubbleIcon === '♥' ? '#E55B82' : OUTLINE;
+        ctx.font = '800 11px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(g.bubbleText, 0, -25.5);
+        ctx.fillText(hasSub ? `${g.bubbleIcon} ${g.bubbleSub}` : g.bubbleIcon, 0, -47);
         ctx.textAlign = 'left';
       }
 
       ctx.restore();
     },
 
-    drawFrontRailingsAndStairs(ctx, bStage, ts) {
-      const deckY = DECK_TOP + CELL_H * 14;
-      const stairX = DECK_LEFT + 5 * CELL_W;
-      const stairW = CELL_W * 4;
-
-      // 전면 좌·우 검정 철제 난간 (중앙 계단 구간은 개방)
-      ctx.fillStyle = '#222429';
-      // 좌측 난간
-      ctx.fillRect(DECK_LEFT, deckY - 12, CELL_W * 5, 4);
-      for (let x = DECK_LEFT; x <= stairX; x += 18) {
-        ctx.fillRect(x, deckY - 12, 3, 14);
+    // Stage 4 계단 옆 '힙망이' 포토존 입간판
+    drawHipmangiStandee(ctx, row, col) {
+      const pt = gridToIso(row, col);
+      const mascotImg = State.ImageCache.get(ASSET_PATHS.mascot);
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      if (mascotImg) {
+        ctx.drawImage(mascotImg, -20, -44, 40, 46);
+      } else {
+        ctx.fillStyle = 'rgba(74,49,35,0.22)';
+        ctx.beginPath(); ctx.ellipse(0, 2, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFD95A';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -18, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 선글라스
+        ctx.fillStyle = '#242529';
+        ctx.beginPath(); ctx.roundRect(-11, -23, 9, 6, 2); ctx.roundRect(2, -23, 9, 6, 2); ctx.fill();
+        ctx.fillRect(-2, -21, 4, 2);
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '900 9px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('힙망이', 0, 12);
+        ctx.textAlign = 'left';
       }
-      // 우측 난간
-      ctx.fillRect(stairX + stairW, deckY - 12, CELL_W * 5, 4);
-      for (let x = stairX + stairW; x <= DECK_LEFT + CELL_W * 14; x += 18) {
-        ctx.fillRect(x, deckY - 12, 3, 14);
-      }
-
-      // 전면 중앙 2단 나무 계단
-      ctx.fillStyle = '#C99B6B';
-      ctx.strokeStyle = '#6E4524';
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(stairX, deckY, stairW, 13);
-      ctx.strokeRect(stairX, deckY, stairW, 13);
-      ctx.fillStyle = '#B88757';
-      ctx.fillRect(stairX - 6, deckY + 13, stairW + 12, 14);
-      ctx.strokeRect(stairX - 6, deckY + 13, stairW + 12, 14);
-
-      // Stage 4: 전면 계단 옆 '힙망이' 포토존 입간판 & 전체 스트링 라이트
-      if (bStage >= 4) {
-        // 힙망이 포토존 입간판
-        const hx = stairX + stairW + 32;
-        const hy = deckY - 26;
-        const mascotImg = State.ImageCache.get(ASSET_PATHS.mascot);
-        if (mascotImg) {
-          ctx.drawImage(mascotImg, hx - 20, hy - 20, 40, 46);
-        } else {
-          ctx.fillStyle = '#FFD966';
-          ctx.strokeStyle = '#7D4E10';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(hx, hy, 15, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          // 선글라스
-          ctx.fillStyle = '#1E1F22';
-          ctx.fillRect(hx - 10, hy - 5, 8, 5);
-          ctx.fillRect(hx + 2, hy - 5, 8, 5);
-          ctx.fillRect(hx - 2, hy - 3, 4, 2);
-          ctx.fillStyle = '#3B2418';
-          ctx.font = 'bold 8.5px "Noto Sans KR", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('힙망이 존', hx, hy + 24);
-          ctx.textAlign = 'left';
-        }
-
-        // 데크 전체를 잇는 감성 스트링 라이트
-        ctx.strokeStyle = 'rgba(54, 38, 28, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(DECK_LEFT + 6, DECK_TOP + 18);
-        ctx.quadraticCurveTo(280, DECK_TOP + 62, DECK_LEFT + CELL_W * 14 - 6, DECK_TOP + 18);
-        ctx.stroke();
-
-        const glowAlpha = 0.72 + Math.sin(ts * 0.005) * 0.25;
-        for (let i = 1; i <= 11; i++) {
-          const t = i / 12;
-          const bx = DECK_LEFT + 6 + (CELL_W * 14 - 12) * t;
-          const by = DECK_TOP + 18 + Math.sin(t * Math.PI) * 26;
-          ctx.fillStyle = `rgba(255, 232, 130, ${glowAlpha})`;
-          ctx.beginPath();
-          ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+      ctx.restore();
     },
 
-    drawRoadAndTruck(ctx, bStage) {
-      // 데크 앞 도로변
-      ctx.fillStyle = '#62666E';
-      ctx.fillRect(0, 504, LOGICAL_W, 56);
-      ctx.strokeStyle = '#E8D57C';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([16, 14]);
-      ctx.beginPath();
-      ctx.moveTo(0, 534);
-      ctx.lineTo(LOGICAL_W, 534);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    // Stage 4 노란 컨테이너 ↔ 블랙 홀을 잇는 따뜻한 전구 스트링 라이트
+    drawStringLights(ctx, ts) {
+      const p1 = gridToIso(3.5, 7.6);
+      const p2 = gridToIso(4.6, 10.6);
+      const p3 = gridToIso(1.6, 8.2);
+      const glow = 0.78 + Math.sin(ts * 0.006) * 0.22;
 
-      // Stage 4: 도로변 모바일 커피트럭 '커피부릉'
-      if (bStage >= 4) {
-        const tx = this.truckX;
-        const ty = 508;
-        const truckImg = State.ImageCache.get(ASSET_PATHS.truck);
-        if (truckImg) {
-          ctx.drawImage(truckImg, tx, ty - 6, 88, 46);
-        } else {
-          ctx.fillStyle = '#F5C43D';
-          ctx.strokeStyle = '#593B0E';
-          ctx.lineWidth = 2;
-          ctx.fillRect(tx, ty, 56, 32);
-          ctx.strokeRect(tx, ty, 56, 32);
-          // 운전석
-          ctx.fillStyle = '#2B2D33';
-          ctx.fillRect(tx + 56, ty + 8, 22, 24);
-          ctx.fillStyle = '#BCE3F5';
-          ctx.fillRect(tx + 60, ty + 12, 14, 10);
-          // 바퀴
-          ctx.fillStyle = '#1E1F22';
-          ctx.beginPath(); ctx.arc(tx + 14, ty + 34, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.arc(tx + 64, ty + 34, 7, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#2B1B12';
-          ctx.font = 'bold 9.5px "Noto Sans KR", sans-serif';
-          ctx.fillText('커피부릉', tx + 8, ty + 19);
+      const drawStrand = (ax, ay, bx, by, sag) => {
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag, bx, by);
+        ctx.stroke();
+
+        for (let i = 1; i <= 5; i++) {
+          const t = i / 6;
+          const x = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * ((ax + bx) / 2) + t * t * bx;
+          const y = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * ((ay + by) / 2 + sag) + t * t * by;
+          ctx.fillStyle = `rgba(255, 240, 150, ${glow})`;
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(x, y + 2, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
+      };
+
+      drawStrand(p1.x, p1.y - 84, p2.x, p2.y - 72, 20);
+      drawStrand(p3.x, p3.y - 84, p2.x + 12, p2.y - 74, 24);
+    },
+
+    // Stage 4 우하단 도로변 '커피부릉' 커피트럭
+    drawCoffeeVroomTruck(ctx) {
+      const offset = this.truckProgress * 110;
+      const tx = 486 + offset;
+      const ty = 468 - offset * 0.5;
+      const truckImg = State.ImageCache.get(ASSET_PATHS.truck);
+
+      ctx.save();
+      ctx.translate(tx, ty);
+      if (truckImg) {
+        ctx.drawImage(truckImg, -46, -34, 92, 54);
+      } else {
+        // 그림자
+        ctx.fillStyle = 'rgba(74,49,35,0.22)';
+        ctx.beginPath(); ctx.ellipse(0, 14, 42, 13, -0.25, 0, Math.PI * 2); ctx.fill();
+        // 노란 푸드트럭 바디
+        ctx.fillStyle = '#FFD43B';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.roundRect(-36, -24, 52, 32, 7); ctx.fill(); ctx.stroke();
+        // 차콜 운전석
+        ctx.fillStyle = '#3B3E45';
+        ctx.beginPath(); ctx.roundRect(14, -14, 24, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#C9ECF5';
+        ctx.beginPath(); ctx.roundRect(18, -10, 16, 10, 3); ctx.fill();
+        // 바퀴 2개
+        ctx.fillStyle = '#25262B';
+        ctx.beginPath(); ctx.arc(-20, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(22, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // 라벨
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '900 10px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('☕ 커피부릉', -10, -4);
+        ctx.textAlign = 'left';
       }
+      ctx.restore();
+    },
+
+    drawBuildDust(ctx, ts) {
+      if (!this.buildBounceStart) return;
+      const t = (ts - this.buildBounceStart) / 650;
+      if (t <= 0.28 || t >= 1) return;
+      const p = (t - 0.28) / 0.72;
+      ctx.fillStyle = `rgba(255, 250, 236, ${(1 - p) * 0.85})`;
+      this.buildDust.forEach((d) => {
+        ctx.beginPath();
+        ctx.arc(d.x + d.vx * p, d.y + d.vy * p, d.r * (1 - p * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+      });
     },
 
     drawFloats(ctx) {
       this.floats.forEach((f) => {
-        const alpha = Math.max(0, 1 - f.life / f.maxLife);
+        const a = Math.max(0, 1 - f.life / f.maxLife);
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.font = '800 12px "Noto Sans KR", sans-serif';
+        ctx.globalAlpha = a;
+        ctx.font = '900 12.5px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        const tw = ctx.measureText(f.text).width + 14;
-        ctx.fillStyle = 'rgba(255, 252, 242, 0.94)';
-        ctx.strokeStyle = f.color;
-        ctx.lineWidth = 1.5;
+        const tw = ctx.measureText(f.text).width + 16;
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.roundRect(f.x - tw / 2, f.y - 13, tw, 20, 10);
+        ctx.roundRect(f.x - tw / 2, f.y - 14, tw, 22, 11);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = f.color;
