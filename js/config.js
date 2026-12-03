@@ -913,6 +913,87 @@
 
   const MENU_MAP = Object.fromEntries(MENU_CATALOG.map((m) => [m.id, m]));
 
+  // ==================== Phase 1: 본점 내부 로스팅·바 5대 바리스타 설비 (Lv.0 -> Lv.1~5) ====================
+  const INTERIOR_EQUIPMENTS = [
+    {
+      id: 'roaster',
+      name: '로스터기',
+      zoneName: '브루랩스 로스팅존',
+      icon: '🔥',
+      effectUnit: '사천성 클리어 원두',
+      levels: [
+        { lv: 1, title: '수망 로스터',           goldCost: 2000,   beanCost: 22,  value: 0.10, label: '원두 보상 +10%' },
+        { lv: 2, title: '소형 샘플 로스터',       goldCost: 7200,   beanCost: 65,  value: 0.20, label: '원두 보상 +20%' },
+        { lv: 3, title: '반열풍식 로스터',        goldCost: 20000,  beanCost: 150, value: 0.32, label: '원두 보상 +32%' },
+        { lv: 4, title: '스마트 프로파일 로스터',  goldCost: 52000,  beanCost: 320, value: 0.45, label: '원두 보상 +45%' },
+        { lv: 5, title: '하이엔드 대형 로스터',    goldCost: 120000, beanCost: 700, value: 0.60, label: '원두 보상 +60%' }
+      ],
+      desc: '사천성 스테이지 클리어 시 획득하는 원두(🫘) 수량이 크게 증가합니다.'
+    },
+    {
+      id: 'grinder',
+      name: '그라인더',
+      zoneName: '그라인딩 스테이션',
+      icon: '⚙️',
+      effectUnit: '매장 회전·수익 주기',
+      levels: [
+        { lv: 1, title: '클래식 핸드밀',           goldCost: 1800,   beanCost: 20,  value: 0.05, label: '회전·수익 주기 -5%' },
+        { lv: 2, title: '전동 코니컬 그라인더',     goldCost: 6500,   beanCost: 60,  value: 0.10, label: '회전·수익 주기 -10%' },
+        { lv: 3, title: '상업용 플랫버 그라인더',   goldCost: 18000,  beanCost: 140, value: 0.16, label: '회전·수익 주기 -16%' },
+        { lv: 4, title: '트윈 도징 그라인더',       goldCost: 48000,  beanCost: 300, value: 0.23, label: '회전·수익 주기 -23%' },
+        { lv: 5, title: '하이엔드 싱글도징',        goldCost: 110000, beanCost: 650, value: 0.30, label: '회전·수익 주기 -30%' }
+      ],
+      desc: '자동 손님 회전과 매장 기본 골드 수익 발생 주기를 빠르게 단축합니다.'
+    },
+    {
+      id: 'machine',
+      name: '에스프레소 머신',
+      zoneName: '에스프레소 바',
+      icon: '☕',
+      effectUnit: '음료 기본 단가',
+      levels: [
+        { lv: 1, title: '클래식 모카포트',             goldCost: 2500,   beanCost: 30,  value: 0.15, label: '음료 판매 단가 +15%' },
+        { lv: 2, title: '가정용 반자동 머신',           goldCost: 9000,   beanCost: 80,  value: 0.30, label: '음료 판매 단가 +30%' },
+        { lv: 3, title: '1그룹 상업용 머신',            goldCost: 25000,  beanCost: 180, value: 0.50, label: '음료 판매 단가 +50%' },
+        { lv: 4, title: '2그룹 듀얼보일러',             goldCost: 65000,  beanCost: 400, value: 0.75, label: '음료 판매 단가 +75%' },
+        { lv: 5, title: '3그룹 하이엔드 멀티보일러',    goldCost: 150000, beanCost: 850, value: 1.00, label: '음료 판매 단가 +100%' }
+      ],
+      desc: '매장 커피·음료 메뉴의 기본 판매 단가를 대폭 끌어올립니다.'
+    },
+    {
+      id: 'brewing',
+      name: '브루잉 & 콜드브루 바',
+      zoneName: '브루잉 존',
+      icon: '🫖',
+      effectUnit: '매장 분위기 점수',
+      levels: [
+        { lv: 1, title: '핸드드립 세트',           goldCost: 2100,   beanCost: 24,  value: 15,  label: '분위기 +15✨ 영구' },
+        { lv: 2, title: '더치 워터드립 타워',       goldCost: 7600,   beanCost: 68,  value: 35,  label: '분위기 +35✨ 영구' },
+        { lv: 3, title: '사이폰 브루잉 바',         goldCost: 21000,  beanCost: 155, value: 65,  label: '분위기 +65✨ 영구' },
+        { lv: 4, title: '자동 푸어오버 머신',       goldCost: 55000,  beanCost: 340, value: 100, label: '분위기 +100✨ 영구' },
+        { lv: 5, title: '나이트로(질소) 커피 탭',   goldCost: 128000, beanCost: 740, value: 150, label: '분위기 +150✨ 영구' }
+      ],
+      desc: '매장 ✨ 분위기 점수를 영구 추가해 베스트 카페 랭킹과 손님 방문을 높입니다.'
+    },
+    {
+      id: 'deli',
+      name: '델리 & 쇼케이스',
+      zoneName: '브런치 존',
+      icon: '🥪',
+      effectUnit: '세트 2배 · 커피부릉',
+      levels: [
+        { lv: 1, title: '미니 토스터',                 goldCost: 2300,   beanCost: 26,  value: 0.08, truckBonus: 0.10, label: '브런치 2배 +8% · 트럭 +10%' },
+        { lv: 2, title: '샌드위치 파니니 프레스',       goldCost: 8200,   beanCost: 74,  value: 0.15, truckBonus: 0.20, label: '브런치 2배 +15% · 트럭 +20%' },
+        { lv: 3, title: '2단 오픈 쇼케이스',            goldCost: 23000,  beanCost: 165, value: 0.22, truckBonus: 0.30, label: '브런치 2배 +22% · 트럭 +30%' },
+        { lv: 4, title: '샐러드·샌드위치 콜드바',       goldCost: 60000,  beanCost: 360, value: 0.30, truckBonus: 0.40, label: '브런치 2배 +30% · 트럭 +40%' },
+        { lv: 5, title: '수제 케이터링 풀 키친',        goldCost: 138000, beanCost: 790, value: 0.40, truckBonus: 0.50, label: '브런치 2배 +40% · 트럭 +50%' }
+      ],
+      desc: '손님 방문 시 브런치 세트(수익 2배) 확률이 오르고, [🚚 커피부릉] 출동 보상이 레벨당 +10% 늘어납니다.'
+    }
+  ];
+
+  const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
+
   // 상단 가이드 퀘스트 (어르신·아이도 단계별로 따라갈 수 있게 안내)
   const QUEST_LIST = [
     {
@@ -1133,6 +1214,8 @@
     JINAN_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
+    INTERIOR_EQUIPMENTS,
+    INTERIOR_EQUIPMENT_MAP,
     QUEST_LIST,
     CAFE_LEVELS,
     getStageSpec

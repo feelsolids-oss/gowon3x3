@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261203j" />
+  <link rel="stylesheet" href="css/style.css?v=20261203k" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -217,84 +217,128 @@
 
     <!-- ==================== 메인 뷰 ==================== -->
     <main class="main-body">
-      <!-- 1) 커피브루 14m×14m 매장 뷰 -->
+      <!-- 1) 커피브루 매장 뷰 (외부 데크 <-> 내부 로스팅·바 공간 전환) -->
       <section id="viewCafe" class="view-panel active" aria-label="커피브루 매장">
-        <div class="cafe-status-strip">
-          <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
-          <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
-          <span class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
-          <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
-          <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
+        <!-- 2단 공간 전환 탭 -->
+        <div class="cafe-space-tabs" role="tablist" aria-label="매장 공간 전환">
+          <button id="spaceTabDeckBtn" class="space-tab-btn active" role="tab" aria-selected="true">
+            🌳 외부 데크
+          </button>
+          <button id="spaceTabInteriorBtn" class="space-tab-btn" role="tab" aria-selected="false">
+            <span>🏠 내부 로스팅·바</span>
+            <span id="interiorLockBadge" class="space-lock-badge">🔒 Lv.2 해금</span>
+          </button>
         </div>
 
-        <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
-        <div id="decorateBanner" class="decorate-banner hidden">
-          <span id="decorateHintText">🟩 야외 좌석·가구 또는 본채 건물을 눌러/드래그해 원하는 칸으로 옮기세요!</span>
-          <div class="decorate-banner-btns">
-            <button id="autoArrangeBtn" class="btn-xs-cream" title="현재 데크 크기에 맞춰 건물 자동 정렬">✨ 자동 정렬</button>
-            <button id="exitDecorateBtn" class="btn-xs-dark">완료</button>
+        <!-- (1-A) 외부 데크 패널 -->
+        <div id="cafeDeckPanel">
+          <div class="cafe-status-strip">
+            <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
+            <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
+            <span class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
+            <span class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
+            <span class="status-tag">♥ <strong id="cafeHeartsText">0</strong></span>
+          </div>
+
+          <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
+          <div id="decorateBanner" class="decorate-banner hidden">
+            <span id="decorateHintText">🟩 야외 좌석·가구 또는 본채 건물을 눌러/드래그해 원하는 칸으로 옮기세요!</span>
+            <div class="decorate-banner-btns">
+              <button id="autoArrangeBtn" class="btn-xs-cream" title="현재 데크 크기에 맞춰 건물 자동 정렬">✨ 자동 정렬</button>
+              <button id="exitDecorateBtn" class="btn-xs-dark">완료</button>
+            </div>
+          </div>
+
+          <!-- 동적 확장 아이소메트릭 우드 데크 캔버스 + 원터치 카메라 컨트롤 -->
+          <div class="deck-canvas-card" id="deckCanvasCard">
+            <canvas id="cafeCanvas" class="cafe-canvas" aria-label="커피브루 확장형 우드 데크"></canvas>
+            <div class="cam-floating-controls" role="group" aria-label="화면 확대 축소 및 한눈에 보기">
+              <button id="camZoomInBtn" class="cam-mini-btn" title="화면 확대" aria-label="화면 확대">🔍+</button>
+              <button id="camZoomOutBtn" class="cam-mini-btn" title="화면 축소" aria-label="화면 축소">🔍-</button>
+              <button id="camResetBtn" class="cam-mini-btn cam-mini-wide" title="현재 데크 한눈에 보기" aria-label="한눈에 보기">🏠 한눈에</button>
+            </div>
+            <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
+          </div>
+
+          <!-- Stage 4 커피부릉 파견 바 -->
+          <div id="truckBar" class="truck-bar hidden">
+            <div class="truck-info">
+              <strong>🚚 모바일 커피트럭 [커피부릉]</strong>
+              <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
+            </div>
+            <button id="dispatchTruckBtn" class="btn-truck">출동 (+480G)</button>
+          </div>
+
+          <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
+          <div class="cafe-action-grid">
+            <button id="openBuildModalBtn" class="action-tile-btn">
+              <span class="act-ico">🏗️</span>
+              <span class="act-lbl">건축</span>
+              <span id="buildReadyBadge" class="act-dot hidden">UP</span>
+            </button>
+            <button id="openExpandModalBtn" class="action-tile-btn">
+              <span class="act-ico">📐</span>
+              <span class="act-lbl">땅 확장</span>
+              <span id="expandReadyBadge" class="act-dot act-dot-gold hidden">확장</span>
+            </button>
+            <button id="openGachaModalBtn" class="action-tile-btn action-gacha-btn">
+              <span class="act-ico">🎰</span>
+              <span class="act-lbl">주간 뽑기</span>
+              <span id="gachaReadyBadge" class="act-dot act-dot-pink">SSR</span>
+            </button>
+            <button id="openFurnitureModalBtn" class="action-tile-btn">
+              <span class="act-ico">🪑</span>
+              <span class="act-lbl">꾸미기</span>
+            </button>
+            <button id="openMenuModalBtn" class="action-tile-btn">
+              <span class="act-ico">☕</span>
+              <span class="act-lbl">메뉴</span>
+            </button>
+            <button id="openRankingModalBtn" class="action-tile-btn">
+              <span class="act-ico">🏆</span>
+              <span class="act-lbl">동네 랭킹</span>
+            </button>
+          </div>
+
+          <!-- 꾸미기 직접 이동 토글 & 퍼즐 바로가기 CTA -->
+          <div class="cafe-bottom-controls">
+            <button id="toggleGridMoveBtn" class="btn-secondary-wide">
+              📐 건물·가구 이동
+            </button>
+            <button id="goPuzzleBigBtn" class="btn-primary-wide">
+              🧩 사천성으로 원두 모으기 →
+            </button>
           </div>
         </div>
 
-        <!-- 동적 확장 아이소메트릭 우드 데크 캔버스 + 원터치 카메라 컨트롤 -->
-        <div class="deck-canvas-card" id="deckCanvasCard">
-          <canvas id="cafeCanvas" class="cafe-canvas" aria-label="커피브루 확장형 우드 데크"></canvas>
-          <div class="cam-floating-controls" role="group" aria-label="화면 확대 축소 및 한눈에 보기">
-            <button id="camZoomInBtn" class="cam-mini-btn" title="화면 확대" aria-label="화면 확대">🔍+</button>
-            <button id="camZoomOutBtn" class="cam-mini-btn" title="화면 축소" aria-label="화면 축소">🔍-</button>
-            <button id="camResetBtn" class="cam-mini-btn cam-mini-wide" title="현재 데크 한눈에 보기" aria-label="한눈에 보기">🏠 한눈에</button>
+        <!-- (1-B) 본점 내부 로스팅·바 패널 (건축 2단계 이상 해금) -->
+        <div id="cafeInteriorPanel" class="interior-panel hidden">
+          <!-- 감성 실내 카페 바 비주얼 대시보드 -->
+          <div class="interior-bar-stage">
+            <div class="interior-pendants" aria-hidden="true">
+              <span class="pendant-lamp"></span>
+              <span class="pendant-lamp"></span>
+              <span class="pendant-lamp"></span>
+            </div>
+
+            <div class="interior-stage-head">
+              <div class="interior-neon-sign">BREWCOFFEE ROASTERY BAR</div>
+              <div id="interiorMasterBadge" class="interior-master-badge hidden">
+                ✨ 마스터 로스터리 플래그십 완성!
+              </div>
+              <div class="interior-summary-bar">
+                <strong id="interiorTotalLvText">실내 설비 총합 Lv.0 / 25</strong>
+                <span id="interiorBuffSummaryText">설비를 설치해 매장 수익과 원두 효율을 높이세요!</span>
+              </div>
+            </div>
+
+            <!-- 5대 설비 시각 슬롯 존 (로스팅 · 그라인더 · 에스프레소 · 브루잉 · 델리) -->
+            <div id="interiorVisualSlots" class="interior-visual-slots"></div>
+            <div class="interior-oak-counter" aria-hidden="true"></div>
           </div>
-          <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
-        </div>
 
-        <!-- Stage 4 커피부릉 파견 바 -->
-        <div id="truckBar" class="truck-bar hidden">
-          <div class="truck-info">
-            <strong>🚚 모바일 커피트럭 [커피부릉]</strong>
-            <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
-          </div>
-          <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
-        </div>
-
-        <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
-        <div class="cafe-action-grid">
-          <button id="openBuildModalBtn" class="action-tile-btn">
-            <span class="act-ico">🏗️</span>
-            <span class="act-lbl">건축</span>
-            <span id="buildReadyBadge" class="act-dot hidden">UP</span>
-          </button>
-          <button id="openExpandModalBtn" class="action-tile-btn">
-            <span class="act-ico">📐</span>
-            <span class="act-lbl">땅 확장</span>
-            <span id="expandReadyBadge" class="act-dot act-dot-gold hidden">확장</span>
-          </button>
-          <button id="openGachaModalBtn" class="action-tile-btn action-gacha-btn">
-            <span class="act-ico">🎰</span>
-            <span class="act-lbl">주간 뽑기</span>
-            <span id="gachaReadyBadge" class="act-dot act-dot-pink">SSR</span>
-          </button>
-          <button id="openFurnitureModalBtn" class="action-tile-btn">
-            <span class="act-ico">🪑</span>
-            <span class="act-lbl">꾸미기</span>
-          </button>
-          <button id="openMenuModalBtn" class="action-tile-btn">
-            <span class="act-ico">☕</span>
-            <span class="act-lbl">메뉴</span>
-          </button>
-          <button id="openRankingModalBtn" class="action-tile-btn">
-            <span class="act-ico">🏆</span>
-            <span class="act-lbl">동네 랭킹</span>
-          </button>
-        </div>
-
-        <!-- 꾸미기 직접 이동 토글 & 퍼즐 바로가기 CTA -->
-        <div class="cafe-bottom-controls">
-          <button id="toggleGridMoveBtn" class="btn-secondary-wide">
-            📐 건물·가구 이동
-          </button>
-          <button id="goPuzzleBigBtn" class="btn-primary-wide">
-            🧩 사천성으로 원두 모으기 →
-          </button>
+          <!-- 하단 5대 설비 업그레이드 관리 카드 리스트 -->
+          <div id="interiorEquipList" class="interior-equip-list"></div>
         </div>
       </section>
 
@@ -907,12 +951,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 7개 JS 모듈 -->
-  <script src="js/config.js?v=20261203j"></script>
-  <script src="js/audio.js?v=20261203j"></script>
-  <script src="js/state.js?v=20261203j"></script>
-  <script src="js/ranking.js?v=20261203j"></script>
-  <script src="js/puzzle.js?v=20261203j"></script>
-  <script src="js/cafe.js?v=20261203j"></script>
-  <script src="js/main.js?v=20261203j"></script>
+  <script src="js/config.js?v=20261203k"></script>
+  <script src="js/audio.js?v=20261203k"></script>
+  <script src="js/state.js?v=20261203k"></script>
+  <script src="js/ranking.js?v=20261203k"></script>
+  <script src="js/puzzle.js?v=20261203k"></script>
+  <script src="js/cafe.js?v=20261203k"></script>
+  <script src="js/main.js?v=20261203k"></script>
 </body>
 </html>

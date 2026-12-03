@@ -23,6 +23,8 @@
     JINAN_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
+    INTERIOR_EQUIPMENTS,
+    INTERIOR_EQUIPMENT_MAP,
     CAFE_LEVELS,
     QUEST_LIST,
     DECK_ZONES
@@ -117,6 +119,16 @@
         bestStage: 1,
         weeklyScore: 0
       },
+      // 본점 내부 로스팅·바 5대 바리스타 설비 (Lv.0 미설치 -> Lv.1 ~ Lv.5)
+      interiorEquipments: {
+        roaster: 0,
+        grinder: 0,
+        machine: 0,
+        brewing: 0,
+        deli: 0
+      },
+      // 향후 분점/프랜차이즈 확장 대비 예약 필드
+      franchises: {},
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -202,6 +214,22 @@
             weeklyScore: 0
           };
 
+      const pie = (parsed.interiorEquipments && typeof parsed.interiorEquipments === 'object')
+        ? parsed.interiorEquipments
+        : {};
+      const clampEqLv = (v) => Math.max(0, Math.min(5, Math.floor(Number(v) || 0)));
+      const mergedInteriorEquipments = {
+        roaster: clampEqLv(pie.roaster),
+        grinder: clampEqLv(pie.grinder),
+        machine: clampEqLv(pie.machine),
+        brewing: clampEqLv(pie.brewing),
+        deli: clampEqLv(pie.deli)
+      };
+      const mergedFranchises =
+        parsed.franchises && typeof parsed.franchises === 'object' && !Array.isArray(parsed.franchises)
+          ? { ...parsed.franchises }
+          : {};
+
       state = {
         ...def,
         ...parsed,
@@ -214,6 +242,8 @@
         dailyMissions: mergedDaily,
         profile: mergedProfile,
         weeklyRecord: mergedWeekly,
+        interiorEquipments: mergedInteriorEquipments,
+        franchises: mergedFranchises,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -792,10 +822,90 @@
     return true;
   }
 
-  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 배율 반영)
+  // ==================== Phase 1: 실내 5대 바리스타 설비 버프 & 업그레이드 ====================
+  function getInteriorBuffs() {
+    const eq = state.interiorEquipments || { roaster: 0, grinder: 0, machine: 0, brewing: 0, deli: 0 };
+    const lvOf = (id) => Math.max(0, Math.min(5, Math.floor(Number(eq[id]) || 0)));
+    const specOf = (id, lv) => {
+      const def = INTERIOR_EQUIPMENT_MAP[id];
+      return def && lv > 0 ? def.levels[lv - 1] : null;
+    };
+
+    const rLv = lvOf('roaster');
+    const gLv = lvOf('grinder');
+    const mLv = lvOf('machine');
+    const bLv = lvOf('brewing');
+    const dLv = lvOf('deli');
+
+    const totalLevel = rLv + gLv + mLv + bLv + dLv;
+    const dSpec = specOf('deli', dLv);
+
+    return {
+      levels: { roaster: rLv, grinder: gLv, machine: mLv, brewing: bLv, deli: dLv },
+      totalLevel,
+      maxTotalLevel: 25,
+      isMasterFlagship: totalLevel >= 25,
+      puzzleBeanBonusPct: specOf('roaster', rLv) ? specOf('roaster', rLv).value : 0,
+      speedReductionPct: specOf('grinder', gLv) ? specOf('grinder', gLv).value : 0,
+      drinkPriceBonusPct: specOf('machine', mLv) ? specOf('machine', mLv).value : 0,
+      vibeBonus: specOf('brewing', bLv) ? specOf('brewing', bLv).value : 0,
+      brunchSetChance: dSpec ? dSpec.value : 0,
+      truckGoldBonusPct: dSpec ? (dSpec.truckBonus || dLv * 0.1) : 0
+    };
+  }
+
+  function upgradeInteriorEquipment(equipId) {
+    const def = INTERIOR_EQUIPMENT_MAP[equipId];
+    if (!def) return { ok: false, reason: '알 수 없는 설비입니다.' };
+    if (state.buildingStage < 2) {
+      return { ok: false, reason: '건축 2단계(옐로우 컨테이너) 완공 후 실내 설비를 설치할 수 있어요!' };
+    }
+    if (!state.interiorEquipments) {
+      state.interiorEquipments = { roaster: 0, grinder: 0, machine: 0, brewing: 0, deli: 0 };
+    }
+    const curLv = Math.max(0, Math.min(5, Math.floor(Number(state.interiorEquipments[equipId]) || 0)));
+    if (curLv >= 5) {
+      return { ok: false, reason: '이미 Lv.5 최고 마스터 등급이에요!' };
+    }
+
+    const nextSpec = def.levels[curLv];
+    const lackGold = state.gold < nextSpec.goldCost;
+    const lackBeans = state.beans < nextSpec.beanCost;
+    if (lackGold || lackBeans) {
+      const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
+      const needTxt =
+        missing === 'both'
+          ? `골드(${nextSpec.goldCost.toLocaleString()}G)와 원두(${nextSpec.beanCost}개)가 모두 부족해요!`
+          : missing === 'beans'
+            ? `원두가 ${nextSpec.beanCost - Math.floor(state.beans)}개 부족해요! 사천성 퍼즐에서 원두를 모아보세요!`
+            : `골드가 ${(nextSpec.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+      return { ok: false, missing, reason: needTxt, nextSpec };
+    }
+
+    state.gold -= nextSpec.goldCost;
+    state.beans -= nextSpec.beanCost;
+    state.interiorEquipments[equipId] = curLv + 1;
+    save();
+    const buffs = getInteriorBuffs();
+    return {
+      ok: true,
+      equip: def,
+      newLevel: curLv + 1,
+      tierSpec: nextSpec,
+      justMasteredAll: buffs.isMasterFlagship
+    };
+  }
+
+  function getTruckRewardGold() {
+    const ib = getInteriorBuffs();
+    return Math.round(GAME_CONFIG.truckRewardGold * (1 + ib.truckGoldBonusPct));
+  }
+
+  // 현재 인테리어 점수, 카페 레벨, 팁 확률, 스폰 간격, 추가 객단가 등 파생 지표 계산 (한정판 ★1~★5 + 실내 설비 반영)
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
-    let interiorScore = bStage.interiorBonus;
+    const ib = getInteriorBuffs();
+    let interiorScore = bStage.interiorBonus + ib.vibeBonus;
     let tipChance = GAME_CONFIG.baseTipChance;
     let extraSeats = 0;
     let salesBonus = 0;
@@ -830,11 +940,13 @@
       }
     }
 
-    // 분위기 점수 + 메뉴 입간판/황금 힙망이 보너스만큼 손님 방문 주기 단축
-    const guestSpawnMs = Math.max(
+    // 분위기 점수 + 입간판/황금 힙망이 + 실내 그라인더(5%~30% 단축) 반영
+    const rawSpawnMs = Math.max(
       GAME_CONFIG.minGuestSpawnMs - 450,
       Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5 - spawnSpeedBonusMs)
     );
+    const guestSpawnMs = Math.max(850, Math.round(rawSpawnMs * (1 - ib.speedReductionPct)));
+    const idleIntervalMs = Math.max(2200, Math.round(GAME_CONFIG.idleTickMs * (1 - ib.speedReductionPct)));
 
     const maxGuests = bStage.maxSeatsBase + extraSeats;
     const unlockedZones = new Set(bStage.unlockedZones);
@@ -846,10 +958,12 @@
       nextCafeLevel,
       tipChance: Math.min(0.88, tipChance),
       guestSpawnMs,
+      idleIntervalMs,
       maxGuests,
       salesBonus,
       idleGoldBonus,
       extraDropGold,
+      interiorBuffs: ib,
       unlockedZones
     };
   }
@@ -1123,12 +1237,14 @@
     return { ok: true, zone: primaryZone };
   }
 
-  // 메뉴 판매 단가 계산 (레시피 레벨 + 설비 보너스 + 재고 유무 2배)
+  // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 음료 단가 보너스 + 설비 보너스 + 재고 유무 2배)
+  const DRINK_MENU_IDS = new Set(['brew_americano', 'creamy_latte', 'lemon_ade', 'jinan_hongsam_latte']);
   function getMenuUnitPrice(menuId, hasStock) {
     const def = MENU_MAP[menuId] || MENU_CATALOG[0];
     const st = state.menus[menuId] || { level: 1, stock: 0 };
     const m = getMetrics();
-    const recipeScaled = Math.round(def.basePrice * (1 + (st.level - 1) * 0.25));
+    const machineMult = DRINK_MENU_IDS.has(def.id) ? (1 + (m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0)) : 1;
+    const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
   }
@@ -1383,6 +1499,9 @@
     save,
     get,
     getMetrics,
+    getInteriorBuffs,
+    upgradeInteriorEquipment,
+    getTruckRewardGold,
     getDeckSpec,
     getNextDeckSpec,
     getGridSize,

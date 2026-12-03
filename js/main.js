@@ -17,6 +17,7 @@
     JINAN_REGIONS,
     getWeeklyPickupInfo,
     MENU_CATALOG,
+    INTERIOR_EQUIPMENTS,
     getStageSpec
   } = window.CBConfig;
 
@@ -30,6 +31,7 @@
   const $ = (id) => document.getElementById(id);
 
   let activeTab = 'cafe';
+  let cafeSpaceTab = 'deck'; // 'deck' | 'interior'
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
@@ -147,6 +149,7 @@
 
     syncQuestBar();
     syncTruckBar();
+    syncCafeSpaceTabs();
   }
 
   function syncQuestBar() {
@@ -178,10 +181,229 @@
       btn.disabled = true;
       btn.textContent = `🚚 ${left}초`;
     } else {
-      $('truckStatusText').textContent = `클릭 시 ${GAME_CONFIG.truckCooldownSec}초 후 +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘 귀환!`;
+      const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
+      $('truckStatusText').textContent = `클릭 시 ${GAME_CONFIG.truckCooldownSec}초 후 +${rewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘 귀환!`;
       btn.disabled = false;
-      btn.textContent = `🚚 출동!`;
+      btn.textContent = `🚚 출동 (+${rewardGold}G)`;
     }
+  }
+
+  // ==================== Phase 1: [외부 데크] <-> [내부 로스팅·바] 공간 전환 & 5대 설비 UI ====================
+  let lastInteriorRenderKey = '';
+
+  function getInteriorRenderKey() {
+    const st = State.get();
+    const ib = State.getInteriorBuffs();
+    const flags = INTERIOR_EQUIPMENTS.map((eq) => {
+      const lv = ib.levels[eq.id] || 0;
+      const next = lv < 5 ? eq.levels[lv] : null;
+      const gOk = next ? (st.gold >= next.goldCost ? 1 : 0) : 2;
+      const bOk = next ? (st.beans >= next.beanCost ? 1 : 0) : 2;
+      return `${lv}${gOk}${bOk}`;
+    }).join('-');
+    return `${st.buildingStage}|${flags}`;
+  }
+
+  function syncCafeSpaceTabs(forceRender = false) {
+    const st = State.get();
+    const unlocked = st.buildingStage >= 2;
+    const deckBtn = $('spaceTabDeckBtn');
+    const intBtn = $('spaceTabInteriorBtn');
+    const lockBadge = $('interiorLockBadge');
+
+    if (lockBadge) lockBadge.classList.toggle('hidden', unlocked);
+    if (intBtn) intBtn.classList.toggle('is-locked', !unlocked);
+
+    if (!unlocked && cafeSpaceTab === 'interior') {
+      cafeSpaceTab = 'deck';
+    }
+
+    const isDeck = cafeSpaceTab === 'deck';
+    if (deckBtn) {
+      deckBtn.classList.toggle('active', isDeck);
+      deckBtn.setAttribute('aria-selected', String(isDeck));
+    }
+    if (intBtn) {
+      intBtn.classList.toggle('active', !isDeck);
+      intBtn.setAttribute('aria-selected', String(!isDeck));
+    }
+    if ($('cafeDeckPanel')) $('cafeDeckPanel').classList.toggle('hidden', !isDeck);
+    if ($('cafeInteriorPanel')) $('cafeInteriorPanel').classList.toggle('hidden', isDeck);
+
+    if (!isDeck && unlocked) {
+      const nextKey = getInteriorRenderKey();
+      if (forceRender || nextKey !== lastInteriorRenderKey) {
+        lastInteriorRenderKey = nextKey;
+        renderInteriorPanel();
+      }
+    }
+  }
+
+  function switchCafeSpaceTab(space) {
+    const st = State.get();
+    if (space === 'interior' && st.buildingStage < 2) {
+      AudioFX.wrong();
+      showToast('🏗️ 건축 2단계(옐로우 컨테이너)를 세우면 실내 로스팅·바 공간이 열립니다!');
+      return;
+    }
+    cafeSpaceTab = space;
+    const isDeck = space === 'deck';
+    if (!isDeck) {
+      Cafe.setDecorateMode(false);
+    }
+    syncCafeSpaceTabs(true);
+    // 외부 데크 시뮬레이션·수익 타이머는 계속 유지(lobbyPaused=false)하고, 캔버스 렌더만 효율적으로 전환!
+    if (activeTab === 'cafe' && !inTitleScreen) {
+      Cafe.setActive(isDeck);
+    }
+  }
+
+  function renderInteriorPanel() {
+    const st = State.get();
+    const ib = State.getInteriorBuffs();
+
+    const masterBadge = $('interiorMasterBadge');
+    if (masterBadge) masterBadge.classList.toggle('hidden', !ib.isMasterFlagship);
+
+    const totalEl = $('interiorTotalLvText');
+    if (totalEl) totalEl.textContent = `실내 설비 총합 Lv.${ib.totalLevel} / ${ib.maxTotalLevel}`;
+
+    const summaryEl = $('interiorBuffSummaryText');
+    if (summaryEl) {
+      const parts = [];
+      if (ib.puzzleBeanBonusPct > 0) parts.push(`🫘원두+${Math.round(ib.puzzleBeanBonusPct * 100)}%`);
+      if (ib.speedReductionPct > 0) parts.push(`⚡주기-${Math.round(ib.speedReductionPct * 100)}%`);
+      if (ib.drinkPriceBonusPct > 0) parts.push(`☕음료+${Math.round(ib.drinkPriceBonusPct * 100)}%`);
+      if (ib.vibeBonus > 0) parts.push(`✨분위기+${ib.vibeBonus}`);
+      if (ib.brunchSetChance > 0) parts.push(`🥪2배+${Math.round(ib.brunchSetChance * 100)}%`);
+      if (ib.truckGoldBonusPct > 0) parts.push(`🚚트럭+${Math.round(ib.truckGoldBonusPct * 100)}%`);
+      summaryEl.textContent =
+        parts.length > 0
+          ? parts.join(' · ')
+          : '설비를 설치하면 사천성 원두 보상·매장 수익·분위기가 영구 강화됩니다!';
+    }
+
+    // 1) 상단 실내 바 5대 시각 슬롯
+    const slotsEl = $('interiorVisualSlots');
+    if (slotsEl) {
+      slotsEl.innerHTML = INTERIOR_EQUIPMENTS.map((eq) => {
+        const lv = ib.levels[eq.id] || 0;
+        const curSpec = lv > 0 ? eq.levels[lv - 1] : null;
+        const tierCls = lv >= 5 ? 'lv-active lv-master' : lv >= 3 ? 'lv-active lv-high' : lv > 0 ? 'lv-active' : 'lv-zero';
+        const steamHtml = lv >= 5 ? '<span class="iv-steam">✨</span>' : lv >= 3 ? '<span class="iv-steam">💨</span>' : '';
+        return `
+          <button class="iv-slot ${tierCls}" type="button" data-scroll-eq="${eq.id}" title="${eq.name} (${lv === 0 ? '미설치' : curSpec.title})">
+            ${steamHtml}
+            <span class="iv-zone">${eq.zoneName}</span>
+            <span class="iv-ico">${eq.icon}</span>
+            <span class="iv-name">${curSpec ? curSpec.title : eq.name}</span>
+            <span class="iv-lv-pill">${lv >= 5 ? '👑 MAX' : lv > 0 ? `Lv.${lv}` : '미설치'}</span>
+          </button>`;
+      }).join('');
+
+      slotsEl.querySelectorAll('[data-scroll-eq]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          AudioFX.click();
+          const card = document.getElementById(`eqCard_${btn.getAttribute('data-scroll-eq')}`);
+          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      });
+    }
+
+    // 2) 하단 5대 설비 관리 카드 리스트
+    const listEl = $('interiorEquipList');
+    if (!listEl) return;
+
+    listEl.innerHTML = INTERIOR_EQUIPMENTS.map((eq) => {
+      const lv = ib.levels[eq.id] || 0;
+      const isMax = lv >= 5;
+      const curSpec = lv > 0 ? eq.levels[lv - 1] : null;
+      const nextSpec = !isMax ? eq.levels[lv] : null;
+
+      const lackGold = nextSpec ? st.gold < nextSpec.goldCost : false;
+      const lackBeans = nextSpec ? st.beans < nextSpec.beanCost : false;
+      const canUpgrade = Boolean(nextSpec && !lackGold && !lackBeans);
+
+      const dotsHtml = [1, 2, 3, 4, 5]
+        .map((n) => `<span class="eq-dot ${n <= lv ? (lv >= 5 ? 'master' : 'filled') : ''}"></span>`)
+        .join('');
+
+      let btnText = '';
+      if (isMax) {
+        btnText = '👑 Lv.5 마스터 등급 완료';
+      } else if (canUpgrade) {
+        btnText = `${lv === 0 ? '🛠️ 설치' : `⬆️ Lv.${lv + 1} 승급`} (🪙 ${nextSpec.goldCost.toLocaleString()}G + 🫘 ${nextSpec.beanCost})`;
+      } else if (lackGold && lackBeans) {
+        btnText = `골드·원두 부족 (🪙 ${nextSpec.goldCost.toLocaleString()}G + 🫘 ${nextSpec.beanCost})`;
+      } else if (lackBeans) {
+        btnText = `원두 ${nextSpec.beanCost - Math.floor(st.beans)}개 부족 (🪙 ${nextSpec.goldCost.toLocaleString()}G + 🫘 ${nextSpec.beanCost})`;
+      } else {
+        btnText = `골드 ${(nextSpec.goldCost - Math.floor(st.gold)).toLocaleString()}G 부족 (🪙 ${nextSpec.goldCost.toLocaleString()}G + 🫘 ${nextSpec.beanCost})`;
+      }
+
+      return `
+        <article id="eqCard_${eq.id}" class="eq-card ${isMax ? 'is-master' : ''}">
+          <div class="eq-top">
+            <div class="eq-title-group">
+              <div class="eq-ico-box">${eq.icon}</div>
+              <div class="eq-title-text">
+                <strong>${eq.name} · ${curSpec ? curSpec.title : '미설치 (Lv.0)'}</strong>
+                <small>${eq.zoneName} · ${eq.desc}</small>
+              </div>
+            </div>
+            <div class="eq-dots" aria-label="레벨 ${lv} / 5">${dotsHtml}</div>
+          </div>
+          <div class="eq-buff-box">
+            <span>현재: <strong>${curSpec ? curSpec.label : '효과 없음'}</strong></span>
+            ${nextSpec ? `<span class="eq-buff-next">다음(Lv.${lv + 1}): ${nextSpec.title} (${nextSpec.label})</span>` : '<span class="eq-buff-next">✨ 최고 성능 발휘 중!</span>'}
+          </div>
+          <div class="eq-btn-row">
+            <button
+              class="lc-btn ${!isMax && !canUpgrade ? 'eq-btn-shortage' : ''}"
+              data-upgrade-eq="${eq.id}"
+              ${isMax ? 'disabled' : ''}
+            >${btnText}</button>
+            ${lackBeans && !isMax ? '<button class="lc-btn alt" data-go-puzzle-beans="1" style="flex:0 0 auto;padding:8px 11px;">🧩 원두 모으기</button>' : ''}
+          </div>
+        </article>`;
+    }).join('');
+
+    listEl.querySelectorAll('[data-upgrade-eq]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const eqId = btn.getAttribute('data-upgrade-eq');
+        const res = State.upgradeInteriorEquipment(eqId);
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          if (res.missing === 'beans' || res.missing === 'both') {
+            showToast('💡 오른쪽 [🧩 원두 모으기] 버튼으로 사천성에서 원두를 바로 모을 수 있어요!');
+          }
+          return;
+        }
+
+        AudioFX.buildFanfare();
+        if (res.newLevel >= 5 || res.justMasteredAll) {
+          AudioFX.gachaSsrFanfare();
+          launchGoldenConfetti();
+        }
+        showToast(
+          res.justMasteredAll
+            ? '✨ 축하합니다! 5대 설비 총합 25레벨 [마스터 로스터리 플래그십]을 완성했어요!'
+            : `${res.equip.icon} [${res.tierSpec.title} (Lv.${res.newLevel})] 완성! (${res.tierSpec.label})`
+        );
+        renderInteriorPanel();
+        syncHud();
+        if (Account) Account.scheduleAutoSave();
+        if (Ranking) Ranking.syncMyScore({ force: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-go-puzzle-beans]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        switchTab('puzzle');
+      });
+    });
   }
 
   function syncDecorateBanner() {
@@ -238,7 +460,7 @@
       window.scrollTo(0, 0);
     }
 
-    Cafe.setActive(isCafe);
+    Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
     Puzzle.setPaused(isCafe);
     if (!isCafe) {
       renderStageSelect();
@@ -1708,6 +1930,8 @@
     $('tabCafeBtn').addEventListener('click', () => { AudioFX.click(); switchTab('cafe'); });
     $('tabPuzzleBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
     $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+    $('spaceTabDeckBtn').addEventListener('click', () => { AudioFX.click(); switchCafeSpaceTab('deck'); });
+    $('spaceTabInteriorBtn').addEventListener('click', () => { switchCafeSpaceTab('interior'); });
 
     $('muteBtn').addEventListener('click', () => {
       const st = State.get();
@@ -2247,7 +2471,8 @@
             ? `🫘 +${res.timeBeans} · 🪙 +${res.timeGold}G`
             : '여유 모드 (시간 제한 없음)';
           $('rwCombo').textContent = `🪙 +${res.comboGold}G (최대 x${res.maxCombo})`;
-          $('rwTotal').textContent = `🫘 +${res.totalBeans} · 🪙 +${res.totalGold}G`;
+          const roasterTxt = res.roasterBonusBeans > 0 ? ` (🔥로스터 +${res.roasterBonusBeans})` : '';
+          $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt} · 🪙 +${res.totalGold}G`;
           setTimeout(() => openModal('clearModal'), 340);
         }
       }

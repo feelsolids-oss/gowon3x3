@@ -513,7 +513,7 @@
 
       this.bindViewportInputs();
 
-      this.idleHandle = setInterval(() => this.tickIdleRevenue(), GAME_CONFIG.idleTickMs);
+      this.idleElapsedMs = 0;
       this.nextSpawnAt = performance.now() + 700;
       this.lastTs = performance.now();
 
@@ -953,9 +953,10 @@
 
     completeTruckReturn(ts) {
       const st = State.get();
+      const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
       st.truckDispatched = false;
       st.truckReadyAt = 0;
-      st.gold += GAME_CONFIG.truckRewardGold;
+      st.gold += rewardGold;
       st.beans += GAME_CONFIG.truckRewardBeans;
       State.save();
 
@@ -963,8 +964,8 @@
       this.truckAnimStart = ts;
       AudioFX.stageClear();
       const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 12, base.y - 38, `🎉 케이터링 완료! +${GAME_CONFIG.truckRewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
-      this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${GAME_CONFIG.truckRewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
+      this.spawnFloat(base.x - 12, base.y - 38, `🎉 케이터링 완료! +${rewardGold}G +${GAME_CONFIG.truckRewardBeans}🫘`, '#D96A14');
+      this.callbacks.onToast(`🚚 커피부릉 귀환! 케이터링 보너스 +${rewardGold}G, 원두 +${GAME_CONFIG.truckRewardBeans}!`);
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 
@@ -1360,12 +1361,18 @@
       if (ateOutdoors) {
         earned = Math.round(earned * (1 + (GAME_CONFIG.outdoorDiningBonusRatio || 0.25)));
       }
+      // 실내 델리 & 쇼케이스: 브런치 세트 주문(수익 2배) 확률 발동!
+      const brunchChance = (m.interiorBuffs && m.interiorBuffs.brunchSetChance) || 0;
+      const isBrunchSet2x = brunchChance > 0 && Math.random() < brunchChance;
+      if (isBrunchSet2x) {
+        earned = Math.round(earned * 2);
+      }
       const isTip = Math.random() < m.tipChance;
       if (isTip) earned = Math.round(earned * (1 + GAME_CONFIG.tipBonusRatio));
       // 용담호 감성 불멍 화로존 추가 골드 드롭 보너스
       const campBonus = m.extraDropGold || 0;
       earned += campBonus;
-      const heartsGain = (isTip ? 3 : 1) + (ateOutdoors ? 1 : 0);
+      const heartsGain = (isTip ? 3 : 1) + (ateOutdoors ? 1 : 0) + (isBrunchSet2x ? 1 : 0);
 
       st.gold += earned;
       st.hearts += heartsGain;
@@ -1373,11 +1380,11 @@
       State.save();
 
       const pt = gridToIso(guest.r + 0.5, guest.c + 0.5);
-      const tag = `${ateOutdoors ? '☀️' : ''}${campBonus > 0 ? '🔥' : ''}`;
+      const tag = `${isBrunchSet2x ? '🥪세트2x!' : ''}${ateOutdoors ? '☀️' : ''}${campBonus > 0 ? '🔥' : ''}`;
       const txt = isTip
         ? `🪙+${earned}G 팁!${tag} ♥+${heartsGain}`
         : `🪙+${earned}G${tag} ♥+${heartsGain}`;
-      this.spawnFloat(pt.x, pt.y - 42, txt, isTip ? '#D96A14' : (ateOutdoors ? '#2B8A3E' : '#D64F7B'));
+      this.spawnFloat(pt.x, pt.y - 42, txt, isBrunchSet2x ? '#C2255C' : isTip ? '#D96A14' : (ateOutdoors ? '#2B8A3E' : '#D64F7B'));
       if (this.active) AudioFX.coin();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
     },
@@ -1429,6 +1436,14 @@
         sp.y += sp.vy * dt;
         sp.vy += 65 * dt;
         if (sp.life >= sp.maxLife) this.expandSparks.splice(i, 1);
+      }
+
+      // 실내 그라인더 단축 주기에 맞춰 자동 방치 골드 수익 실시간 정산 (실내 바 뷰에서도 중단 없이 동작!)
+      this.idleElapsedMs = (this.idleElapsedMs || 0) + dt * 1000;
+      const idleInterval = m.idleIntervalMs || GAME_CONFIG.idleTickMs;
+      if (this.idleElapsedMs >= idleInterval) {
+        this.idleElapsedMs -= idleInterval;
+        this.tickIdleRevenue();
       }
 
       if (ts >= this.nextSpawnAt) {

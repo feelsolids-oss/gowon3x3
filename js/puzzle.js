@@ -1194,7 +1194,11 @@
         : 0;
       const comboGold = Math.round(Math.max(0, this.maxCombo - 1) * GAME_CONFIG.comboBonusGoldPerStep * spec.rewardMultiplier);
 
-      const totalBeans = baseBeans + timeBeans;
+      const rawBeans = baseBeans + timeBeans;
+      const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { puzzleBeanBonusPct: 0 };
+      const roasterBonusPct = ib.puzzleBeanBonusPct || 0;
+      const roasterBonusBeans = roasterBonusPct > 0 ? Math.round(rawBeans * roasterBonusPct) : 0;
+      const totalBeans = rawBeans + roasterBonusBeans;
       const totalGold = baseGold + timeGold + comboGold;
 
       const clearedStage = this.board.stageNum;
@@ -1224,6 +1228,8 @@
           timeGold,
           comboGold,
           maxCombo: this.maxCombo,
+          roasterBonusBeans,
+          roasterBonusPct,
           totalBeans,
           totalGold,
           justUnlockedEndless
