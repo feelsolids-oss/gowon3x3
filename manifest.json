@@ -1,0 +1,26 @@
+{
+  "name": "커피브루 키우기 : 진안 사천성 & 카페 타이쿤",
+  "short_name": "커피브루",
+  "description": "전북 진안군 브루커피연구소(BREWCOFFEE Lab)를 키우며 즐기는 전 세대 사천성 퍼즐 & 아이소메트릭 카페 타이쿤",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#FFFDF7",
+  "background_color": "#FFF8E7",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "assets/app_icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app_icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

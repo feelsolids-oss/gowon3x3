@@ -1205,6 +1205,9 @@
       st.currentStage = clearedStage + 1;
       if (st.currentStage > st.highestStage) st.highestStage = st.currentStage;
       if (justUnlockedEndless) st.endlessUnlocked = true;
+      // 주간 사천성 개인전 & 진안 11개 읍·면 대항전 점수 자동 합산
+      const weeklyGain = Math.round(totalGold + totalBeans * 5 + this.maxCombo * 40 + (this.feverBonusGoldTotal || 0));
+      State.recordWeeklyPuzzleScore(clearedStage, weeklyGain);
       State.recordMissionProgress('stage_clear', 1);
       State.save();
 

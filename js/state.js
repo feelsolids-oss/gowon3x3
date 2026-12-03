@@ -15,9 +15,11 @@
     COMMON_GACHA_POOL,
     SPECIAL_MAP,
     ALL_FURNITURE_MAP,
+    getCurrentWeekIndex,
     getWeeklyPickupInfo,
     getKstDateKey,
     createDailyMissionsForDate,
+    JINAN_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
     CAFE_LEVELS,
@@ -87,6 +89,17 @@
         missions: createDailyMissionsForDate(getKstDateKey()),
         allClearClaimed: false
       },
+      // 진안군 랭킹 프로필 & 주간 기록 (KST 월요일 00:00 자동 리셋)
+      profile: {
+        nickname: '',
+        region: '진안읍',
+        registered: false
+      },
+      weeklyRecord: {
+        weekIndex: getCurrentWeekIndex(),
+        bestStage: 1,
+        weeklyScore: 0
+      },
       // 설정 & 오프라인 수익
       muted: false,
       lastSavedAt: Date.now()
@@ -138,6 +151,27 @@
               allClearClaimed: false
             };
 
+      const curWeek = getCurrentWeekIndex();
+      const pp = parsed.profile || {};
+      const mergedProfile = {
+        nickname: typeof pp.nickname === 'string' ? pp.nickname.trim().slice(0, 12) : '',
+        region: JINAN_REGIONS.includes(pp.region) ? pp.region : '진안읍',
+        registered: Boolean(pp.registered && pp.nickname && String(pp.nickname).trim())
+      };
+      const pw = parsed.weeklyRecord || {};
+      const mergedWeekly =
+        Number(pw.weekIndex) === curWeek
+          ? {
+              weekIndex: curWeek,
+              bestStage: Math.max(1, Number(pw.bestStage) || 1),
+              weeklyScore: Math.max(0, Number(pw.weeklyScore) || 0)
+            }
+          : {
+              weekIndex: curWeek,
+              bestStage: 1,
+              weeklyScore: 0
+            };
+
       state = {
         ...def,
         ...parsed,
@@ -149,6 +183,8 @@
         },
         gachaState: mergedGacha,
         dailyMissions: mergedDaily,
+        profile: mergedProfile,
+        weeklyRecord: mergedWeekly,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -479,6 +515,114 @@
     if (dm.missions.some((m) => m.progress >= m.target && !m.claimed)) return true;
     if (!dm.allClearClaimed && dm.missions.every((m) => m.progress >= m.target)) return true;
     return false;
+  }
+
+  // ==================== 랭킹 프로필 · 주간 점수 · 세이브 코드 백업/복구 ====================
+  function ensureWeeklyRecord() {
+    const curWeek = getCurrentWeekIndex();
+    if (!state.weeklyRecord || state.weeklyRecord.weekIndex !== curWeek) {
+      state.weeklyRecord = { weekIndex: curWeek, bestStage: 1, weeklyScore: 0 };
+      save();
+    }
+    return state.weeklyRecord;
+  }
+
+  function updateProfile(nickname, region) {
+    const cleanNick = String(nickname || '').trim().slice(0, 12);
+    if (!cleanNick) {
+      return { ok: false, reason: '닉네임을 1자 이상 입력해 주세요!' };
+    }
+    const cleanRegion = JINAN_REGIONS.includes(region) ? region : '진안읍';
+    state.profile = {
+      nickname: cleanNick,
+      region: cleanRegion,
+      registered: true
+    };
+    save();
+    return { ok: true, profile: state.profile };
+  }
+
+  function recordWeeklyPuzzleScore(stageNum, scoreGain) {
+    const wr = ensureWeeklyRecord();
+    wr.weeklyScore += Math.max(0, Math.round(scoreGain || 0));
+    if (stageNum > wr.bestStage) wr.bestStage = stageNum;
+    save();
+    return wr;
+  }
+
+  function getInteriorRankingScore() {
+    const m = getMetrics();
+    const owned = (state.gachaState && state.gachaState.ownedSpecials) || {};
+    let specialStarPts = 0;
+    Object.keys(owned).forEach((id) => {
+      const def = SPECIAL_MAP[id];
+      const info = getOwnedSpecial(id);
+      if (!info) return;
+      const weight = def && def.isLimited ? 320 : 90;
+      specialStarPts += info.stars * weight;
+    });
+    return m.cafeLevel.level * 250 + m.interiorScore * 10 + specialStarPts + (state.deckLevel - 1) * 180;
+  }
+
+  // 체크섬(FNV-1a 32-bit) 포함 UTF-8 안전 Base64 백업 코드 인코딩/디코딩
+  function fnv1aHex(str) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToUtf8(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function exportBackupCode() {
+    save();
+    const jsonStr = JSON.stringify({ v: 1, savedAt: Date.now(), data: state });
+    const chk = fnv1aHex(jsonStr);
+    const b64 = utf8ToBase64(jsonStr);
+    return `CB1-${chk}-${b64}`;
+  }
+
+  function importBackupCode(rawCode) {
+    try {
+      const trimmed = String(rawCode || '').trim().replace(/\s+/g, '');
+      if (!trimmed.startsWith('CB1-')) {
+        return { ok: false, reason: '올바른 커피브루 백업 코드(CB1-...) 형식이 아니에요.' };
+      }
+      const parts = trimmed.split('-');
+      if (parts.length < 3) {
+        return { ok: false, reason: '백업 코드가 일부 잘렸거나 손상되었습니다.' };
+      }
+      const expectedChk = parts[1];
+      const b64 = parts.slice(2).join('-');
+      const jsonStr = base64ToUtf8(b64);
+      const actualChk = fnv1aHex(jsonStr);
+      if (actualChk !== expectedChk) {
+        return { ok: false, reason: '체크섬 검증에 실패했습니다. 코드를 끝까지 정확히 복사해 붙여넣어 주세요.' };
+      }
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || !parsed.data || typeof parsed.data !== 'object') {
+        return { ok: false, reason: '백업 데이터 형식이 올바르지 않습니다.' };
+      }
+      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(parsed.data));
+      load();
+      return { ok: true, state };
+    } catch {
+      return { ok: false, reason: '백업 코드를 해석할 수 없습니다. 다시 확인해 주세요.' };
+    }
   }
 
   function exchangeStampForSpecial(specialId) {
@@ -1133,6 +1277,12 @@
     claimDailyMission,
     claimDailyAllClear,
     hasClaimableDailyMission,
+    ensureWeeklyRecord,
+    updateProfile,
+    recordWeeklyPuzzleScore,
+    getInteriorRankingScore,
+    exportBackupCode,
+    importBackupCode,
     ImageCache,
     TileAtlas
   };

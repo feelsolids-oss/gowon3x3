@@ -123,6 +123,13 @@
       capsulePairChance: 0.5,       // 판당 럭키 캡슐 타일 쌍 등장 확률
       icePairsMin: 2,               // 얼음 스테이지 최소 얼음 쌍
       icePairsMax: 3                // 얼음 스테이지 최대 얼음 쌍
+    },
+
+    // 하이브리드 온라인 랭킹 연동 설정 (URL만 입력하면 즉시 실시간 랭킹 전환)
+    RANKING_API: {
+      provider: 'local',            // 'local' | 'firebase' | 'supabase' | 'gas'
+      endpointUrl: '',              // 예: 'https://your-project.firebaseio.com/rankings.json' 또는 Apps Script / Supabase URL
+      apiKey: ''                    // Supabase 등 인증 키 필요 시 입력
     }
   };
 
@@ -1027,6 +1034,22 @@
     ];
   }
 
+  // 진안군 11개 읍·면 + 타지역 손님 행정구역 목록 (읍·면 주간 대항전용)
+  const JINAN_REGIONS = [
+    '진안읍',
+    '용담면',
+    '안천면',
+    '동향면',
+    '상전면',
+    '백운면',
+    '성수면',
+    '마령면',
+    '부귀면',
+    '정천면',
+    '주천면',
+    '타지역 손님'
+  ];
+
   global.CBConfig = {
     GAME_CONFIG,
     ASSET_PATHS,
@@ -1048,6 +1071,7 @@
     DRINK_TILE_IDS,
     getKstDateKey,
     createDailyMissionsForDate,
+    JINAN_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
     QUEST_LIST,

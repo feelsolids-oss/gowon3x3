@@ -4,7 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>커피브루 키우기 × 진안군 사천성</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#FFFDF7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="커피브루" />
+  <link rel="apple-touch-icon" href="assets/app_icon.png" />
+  <link rel="icon" type="image/png" href="assets/app_icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -32,6 +38,7 @@
             <span id="hudMultTxt" class="mult-pill">1.0x</span>
           </div>
           <button id="muteBtn" class="icon-circle-btn" aria-label="음소거 토글" title="효과음 켜기/끄기">🔊</button>
+          <button id="openSettingsModalBtn" class="icon-circle-btn" aria-label="설정 및 앱 설치" title="설정 · 앱 설치 · 백업">⚙️</button>
         </div>
       </div>
 
@@ -98,6 +105,7 @@
             <button id="camZoomOutBtn" class="cam-mini-btn" title="화면 축소" aria-label="화면 축소">🔍-</button>
             <button id="camResetBtn" class="cam-mini-btn cam-mini-wide" title="현재 데크 한눈에 보기" aria-label="한눈에 보기">🏠 한눈에</button>
           </div>
+          <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
         </div>
 
         <!-- Stage 4 커피부릉 파견 바 -->
@@ -136,7 +144,7 @@
           </button>
           <button id="openRankingModalBtn" class="action-tile-btn">
             <span class="act-ico">🏆</span>
-            <span class="act-lbl">기록</span>
+            <span class="act-lbl">동네 랭킹</span>
           </button>
         </div>
 
@@ -438,14 +446,124 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 4: 경영 기록 & 진안군 랭킹 ==================== -->
+  <!-- ==================== 모달 4: 진안군 11개 읍·면 주간 랭킹전 ==================== -->
   <div id="rankingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-sheet">
+    <div class="modal-sheet gacha-sheet">
       <div class="modal-head">
-        <h2>🏆 진안군 커피브루 기록 &amp; 랭킹</h2>
+        <h2>🏆 우리동네 랭킹전</h2>
         <button class="modal-close" data-close-modal="rankingModal" aria-label="닫기">✕</button>
       </div>
+
+      <!-- 주간 초기화 타이머 & 모드 상태 -->
+      <div class="gacha-timer-banner">
+        <span id="rankingModeLabel">🏘️ 진안군 11개 읍·면 주간전</span>
+        <strong id="rankingCountdownText">0일 00:00:00</strong>
+      </div>
+
+      <!-- 내 프로필 등록 / 변경 바 -->
+      <div id="rankingProfileBox" class="rank-profile-box">
+        <div id="rankingProfileSummary" class="rank-profile-summary">
+          <span id="rankingMyProfileTxt">내 소속: 진안읍 · 닉네임 미등록</span>
+          <button id="rankingEditProfileBtn" class="btn-xs-cream">✏️ 프로필 등록</button>
+        </div>
+        <div id="rankingProfileForm" class="rank-profile-form hidden">
+          <input id="rankNickInput" type="text" maxlength="12" placeholder="랭킹 닉네임 입력 (최대 12자)" autocomplete="off" />
+          <select id="rankRegionSelect" aria-label="진안군 소속 읍면 선택"></select>
+          <button id="rankSaveProfileBtn" class="lc-btn">💾 등록 완료</button>
+        </div>
+      </div>
+
+      <!-- 3개 리더보드 탭 -->
+      <div class="modal-tabs modal-tabs-3" role="tablist">
+        <button id="rankTabIndivBtn" class="modal-tab-btn active" role="tab">🔥 주간 개인전</button>
+        <button id="rankTabRegionBtn" class="modal-tab-btn" role="tab">🏘️ 11개 읍·면전</button>
+        <button id="rankTabCafeBtn" class="modal-tab-btn" role="tab">☕ 베스트 카페</button>
+      </div>
+
+      <p id="rankingTabDesc" class="modal-desc">매주 월요일 00시(KST) 초기화! 진안군 이웃들과 실력을 겨뤄보세요.</p>
       <div id="rankingContent" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4-B: 설정 · PWA 앱 설치 · 세이브 코드 백업/복구 ==================== -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet gacha-sheet">
+      <div class="modal-head">
+        <h2>⚙️ 설정 · 앱 설치 · 데이터 백업</h2>
+        <button class="modal-close" data-close-modal="settingsModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-list">
+        <!-- 1. PWA 앱 설치 -->
+        <article class="list-card done">
+          <div class="lc-top">
+            <span class="lc-title">📲 스마트폰 앱처럼 설치하기</span>
+            <span class="lc-tag ok">전체화면 PWA</span>
+          </div>
+          <p class="lc-desc">홈 화면에 추가하면 주소창 없이 진짜 앱처럼 시원하게 즐길 수 있어요!</p>
+          <div class="lc-btn-row">
+            <button id="installAppBtn" class="lc-btn">📲 홈 화면에 앱 설치</button>
+          </div>
+        </article>
+
+        <!-- 2. 효과음 ON/OFF -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">🔊 사운드 효과음</span>
+            <button id="settingsSoundToggleBtn" class="btn-xs-dark">켜짐 (ON)</button>
+          </div>
+          <p class="lc-desc">타일 클릭, 콤보 피버, 건물 완공, 캡슐 뽑기 효과음을 켜거나 끕니다.</p>
+        </article>
+
+        <!-- 3. 내 카페 세이브 코드 백업 / 복구 -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">💾 세이브 코드 백업 &amp; 복구</span>
+            <span class="lc-tag">체크섬 보호</span>
+          </div>
+          <p class="lc-desc">기기를 바꾸거나 브라우저 기록을 지워도 백업 코드만 있으면 카페·한정판을 100% 복원할 수 있어요!</p>
+          <div class="lc-btn-row">
+            <button id="copyBackupBtn" class="lc-btn">💾 내 카페 백업 코드 복사</button>
+          </div>
+          <textarea id="backupCodeTextarea" class="backup-textarea" rows="3" placeholder="여기에 복사해 둔 백업 코드(CB1-...)를 붙여넣고 아래 버튼을 누르세요."></textarea>
+          <div class="lc-btn-row">
+            <button id="importBackupBtn" class="lc-btn alt">📂 백업 코드 불러오기</button>
+          </div>
+        </article>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4-C: 아이폰(iOS Safari) 친절 앱 설치 안내 ==================== -->
+  <div id="iosInstallModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card">
+      <div class="modal-head">
+        <h2>🍎 아이폰 홈 화면 앱 설치 안내</h2>
+        <button class="modal-close" data-close-modal="iosInstallModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="ios-guide-steps">
+        <div class="ios-step-card">
+          <span class="ios-step-num">1</span>
+          <div>
+            <strong>화면 맨 아래 [공유 ⬆️] 버튼 누르기</strong>
+            <small>네모 상자 위로 화살표가 올라간 아이콘을 눌러주세요.</small>
+          </div>
+        </div>
+        <div class="ios-step-card">
+          <span class="ios-step-num">2</span>
+          <div>
+            <strong>메뉴에서 [홈 화면에 추가 ➕] 선택</strong>
+            <small>목록을 살짝 위로 올리면 '홈 화면에 추가'가 보여요.</small>
+          </div>
+        </div>
+        <div class="ios-step-card">
+          <span class="ios-step-num">3</span>
+          <div>
+            <strong>오른쪽 위 [추가] 누르면 완성!</strong>
+            <small>바탕화면에 귀여운 커피브루 아이콘이 생깁니다 ☕</small>
+          </div>
+        </div>
+      </div>
+      <button class="btn-primary-wide" data-close-modal="iosInstallModal">확인했어요!</button>
     </div>
   </div>
 
@@ -498,10 +616,11 @@
   <div id="flyLayer" class="fly-layer" aria-hidden="true"></div>
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
-  <!-- 명확히 분리된 6개 JS 모듈 -->
+  <!-- 명확히 분리된 7개 JS 모듈 -->
   <script src="js/config.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/state.js"></script>
+  <script src="js/ranking.js"></script>
   <script src="js/puzzle.js"></script>
   <script src="js/cafe.js"></script>
   <script src="js/main.js"></script>

@@ -405,6 +405,30 @@ button, select {
   padding: 0 10px;
 }
 
+/* 우측 하단 '📸 카페 찍기' 포토카드 버튼 */
+.cam-photo-btn {
+  position: absolute;
+  bottom: 9px;
+  right: 9px;
+  z-index: 6;
+  height: 33px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: rgba(255, 253, 247, 0.95);
+  color: var(--espresso);
+  font-size: 0.77rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.cam-photo-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 rgba(74, 49, 35, 0.35);
+}
+
 /* 커피부릉 파견 바 */
 .truck-bar {
   margin-top: 9px;
@@ -1992,6 +2016,133 @@ button, select {
 
 .tile-btn.ice-thaw-pop {
   animation: popIn 0.28s ease;
+}
+
+/* ==================== 진안군 3탭 랭킹 · 설정 백업 · iOS 안내 ==================== */
+.modal-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.modal-tabs-3 .modal-tab-btn {
+  font-size: 0.73rem;
+  padding: 7px 4px;
+}
+
+.rank-profile-box {
+  background: #fff5d6;
+  border: 2px solid var(--espresso);
+  border-radius: 15px;
+  padding: 8px 10px;
+  margin-bottom: 9px;
+}
+
+.rank-profile-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.rank-profile-form {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.rank-profile-form input,
+.rank-profile-form select {
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--espresso);
+  background: #fffdf7;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--espresso);
+}
+
+.rank-profile-form .lc-btn {
+  grid-column: 1 / -1;
+}
+
+.rank-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1.8px solid var(--espresso);
+  background: var(--cream);
+  font-size: 0.74rem;
+  font-weight: 900;
+  margin-right: 4px;
+}
+
+.rank-medal.top1 { background: #ffd43b; }
+.rank-medal.top2 { background: #dee2e6; }
+.rank-medal.top3 { background: #ffc078; }
+
+.backup-textarea {
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid var(--espresso);
+  background: #fffdf7;
+  padding: 8px 10px;
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: var(--espresso);
+  resize: none;
+  margin-top: 4px;
+}
+
+.ios-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 8px 0 14px;
+  text-align: left;
+}
+
+.ios-step-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 2px solid var(--espresso);
+  background: var(--cream-warm);
+}
+
+.ios-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--espresso);
+  background: var(--yellow);
+  color: var(--espresso);
+  font-size: 0.95rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ios-step-card strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--espresso);
+}
+
+.ios-step-card small {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
 }
 
 @keyframes hintBlink {

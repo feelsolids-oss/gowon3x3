@@ -14,6 +14,7 @@
     WEEKLY_GACHA_POOL,
     SPECIAL_ITEMS_LIST,
     ALL_FURNITURE_MAP,
+    JINAN_REGIONS,
     getWeeklyPickupInfo,
     MENU_CATALOG,
     getStageSpec
@@ -21,6 +22,7 @@
 
   const AudioFX = window.CBAudio;
   const State = window.CBState;
+  const Ranking = window.CBRanking;
   const Puzzle = window.CBPuzzle;
   const Cafe = window.CBCafe;
 
@@ -29,6 +31,9 @@
   let activeTab = 'cafe';
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
+  let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
+  let cachedRankingData = null;
+  let deferredInstallPrompt = null;
   let gachaSpinning = false;
   let confettiRaf = null;
 
@@ -996,42 +1001,226 @@
     });
   }
 
-  // 4) 기록 & 진안군 랭킹 모달
-  function renderRankingModal() {
+  // ==================== 4) 진안군 11개 읍·면 3탭 주간 랭킹전 ====================
+  function initRegionSelectOptions() {
+    const sel = $('rankRegionSelect');
+    if (!sel) return;
+    sel.innerHTML = JINAN_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
+  }
+
+  function syncRankingProfileUI(forceOpenForm = false) {
+    const st = State.get();
+    const prof = st.profile || { nickname: '', region: '진안읍', registered: false };
+    $('rankingMyProfileTxt').textContent = prof.registered
+      ? `내 소속: [${prof.region}] ${prof.nickname}`
+      : `소속: [${prof.region}] · 닉네임을 등록해 우리 동네를 응원하세요!`;
+    $('rankingEditProfileBtn').textContent = prof.registered ? '✏️ 프로필 변경' : '✏️ 닉네임 등록';
+    $('rankNickInput').value = prof.nickname || '';
+    $('rankRegionSelect').value = prof.region || '진안읍';
+    const showForm = forceOpenForm || !prof.registered;
+    $('rankingProfileForm').classList.toggle('hidden', !showForm);
+  }
+
+  function setRankingTab(tab) {
+    rankingModalTab = tab;
+    $('rankTabIndivBtn').classList.toggle('active', tab === 'indiv');
+    $('rankTabRegionBtn').classList.toggle('active', tab === 'region');
+    $('rankTabCafeBtn').classList.toggle('active', tab === 'cafe');
+    if (cachedRankingData) {
+      drawRankingList(cachedRankingData);
+    }
+  }
+
+  function medalBadgeHtml(idx) {
+    if (idx === 0) return '<span class="rank-medal top1">🥇 1위</span>';
+    if (idx === 1) return '<span class="rank-medal top2">🥈 2위</span>';
+    if (idx === 2) return '<span class="rank-medal top3">🥉 3위</span>';
+    return `<span class="rank-medal">#${idx + 1}</span>`;
+  }
+
+  function drawRankingList(data) {
+    const el = $('rankingContent');
+    if (!el) return;
+
+    $('rankingModeLabel').textContent = data.isOnline
+      ? '🌐 실시간 온라인 진안 랭킹전'
+      : '🏘️ 진안군 11개 읍·면 주간전';
+    $('rankingCountdownText').textContent = data.countdownText;
+
+    if (rankingModalTab === 'indiv') {
+      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 사천성 주간 최고 점수 개인 순위입니다.';
+      const myRankIdx = data.individual.findIndex((x) => x.isMe);
+      const topRows = data.individual.slice(0, 20);
+      const listToShow = myRankIdx >= 20 ? [...topRows, data.individual[myRankIdx]] : topRows;
+
+      el.innerHTML = listToShow
+        .map((row) => {
+          const rankIdx = data.individual.indexOf(row);
+          return `
+            <article class="list-card ${row.isMe ? 'done' : ''}">
+              <div class="lc-top">
+                <span class="lc-title">${medalBadgeHtml(rankIdx)} ${escapeHtml(row.nickname)}</span>
+                <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weeklyScore.toLocaleString()}점</span>
+              </div>
+              <div class="lc-desc">소속: <strong>${escapeHtml(row.region)}</strong> · 최고 Stage ${row.bestStage}${row.bestStage > 10 ? ' (무한)' : ''}</div>
+            </article>`;
+        })
+        .join('');
+    } else if (rankingModalTab === 'region') {
+      $('rankingTabDesc').textContent =
+        '인구 편차 없는 공정 대결! 각 읍·면별 주간 상위 5명(Top 5) 점수 합산 순위입니다.';
+      el.innerHTML = data.regions
+        .map(
+          (r, idx) => `
+            <article class="list-card ${r.hasMe ? 'done' : ''}">
+              <div class="lc-top">
+                <span class="lc-title">${medalBadgeHtml(idx)} ${escapeHtml(r.region)}${r.hasMe ? ' (내 동네)' : ''}</span>
+                <span class="lc-tag ${r.hasMe ? 'ok' : ''}">${r.top5Sum.toLocaleString()}점</span>
+              </div>
+              <div class="lc-meta">Top ${r.topCount} 합산 · 대표 에이스: ${escapeHtml(r.aceName)}</div>
+              <div class="lc-desc">이번 주 참여 주민 ${r.memberCount}명</div>
+            </article>`
+        )
+        .join('');
+    } else {
+      $('rankingTabDesc').textContent =
+        '카페 레벨 + 인테리어 분위기 + 보유 주간 한정판(★등급) 환산 종합 순위입니다.';
+      const myRankIdx = data.cafes.findIndex((x) => x.isMe);
+      const topRows = data.cafes.slice(0, 20);
+      const listToShow = myRankIdx >= 20 ? [...topRows, data.cafes[myRankIdx]] : topRows;
+
+      el.innerHTML = listToShow
+        .map((row) => {
+          const rankIdx = data.cafes.indexOf(row);
+          return `
+            <article class="list-card ${row.isMe ? 'done' : ''}">
+              <div class="lc-top">
+                <span class="lc-title">${medalBadgeHtml(rankIdx)} ${escapeHtml(row.nickname)}</span>
+                <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.cafeScore.toLocaleString()}점</span>
+              </div>
+              <div class="lc-desc">[${escapeHtml(row.region)}] · 카페 Lv.${row.cafeLevel} · 분위기 ${row.interiorScore}✨ · 한정판 총 ★${row.specialStars}</div>
+            </article>`;
+        })
+        .join('');
+    }
+  }
+
+  async function renderRankingModal() {
+    initRegionSelectOptions();
+    syncRankingProfileUI(false);
+    $('rankingContent').innerHTML = '<article class="list-card"><p class="lc-desc">랭킹을 불러오는 중...</p></article>';
+    await Ranking.syncMyScore();
+    cachedRankingData = await Ranking.loadBoards();
+    setRankingTab(rankingModalTab);
+  }
+
+  // ==================== 5) 내 카페 자랑하기 폴라로이드 포토카드 캡처 & 공유 ====================
+  async function handleCapturePhotoCard() {
+    AudioFX.click();
     const st = State.get();
     const m = State.getMetrics();
-    const myRankScore = m.interiorScore * 10 + st.highestStage * 120 + st.totalGuestsServed * 5;
+    const deckSize = State.getGridSize();
+    const ownerName = (st.profile && st.profile.nickname) || '바리스타';
+    const regionName = (st.profile && st.profile.region) || '진안읍';
 
-    const board = [
-      { name: '마이산 정상 로스터리', stage: 14, score: 6200 },
-      { name: '용담호 노을 브런치', stage: 11, score: 4400 },
-      { name: '진안읍 홍삼 다방', stage: 7, score: 2500 },
-      { name: '운일암 벚꽃 테라스', stage: 4, score: 1150 },
-      { name: '내 커피브루 매장 (나)', stage: st.highestStage, score: myRankScore, isMe: true }
-    ].sort((a, b) => b.score - a.score);
+    const photoCanvas = Cafe.capturePhotoCardCanvas(ownerName, m.cafeLevel.title, deckSize, regionName);
+    const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const stamp = `${kst.getUTCFullYear()}${String(kst.getUTCMonth() + 1).padStart(2, '0')}${String(kst.getUTCDate()).padStart(2, '0')}`;
+    const fileName = `coffeebrew_cafe_${stamp}.png`;
 
-    $('rankingContent').innerHTML = `
-      <article class="list-card done">
-        <div class="lc-top">
-          <span class="lc-title">📊 내 커피브루 경영 기록</span>
-          <span class="lc-tag ok">${m.cafeLevel.title}</span>
-        </div>
-        <div class="lc-meta">최고 스테이지: Stage ${st.highestStage}${st.endlessUnlocked ? ' (무한 해금!)' : ''} · 최대 콤보: x${st.bestCombo}</div>
-        <div class="lc-desc">누적 접대 손님 ${st.totalGuestsServed}명 · 퍼즐 클리어 ${st.clearedStages}판 · 배치 가구 ${st.placedFurniture.length}개 · ♥ ${st.hearts}</div>
-      </article>
-      ${board
-        .map(
-          (row, idx) => `
-          <article class="list-card ${row.isMe ? 'done' : ''}">
-            <div class="lc-top">
-              <span class="lc-title">#${idx + 1} ${row.name}</span>
-              <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.score.toLocaleString()}점</span>
-            </div>
-            <div class="lc-desc">도달 스테이지: Stage ${row.stage}${row.stage > 10 ? ' · 무한' : ''}</div>
-          </article>`
-        )
-        .join('')}
-    `;
+    photoCanvas.toBlob(async (blob) => {
+      if (!blob) {
+        showToast('포토카드 생성에 실패했어요. 다시 시도해 주세요.');
+        return;
+      }
+
+      // 모바일 Web Share API 지원 시 카카오톡/메시지 바로 공유
+      try {
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: `${ownerName}님의 커피브루 (${m.cafeLevel.title})`,
+            text: `☕ 전북 진안군 커피브루 키우기! 내 ${deckSize}×${deckSize} 카페를 구경해 보세요!`,
+            files: [file]
+          });
+          showToast('📸 포토카드를 공유했어요!');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+
+      // PC 및 미지원 브라우저: 고화질 PNG 즉시 다운로드
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      AudioFX.coin();
+      showToast('📸 폴라로이드 포토카드를 고화질 PNG로 저장했어요!');
+    }, 'image/png');
+  }
+
+  // ==================== 6) 설정 · PWA 앱 설치 · 세이브 코드 백업/복구 ====================
+  function isStandalonePwa() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent);
+  }
+
+  function renderSettingsModal() {
+    const st = State.get();
+    const sndBtn = $('settingsSoundToggleBtn');
+    if (sndBtn) {
+      sndBtn.textContent = st.muted ? '꺼짐 (OFF)' : '켜짐 (ON)';
+    }
+    const instBtn = $('installAppBtn');
+    if (instBtn) {
+      instBtn.textContent = isStandalonePwa() ? '✅ 앱 설치 완료 (실행 중)' : '📲 홈 화면에 앱 설치';
+      instBtn.disabled = isStandalonePwa();
+    }
+  }
+
+  async function handleInstallAppClick() {
+    AudioFX.click();
+    if (isStandalonePwa()) {
+      showToast('✅ 이미 홈 화면 앱으로 설치되어 실행 중이에요!');
+      return;
+    }
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        showToast('🎉 커피브루 앱 설치가 완료되었어요! 홈 화면에서 바로 실행하세요.');
+      }
+      renderSettingsModal();
+      return;
+    }
+    if (isIosDevice()) {
+      closeModal('settingsModal');
+      openModal('iosInstallModal');
+      return;
+    }
+    // 데스크톱/기타 브라우저 안내
+    closeModal('settingsModal');
+    openModal('iosInstallModal');
+    showToast('📲 브라우저 메뉴에서 [홈 화면에 추가] 또는 [앱 설치]를 눌러 설치할 수 있어요!');
+  }
+
+  function registerPwaServiceWorker() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
   }
 
   // ==================== 이벤트 연결 & 부트스트랩 ====================
@@ -1155,6 +1344,79 @@
     $('camZoomInBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomIn(); });
     $('camZoomOutBtn').addEventListener('click', () => { AudioFX.click(); Cafe.zoomOut(); });
     $('camResetBtn').addEventListener('click', () => { AudioFX.click(); Cafe.resetCameraView(false); });
+    $('capturePhotoBtn').addEventListener('click', () => handleCapturePhotoCard());
+
+    // 진안군 3탭 랭킹 & 프로필 등록
+    $('rankTabIndivBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('indiv'); });
+    $('rankTabRegionBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('region'); });
+    $('rankTabCafeBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('cafe'); });
+    $('rankingEditProfileBtn').addEventListener('click', () => {
+      AudioFX.click();
+      $('rankingProfileForm').classList.toggle('hidden');
+      if (!$('rankingProfileForm').classList.contains('hidden')) $('rankNickInput').focus();
+    });
+    $('rankSaveProfileBtn').addEventListener('click', async () => {
+      const nick = $('rankNickInput').value;
+      const reg = $('rankRegionSelect').value;
+      const res = State.updateProfile(nick, reg);
+      if (!res.ok) {
+        AudioFX.wrong();
+        showToast(res.reason);
+        return;
+      }
+      AudioFX.coin();
+      showToast(`🏘️ [${res.profile.region}] ${res.profile.nickname}님으로 랭킹 프로필이 등록되었어요!`);
+      await renderRankingModal();
+    });
+
+    // 설정 모달 · PWA 설치 · 사운드 · 세이브 코드 백업/복구
+    $('openSettingsModalBtn').addEventListener('click', () => {
+      AudioFX.click();
+      renderSettingsModal();
+      openModal('settingsModal');
+    });
+    $('installAppBtn').addEventListener('click', () => handleInstallAppClick());
+    $('settingsSoundToggleBtn').addEventListener('click', () => {
+      const st = State.get();
+      st.muted = !st.muted;
+      AudioFX.setMuted(st.muted);
+      State.save();
+      syncHud();
+      renderSettingsModal();
+      if (!st.muted) AudioFX.click();
+    });
+    $('copyBackupBtn').addEventListener('click', async () => {
+      const code = State.exportBackupCode();
+      const ta = $('backupCodeTextarea');
+      ta.value = code;
+      ta.select();
+      try {
+        await navigator.clipboard.writeText(code);
+        AudioFX.coin();
+        showToast('💾 내 카페 백업 코드가 클립보드에 복사되었어요! 안전한 곳에 보관해 두세요.');
+      } catch {
+        AudioFX.click();
+        showToast('💾 아래 칸에 백업 코드가 생성되었어요! 길게 눌러 복사해 주세요.');
+      }
+    });
+    $('importBackupBtn').addEventListener('click', () => {
+      const raw = $('backupCodeTextarea').value;
+      const res = State.importBackupCode(raw);
+      if (!res.ok) {
+        AudioFX.wrong();
+        showToast(res.reason);
+        return;
+      }
+      AudioFX.buildFanfare();
+      AudioFX.setMuted(State.get().muted);
+      Cafe.resetCameraView(true);
+      Cafe.syncGuestsToLayout();
+      renderStageSelect();
+      syncHud();
+      renderSettingsModal();
+      closeModal('settingsModal');
+      showToast('📂 백업 코드에서 내 카페 데이터를 100% 복원했어요!');
+    });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1375,6 +1637,7 @@
           renderStageSelect();
           syncHud();
           flyRewards(res.totalBeans, res.totalGold);
+          if (Ranking) Ranking.syncMyScore();
 
           if (res.justUnlockedEndless) {
             showToast(`🎉 10단계 보상 획득! 🫘 +${res.totalBeans} · 🪙 +${res.totalGold}G`);
@@ -1398,16 +1661,22 @@
     );
 
     bindEvents();
+    registerPwaServiceWorker();
     renderStageSelect();
     syncHud();
     syncDecorateBanner();
 
-    // 커피부릉 쿨타임 & 주간 가챠 KST 카운트다운 1초마다 갱신
+    // 커피부릉 쿨타임 & 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
     setInterval(() => {
       syncTruckBar();
       const gm = $('gachaModal');
       if (gm && !gm.classList.contains('hidden')) {
         syncGachaCountdown();
+      }
+      const rm = $('rankingModal');
+      if (rm && !rm.classList.contains('hidden')) {
+        const el = $('rankingCountdownText');
+        if (el) el.textContent = getWeeklyPickupInfo().countdownText;
       }
     }, 1000);
   }

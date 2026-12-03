@@ -3834,6 +3834,104 @@
         ctx.fillText(f.text, f.x, f.y + 1);
         ctx.restore();
       });
+    },
+
+    // '내 카페 자랑하기' 크림색 폴라로이드 포토카드 합성 캔버스 생성 (네임플레이트·한정판 포함)
+    capturePhotoCardCanvas(ownerName, cafeLevelTitle, deckSize, regionName) {
+      // 최신 프레임 1회 즉시 렌더해 화면 누락 방지
+      this.render(performance.now());
+
+      const cardW = 800;
+      const cardH = 880;
+      const out = document.createElement('canvas');
+      out.width = cardW;
+      out.height = cardH;
+      const ctx = out.getContext('2d');
+
+      // 1. 따뜻한 크림 폴라로이드 배경
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, cardH);
+      bgGrad.addColorStop(0, '#FFFDF7');
+      bgGrad.addColorStop(1, '#FFF5E1');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, cardW, cardH);
+
+      // 외곽 에스프레소 브라운 둥근 프레임
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, cardW - 28, cardH - 28, 30);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(217, 160, 56, 0.45)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(26, 26, cardW - 52, cardH - 52, 22);
+      ctx.stroke();
+
+      // 2. 상단 폴라로이드 타이틀 ("OO님의 커피브루 (Lv.N)")
+      const displayOwner = ownerName && ownerName.trim() ? ownerName.trim() : '바리스타';
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 30px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`☕ ${displayOwner}님의 커피브루`, cardW / 2, 74);
+
+      ctx.fillStyle = '#8A6042';
+      ctx.font = '800 18px "Noto Sans KR", sans-serif';
+      ctx.fillText(`${cafeLevelTitle} · ${deckSize}×${deckSize} 우드 데크 · 전북 진안군 ${regionName || '진안읍'}`, cardW / 2, 106);
+
+      // 3. 중앙 카페 스냅샷 프레임 (현재 데크 + 건물 + 손님 + 한정판 닉네임 배지 모두 포함!)
+      const snapX = 46;
+      const snapY = 128;
+      const snapW = cardW - 92;
+      const snapH = Math.round(snapW * (LOGICAL_H / LOGICAL_W)); // 708 x 562
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(snapX, snapY, snapW, snapH, 22);
+      ctx.clip();
+      ctx.drawImage(this.canvas, snapX, snapY, snapW, snapH);
+      ctx.restore();
+
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.roundRect(snapX, snapY, snapW, snapH, 22);
+      ctx.stroke();
+
+      // 4. 하단 폴라로이드 여백 (날짜 + 공식 문구 + 커피브루 도장)
+      const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      const dateTxt = `${kst.getUTCFullYear()}.${String(kst.getUTCMonth() + 1).padStart(2, '0')}.${String(kst.getUTCDate()).padStart(2, '0')}`;
+      const footY = snapY + snapH + 54;
+
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 22px "Gowun Batang", "Noto Sans KR", serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('BREWCOFFEE Lab · 진안군 사천성 타이쿤', 56, footY);
+
+      ctx.fillStyle = '#7C5A43';
+      ctx.font = '800 18px "Noto Sans KR", sans-serif';
+      ctx.fillText(`📅 ${dateTxt}  |  coffeebrew.co.kr`, 56, footY + 34);
+
+      // 우측 하단 감성 노란 원형 커피 스탬프
+      ctx.save();
+      ctx.translate(cardW - 102, footY + 12);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = '#FFD43B';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = OUTLINE;
+      ctx.font = '900 13px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('커피브루', 0, -5);
+      ctx.font = '800 11px "Noto Sans KR", sans-serif';
+      ctx.fillText('JINAN', 0, 13);
+      ctx.restore();
+
+      return out;
     }
   };
 
