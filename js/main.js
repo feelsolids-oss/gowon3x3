@@ -2751,12 +2751,26 @@
   async function refreshTitleLiveStatus() {
     const badge = $('titleServerBadge');
     const tickerTxt = $('titleTownTickerText');
+    const applyOfflineUi = () => {
+      if (badge) {
+        badge.textContent = '🌿 로컬 플레이 중 (자동 저장 활성화)';
+        badge.classList.remove('is-online');
+      }
+      if (tickerTxt) {
+        tickerTxt.textContent = '☕ 진안군 11개 읍·면 바리스타 오픈 준비 중!';
+      }
+    };
+
     try {
       const data = await Ranking.loadBoards();
       cachedRankingData = data;
+      if (!data || !data.isOnline) {
+        applyOfflineUi();
+        return;
+      }
       if (badge) {
-        badge.textContent = data.isOnline ? '🟢 진안군 실시간 서버' : '⚪ 오프라인 모드';
-        badge.classList.toggle('is-online', Boolean(data.isOnline));
+        badge.textContent = '🟢 진안군 실시간 서버';
+        badge.classList.add('is-online');
       }
       if (tickerTxt) {
         const top = data.towns && data.towns[0];
@@ -2764,18 +2778,11 @@
           tickerTxt.innerHTML =
             `이번 주 1등 읍·면: <strong>${escapeHtml(top.town)}</strong> (${top.top5_score.toLocaleString()}점 · 에이스 ${escapeHtml(top.ace_nickname)})`;
         } else {
-          tickerTxt.innerHTML =
-            `이번 주 1등 읍·면: <strong>진안군 11개 읍·면 대항전</strong> · 첫 1위에 도전하세요!`;
+          tickerTxt.textContent = '☕ 진안군 11개 읍·면 바리스타 오픈 준비 중!';
         }
       }
     } catch {
-      if (badge) {
-        badge.textContent = '⚪ 오프라인 모드';
-        badge.classList.remove('is-online');
-      }
-      if (tickerTxt) {
-        tickerTxt.textContent = '진안군 11개 읍·면 주간 대항전 · 터치해서 순위 보기';
-      }
+      applyOfflineUi();
     }
   }
 
@@ -2905,6 +2912,7 @@
     initRegionSelectOptions();
     syncAccountUI();
     setAccountTab(defaultTab);
+    syncLoginCooldownUi();
     openModal('accountModal');
   }
 
@@ -2934,6 +2942,8 @@
     syncHud();
     syncDecorateBanner();
     syncAccountUI();
+    syncGachaCountdown();
+    syncRankingCountdownNow();
     if (!$('rankingModal').classList.contains('hidden')) {
       refreshRankingBoards(false);
     }
@@ -2979,6 +2989,31 @@
     }
   }
 
+  let loginCooldownTimer = null;
+  function syncLoginCooldownUi() {
+    const btn = $('accLoginSubmitBtn');
+    const idInput = $('accLoginIdInput');
+    if (!btn || !Account || typeof Account.getLoginCooldownInfo !== 'function') return false;
+    const cd = Account.getLoginCooldownInfo(idInput ? idInput.value : '');
+    if (cd.locked) {
+      btn.disabled = true;
+      btn.textContent = `🔒 보안 잠금 중 (${cd.remainSec}초 후 재시도)`;
+      if (!loginCooldownTimer) {
+        loginCooldownTimer = setInterval(() => {
+          const stillLocked = syncLoginCooldownUi();
+          if (!stillLocked && loginCooldownTimer) {
+            clearInterval(loginCooldownTimer);
+            loginCooldownTimer = null;
+          }
+        }, 1000);
+      }
+      return true;
+    }
+    btn.disabled = false;
+    btn.textContent = '🔑 로그인하고 내 카페 불러오기';
+    return false;
+  }
+
   async function handleLoginAccount() {
     const idInput = $('accLoginIdInput');
     const pinInput = $('accLoginPinInput');
@@ -2986,17 +3021,28 @@
     const pinVal = pinInput.value.replace(/\D/g, '').slice(0, 4);
     idInput.value = idVal;
     pinInput.value = pinVal;
+
+    if (syncLoginCooldownUi()) {
+      const cd = Account.getLoginCooldownInfo(idVal);
+      AudioFX.wrong();
+      showToast(`🔒 보안을 위해 ${cd.remainSec}초 후에 다시 로그인해 주세요.`);
+      return;
+    }
+
     const btn = $('accLoginSubmitBtn');
     btn.disabled = true;
     btn.textContent = '🔑 클라우드 확인 중...';
 
     const res = await Account.verifyLogin(idVal, pinVal);
-    btn.disabled = false;
-    btn.textContent = '🔑 로그인하고 내 카페 불러오기';
+    if (!syncLoginCooldownUi()) {
+      btn.disabled = false;
+      btn.textContent = '🔑 로그인하고 내 카페 불러오기';
+    }
 
     if (!res.ok) {
       AudioFX.wrong();
       showToast(res.reason);
+      if (res.locked) syncLoginCooldownUi();
       return;
     }
 
@@ -5025,6 +5071,21 @@
     syncHud();
     syncDecorateBanner();
     syncAccountUI();
+    // 최초 로드 직후 주간 픽업/랭킹 KST 카운트다운 즉시 렌더링 (0일 00:00:00 초기 노출 제거)
+    syncGachaCountdown();
+    syncRankingCountdownNow();
+
+    // 오프라인 -> 온라인 복구 시 조용히 클라우드 계정·랭킹·날씨 재동기화
+    window.addEventListener('online', () => {
+      if (Account && Account.isLoggedIn()) {
+        Account.autoRestoreSession().then(() => {
+          syncAccountUI();
+          Ranking.syncMyScore({ force: false });
+        });
+      }
+      refreshTitleLiveStatus();
+      if (Weather && Weather.fetchLiveWeather) Weather.fetchLiveWeather();
+    });
 
     // 최초 실행 시 오프닝 타이틀(로비)에서 안전 대기 (인게임·퍼즐 타이머 일시정지)
     Cafe.setLobbyPaused(true);
@@ -5068,6 +5129,7 @@
     window.addEventListener('pagehide', recordLeaveTimestamp);
     window.addEventListener('beforeunload', recordLeaveTimestamp);
 
+    let lastTrackedWeekKey = getWeeklyPickupInfo().weekKey;
     let activeTouchTick = 0;
     setInterval(() => {
       State.tickRoyaltyVault(Date.now());
@@ -5094,14 +5156,22 @@
       if (cafeSpaceTab === 'franchise' && activeTab === 'cafe' && !inTitleScreen) {
         syncFranchiseVaultLive();
       }
+      const curPickup = getWeeklyPickupInfo();
+      const weekRolledOver = curPickup.weekKey !== lastTrackedWeekKey;
+      if (weekRolledOver) {
+        lastTrackedWeekKey = curPickup.weekKey;
+      }
       const gm = $('gachaModal');
       if (gm && !gm.classList.contains('hidden')) {
+        if (weekRolledOver) renderGachaModal();
+        else syncGachaCountdown();
+      } else if (weekRolledOver) {
         syncGachaCountdown();
       }
       const rm = $('rankingModal');
       if (rm && !rm.classList.contains('hidden')) {
         const el = $('rankingCountdownText');
-        if (el) el.textContent = getWeeklyPickupInfo().countdownText;
+        if (el) el.textContent = curPickup.countdownText;
       }
     }, 1000);
   }

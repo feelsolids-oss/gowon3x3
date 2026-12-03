@@ -24,8 +24,93 @@
 
   const CLOUD_SESSION_KEY = 'coffeebrew_cloud_session_v1';
   const LOCAL_BOARD_KEY = 'coffeebrew_local_ranking_v2';
+  const LOGIN_GUARD_KEY = 'coffeebrew_login_guard_v1';
   const RANKING_THROTTLE_MS = 5000;
   const AUTO_SAVE_INTERVAL_MS = 8000;
+  const NETWORK_TIMEOUT_MS = 4500;
+  const LOGIN_MAX_FAILS = 5;
+  const LOGIN_LOCK_MS = 60 * 1000;
+
+  // 네트워크 응답 지연 시 무한 대기를 방지하는 타임아웃 래퍼
+  function withTimeout(promise, ms = NETWORK_TIMEOUT_MS) {
+    let timer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('NETWORK_TIMEOUT')), ms);
+    });
+    return Promise.race([promise, timeoutPromise]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  // 무차별 대입(Brute-force) 방어: 5회 연속 로그인 실패 시 60초 쿨다운 잠금
+  function readLoginGuardMap() {
+    try {
+      const raw = localStorage.getItem(LOGIN_GUARD_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  }
+
+  function saveLoginGuardMap(map) {
+    try {
+      localStorage.setItem(LOGIN_GUARD_KEY, JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+  }
+
+  function getLoginCooldownInfo(rawId = '') {
+    const now = Date.now();
+    const key = String(rawId || '').replace(/\s+/g, '').toLowerCase() || '__global__';
+    const map = readLoginGuardMap();
+    const rec = map[key] || map.__global__ || null;
+    if (!rec) return { locked: false, remainSec: 0, failCount: 0 };
+    if (rec.lockUntil && now < rec.lockUntil) {
+      return {
+        locked: true,
+        remainSec: Math.ceil((rec.lockUntil - now) / 1000),
+        failCount: Number(rec.failCount) || LOGIN_MAX_FAILS
+      };
+    }
+    return { locked: false, remainSec: 0, failCount: Number(rec.failCount) || 0 };
+  }
+
+  function recordLoginFailure(rawId = '') {
+    const now = Date.now();
+    const key = String(rawId || '').replace(/\s+/g, '').toLowerCase() || '__global__';
+    const map = readLoginGuardMap();
+    const cur = map[key] && (!map[key].lockUntil || now >= map[key].lockUntil)
+      ? map[key]
+      : { failCount: 0, lockUntil: 0 };
+    const nextCount = (Number(cur.failCount) || 0) + 1;
+    const locked = nextCount >= LOGIN_MAX_FAILS;
+    const nextRec = {
+      failCount: locked ? 0 : nextCount,
+      lockUntil: locked ? now + LOGIN_LOCK_MS : 0
+    };
+    map[key] = nextRec;
+    map.__global__ = nextRec;
+    saveLoginGuardMap(map);
+    return {
+      locked,
+      remainSec: locked ? Math.ceil(LOGIN_LOCK_MS / 1000) : 0,
+      failCount: nextCount,
+      remainingTries: Math.max(0, LOGIN_MAX_FAILS - nextCount)
+    };
+  }
+
+  function clearLoginFailures(rawId = '') {
+    const key = String(rawId || '').replace(/\s+/g, '').toLowerCase() || '__global__';
+    const map = readLoginGuardMap();
+    delete map[key];
+    delete map.__global__;
+    saveLoginGuardMap(map);
+  }
 
   let sbClient = null;
   let lastRankingSyncAt = 0;
@@ -223,6 +308,10 @@
       return Boolean(loadSession());
     },
 
+    getLoginCooldownInfo(rawId = '') {
+      return getLoginCooldownInfo(rawId);
+    },
+
     onChange(fn) {
       if (typeof fn === 'function') accountListeners.push(fn);
     },
@@ -299,10 +388,21 @@
       }
     },
 
-    // 2) 로그인 검증 단계 (클라우드 데이터 미리 조회 -> UI에서 게스트 덮어쓰기 확인 후 commitLogin 호출)
+    // 2) 로그인 검증 단계 (SHA-256 해시 우선 검증 + 레거시 평문 자동 마이그레이션 + 5회 실패 60초 쿨다운)
     async verifyLogin(rawId, rawPin) {
       const v = validateIdAndPin(rawId, rawPin);
       if (!v.ok) return v;
+
+      // 무차별 대입(Brute-force) 쿨다운 체크
+      const cd = getLoginCooldownInfo(v.cleanId);
+      if (cd.locked) {
+        return {
+          ok: false,
+          locked: true,
+          remainSec: cd.remainSec,
+          reason: `보안을 위해 5회 연속 오입력되어 ${cd.remainSec}초 동안 로그인이 제한됩니다.`
+        };
+      }
 
       const client = getSupabaseClient();
       if (!client) {
@@ -311,19 +411,60 @@
 
       const pinHash = await hashPin(v.cleanId, v.pin);
       try {
-        const { data, error } = await client.rpc('login_gowon_account', {
-          p_user_id: v.cleanId,
-          p_pin_hash: pinHash
-        });
+        // 1차: SHA-256 해시만으로 검증 (평문 PIN 미전송, 3인자 시그니처 명시 호출)
+        let { data, error } = await withTimeout(
+          client.rpc('login_gowon_account', {
+            p_user_id: v.cleanId,
+            p_pin_hash: pinHash,
+            p_legacy_pin: null
+          })
+        );
         if (error) {
           return { ok: false, reason: `로그인 중 오류가 발생했어요 (${error.message})` };
         }
-        if (!data || !data.ok) {
-          return { ok: false, reason: (data && data.error) || '아이디 또는 PIN 4자리를 다시 확인해 주세요.' };
+
+        // 2차(하위 호환): 기존 평문 PIN 저장 레거시 계정 감지 시 자동 해시 마이그레이션 시도
+        if ((!data || !data.ok) && data && typeof data.error === 'string' && data.error.includes('PIN')) {
+          const legacyRes = await withTimeout(
+            client.rpc('login_gowon_account', {
+              p_user_id: v.cleanId,
+              p_pin_hash: pinHash,
+              p_legacy_pin: v.pin
+            })
+          );
+          if (!legacyRes.error && legacyRes.data && legacyRes.data.ok) {
+            data = legacyRes.data;
+          }
         }
-        return { ok: true, accountData: data, pinHash };
-      } catch {
-        return { ok: false, reason: '네트워크 연결을 확인한 뒤 다시 시도해 주세요.' };
+
+        if (!data || !data.ok) {
+          const failInfo = recordLoginFailure(v.cleanId);
+          if (failInfo.locked) {
+            return {
+              ok: false,
+              locked: true,
+              remainSec: failInfo.remainSec,
+              reason: `PIN 5회 연속 오입력! 보안을 위해 ${failInfo.remainSec}초 후 다시 시도해 주세요.`
+            };
+          }
+          const baseErr = (data && data.error) || '아이디 또는 PIN 4자리를 다시 확인해 주세요.';
+          return {
+            ok: false,
+            remainingTries: failInfo.remainingTries,
+            reason: `${baseErr} (남은 시도 ${failInfo.remainingTries}회)`
+          };
+        }
+
+        clearLoginFailures(v.cleanId);
+        return { ok: true, accountData: data, pinHash, migrated: Boolean(data.migrated) };
+      } catch (err) {
+        const isTimeout = err && err.message === 'NETWORK_TIMEOUT';
+        return {
+          ok: false,
+          reason: isTimeout
+            ? '서버 응답이 지연되고 있어요. 잠시 후 다시 시도해 주세요.'
+            : '네트워크 연결을 확인한 뒤 다시 시도해 주세요.'
+        };
       }
     },
 
@@ -364,10 +505,13 @@
       if (!client) return { ok: true, offline: true, session: sess };
 
       try {
-        const { data, error } = await client.rpc('login_gowon_account', {
-          p_user_id: sess.user_id,
-          p_pin_hash: sess.pin_hash
-        });
+        const { data, error } = await withTimeout(
+          client.rpc('login_gowon_account', {
+            p_user_id: sess.user_id,
+            p_pin_hash: sess.pin_hash,
+            p_legacy_pin: null
+          })
+        );
         if (error || !data || !data.ok) {
           return { ok: false, offline: true, session: sess };
         }
@@ -1082,6 +1226,75 @@
     };
   }
 
+  // 랭킹 업로드 전 클라이언트 이상치 검증(Sanity Check) 및 안전 직렬화
+  function validateAndSanitizeRankingPayload(rawPayload, st) {
+    if (!rawPayload || !st) return { ok: false, reason: 'invalid_state' };
+    // 음수·비정상 재화/점수 변조 감지 시 업로드 차단
+    if (
+      !Number.isFinite(Number(st.gold)) ||
+      Number(st.gold) < 0 ||
+      !Number.isFinite(Number(st.beans)) ||
+      Number(st.beans) < 0 ||
+      Number(st.gold) > 9999999999 ||
+      Number(st.beans) > 99999999
+    ) {
+      return { ok: false, reason: 'abnormal_currency' };
+    }
+
+    const maxStage = Math.max(1, Math.min(9999, Math.floor(Number(rawPayload.max_stage) || 1)));
+    const cleared = Math.max(0, Math.floor(Number(st.clearedStages) || 0));
+    // 스테이지·클리어 횟수 대비 물리적으로 불가능한 주간 점수 급등 방어 캡
+    const maxPlausibleWeeklyScore = Math.min(10000000, Math.max(60000, maxStage * 250000 + cleared * 150000));
+    const safeWeeklyScore = Math.max(0, Math.min(maxPlausibleWeeklyScore, Math.round(Number(rawPayload.weekly_score) || 0)));
+
+    const allowedSizes = [14, 18, 22, 26, 30];
+    const safeDeckSize = allowedSizes.includes(Number(rawPayload.deck_size)) ? Number(rawPayload.deck_size) : 14;
+    const safeBuildLv = Math.max(0, Math.min(4, Math.floor(Number(rawPayload.build_level) || 0)));
+    const safeVibe = Math.max(10, Math.min(200000, Math.round(Number(rawPayload.cafe_vibe) || 10)));
+    const safeBranchCount = Math.max(1, Math.min(11, Math.floor(Number(rawPayload.branch_count) || 1)));
+    const safeEquipLv = Math.max(0, Math.min(25, Math.floor(Number(rawPayload.equip_total_lv) || 0)));
+    const safeMasterTier = Math.max(0, Math.min(999, Math.floor(Number(rawPayload.master_tier) || 0)));
+
+    // 데크 스냅샷 내 좌표 범위 검증 (허용 범위 0 ~ size-1 외 좌표 필터링)
+    let safeSnap = rawPayload.deck_snapshot;
+    if (safeSnap && typeof safeSnap === 'object') {
+      const snapSize = allowedSizes.includes(Number(safeSnap.size)) ? Number(safeSnap.size) : safeDeckSize;
+      const cleanItems = Array.isArray(safeSnap.items)
+        ? safeSnap.items
+            .filter((it) => {
+              if (!it || !it.id || !ALL_FURNITURE_MAP[it.id]) return false;
+              const x = Number(it.x);
+              const y = Number(it.y);
+              return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < snapSize && y >= 0 && y < snapSize;
+            })
+            .slice(0, 90)
+        : [];
+      safeSnap = {
+        ...safeSnap,
+        size: snapSize,
+        buildLv: safeBuildLv,
+        vibe: safeVibe,
+        items: cleanItems
+      };
+    }
+
+    return {
+      ok: true,
+      payload: {
+        ...rawPayload,
+        weekly_score: safeWeeklyScore,
+        max_stage: maxStage,
+        cafe_vibe: safeVibe,
+        build_level: safeBuildLv,
+        deck_size: safeDeckSize,
+        branch_count: safeBranchCount,
+        equip_total_lv: safeEquipLv,
+        master_tier: safeMasterTier,
+        deck_snapshot: safeSnap
+      }
+    };
+  }
+
   // ==================== 공개 랭킹 서비스 (window.CBRanking) ====================
   const RankingService = {
     getBuildStageLabel,
@@ -1107,18 +1320,28 @@
         return { ok: false, offline: true };
       }
 
-      const payload = buildMyRankingPayload();
+      const rawPayload = buildMyRankingPayload();
+      const check = validateAndSanitizeRankingPayload(rawPayload, State.get());
+      if (!check.ok) {
+        console.warn('[Ranking] Blocked abnormal payload upload:', check.reason);
+        return { ok: false, error: '비정상 데이터가 감지되어 랭킹 업로드를 보류했습니다.' };
+      }
+      const payload = check.payload;
       lastRankingSyncAt = now;
       try {
-        let { error } = await client
-          .from('gowon_rankings')
-          .upsert(payload, { onConflict: 'player_id,week_key' });
-        // 안전 폴백: DB에 아직 branch_count/equip_total_lv/master_tier 컬럼이 없으면 기본 컬럼만으로 즉시 재시도!
+        let { error } = await withTimeout(
+          client
+            .from('gowon_rankings')
+            .upsert(payload, { onConflict: 'player_id,week_key' })
+        );
+        // 안전 폴백: DB에 아직 branch_count/equip_total_lv/master_tier/deck_snapshot 컬럼이 없으면 기본 컬럼만으로 즉시 재시도!
         if (error && isMissingColumnError(error)) {
           const fallbackPayload = stripExtendedRankingCols(payload);
-          const retry = await client
-            .from('gowon_rankings')
-            .upsert(fallbackPayload, { onConflict: 'player_id,week_key' });
+          const retry = await withTimeout(
+            client
+              .from('gowon_rankings')
+              .upsert(fallbackPayload, { onConflict: 'player_id,week_key' })
+          );
           error = retry.error;
         }
         if (error) {
@@ -1186,12 +1409,12 @@
       };
 
       try {
-        let [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(EXT_COLS);
+        let [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS));
         if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
-          [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(EXT_COLS_NO_SNAP);
+          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS_NO_SNAP));
         }
         if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
-          [indivRes, townRes, cafeRes, myRes] = await fetchBoardsWithCols(BASE_COLS);
+          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(BASE_COLS));
         }
 
         if (indivRes.error || townRes.error || cafeRes.error) {

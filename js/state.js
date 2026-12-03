@@ -1086,7 +1086,9 @@
     return m.cafeLevel.level * 250 + m.interiorScore * 10 + specialStarPts + (state.deckLevel - 1) * 180;
   }
 
-  // 체크섬(FNV-1a 32-bit) 포함 UTF-8 안전 Base64 백업 코드 인코딩/디코딩
+  // ==================== 백업 코드 무결성 강화 (GW1.<솔트 서명>.<Base64> + 구버전 CB1- 하위 호환) ====================
+  const BACKUP_SIGN_SALT = 'gowon3x3::jinan-coffeebrew::integrity-v1::9f7a2c';
+
   function fnv1aHex(str) {
     let hash = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) {
@@ -1094,6 +1096,30 @@
       hash = Math.imul(hash, 0x01000193);
     }
     return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
+  // 솔트 결합 이중 라운드 64-bit 서명 해시 (임의 숫자 변조 시 즉시 불일치 차단)
+  function signBackupPayload(jsonStr) {
+    const saltedA = `${BACKUP_SIGN_SALT}|A|${jsonStr.length}|${jsonStr}`;
+    const saltedB = `${jsonStr}|B|${BACKUP_SIGN_SALT}|${jsonStr.length ^ 0x5a5a}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < saltedA.length; i++) {
+      const ch = saltedA.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193);
+      h1 = (h1 << 7) | (h1 >>> 25);
+    }
+    for (let i = 0; i < saltedB.length; i++) {
+      const ch = saltedB.charCodeAt(i);
+      h2 = Math.imul(h2 ^ ch, 0x85ebca6b);
+      h2 ^= h2 >>> 13;
+      h2 = Math.imul(h2, 0xc2b2ae35);
+    }
+    // 2차 교차 혼합
+    const mix1 = (h1 ^ Math.imul(h2, 0x27d4eb2d)) >>> 0;
+    const mix2 = (h2 ^ Math.imul(h1, 0x165667b1)) >>> 0;
+    return mix1.toString(16).padStart(8, '0') + mix2.toString(16).padStart(8, '0');
   }
 
   function utf8ToBase64(str) {
@@ -1110,13 +1136,28 @@
     return new TextDecoder().decode(bytes);
   }
 
+  function validateRestoredBackupData(dataObj) {
+    if (!dataObj || typeof dataObj !== 'object') return false;
+    const gold = Number(dataObj.gold ?? 0);
+    const beans = Number(dataObj.beans ?? 0);
+    const bStage = Number(dataObj.buildingStage ?? 0);
+    const deckLv = Number(dataObj.deckLevel ?? 1);
+    const highest = Number(dataObj.highestStage ?? 1);
+    if (!Number.isFinite(gold) || gold < 0 || gold > 9999999999) return false;
+    if (!Number.isFinite(beans) || beans < 0 || beans > 99999999) return false;
+    if (!Number.isFinite(bStage) || bStage < 0 || bStage > 4) return false;
+    if (!Number.isFinite(deckLv) || deckLv < 1 || deckLv > 5) return false;
+    if (!Number.isFinite(highest) || highest < 1 || highest > 9999) return false;
+    return true;
+  }
+
   function exportBackupCode() {
     const pid = getPlayerId();
     const prof = state.profile || { nickname: '', region: '진안읍', town: '진안읍' };
     const town = JINAN_REGIONS.includes(prof.town || prof.region) ? (prof.town || prof.region) : '진안읍';
     save();
     const payload = {
-      v: 2,
+      v: 3,
       savedAt: Date.now(),
       player_id: pid,
       nickname: prof.nickname || '',
@@ -1124,33 +1165,52 @@
       data: state
     };
     const jsonStr = JSON.stringify(payload);
-    const chk = fnv1aHex(jsonStr);
+    const sig = signBackupPayload(jsonStr);
     const b64 = utf8ToBase64(jsonStr);
-    return `CB1-${chk}-${b64}`;
+    return `GW1.${sig}.${b64}`;
   }
 
   function importBackupCode(rawCode) {
+    const TAMPER_MSG = '변조되었거나 손상된 백업 코드입니다.';
     try {
       const trimmed = String(rawCode || '').trim().replace(/\s+/g, '');
-      if (!trimmed.startsWith('CB1-')) {
-        return { ok: false, reason: '올바른 커피브루 백업 코드(CB1-...) 형식이 아니에요.' };
+      let jsonStr = '';
+
+      if (trimmed.startsWith('GW1.')) {
+        // 신규 강화 포맷: GW1.<16-hex salted signature>.<base64>
+        const parts = trimmed.split('.');
+        if (parts.length !== 3 || !/^[0-9a-f]{16}$/i.test(parts[1])) {
+          return { ok: false, reason: TAMPER_MSG };
+        }
+        const expectedSig = parts[1].toLowerCase();
+        jsonStr = base64ToUtf8(parts[2]);
+        const actualSig = signBackupPayload(jsonStr);
+        if (actualSig !== expectedSig) {
+          return { ok: false, reason: TAMPER_MSG };
+        }
+      } else if (trimmed.startsWith('CB1-')) {
+        // 레거시 하위 호환 파서 (구버전 v1.0 CB1-... 정상 백업 코드 복구 지원)
+        const parts = trimmed.split('-');
+        if (parts.length < 3 || !/^[0-9a-f]{8}$/i.test(parts[1])) {
+          return { ok: false, reason: TAMPER_MSG };
+        }
+        const expectedChk = parts[1].toLowerCase();
+        const b64 = parts.slice(2).join('-');
+        jsonStr = base64ToUtf8(b64);
+        const actualChk = fnv1aHex(jsonStr);
+        if (actualChk !== expectedChk) {
+          return { ok: false, reason: TAMPER_MSG };
+        }
+      } else {
+        return { ok: false, reason: '올바른 커피브루 백업 코드(GW1... 또는 구버전 CB1-...) 형식이 아니에요.' };
       }
-      const parts = trimmed.split('-');
-      if (parts.length < 3) {
-        return { ok: false, reason: '백업 코드가 일부 잘렸거나 손상되었습니다.' };
-      }
-      const expectedChk = parts[1];
-      const b64 = parts.slice(2).join('-');
-      const jsonStr = base64ToUtf8(b64);
-      const actualChk = fnv1aHex(jsonStr);
-      if (actualChk !== expectedChk) {
-        return { ok: false, reason: '체크섬 검증에 실패했습니다. 코드를 끝까지 정확히 복사해 붙여넣어 주세요.' };
-      }
+
       const parsed = JSON.parse(jsonStr);
-      if (!parsed || !parsed.data || typeof parsed.data !== 'object') {
-        return { ok: false, reason: '백업 데이터 형식이 올바르지 않습니다.' };
+      if (!parsed || !parsed.data || typeof parsed.data !== 'object' || !validateRestoredBackupData(parsed.data)) {
+        return { ok: false, reason: TAMPER_MSG };
       }
-      // v2 최상위 랭킹 계정 정보(player_id, nickname, town) 병합 -> 기기 이전 후에도 동일 랭킹 계정 유지
+
+      // 최상위 랭킹 계정 정보(player_id, nickname, town) 병합 -> 기기 이전 후에도 동일 랭킹 계정 유지
       const restored = { ...parsed.data };
       if (typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 2) {
         restored.player_id = parsed.player_id.trim();
@@ -1172,7 +1232,7 @@
       load();
       return { ok: true, state };
     } catch {
-      return { ok: false, reason: '백업 코드를 해석할 수 없습니다. 다시 확인해 주세요.' };
+      return { ok: false, reason: TAMPER_MSG };
     }
   }
 

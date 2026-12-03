@@ -1437,13 +1437,19 @@
   }
 
   function getWeeklyPickupInfo(nowMs = Date.now()) {
-    const weekIndex = getCurrentWeekIndex(nowMs);
-    const weekKey = getKstWeekKey(nowMs);
+    const safeNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    let weekIndex = getCurrentWeekIndex(safeNow);
+    let nextResetUtc = KST_MONDAY_EPOCH_UTC + (weekIndex + 1) * WEEK_DURATION_MS;
+    // 자정(00:00:00 KST) 정각 경계에서 00:00:00 또는 음수에 멈추지 않고 즉시 다음 주기로 롤오버!
+    if (nextResetUtc - safeNow <= 1000) {
+      weekIndex += 1;
+      nextResetUtc = KST_MONDAY_EPOCH_UTC + (weekIndex + 1) * WEEK_DURATION_MS;
+    }
+    const weekKey = getKstWeekKey(KST_MONDAY_EPOCH_UTC + weekIndex * WEEK_DURATION_MS + 1000);
     const len = WEEKLY_GACHA_POOL.length;
     const poolIndex = ((weekIndex % len) + len) % len;
-    const nextResetUtc = KST_MONDAY_EPOCH_UTC + (weekIndex + 1) * WEEK_DURATION_MS;
-    const remainMs = Math.max(0, nextResetUtc - nowMs);
-    const totalSec = Math.floor(remainMs / 1000);
+    const remainMs = Math.max(1000, nextResetUtc - safeNow);
+    const totalSec = Math.ceil(remainMs / 1000);
     const days = Math.floor(totalSec / 86400);
     const hours = Math.floor((totalSec % 86400) / 3600);
     const mins = Math.floor((totalSec % 3600) / 60);

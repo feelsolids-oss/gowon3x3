@@ -9,7 +9,8 @@
 
   const WEATHER_CACHE_KEY = 'coffeebrew_jinan_weather_v1';
   const WEATHER_PREVIEW_KEY = 'coffeebrew_weather_preview_v1';
-  const CACHE_TTL_MS = 20 * 60 * 1000; // 20분 캐시
+  const CACHE_TTL_MS = 30 * 60 * 1000; // 30분 캐시
+  const FETCH_TIMEOUT_MS = 4000; // 기상 API 4초 타임아웃
   const OPEN_METEO_URL =
     'https://api.open-meteo.com/v1/forecast?latitude=35.7917&longitude=127.4248&current=temperature_2m,weather_code&timezone=Asia%2FSeoul';
 
@@ -117,19 +118,21 @@
       const raw = localStorage.getItem(WEATHER_CACHE_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.mode && Number.isFinite(Number(parsed.temperature))) {
+      const age = Date.now() - (Number(parsed && parsed.fetchedAt) || 0);
+      if (parsed && parsed.mode && Number.isFinite(Number(parsed.temperature)) && parsed.isLive && age >= 0 && age < CACHE_TTL_MS) {
         realWeather = {
           mode: WEATHER_META[parsed.mode] ? parsed.mode : 'CLEAR',
           temperature: Math.round(Number(parsed.temperature)),
           weatherCode: Number(parsed.weatherCode) || 0,
           fetchedAt: Number(parsed.fetchedAt) || 0,
-          isLive: Boolean(parsed.isLive)
+          isLive: true
         };
-        return Date.now() - realWeather.fetchedAt < CACHE_TTL_MS;
+        return true;
       }
     } catch {
       // ignore
     }
+    realWeather = buildSeasonalFallback();
     return false;
   }
 
@@ -176,36 +179,52 @@
     };
   }
 
-  // 공정성을 위해 버프 수치는 항상 실제 진안군 실시간 날씨 기준으로만 계산!
+  // 공정성을 위해 버프 수치는 실시간 진안군 기상 검증(또는 30분 이내 유효 캐시) 성공 시에만 적용!
   function getRealBuffs() {
     const mode = realWeather.mode || 'CLEAR';
+    const live = Boolean(realWeather.isLive);
     return {
       mode,
-      puzzleBeanBonusPct: mode === 'SNOW' ? 0.10 : 0,
-      drinkPriceBonusPct: mode === 'RAIN' ? 0.10 : 0,
-      vibeBonus: mode === 'FOG_CLOUD' ? 15 : 0,
-      truckGoldBonusPct: mode === 'CLEAR' ? 0.10 : 0
+      isLive: live,
+      puzzleBeanBonusPct: live && mode === 'SNOW' ? 0.10 : 0,
+      drinkPriceBonusPct: live && mode === 'RAIN' ? 0.10 : 0,
+      vibeBonus: live && mode === 'FOG_CLOUD' ? 15 : 0,
+      truckGoldBonusPct: live && mode === 'CLEAR' ? 0.10 : 0
     };
   }
 
   function getBadgeInfo() {
     const mode = realWeather.mode || 'CLEAR';
     const base = WEATHER_META[mode] || WEATHER_META.CLEAR;
-    const isNightClear = mode === 'CLEAR' && getKstTimePhase() === 'night';
-    const icon = isNightClear ? '🌙' : base.icon;
-    const name = isNightClear ? '별빛 야간' : base.name;
+    const phase = getKstTimePhase();
+    const live = Boolean(realWeather.isLive);
+    const phaseMeta = {
+      morning: { icon: '🌅', name: '아침 고원' },
+      day: { icon: '☀️', name: '화창한 고원' },
+      sunset: { icon: '🌇', name: '노을 고원' },
+      night: { icon: '🌙', name: '별빛 야간' }
+    }[phase] || { icon: '☀️', name: '화창한 고원' };
+
+    const isNightClear = mode === 'CLEAR' && phase === 'night';
+    const icon = !live ? phaseMeta.icon : (isNightClear ? '🌙' : base.icon);
+    const name = !live ? phaseMeta.name : (isNightClear ? '별빛 야간' : base.name);
     const tempTxt = `${realWeather.temperature}°C`;
     const previewLabels = { snow: '❄️ 함박눈 체험', rain: '🌧️ 빗소리 체험', night: '🌙 별밤 체험', off: '효과 끔' };
+    const buffShort = live ? base.buffShort : '기본 날씨 · 버프 대기';
+    const buffDetail = live ? base.buffDetail : '실시간 기상 연결 대기 중 (KST 계절 기본 연출 적용 · 버프 미적용)';
+
     return {
       icon,
       name,
       tempTxt,
-      buffShort: base.buffShort,
-      buffDetail: base.buffDetail,
-      isLive: realWeather.isLive,
+      buffShort,
+      buffDetail,
+      isLive: live,
       previewMode,
       previewTag: previewMode !== 'live' ? previewLabels[previewMode] : '',
-      text: `📍 진안 현재 ${icon} ${tempTxt} · ${name} (${base.buffShort})`
+      text: live
+        ? `📍 진안 현재 ${icon} ${tempTxt} · ${name} (${buffShort})`
+        : `📍 진안 고원 ${icon} ${tempTxt} · ${name} (${buffShort})`
     };
   }
 
@@ -506,14 +525,24 @@
         this.fetchLiveWeather();
       }
 
-      // 20분마다 진안군 실시간 기상 재조회 & 1분마다 KST 시간대(아침/낮/노을/밤) 자동 동기화
+      // 30분마다 진안군 실시간 기상 재조회, 1분마다 KST 시간대(아침/낮/노을/밤) 자동 동기화, 온라인 복귀 시 자동 갱신
       setInterval(() => this.fetchLiveWeather(), CACHE_TTL_MS);
       setInterval(() => notifyListeners(), 60 * 1000);
+      window.addEventListener('online', () => {
+        if (!realWeather.isLive || Date.now() - (realWeather.fetchedAt || 0) >= CACHE_TTL_MS) {
+          this.fetchLiveWeather();
+        }
+      });
     },
 
     async fetchLiveWeather() {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
       try {
-        const res = await fetch(OPEN_METEO_URL, { cache: 'no-store' });
+        const res = await fetch(OPEN_METEO_URL, {
+          cache: 'no-store',
+          signal: controller ? controller.signal : undefined
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         const cur = json && json.current;
@@ -530,9 +559,14 @@
         notifyListeners();
         return realWeather;
       } catch {
-        // 통신 실패 시 기존 캐시 또는 계절 기본값으로 안전 유지
+        // 통신 실패·타임아웃 시 30분 이내 유효 캐시가 없으면 KST 계절·시간대 기본값으로 안전 전환
+        if (!loadCachedWeather()) {
+          realWeather = buildSeasonalFallback();
+        }
         notifyListeners();
         return realWeather;
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     },
 
