@@ -67,13 +67,14 @@
 
   // 하이브리드 이미지 에셋 경로 (파일이 없거나 onerror 시 자동 내장 벡터로 대체)
   const ASSET_PATHS = {
-    deckBase: 'assets/deck_base.jpg',
+    deckBase: 'assets/deck_iso_base.png',
     buildings: {
-      0: 'assets/building_stage0.png',
-      1: 'assets/building_stage1.png',
-      2: 'assets/building_stage2.png',
-      3: 'assets/building_stage3.png',
-      4: 'assets/building_stage4.png'
+      stage1Mini: 'assets/building_stage1_mini.png',
+      stage2Yellow: 'assets/building_stage2_yellow.png',
+      stage3Hall: 'assets/building_stage3_hall.png',
+      1: 'assets/building_stage1_mini.png',
+      2: 'assets/building_stage2_yellow.png',
+      3: 'assets/building_stage3_hall.png'
     },
     truck: 'assets/coffee_vroom_truck.png',
     mascot: 'assets/hipmangi_standee.png',

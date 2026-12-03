@@ -37,6 +37,163 @@
     { id: 'hiker',  role: '마이산 등산객', hair: '#453126', shirt: '#E57A5C', skin: '#FAD6B8', backpack: '#558B62' }
   ];
 
+  // ==================== 하이브리드 스프라이트 로더 (흰 배경 자동 투명화 전처리 포함) ====================
+  // - JPG 또는 누끼 전 흰 배경(#FAFAFA 이상 밝은 외곽 픽셀)을 외곽 플러드필(BFS)로 자동 투명화
+  // - 건물 내부의 크림 간판·하얀 컵·유리 반사는 손상 없이 보존
+  // - 1px 소프트 안티앨리어싱 페더링 + 비투명 영역 자동 트림(Bounding Box Crop)
+  const SpriteLoader = {
+    cache: new Map(),
+
+    /**
+     * 로드된 HTMLImageElement에서 외곽 흰색 배경을 투명 처리하고 여백을 트림한 오프스크린 캔버스 반환
+     */
+    preprocessWhiteKey(img, whiteThreshold = 244) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (!w || !h) return img;
+
+      try {
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(img, 0, 0);
+
+        const imgData = octx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const total = w * h;
+        const visited = new Uint8Array(total);
+        const isBg = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let qHead = 0;
+        let qTail = 0;
+
+        const isNearWhite = (pIdx) => {
+          const i = pIdx * 4;
+          const a = data[i + 3];
+          if (a < 16) return true;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          // #FAFAFA(250) 및 JPG 미세 압축 노이즈(242~255)까지 부드럽게 외곽 배경으로 인식
+          return r >= whiteThreshold && g >= whiteThreshold && b >= whiteThreshold && Math.max(r, g, b) - Math.min(r, g, b) <= 14;
+        };
+
+        const enqueue = (x, y) => {
+          const idx = y * w + x;
+          if (visited[idx]) return;
+          visited[idx] = 1;
+          if (isNearWhite(idx)) {
+            isBg[idx] = 1;
+            queue[qTail++] = idx;
+          }
+        };
+
+        // 4면 외곽 테두리에서 플러드필 시작
+        for (let x = 0; x < w; x++) {
+          enqueue(x, 0);
+          enqueue(x, h - 1);
+        }
+        for (let y = 1; y < h - 1; y++) {
+          enqueue(0, y);
+          enqueue(w - 1, y);
+        }
+
+        while (qHead < qTail) {
+          const idx = queue[qHead++];
+          const x = idx % w;
+          const y = (idx - x) / w;
+          if (x > 0) enqueue(x - 1, y);
+          if (x < w - 1) enqueue(x + 1, y);
+          if (y > 0) enqueue(x, y - 1);
+          if (y < h - 1) enqueue(x, y + 1);
+        }
+
+        // 1차: 외곽 배경 픽셀 완전 투명화
+        for (let idx = 0; idx < total; idx++) {
+          if (isBg[idx]) {
+            data[idx * 4 + 3] = 0;
+          }
+        }
+
+        // 2차: 배경과 맞닿은 1px 경계 프린지 부드럽게 페더링 + 실제 불투명 바운딩 박스 계산
+        let minX = w;
+        let minY = h;
+        let maxX = 0;
+        let maxY = 0;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            if (isBg[idx]) continue;
+            const i = idx * 4;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+
+            const touchesBg =
+              (x > 0 && isBg[idx - 1]) ||
+              (x < w - 1 && isBg[idx + 1]) ||
+              (y > 0 && isBg[idx - w]) ||
+              (y < h - 1 && isBg[idx + w]);
+
+            if (touchesBg && r >= 225 && g >= 225 && b >= 225) {
+              const lum = (r + g + b) / 3;
+              const fade = Math.max(0, Math.min(1, (250 - lum) / 28));
+              data[i + 3] = Math.round(data[i + 3] * fade);
+            }
+
+            if (data[i + 3] > 24) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        octx.putImageData(imgData, 0, 0);
+
+        if (maxX <= minX || maxY <= minY) return off;
+
+        const pad = 2;
+        const cx = Math.max(0, minX - pad);
+        const cy = Math.max(0, minY - pad);
+        const cw = Math.min(w - cx, maxX - minX + 1 + pad * 2);
+        const ch = Math.min(h - cy, maxY - minY + 1 + pad * 2);
+
+        const trimmed = document.createElement('canvas');
+        trimmed.width = cw;
+        trimmed.height = ch;
+        trimmed.getContext('2d').drawImage(off, cx, cy, cw, ch, 0, 0, cw, ch);
+        return trimmed;
+      } catch {
+        // file:// 보안 제한 등 예외 시 원본 이미지 그대로 안전 폴백
+        return img;
+      }
+    },
+
+    get(path) {
+      if (!path) return null;
+      if (this.cache.has(path)) {
+        const entry = this.cache.get(path);
+        return entry.ok ? entry.canvas : null;
+      }
+      const entry = { ok: false, canvas: null };
+      this.cache.set(path, entry);
+      const img = new Image();
+      img.onload = () => {
+        entry.canvas = this.preprocessWhiteKey(img, 244);
+        entry.ok = true;
+      };
+      img.onerror = () => {
+        entry.ok = false;
+      };
+      img.src = path;
+      return null;
+    }
+  };
+
   // ==================== 2:1 아이소메트릭 좌표 변환 ====================
   function gridToIso(row, col) {
     return {
@@ -149,6 +306,12 @@
       this.canvas = canvasEl;
       this.ctx = canvasEl.getContext('2d');
       this.callbacks = callbacks || {};
+
+      // 핵심 쿼터뷰 에셋 4종 즉시 프리로드 + 흰 배경 자동 투명화 전처리
+      SpriteLoader.get(ASSET_PATHS.deckBase);
+      SpriteLoader.get(ASSET_PATHS.buildings.stage1Mini);
+      SpriteLoader.get(ASSET_PATHS.buildings.stage2Yellow);
+      SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
 
       this.resizeCanvas();
       window.addEventListener('resize', () => this.resizeCanvas());
@@ -613,12 +776,14 @@
         });
       });
 
-      // (G) 좌측 앞쪽 검정 철제 난간 (r=14, c=0..7 및 c=0, r=6..14)
-      queue.push({
-        depth: 13.8 + 3.5,
-        sub: 5,
-        draw: () => this.drawLeftBlackRailing(ctx)
-      });
+      // (G) 좌측 앞쪽 검정 철제 난간 (deck_iso_base.png에 이미 난간이 그려져 있으면 중복 생략)
+      if (!SpriteLoader.get(ASSET_PATHS.deckBase)) {
+        queue.push({
+          depth: 13.8 + 3.5,
+          sub: 5,
+          draw: () => this.drawLeftBlackRailing(ctx)
+        });
+      }
 
       // (H) Stage 4 계단 옆 '힙망이' 포토존 입간판
       if (bStage >= 4) {
@@ -679,6 +844,17 @@
     },
 
     drawIsometricDeckAndStairs(ctx) {
+      // 하이브리드 1순위: assets/deck_iso_base.png (누끼+트림 완료된 14x14 쿼터뷰 데크)
+      const deckSprite = SpriteLoader.get(ASSET_PATHS.deckBase);
+      if (deckSprite) {
+        const targetW = 626;
+        const targetH = Math.round((deckSprite.height / deckSprite.width) * targetW);
+        const drawX = Math.round((LOGICAL_W - targetW) / 2);
+        const drawY = Math.round(ORIGIN_Y + 320 - targetH);
+        ctx.drawImage(deckSprite, drawX, drawY, targetW, targetH);
+        return;
+      }
+
       const pTop = gridToIso(0, 0);
       const pRight = gridToIso(0, 14);
       const pBot = gridToIso(14, 14);
@@ -731,41 +907,34 @@
         ctx.beginPath(); ctx.moveTo(se.x, se.y); ctx.lineTo(se.x, se.y + DECK_DEPTH_PX); ctx.stroke();
       }
 
-      // 데크 윗면 (하이브리드: deck_base.jpg 또는 따뜻한 오크/메이플 나무판자 마름모)
+      // 데크 윗면 (폴백 절차적 오크/메이플 나무판자 마름모)
       ctx.save();
       traceDiamond(ctx, 0, 0, 14, 14);
       ctx.clip();
 
-      const deckImg = State.ImageCache.get(ASSET_PATHS.deckBase);
-      if (deckImg) {
-        ctx.drawImage(deckImg, pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
-      } else {
-        const woodGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-        woodGrad.addColorStop(0, '#E9C494');
-        woodGrad.addColorStop(0.5, '#E2B681');
-        woodGrad.addColorStop(1, '#D5A26B');
-        ctx.fillStyle = woodGrad;
-        ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
+      const woodGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
+      woodGrad.addColorStop(0, '#E9C494');
+      woodGrad.addColorStop(0.5, '#E2B681');
+      woodGrad.addColorStop(1, '#D5A26B');
+      ctx.fillStyle = woodGrad;
+      ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
 
-        // 대각선 나무판자 결(Plank 라인 — row 방향)
-        ctx.strokeStyle = 'rgba(122, 74, 38, 0.25)';
-        ctx.lineWidth = 1.15;
-        for (let r = 0.5; r < 14; r += 0.5) {
-          const a = gridToIso(r, 0);
-          const b = gridToIso(r, 14);
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-        // 판자 이음매 (엇갈리게)
-        ctx.strokeStyle = 'rgba(122, 74, 38, 0.16)';
-        for (let r = 0; r < 14; r++) {
-          for (let c = (r % 2) + 2; c < 14; c += 3) {
-            const a = gridToIso(r, c);
-            const b = gridToIso(r + 0.5, c);
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-          }
+      ctx.strokeStyle = 'rgba(122, 74, 38, 0.25)';
+      ctx.lineWidth = 1.15;
+      for (let r = 0.5; r < 14; r += 0.5) {
+        const a = gridToIso(r, 0);
+        const b = gridToIso(r, 14);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(122, 74, 38, 0.16)';
+      for (let r = 0; r < 14; r++) {
+        for (let c = (r % 2) + 2; c < 14; c += 3) {
+          const a = gridToIso(r, c);
+          const b = gridToIso(r + 0.5, c);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         }
       }
       ctx.restore();
@@ -776,11 +945,9 @@
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      // 전면 중앙 2단 나무 계단 (SW 변 c=7.5..11.5 바깥으로 돌출)
+      // 전면 중앙 2단 나무 계단
       const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
-      // 아래쪽 1단(가장 넓은 발판)
       drawIsoBox(ctx, 14, 7.6, 1.5, 4.0, 5, stairColor);
-      // 위쪽 2단(데크 연결 발판)
       drawIsoBox(ctx, 14, 7.6, 0.78, 4.0, 10, stairColor);
     },
 
@@ -857,21 +1024,42 @@
       return { dy: 0, sx: 1 + squash, sy: 1 - squash };
     },
 
-    // Stage 0~2+ 후면 건물 (가판대 -> 미니 부스 -> 시그니처 옐로우 'BREWCOFFEE Lab' 컨테이너)
+    // Stage 0~2+ 후면 건물 (Stage 0 빈 데크 -> Stage 1 미니 부스 -> Stage 2+ 시그니처 옐로우 컨테이너)
     drawRearBuilding(ctx, bStage, ts) {
+      // Stage 0: deck_iso_base.png가 로드되었으면 빈 우드 데크만 깔끔하게 표시
+      if (bStage === 0 && SpriteLoader.get(ASSET_PATHS.deckBase)) {
+        return;
+      }
+
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(2.5, 5.0);
+      const anchor = bStage === 1 ? gridToIso(3.2, 4.4) : gridToIso(3.6, 4.7);
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y + bounce.dy);
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      const bImg = State.ImageCache.get(ASSET_PATHS.buildings[bStage]);
-      if (bImg) {
-        ctx.drawImage(bImg, anchor.x - 130, anchor.y - 145, 260, 175);
-        ctx.restore();
-        return;
+      // 하이브리드 1순위: Stage 1 미니 컨테이너 PNG / Stage 2+ 옐로우 메인 컨테이너 PNG
+      if (bStage === 1) {
+        const miniSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage1Mini);
+        if (miniSprite) {
+          const w = 186;
+          const h = Math.round((miniSprite.height / miniSprite.width) * w);
+          // 데크 뒤편 북서쪽 기준점에 발바닥 기준으로 안착
+          ctx.drawImage(miniSprite, Math.round(anchor.x - w * 0.5), Math.round(anchor.y - h * 0.84), w, h);
+          ctx.restore();
+          return;
+        }
+      } else if (bStage >= 2) {
+        const yellowSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage2Yellow);
+        if (yellowSprite) {
+          const w = 278;
+          const h = Math.round((yellowSprite.height / yellowSprite.width) * w);
+          // Stage 1보다 커지며 뒤편 중앙~북서쪽 라인을 꽉 채움
+          ctx.drawImage(yellowSprite, Math.round(anchor.x - w * 0.48), Math.round(anchor.y - h * 0.80), w, h);
+          ctx.restore();
+          return;
+        }
       }
 
       if (bStage === 0) {
@@ -1098,15 +1286,25 @@
       ctx.restore();
     },
 
-    // Stage 3+: 우측 차콜/블랙 둥근 통유리 실내 홀 컨테이너 동
+    // Stage 3+: 우측 북동~남동쪽 라인에 추가되는 블랙 통유리 실내 홀 컨테이너 동
     drawRightBlackHall(ctx, ts) {
       const bounce = this.getBuildBounceTransform(ts);
-      const anchor = gridToIso(6.2, 10.8);
+      const anchor = gridToIso(6.4, 10.6);
 
       ctx.save();
       ctx.translate(anchor.x, anchor.y + bounce.dy);
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
+
+      // 하이브리드 1순위: assets/building_stage3_hall.png
+      const hallSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
+      if (hallSprite) {
+        const w = 238;
+        const h = Math.round((hallSprite.height / hallSprite.width) * w);
+        ctx.drawImage(hallSprite, Math.round(anchor.x - w * 0.52), Math.round(anchor.y - h * 0.72), w, h);
+        ctx.restore();
+        return;
+      }
 
       const r = 3.2;
       const c = 8.8;
@@ -1215,8 +1413,8 @@
         ctx.shadowBlur = 14;
       }
 
-      // 하이브리드 PNG 스프라이트 지원
-      const png = State.ImageCache.get(ASSET_PATHS.furniture[pf.itemId]);
+      // 하이브리드 PNG 스프라이트 지원 (자동 누끼 전처리 포함)
+      const png = SpriteLoader.get(ASSET_PATHS.furniture[pf.itemId]);
       if (png) {
         ctx.drawImage(png, pt.x - 24, pt.y - 36, 48, 48);
         ctx.restore();
@@ -1486,7 +1684,7 @@
     // Stage 4 계단 옆 '힙망이' 포토존 입간판
     drawHipmangiStandee(ctx, row, col) {
       const pt = gridToIso(row, col);
-      const mascotImg = State.ImageCache.get(ASSET_PATHS.mascot);
+      const mascotImg = SpriteLoader.get(ASSET_PATHS.mascot);
       ctx.save();
       ctx.translate(pt.x, pt.y);
       if (mascotImg) {
@@ -1546,7 +1744,7 @@
       const offset = this.truckProgress * 110;
       const tx = 486 + offset;
       const ty = 468 - offset * 0.5;
-      const truckImg = State.ImageCache.get(ASSET_PATHS.truck);
+      const truckImg = SpriteLoader.get(ASSET_PATHS.truck);
 
       ctx.save();
       ctx.translate(tx, ty);
