@@ -32,11 +32,11 @@
       id: 'grinder',
       zoneLabel: '그라인더',
       spritePath: 'assets/interior_eq_grinder.jpg',
-      x: 247,
+      x: 246,
       y: 186,
       baseW: 72,
       baseH: 72,
-      flipX: true,
+      flipX: false,
       hitR: 34,
       drawOrder: 2,
       steamOffset: null
@@ -52,7 +52,7 @@
       flipX: false,
       hitR: 44,
       drawOrder: 3,
-      steamOffset: { x: -24, y: -56 }
+      steamOffset: { x: 26, y: -48 }
     },
     {
       id: 'roaster',
@@ -300,7 +300,7 @@
         this.bgImg = bg;
         this.bgReady = true;
       };
-      bg.src = 'assets/interior_room_base.jpg?v=20261203r';
+      bg.src = 'assets/interior_room_base.jpg?v=20261203u';
 
       // 2) 5대 설비 일러스트 로드 & 자동 흰 배경 투명화 누끼 캐싱
       EQUIP_STATIONS.forEach((st) => {
@@ -308,7 +308,7 @@
         img.onload = () => {
           this.spriteMap[st.id] = buildCutoutCanvas(img);
         };
-        img.src = `${st.spritePath}?v=20261203r`;
+        img.src = `${st.spritePath}?v=20261203u`;
       });
     },
 

@@ -12,13 +12,13 @@
   const LOGICAL_W = 640;
   const LOGICAL_H = 360;
 
-  // 고정 5개 슬롯 좌표 (14x14 감성 아담한 우드 데크 위 고정 배치!)
+  // 고정 5개 슬롯 좌표 (마름모 우드 데크 cx=320, cy=248, hw=246, hh=96 안쪽 정밀 배치!)
   const SLOT_POS = {
-    landmark: { x: 162, y: 204, hitR: 46 },
-    building: { x: 318, y: 186, hitR: 62 },
-    manager:  { x: 320, y: 218, hitR: 34 },
-    pickup:   { x: 474, y: 214, hitR: 48 },
-    terrace:  { x: 318, y: 282, hitR: 56 }
+    landmark: { x: 168, y: 248, hitR: 46 },
+    building: { x: 320, y: 214, hitR: 60 },
+    manager:  { x: 320, y: 236, hitR: 30 },
+    pickup:   { x: 470, y: 248, hitR: 46 },
+    terrace:  { x: 320, y: 296, hitR: 54 }
   };
 
   // 본점 외부 손그림 스프라이트 재활용 (외부·내부·지점 화풍 100% 통일!)
@@ -720,10 +720,10 @@
     drawEmptyLotBushes(ctx, ts) {
       const sway = Math.sin(ts * 0.0025) * 2;
       [
-        { x: 168, y: 204, r: 16 },
-        { x: 468, y: 210, r: 15 },
-        { x: 244, y: 266, r: 12 },
-        { x: 396, y: 268, r: 12 }
+        { x: 172, y: 246, r: 15 },
+        { x: 468, y: 246, r: 15 },
+        { x: 256, y: 286, r: 11 },
+        { x: 384, y: 286, r: 11 }
       ].forEach((b) => {
         ctx.fillStyle = '#5c9c58';
         ctx.beginPath();
@@ -739,14 +739,14 @@
 
     drawHqPreview(ctx, buildingStage, ts) {
       const key = buildingStage >= 3 ? 'b3' : buildingStage >= 2 ? 'b2' : 'b1';
-      this.drawSpriteAnchored(ctx, key, 320, 214, buildingStage >= 3 ? 210 : 162, 165);
-      this.drawSpriteAnchored(ctx, 'parasol', 228, 280, 74, 74);
-      this.drawSpriteAnchored(ctx, 'parasol', 410, 280, 74, 74);
+      this.drawSpriteAnchored(ctx, key, 320, 226, buildingStage >= 3 ? 190 : 152, 148);
+      this.drawSpriteAnchored(ctx, 'parasol', 252, 294, 62, 62);
+      this.drawSpriteAnchored(ctx, 'parasol', 388, 294, 62, 62);
       if (buildingStage >= 4) {
-        this.drawSpriteAnchored(ctx, 'truck', 480, 224, 108, 108);
+        this.drawSpriteAnchored(ctx, 'truck', 468, 256, 102, 98);
       }
       const bob = Math.sin(ts * 0.004) * 2;
-      this.drawSpriteAnchored(ctx, 'baristaF', 316, 232 + bob, 42, 52);
+      this.drawSpriteAnchored(ctx, 'baristaF', 320, 240 + bob, 38, 46);
     },
 
     drawSpriteAnchored(ctx, key, x, y, maxW, maxH) {
@@ -832,9 +832,9 @@
       }
 
       const key = tier >= 3 ? 'b3' : tier >= 2 ? 'b2' : 'b1';
-      const w = tier >= 3 ? 204 : tier >= 2 ? 156 : 132;
-      const h = tier >= 3 ? 156 : tier >= 2 ? 142 : 124;
-      this.drawSpriteAnchored(ctx, key, 0, 12, w, h);
+      const w = tier >= 3 ? 186 : tier >= 2 ? 148 : 124;
+      const h = tier >= 3 ? 142 : tier >= 2 ? 132 : 114;
+      this.drawSpriteAnchored(ctx, key, 0, 10, w, h);
 
       // 레벨 배지
       this.drawLevelPill(ctx, 0, 10, tier >= 3 ? '👑본채 Lv.3' : `본채 Lv.${tier}`, tier >= 3);
@@ -845,7 +845,7 @@
     // 2) 앞마당: 야외 테라스 존 (terraceLv 0 -> 3)
     drawTerraceSlot(ctx, lv, wv, ts) {
       const p = SLOT_POS.terrace;
-      this.hitZones.push({ slotId: 'terrace', x: p.x, y: p.y - 18, r: p.hitR, lv });
+      this.hitZones.push({ slotId: 'terrace', x: p.x, y: p.y - 16, r: p.hitR, lv });
       if (lv === 0) {
         this.drawPin(ctx, p.x, p.y, '+ 테라스 설치', ts);
         return;
@@ -857,22 +857,22 @@
       ctx.scale(sx, sy);
 
       if (lv === 1) {
-        // 원형 우드 테이블 2세트 + 착석 손님 2명
-        [-48, 48].forEach((tx, idx) => {
-          this.drawCuteBistroSet(ctx, tx, 0, true, idx, ts);
+        // 원형 우드 테이블 2세트 + 착석 손님 2명 (데크 앞마당 안쪽 정렬)
+        [-42, 42].forEach((tx, idx) => {
+          this.drawCuteBistroSet(ctx, tx, -4, true, idx, ts);
         });
       } else {
-        // Lv.2~3: 노란 파라솔 테이블 4세트 + 화분 + 북적이는 손님
+        // Lv.2~3: 노란 파라솔 테이블 4세트 + 북적이는 손님 (데크 앞마당 마름모 안쪽 정밀 배치)
         const coords = [
-          { x: -82, y: -14 },
-          { x: 82, y: -14 },
-          { x: -38, y: 12 },
-          { x: 38, y: 12 }
+          { x: -64, y: -14 },
+          { x: 64, y: -14 },
+          { x: -28, y: 10 },
+          { x: 28, y: 10 }
         ];
         coords.forEach((c, idx) => {
-          this.drawSpriteAnchored(ctx, 'parasol', c.x, c.y + 8, 66, 66);
+          this.drawSpriteAnchored(ctx, 'parasol', c.x, c.y + 6, 56, 56);
           if (idx < (lv >= 3 ? 4 : 2)) {
-            this.drawMiniGuest(ctx, c.x + (idx % 2 === 0 ? -16 : 16), c.y + 2, idx, ts);
+            this.drawMiniGuest(ctx, c.x + (idx % 2 === 0 ? -14 : 14), c.y + 1, idx, ts);
           }
         });
       }
