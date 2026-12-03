@@ -4973,8 +4973,12 @@ body.has-golden-aura .brand-badge {
   aspect-ratio: 16 / 9;
   height: auto;
   background: transparent;
-  cursor: pointer;
-  touch-action: manipulation;
+  cursor: grab;
+  touch-action: none;
+}
+
+.franchise-deck-canvas:active {
+  cursor: grabbing;
 }
 
 /* 11개 읍·면 고밀도 SVG 파노라마 통창 뒷배경 (부드러운 페이드 전환) */

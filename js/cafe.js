@@ -1589,14 +1589,17 @@
       const bStage = st.buildingStage;
       const N = State.getGridSize();
 
-      // 1. 진안군 실시간 KST 시간대(아침/낮/노을/밤) & 날씨 연동 파스텔 배경 (화면 고정)
+      // 1. 진안군 실시간 KST 시간대 & 날씨 베이스 하늘색 (극단 줌아웃 외곽 폴백용)
       this.drawPastelBackdrop(ctx, ts);
 
-      // ===== 카메라 월드 변환 적용 (줌 & 팬) =====
+      // ===== 카메라 월드 변환 적용 (줌 & 팬 — 배경과 데크가 하나의 월드로 완전 고정!) =====
       ctx.save();
       ctx.translate(VP_CX, VP_CY);
       ctx.scale(this.zoom, this.zoom);
       ctx.translate(-this.camX, -this.camY);
+
+      // 1.2. 플레이어 소속 읍·면 손그림 풍경 배경 (데크 월드 좌표에 100% 고정 -> 이동/줌 시 함께 이동!)
+      this.drawWorldLockedTownBackdrop(ctx, N, ts);
 
       // 1.5. 다음 단계 확장 예정 부지 반투명 점선 마름모 가이드 (아이러브커피 스타일)
       this.drawNextExpansionGuide(ctx, N, ts);
@@ -1942,99 +1945,26 @@
 
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    },
 
-      // 낮(10~17시) 맑음: 상단 따뜻한 햇살 광원 연출
-      if (weather === 'CLEAR' && phase === 'day') {
-        const sunG = ctx.createRadialGradient(84, 24, 10, 84, 24, 210);
-        sunG.addColorStop(0, 'rgba(255, 246, 182, 0.65)');
-        sunG.addColorStop(0.5, 'rgba(255, 226, 130, 0.22)');
-        sunG.addColorStop(1, 'rgba(255, 226, 130, 0)');
-        ctx.fillStyle = sunG;
-        ctx.fillRect(0, 0, LOGICAL_W, 250);
-      }
+    // 데크 월드 좌표에 100% 고정되는 진안군 읍·면 손그림 풍경 배경 (팬/줌 시 데크와 일체 이동)
+    drawWorldLockedTownBackdrop(ctx, N, ts = 0) {
+      const Landmarks = global.CBLandmarks;
+      if (!Landmarks || typeof Landmarks.drawTownBackdropImage !== 'function') return;
 
-      // 밤(19~06시): 총총한 별빛 깜빡임 + 초승달
-      if (phase === 'night' && weather !== 'RAIN') {
-        ctx.save();
-        for (let i = 0; i < 24; i++) {
-          const sx = 24 + ((i * 67) % (LOGICAL_W - 48));
-          const sy = 16 + ((i * 39) % 150);
-          const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(ts * 0.0028 + i * 1.3));
-          ctx.fillStyle = `rgba(255, 250, 212, ${tw})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.15, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // 은은한 초승달
-        ctx.fillStyle = '#FFF5C2';
-        ctx.beginPath();
-        ctx.arc(LOGICAL_W - 62, 48, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = weather === 'SNOW' ? '#2c3d62' : '#1b2448';
-        ctx.beginPath();
-        ctx.arc(LOGICAL_W - 56, 44, 12.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      const st = State.get();
+      const townKey = (st && st.profile && (st.profile.town || st.profile.region)) || '진안읍';
+      const vs = this.getWeatherVisual();
 
-      // 비/흐림: 먹구름·고원 구름 실루엣
-      if (weather === 'RAIN' || weather === 'FOG_CLOUD') {
-        ctx.save();
-        ctx.fillStyle = weather === 'RAIN' ? 'rgba(54, 68, 84, 0.36)' : 'rgba(255, 255, 255, 0.42)';
-        const drift = (ts * 0.008) % 90;
-        const drawCloud = (cx, cy, s) => {
-          ctx.beginPath();
-          ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
-          ctx.arc(cx + 22 * s, cy - 6 * s, 20 * s, 0, Math.PI * 2);
-          ctx.arc(cx + 44 * s, cy, 18 * s, 0, Math.PI * 2);
-          ctx.fill();
-        };
-        drawCloud(48 + drift * 0.4, 52, 1.05);
-        drawCloud(280 - drift * 0.3, 44, 1.2);
-        drawCloud(410 + drift * 0.25, 68, 0.9);
-        ctx.restore();
-      }
+      const deckHalfW = N * (TILE_W / 2);
+      const bgW = Math.max(1140, deckHalfW * 2 + 560);
+      const bgH = Math.round(bgW / 1.85);
+      const bgX = CENTER_X - bgW / 2;
+      const bgY = ORIGIN_Y - bgH * 0.43;
 
-      // 멀리 비치는 진안 마이산 쌍봉 실루엣
-      ctx.save();
-      ctx.fillStyle = peakColor;
-      ctx.beginPath();
-      ctx.moveTo(42, 220);
-      ctx.lineTo(122, 112);
-      ctx.quadraticCurveTo(135, 98, 148, 112);
-      ctx.lineTo(205, 220);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(160, 220);
-      ctx.lineTo(226, 124);
-      ctx.quadraticCurveTo(238, 110, 250, 124);
-      ctx.lineTo(318, 220);
-      ctx.closePath();
-      ctx.fill();
-
-      // ❄️ 함박눈: 마이산 쌍봉 꼭대기 흰 설산 포인트
-      if (weather === 'SNOW') {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.beginPath();
-        ctx.moveTo(106, 134);
-        ctx.lineTo(122, 112);
-        ctx.quadraticCurveTo(135, 98, 148, 112);
-        ctx.lineTo(161, 134);
-        ctx.quadraticCurveTo(135, 126, 106, 134);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(212, 144);
-        ctx.lineTo(226, 124);
-        ctx.quadraticCurveTo(238, 110, 250, 124);
-        ctx.lineTo(264, 144);
-        ctx.quadraticCurveTo(238, 136, 212, 144);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
+      Landmarks.drawTownBackdropImage(ctx, townKey, bgX, bgY, bgW, bgH, vs, ts, {
+        extendWorld: true
+      });
     },
 
     // 날씨별 데크 지형 디테일 (함박눈: 데크 테두리 설경 프로스트 / 비: 데크 바닥 빗방울 물파문)

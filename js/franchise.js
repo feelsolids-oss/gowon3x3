@@ -11,6 +11,8 @@
 
   const LOGICAL_W = 640;
   const LOGICAL_H = 360;
+  const VP_CX = LOGICAL_W / 2;
+  const VP_CY = LOGICAL_H / 2;
 
   // 고정 5개 슬롯 좌표 (마름모 우드 데크 cx=320, cy=252, hw=256, hh=98 내부에 모든 밑면 모서리가 100% 안착!)
   const SLOT_POS = {
@@ -151,6 +153,20 @@
     rafId: null,
     lastTs: 0,
     selectedBranchId: 'maryeong',
+    prevBranchId: null,
+    bgFade: 1,
+
+    // 데크·배경 일체형 월드 카메라 (드래그 팬 & 줌 시 배경이 데크와 함께 100% 고정 이동)
+    camX: VP_CX,
+    camY: VP_CY,
+    targetCamX: VP_CX,
+    targetCamY: VP_CY,
+    zoom: 1,
+    targetZoom: 1,
+    panDrag: null,
+    activePointers: new Map(),
+    pinchState: null,
+    lastTapTs: 0,
 
     sprites: {},
     popAnims: {},
@@ -174,14 +190,71 @@
       });
 
       canvasEl.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
+      canvasEl.addEventListener('pointermove', (e) => this.handlePointerMove(e));
+      canvasEl.addEventListener('pointerup', (e) => this.handlePointerUp(e));
+      canvasEl.addEventListener('pointercancel', (e) => this.handlePointerUp(e));
+      canvasEl.addEventListener(
+        'wheel',
+        (e) => {
+          if (!this.active) return;
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.1 : -0.1;
+          const clamped = this.clampCamera(this.targetCamX, this.targetCamY, this.targetZoom + delta);
+          this.targetZoom = clamped.zoom;
+          this.targetCamX = clamped.x;
+          this.targetCamY = clamped.y;
+        },
+        { passive: false }
+      );
       window.addEventListener('resize', () => {
         if (this.active) this.resizeCanvas();
       });
       this.resizeCanvas();
     },
 
+    clampCamera(x, y, zoom) {
+      const z = Math.max(0.84, Math.min(1.48, zoom));
+      const maxPanX = 115 + (z - 0.84) * 90;
+      const maxPanY = 64 + (z - 0.84) * 58;
+      return {
+        x: Math.max(VP_CX - maxPanX, Math.min(VP_CX + maxPanX, x)),
+        y: Math.max(VP_CY - maxPanY, Math.min(VP_CY + maxPanY, y)),
+        zoom: z
+      };
+    },
+
+    resetCamera(instant = false) {
+      this.targetCamX = VP_CX;
+      this.targetCamY = VP_CY;
+      this.targetZoom = 1;
+      if (instant) {
+        this.camX = VP_CX;
+        this.camY = VP_CY;
+        this.zoom = 1;
+      }
+    },
+
+    clientToWorld(clientX, clientY) {
+      const rect = this.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { lx: VP_CX, ly: VP_CY, wx: VP_CX, wy: VP_CY };
+      const lx = ((clientX - rect.left) / rect.width) * LOGICAL_W;
+      const ly = ((clientY - rect.top) / rect.height) * LOGICAL_H;
+      const z = this.zoom || 1;
+      return {
+        lx,
+        ly,
+        wx: (lx - VP_CX) / z + this.camX,
+        wy: (ly - VP_CY) / z + this.camY
+      };
+    },
+
     setBranch(branchId) {
       if (FRANCHISE_BRANCH_MAP[branchId]) {
+        if (this.selectedBranchId !== branchId) {
+          this.prevBranchId = this.selectedBranchId;
+          this.bgFade = 0;
+          this.resetCamera(false);
+        }
         this.selectedBranchId = branchId;
         this.inspectBubble = null;
         this.popAnims = {};
@@ -256,16 +329,107 @@
     },
 
     handlePointerDown(e) {
-      if (!this.canvas || !this.hitZones.length) return;
+      if (!this.canvas) return;
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {}
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        this.panDrag = null;
+        this.pinchState = {
+          startDist: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+          startMidX: (pts[0].x + pts[1].x) / 2,
+          startMidY: (pts[0].y + pts[1].y) / 2,
+          startZoom: this.zoom,
+          startCamX: this.camX,
+          startCamY: this.camY
+        };
+        return;
+      }
+
+      this.panDrag = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startCamX: this.camX,
+        startCamY: this.camY,
+        moved: false
+      };
+    },
+
+    handlePointerMove(e) {
+      if (!this.canvas || !this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const rect = this.canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
-      const ly = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+
+      if (this.pinchState && this.activePointers.size >= 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        const nextZoom = this.pinchState.startZoom * (dist / this.pinchState.startDist);
+        const dxLog = ((midX - this.pinchState.startMidX) / rect.width) * LOGICAL_W;
+        const dyLog = ((midY - this.pinchState.startMidY) / rect.height) * LOGICAL_H;
+        const clamped = this.clampCamera(
+          this.pinchState.startCamX - dxLog / Math.max(0.8, nextZoom),
+          this.pinchState.startCamY - dyLog / Math.max(0.8, nextZoom),
+          nextZoom
+        );
+        this.zoom = clamped.zoom;
+        this.targetZoom = clamped.zoom;
+        this.camX = clamped.x;
+        this.camY = clamped.y;
+        this.targetCamX = clamped.x;
+        this.targetCamY = clamped.y;
+        return;
+      }
+
+      if (this.panDrag && this.panDrag.pointerId === e.pointerId) {
+        const dxPx = e.clientX - this.panDrag.startX;
+        const dyPx = e.clientY - this.panDrag.startY;
+        if (!this.panDrag.moved && Math.hypot(dxPx, dyPx) > 7) {
+          this.panDrag.moved = true;
+        }
+        if (this.panDrag.moved) {
+          const dxLog = (dxPx / rect.width) * LOGICAL_W;
+          const dyLog = (dyPx / rect.height) * LOGICAL_H;
+          const clamped = this.clampCamera(
+            this.panDrag.startCamX - dxLog / this.zoom,
+            this.panDrag.startCamY - dyLog / this.zoom,
+            this.zoom
+          );
+          this.camX = clamped.x;
+          this.camY = clamped.y;
+          this.targetCamX = clamped.x;
+          this.targetCamY = clamped.y;
+        }
+      }
+    },
+
+    handlePointerUp(e) {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) {
+        this.pinchState = null;
+      }
+      if (!this.panDrag || this.panDrag.pointerId !== e.pointerId) return;
+      const wasMoved = this.panDrag.moved;
+      this.panDrag = null;
+      if (wasMoved) return;
+
+      this.handleCanvasTap(e.clientX, e.clientY);
+    },
+
+    handleCanvasTap(clientX, clientY) {
+      if (!this.canvas) return;
+      const { wx, wy } = this.clientToWorld(clientX, clientY);
 
       let best = null;
       let bestDist = Infinity;
       for (const hz of this.hitZones) {
-        const d = Math.hypot(lx - hz.x, ly - hz.y);
+        const d = Math.hypot(wx - hz.x, wy - hz.y);
         if (d <= hz.r && d < bestDist) {
           best = hz;
           bestDist = d;
@@ -273,6 +437,11 @@
       }
 
       if (!best) {
+        const now = performance.now();
+        if (now - this.lastTapTs < 320) {
+          this.resetCamera(false);
+        }
+        this.lastTapTs = now;
         this.inspectBubble = null;
         return;
       }
@@ -302,6 +471,17 @@
     },
 
     update(dt, ts) {
+      // 부드러운 카메라 보간 + 읍·면 전환 크로스페이드
+      const lerp = Math.min(1, dt * 11);
+      this.camX += (this.targetCamX - this.camX) * lerp;
+      this.camY += (this.targetCamY - this.camY) * lerp;
+      this.zoom += (this.targetZoom - this.zoom) * lerp;
+
+      if (this.bgFade < 1) {
+        this.bgFade = Math.min(1, this.bgFade + dt * 2.8);
+        if (this.bgFade >= 1) this.prevBranchId = null;
+      }
+
       Object.keys(this.popAnims).forEach((k) => {
         this.popAnims[k].t += dt * 1.9;
         if (this.popAnims[k].t >= 1) delete this.popAnims[k];
@@ -399,8 +579,37 @@
       const isComplete = State.isBranchCompleteLandmark(br.id);
       const wv = getWeatherVisual();
 
-      // 1) 투명 클리어 — 뒤쪽 고밀도 SVG 파노라마 통창 & 11개 읍·면 랜드마크 배경이 선명하게 비침!
+      // 1) 화면 클리어 후 데크·배경 일체형 월드 카메라 변환 적용 (드래그/줌 시 배경이 데크와 100% 함께 이동!)
       ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      ctx.save();
+      ctx.translate(VP_CX, VP_CY);
+      ctx.scale(this.zoom, this.zoom);
+      ctx.translate(-this.camX, -this.camY);
+
+      // 1.5) 11개 읍·면 손그림 일러스트 배경 (데크 월드 좌표에 100% 고정 + 크로스페이드 전환)
+      const Landmarks = global.CBLandmarks;
+      const bgX = -110;
+      const bgY = -48;
+      const bgW = 860;
+      const bgH = 465;
+      if (Landmarks && typeof Landmarks.drawTownBackdropImage === 'function') {
+        if (this.prevBranchId && this.bgFade < 1) {
+          Landmarks.drawTownBackdropImage(ctx, this.prevBranchId, bgX, bgY, bgW, bgH, wv, ts, {
+            extendWorld: true
+          });
+          Landmarks.drawTownBackdropImage(ctx, br.id, bgX, bgY, bgW, bgH, wv, ts, {
+            extendWorld: true,
+            alpha: this.bgFade
+          });
+        } else {
+          Landmarks.drawTownBackdropImage(ctx, br.id, bgX, bgY, bgW, bgH, wv, ts, {
+            extendWorld: true
+          });
+        }
+      } else {
+        this.drawTownBackdrop(ctx, theme, wv, ts);
+      }
 
       // 2) 14x14 감성의 아담한 고정 우드 데크
       this.drawBranchWoodDeck(ctx, isOpen, isComplete, bs.terraceLv >= 3, ts);
@@ -422,10 +631,11 @@
         this.drawTerraceSlot(ctx, bs.terraceLv, wv, ts);
       }
 
-      // 5) 파티클 & 말풍선
+      // 5) 파티클 & 말풍선 (월드 좌표 연동)
       this.drawFloatEffects(ctx);
       if (this.inspectBubble) this.drawInspectBubble(ctx, this.inspectBubble);
 
+      ctx.restore();
       ctx.restore();
     },
 
