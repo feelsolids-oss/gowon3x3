@@ -128,6 +128,33 @@
         this.tone(f, 0.32, 'triangle', 0.1, delay);
         this.tone(f * 1.5, 0.24, 'sine', 0.05, delay + 0.02);
       });
+    },
+
+    // 7콤보 피버 타임 발동 네온 상승 효과음
+    feverStart() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        this.tone(f, 0.19, 'sawtooth', 0.045, i * 0.045, f * 1.06);
+        this.tone(f * 2, 0.16, 'sine', 0.04, i * 0.045);
+      });
+    },
+
+    // 황금 타일 쌍 제거 코인 분수음
+    goldenCoinBurst() {
+      [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+        this.tone(f, 0.14, 'sine', 0.085, i * 0.045);
+      });
+    },
+
+    // 얼음 타일 '쨍그랑!' 해동 파편음
+    iceShatter() {
+      this.tone(1760, 0.07, 'triangle', 0.075, 0, 2400);
+      this.tone(2217, 0.09, 'sine', 0.065, 0.03, 1480);
+      this.tone(2793, 0.11, 'triangle', 0.05, 0.06, 1975);
+    },
+
+    // 중력 밀림 '툭!' 착지음
+    gravityThud() {
+      this.tone(190, 0.075, 'sine', 0.065, 0, 95);
     }
   };
 

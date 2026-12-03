@@ -16,6 +16,8 @@
     SPECIAL_MAP,
     ALL_FURNITURE_MAP,
     getWeeklyPickupInfo,
+    getKstDateKey,
+    createDailyMissionsForDate,
     MENU_CATALOG,
     MENU_MAP,
     CAFE_LEVELS,
@@ -69,14 +71,21 @@
       // Stage 4 커피부릉 60초 케이터링 파견 상태
       truckDispatched: false,
       truckReadyAt: 0,
-      // 주간 한정 로테이션 럭키 캡슐 가챠 상태 (천장, 황금 스탬프, 보유 한정판 ★1~★5, 퍼즐 티켓)
+      // 주간 한정 로테이션 럭키 캡슐 가챠 상태 (천장, 황금 스탬프, 보유 한정판 ★1~★5, 무료 뽑기권, 퍼즐 티켓)
       gachaState: {
         pityCount: 0,
         stamps: 0,
         totalPulls: 0,
+        freePullTickets: 0,
         hintTickets: 0,
         shuffleTickets: 0,
         ownedSpecials: {}
+      },
+      // 한국 표준시(KST) 매일 자정 갱신 일일 바리스타 미션 3종
+      dailyMissions: {
+        dateKey: getKstDateKey(),
+        missions: createDailyMissionsForDate(getKstDateKey()),
+        allClearClaimed: false
       },
       // 설정 & 오프라인 수익
       muted: false,
@@ -108,10 +117,26 @@
         pityCount: Math.max(0, Number(pg.pityCount) || 0),
         stamps: Math.max(0, Number(pg.stamps) || 0),
         totalPulls: Math.max(0, Number(pg.totalPulls) || 0),
+        freePullTickets: Math.max(0, Number(pg.freePullTickets) || 0),
         hintTickets: Math.max(0, Number(pg.hintTickets) || 0),
         shuffleTickets: Math.max(0, Number(pg.shuffleTickets) || 0),
         ownedSpecials: pg.ownedSpecials && typeof pg.ownedSpecials === 'object' ? { ...pg.ownedSpecials } : {}
       };
+
+      const todayKst = getKstDateKey();
+      const pdm = parsed.dailyMissions;
+      const mergedDaily =
+        pdm && pdm.dateKey === todayKst && Array.isArray(pdm.missions) && pdm.missions.length === 3
+          ? {
+              dateKey: todayKst,
+              missions: pdm.missions.map((m) => ({ ...m })),
+              allClearClaimed: Boolean(pdm.allClearClaimed)
+            }
+          : {
+              dateKey: todayKst,
+              missions: createDailyMissionsForDate(todayKst),
+              allClearClaimed: false
+            };
 
       state = {
         ...def,
@@ -123,6 +148,7 @@
           leftCabin: sanitizePos(pPos.leftCabin, def.buildingPositions.leftCabin)
         },
         gachaState: mergedGacha,
+        dailyMissions: mergedDaily,
         menus: { ...def.menus, ...(parsed.menus || {}) },
         claimedQuests: { ...(parsed.claimedQuests || {}) },
         placedFurniture: Array.isArray(parsed.placedFurniture) ? parsed.placedFurniture : []
@@ -260,17 +286,22 @@
   function pullGacha(times = 1) {
     const cfg = GAME_CONFIG.GACHA;
     const count = times === 10 ? 10 : 1;
-    const cost = count === 10 ? cfg.tenCost : cfg.singleCost;
+    const gs = state.gachaState;
+    const useFreeTicket = count === 1 && (gs.freePullTickets || 0) > 0;
+    const cost = useFreeTicket ? 0 : (count === 10 ? cfg.tenCost : cfg.singleCost);
 
-    if (state.gold < cost) {
+    if (!useFreeTicket && state.gold < cost) {
       return {
         ok: false,
         reason: `골드가 부족해요! (필요: ${cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
       };
     }
 
-    state.gold -= cost;
-    const gs = state.gachaState;
+    if (useFreeTicket) {
+      gs.freePullTickets -= 1;
+    } else {
+      state.gold -= cost;
+    }
     const pickupInfo = getWeeklyPickupInfo();
     const pickupSsr = pickupInfo.item;
     const results = [];
@@ -373,6 +404,7 @@
     return {
       ok: true,
       cost,
+      usedFreeTicket: useFreeTicket,
       count,
       results,
       hasSsr,
@@ -380,6 +412,73 @@
       pityCount: gs.pityCount,
       stamps: gs.stamps
     };
+  }
+
+  // ==================== KST 일일 바리스타 미션 3종 시스템 ====================
+  function ensureDailyMissions() {
+    const today = getKstDateKey();
+    if (!state.dailyMissions || state.dailyMissions.dateKey !== today || !Array.isArray(state.dailyMissions.missions)) {
+      state.dailyMissions = {
+        dateKey: today,
+        missions: createDailyMissionsForDate(today),
+        allClearClaimed: false
+      };
+      save();
+    }
+    return state.dailyMissions;
+  }
+
+  function recordMissionProgress(metric, delta = 1) {
+    const dm = ensureDailyMissions();
+    let changed = false;
+    let newlyCompleted = null;
+    dm.missions.forEach((m) => {
+      if (m.metric !== metric) return;
+      const before = m.progress;
+      if (before >= m.target) return;
+      m.progress = Math.min(m.target, before + delta);
+      changed = true;
+      if (before < m.target && m.progress >= m.target) {
+        newlyCompleted = m;
+      }
+    });
+    if (changed) save();
+    return newlyCompleted;
+  }
+
+  function claimDailyMission(missionId) {
+    const dm = ensureDailyMissions();
+    const m = dm.missions.find((x) => x.id === missionId);
+    if (!m) return { ok: false, reason: '존재하지 않는 미션입니다.' };
+    if (m.claimed) return { ok: false, reason: '이미 보상을 수령한 미션이에요.' };
+    if (m.progress < m.target) return { ok: false, reason: '아직 미션 목표를 달성하지 못했어요.' };
+
+    m.claimed = true;
+    const rw = m.reward;
+    if (rw.type === 'beans') state.beans += rw.amount;
+    else if (rw.type === 'gold') state.gold += rw.amount;
+    else if (rw.type === 'hint_ticket') state.gachaState.hintTickets += rw.amount;
+    save();
+    return { ok: true, mission: m, reward: rw };
+  }
+
+  function claimDailyAllClear() {
+    const dm = ensureDailyMissions();
+    if (dm.allClearClaimed) return { ok: false, reason: '오늘의 올클리어 보상을 이미 받았어요!' };
+    const allDone = dm.missions.every((m) => m.progress >= m.target);
+    if (!allDone) return { ok: false, reason: '오늘의 미션 3개를 모두 달성해야 받을 수 있어요!' };
+
+    dm.allClearClaimed = true;
+    state.gachaState.freePullTickets = (state.gachaState.freePullTickets || 0) + 1;
+    save();
+    return { ok: true, freePullTickets: state.gachaState.freePullTickets };
+  }
+
+  function hasClaimableDailyMission() {
+    const dm = ensureDailyMissions();
+    if (dm.missions.some((m) => m.progress >= m.target && !m.claimed)) return true;
+    if (!dm.allClearClaimed && dm.missions.every((m) => m.progress >= m.target)) return true;
+    return false;
   }
 
   function exchangeStampForSpecial(specialId) {
@@ -1029,6 +1128,11 @@
     pullGacha,
     exchangeStampForSpecial,
     recallPlacedFurniture,
+    ensureDailyMissions,
+    recordMissionProgress,
+    claimDailyMission,
+    claimDailyAllClear,
+    hasClaimableDailyMission,
     ImageCache,
     TileAtlas
   };

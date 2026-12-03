@@ -5,7 +5,15 @@
 (function (global) {
   'use strict';
 
-  const { GAME_CONFIG, ASSET_PATHS, TILE_THEMES, TILE_MAP, getStageSpec } = global.CBConfig;
+  const {
+    GAME_CONFIG,
+    ASSET_PATHS,
+    TILE_THEMES,
+    TILE_MAP,
+    DRINK_TILE_IDS,
+    getStageSpec,
+    getStageGimmick
+  } = global.CBConfig;
   const AudioFX = global.CBAudio;
   const State = global.CBState;
 
@@ -17,11 +25,16 @@
     return arr;
   }
 
-  // ==================== 1. 순수 사천성 알고리즘 (외곽 1칸 패딩: 0 = 빈칸) ====================
+  // ==================== 1. 사천성 경로 탐색 & 얼음/중력 교착 방지 알고리즘 ====================
+  // grid[r][c]: 0(빈칸) 또는 { id, isGolden, isCapsule, isFrozen }
   function findPath(grid, r1, c1, r2, c2) {
     if (r1 === r2 && c1 === c2) return null;
     if (!grid[r1] || !grid[r2]) return null;
-    if (!grid[r1][c1] || grid[r1][c1] !== grid[r2][c2]) return null;
+    const t1 = grid[r1][c1];
+    const t2 = grid[r2][c2];
+    if (!t1 || !t2) return null;
+    if (t1.isFrozen || t2.isFrozen) return null;
+    if (t1.id !== t2.id) return null;
 
     const H = grid.length;
     const W = grid[0].length;
@@ -73,14 +86,14 @@
     return null;
   }
 
-  function findValidPair(grid) {
+  function findValidPair(grid, feverMode = false) {
     const byType = new Map();
     for (let r = 1; r < grid.length - 1; r++) {
       for (let c = 1; c < grid[0].length - 1; c++) {
-        const val = grid[r][c];
-        if (!val) continue;
-        if (!byType.has(val)) byType.set(val, []);
-        byType.get(val).push([r, c]);
+        const cell = grid[r][c];
+        if (!cell || cell.isFrozen) continue;
+        if (!byType.has(cell.id)) byType.set(cell.id, []);
+        byType.get(cell.id).push([r, c]);
       }
     }
     for (const [, list] of byType.entries()) {
@@ -88,6 +101,9 @@
         for (let j = i + 1; j < list.length; j++) {
           const [r1, c1] = list[i];
           const [r2, c2] = list[j];
+          if (feverMode) {
+            return { a: [r1, c1], b: [r2, c2], path: [[r1, c1], [r2, c2]] };
+          }
           const path = findPath(grid, r1, c1, r2, c2);
           if (path) return { a: [r1, c1], b: [r2, c2], path };
         }
@@ -97,52 +113,66 @@
   }
 
   /**
-   * 남은 타일 재셔플 + 20회 실패 시 강제 인접 스왑 안전장치
+   * 남은 타일 재셔플 + 얼음 교착 해동 + 20회 실패 시 강제 인접 스왑 안전장치
    */
   function ensurePlayableShuffle(grid) {
     const coords = [];
-    const values = [];
+    const tiles = [];
     for (let r = 1; r < grid.length - 1; r++) {
       for (let c = 1; c < grid[0].length - 1; c++) {
         if (grid[r][c] !== 0) {
           coords.push([r, c]);
-          values.push(grid[r][c]);
+          tiles.push(grid[r][c]);
         }
       }
     }
     if (coords.length <= 1) return false;
 
+    // 남은 타일이 6장 이하이면 남은 얼음을 자동으로 모두 해동!
+    if (coords.length <= 6) {
+      tiles.forEach((t) => { t.isFrozen = false; });
+    }
+
     for (let attempt = 0; attempt < 20; attempt++) {
-      shuffleArray(values);
+      shuffleArray(tiles);
       coords.forEach(([r, c], idx) => {
-        grid[r][c] = values[idx];
+        grid[r][c] = tiles[idx];
       });
       if (findValidPair(grid)) return true;
     }
 
-    // 안전장치: 남은 동일 타일 1쌍을 인접한 두 칸(또는 빈칸 인접)으로 강제 스왑
-    const [r0, c0] = coords[0];
-    const targetVal = grid[r0][c0];
-    let partnerCoord = null;
-    for (let i = 1; i < coords.length; i++) {
-      const [rr, cc] = coords[i];
-      if (grid[rr][cc] === targetVal) {
-        partnerCoord = [rr, cc];
-        break;
-      }
+    // 얼음 때문에 유효 쌍이 나오지 않으면 얼어있는 타일 1쌍 이상을 해동해 플레이 보장
+    const frozenTiles = tiles.filter((t) => t.isFrozen);
+    if (frozenTiles.length > 0) {
+      frozenTiles.forEach((t) => { t.isFrozen = false; });
+      if (findValidPair(grid)) return true;
     }
-    if (partnerCoord) {
-      // r0,c0의 상하좌우 중 유효한 보드 내부 칸 하나를 찾아 스왑
-      const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-      for (const [dr, dc] of dirs) {
-        const nr = r0 + dr;
-        const nc = c0 + dc;
-        if (nr >= 1 && nr < grid.length - 1 && nc >= 1 && nc < grid[0].length - 1) {
-          const [pr, pc] = partnerCoord;
-          const tmp = grid[nr][nc];
-          grid[nr][nc] = targetVal;
-          grid[pr][pc] = tmp;
-          if (findValidPair(grid)) return true;
+
+    // 최후 안전장치: 해동된 동일 타일 1쌍을 인접한 두 칸으로 강제 스왑
+    const unfrozenCoords = coords.filter(([r, c]) => !grid[r][c].isFrozen);
+    if (unfrozenCoords.length >= 2) {
+      const [r0, c0] = unfrozenCoords[0];
+      const targetTile = grid[r0][c0];
+      let partnerCoord = null;
+      for (let i = 1; i < unfrozenCoords.length; i++) {
+        const [rr, cc] = unfrozenCoords[i];
+        if (grid[rr][cc].id === targetTile.id) {
+          partnerCoord = [rr, cc];
+          break;
+        }
+      }
+      if (partnerCoord) {
+        const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+        for (const [dr, dc] of dirs) {
+          const nr = r0 + dr;
+          const nc = c0 + dc;
+          if (nr >= 1 && nr < grid.length - 1 && nc >= 1 && nc < grid[0].length - 1) {
+            const [pr, pc] = partnerCoord;
+            const tmp = grid[nr][nc];
+            grid[nr][nc] = grid[pr][pc];
+            grid[pr][pc] = tmp;
+            if (findValidPair(grid)) return true;
+          }
         }
       }
     }
@@ -151,21 +181,63 @@
 
   function createBoard(stageNum) {
     const spec = getStageSpec(stageNum);
+    const gimmick = getStageGimmick(stageNum);
+    const gmCfg = GAME_CONFIG.PUZZLE_GIMMICKS;
     const { rows, cols, tileTypes } = spec;
     const totalTiles = rows * cols;
     const pairCount = totalTiles / 2;
     const typeCount = Math.min(tileTypes, TILE_THEMES.length, pairCount);
     const chosen = shuffleArray([...TILE_THEMES]).slice(0, typeCount);
 
-    const pool = [];
+    // 쌍 단위로 타일 객체 생성 -> 황금 타일 2쌍 & 럭키 캡슐 타일(50% 확률) & 얼음 타일(2~3쌍) 부여
+    const pairs = [];
     for (let i = 0; i < pairCount; i++) {
       const t = chosen[i % chosen.length];
-      pool.push(t.id, t.id);
+      pairs.push([
+        { id: t.id, isGolden: false, isCapsule: false, isFrozen: false },
+        { id: t.id, isGolden: false, isCapsule: false, isFrozen: false }
+      ]);
     }
+
+    const pairIndices = shuffleArray(pairs.map((_, i) => i));
+    let cursor = 0;
+
+    // 1) 황금 보너스 타일 쌍 (기본 2쌍)
+    const goldenCount = Math.min(gmCfg.goldenPairsPerStage || 2, pairs.length);
+    for (let k = 0; k < goldenCount && cursor < pairIndices.length; k++, cursor++) {
+      const [a, b] = pairs[pairIndices[cursor]];
+      a.isGolden = true;
+      b.isGolden = true;
+    }
+
+    // 2) 럭키 캡슐 타일 쌍 (확률 50%, 1쌍)
+    if (Math.random() < (gmCfg.capsulePairChance || 0.5) && cursor < pairIndices.length) {
+      const [a, b] = pairs[pairIndices[cursor++]];
+      a.isCapsule = true;
+      b.isCapsule = true;
+    }
+
+    // 3) 얼음 스테이지(5, 8, 10, 무한 %3===0): 무작위 2~3쌍 동결 (남은 비얼음 쌍 충분히 유지)
+    if (gimmick.type === 'ice') {
+      const minIce = gmCfg.icePairsMin || 2;
+      const maxIce = gmCfg.icePairsMax || 3;
+      const iceCount = Math.min(
+        Math.max(1, Math.floor(pairCount / 4)),
+        minIce + Math.floor(Math.random() * (maxIce - minIce + 1))
+      );
+      for (let k = 0; k < iceCount && cursor < pairIndices.length; k++, cursor++) {
+        const [a, b] = pairs[pairIndices[cursor]];
+        a.isFrozen = true;
+        b.isFrozen = true;
+      }
+    }
+
+    const pool = [];
+    pairs.forEach(([a, b]) => pool.push(a, b));
+    shuffleArray(pool);
 
     // (R+2) x (C+2), 빈칸은 0
     const grid = Array.from({ length: rows + 2 }, () => Array(cols + 2).fill(0));
-    shuffleArray(pool);
     let idx = 0;
     for (let r = 1; r <= rows; r++) {
       for (let c = 1; c <= cols; c++) {
@@ -180,6 +252,7 @@
     return {
       stageNum,
       spec,
+      gimmick,
       rows,
       cols,
       grid,
@@ -188,7 +261,7 @@
     };
   }
 
-  // ==================== 2. 퍼즐 컨트롤러 & Canvas 연결선/파티클 ====================
+  // ==================== 2. 퍼즐 컨트롤러 & 피버/중력/얼음/FX ====================
   const PuzzleController = {
     dom: null,
     callbacks: null,
@@ -204,6 +277,10 @@
     combo: 0,
     maxCombo: 1,
     comboExpiresAt: 0,
+    // 7콤보 피버 타임 상태
+    feverActive: false,
+    feverUntil: 0,
+    feverBonusGoldTotal: 0,
     tileW: 54,
     tileH: 58,
     tileGap: 5,
@@ -276,11 +353,28 @@
       this.combo = 0;
       this.maxCombo = 1;
       this.comboExpiresAt = 0;
+      this.feverActive = false;
+      this.feverUntil = 0;
+      this.feverBonusGoldTotal = 0;
+      this.syncFeverVisual();
 
       this.clearFxCanvas();
       this.renderBoard();
       this.updateUI();
       if (this.callbacks.onStageReady) this.callbacks.onStageReady(this.board, this.ddaActive);
+    },
+
+    syncFeverVisual() {
+      if (this.dom && this.dom.boardViewport) {
+        this.dom.boardViewport.classList.toggle('is-fever', this.feverActive);
+      }
+      if (this.dom && this.dom.feverBanner) {
+        this.dom.feverBanner.classList.toggle('hidden', !this.feverActive);
+        if (this.feverActive) {
+          const left = Math.max(0, (this.feverUntil - Date.now()) / 1000).toFixed(1);
+          this.dom.feverBanner.textContent = `🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (${left}초)`;
+        }
+      }
     },
 
     fitBoardSize() {
@@ -323,7 +417,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     },
 
-    renderBoard() {
+    renderBoard(animMap = null) {
       if (!this.board) return;
       this.fitBoardSize();
       const gridEl = this.dom.tileGrid;
@@ -334,17 +428,31 @@
           const cell = document.createElement('div');
           cell.className = 'tile-cell';
 
-          const id = this.board.grid[r][c];
-          if (id) {
+          const tile = this.board.grid[r][c];
+          if (tile) {
+            const id = tile.id;
             const theme = TILE_MAP[id];
             const btn = document.createElement('button');
             btn.className = 'tile-btn';
+            if (tile.isGolden) btn.classList.add('is-golden');
+            if (tile.isCapsule) btn.classList.add('is-capsule');
+            if (tile.isFrozen) btn.classList.add('is-frozen');
             btn.style.setProperty('--t-bg', theme.bg);
             btn.style.setProperty('--t-border', theme.border);
             btn.dataset.r = r;
             btn.dataset.c = c;
             btn.dataset.tileId = id;
-            btn.setAttribute('aria-label', theme.name);
+            btn.setAttribute('aria-label', `${theme.name}${tile.isFrozen ? ' (얼음)' : ''}`);
+
+            // 중력 이동 애니메이션 (아래/왼쪽으로 부드럽게 '툭!' 이동)
+            if (animMap) {
+              const delta = animMap.get(`${r},${c}`);
+              if (delta && (delta.dx !== 0 || delta.dy !== 0)) {
+                btn.style.setProperty('--shift-x', `${delta.dx * (this.tileW + this.tileGap)}px`);
+                btn.style.setProperty('--shift-y', `${delta.dy * (this.tileH + this.tileGap)}px`);
+                btn.classList.add('gravity-shift');
+              }
+            }
 
             // 2x2 스프라이트 시트 추출 아이콘(1순위) -> 개별 PNG(2순위) -> 내장 SVG(폴백, 깨진 이미지 0%)
             const svgWrap = document.createElement('span');
@@ -371,6 +479,27 @@
             }
             btn.appendChild(svgWrap);
 
+            // 황금 / 럭키 캡슐 미니 배지
+            if (tile.isGolden) {
+              const badge = document.createElement('span');
+              badge.className = 'tile-special-badge golden-badge';
+              badge.textContent = '👑';
+              btn.appendChild(badge);
+            } else if (tile.isCapsule) {
+              const badge = document.createElement('span');
+              badge.className = 'tile-special-badge capsule-badge';
+              badge.textContent = '🎰';
+              btn.appendChild(badge);
+            }
+
+            // 반투명 하늘색 얼음 코팅 오버레이
+            if (tile.isFrozen) {
+              const ice = document.createElement('span');
+              ice.className = 'tile-ice-overlay';
+              ice.textContent = '❄️';
+              btn.appendChild(ice);
+            }
+
             const cap = document.createElement('span');
             cap.className = 'tile-label';
             cap.textContent = theme.shortName;
@@ -393,9 +522,117 @@
       this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => b.classList.remove('hinted'));
     },
 
+    // 얼음 해동 처리 (인접 4방향, 피버 중에는 대각선 포함 8방향 해동!)
+    thawAdjacentIce(coordsPair, isFever) {
+      const dirs = isFever
+        ? [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]
+        : [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      const thawed = [];
+      const seen = new Set();
+
+      coordsPair.forEach(([r, c]) => {
+        dirs.forEach(([dr, dc]) => {
+          const nr = r + dr;
+          const nc = c + dc;
+          const key = `${nr},${nc}`;
+          if (seen.has(key)) return;
+          if (nr < 1 || nr > this.board.rows || nc < 1 || nc > this.board.cols) return;
+          const cell = this.board.grid[nr][nc];
+          if (cell && cell.isFrozen) {
+            seen.add(key);
+            cell.isFrozen = false;
+            thawed.push([nr, nc]);
+          }
+        });
+      });
+
+      // 안전장치: 남은 타일이 6장 이하이면 모든 남은 얼음을 자동 해동
+      if (this.board.remainingTiles <= 6) {
+        for (let r = 1; r <= this.board.rows; r++) {
+          for (let c = 1; c <= this.board.cols; c++) {
+            const cell = this.board.grid[r][c];
+            if (cell && cell.isFrozen) {
+              cell.isFrozen = false;
+              thawed.push([r, c]);
+            }
+          }
+        }
+      }
+
+      if (thawed.length > 0) {
+        AudioFX.iceShatter();
+        thawed.forEach(([tr, tc]) => {
+          const b = this.getTileBtn(tr, tc);
+          if (b) {
+            b.classList.remove('is-frozen');
+            b.classList.add('ice-thaw-pop');
+            const ov = b.querySelector('.tile-ice-overlay');
+            if (ov) ov.remove();
+            setTimeout(() => b.classList.remove('ice-thaw-pop'), 350);
+          }
+        });
+      }
+      return thawed;
+    },
+
+    // 중력 밀림 (아래로 / 왼쪽으로) 적용 후 이동량 맵 반환
+    applyGravity(type) {
+      const animMap = new Map();
+      let moved = false;
+      const { rows, cols, grid } = this.board;
+
+      if (type === 'gravity_down') {
+        for (let c = 1; c <= cols; c++) {
+          let writeR = rows;
+          for (let r = rows; r >= 1; r--) {
+            if (grid[r][c] !== 0) {
+              if (r !== writeR) {
+                grid[writeR][c] = grid[r][c];
+                grid[r][c] = 0;
+                animMap.set(`${writeR},${c}`, { dx: 0, dy: r - writeR });
+                moved = true;
+              }
+              writeR--;
+            }
+          }
+        }
+      } else if (type === 'gravity_left') {
+        for (let r = 1; r <= rows; r++) {
+          let writeC = 1;
+          for (let c = 1; c <= cols; c++) {
+            if (grid[r][c] !== 0) {
+              if (c !== writeC) {
+                grid[r][writeC] = grid[r][c];
+                grid[r][c] = 0;
+                animMap.set(`${r},${writeC}`, { dx: c - writeC, dy: 0 });
+                moved = true;
+              }
+              writeC++;
+            }
+          }
+        }
+      }
+
+      if (moved) AudioFX.gravityThud();
+      return moved ? animMap : null;
+    },
+
     onTileClick(r, c, btn) {
-      if (this.isLocked || this.paused || !this.board || !this.board.grid[r][c]) return;
+      if (this.isLocked || this.paused || !this.board) return;
+      const clickedTile = this.board.grid[r][c];
+      if (!clickedTile) return;
       this.clearHints();
+
+      // 얼음에 갇힌 타일은 직접 선택 불가
+      if (clickedTile.isFrozen) {
+        AudioFX.wrong();
+        btn.classList.add('wrong');
+        setTimeout(() => btn.classList.remove('wrong'), 260);
+        if (this.callbacks.onToast) {
+          this.callbacks.onToast('❄️ 얼음에 갇힌 타일이에요! 주변 타일을 맞춰 얼음을 먼저 녹여주세요.');
+        }
+        return;
+      }
 
       if (this.selected && this.selected[0] === r && this.selected[1] === c) {
         btn.classList.remove('selected');
@@ -412,15 +649,25 @@
       }
 
       const [r1, c1] = this.selected;
+      const tile1 = this.board.grid[r1][c1];
       const btn1 = this.getTileBtn(r1, c1);
-      const path = findPath(this.board.grid, r1, c1, r, c);
+      const isFeverNow = this.feverActive && Date.now() < this.feverUntil;
+
+      // 피버 타임 6초 중에는 장애물이 가로막고 있어도 얼음이 아닌 같은 그림 2개면 무지개 번개로 즉시 매칭!
+      let path = findPath(this.board.grid, r1, c1, r, c);
+      let isFeverBypass = false;
+      if (!path && isFeverNow && tile1 && !tile1.isFrozen && tile1.id === clickedTile.id) {
+        path = [[r1, c1], [r, c]];
+        isFeverBypass = true;
+      }
 
       if (path) {
         this.isLocked = true;
         btn.classList.add('selected');
 
+        const gmCfg = GAME_CONFIG.PUZZLE_GIMMICKS;
         const now = Date.now();
-        this.combo = now < this.comboExpiresAt ? this.combo + 1 : 1;
+        this.combo = now < this.comboExpiresAt || this.feverActive ? this.combo + 1 : 1;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
         this.comboExpiresAt = now + this.board.spec.comboWindowMs;
 
@@ -428,10 +675,74 @@
         st.totalMatches += 1;
         if (this.combo > st.bestCombo) st.bestCombo = this.combo;
 
-        AudioFX.match(this.combo);
-        this.drawGoldenConnectionFx(path);
+        // 7콤보 달성 시 6초간 FEVER TIME! 발동 (피버 중 무한 리셋 방지)
+        let justTriggeredFever = false;
+        if (!this.feverActive && this.combo >= (gmCfg.feverComboThreshold || 7)) {
+          this.feverActive = true;
+          this.feverUntil = now + (gmCfg.feverDurationSec || 6.0) * 1000;
+          justTriggeredFever = true;
+          this.syncFeverVisual();
+          AudioFX.feverStart();
+          State.recordMissionProgress('fever_trigger', 1);
+          if (this.callbacks.onToast) {
+            this.callbacks.onToast('🔥 7콤보 FEVER TIME! 6초간 장애물 무시 직선 매칭 + 골드 2배!');
+          }
+        }
 
-        // 0.22초 동안 황금 연결선과 반짝이 파티클 표시 후 두 타일 축소 제거
+        // 피버 중 매칭 시 즉시 2배 보너스 골드 & 템포감 있는 피치 상승음
+        if (this.feverActive) {
+          const feverGold = Math.round((gmCfg.feverBaseMatchGold || 15) * (gmCfg.feverRewardMultiplier || 2.0));
+          st.gold += feverGold;
+          this.feverBonusGoldTotal += feverGold;
+          if (!justTriggeredFever) AudioFX.match(this.combo + 3);
+        } else {
+          AudioFX.match(this.combo);
+        }
+
+        // 일일 미션: 커피/음료 타일 매칭 카운트
+        if (DRINK_TILE_IDS.includes(tile1.id)) {
+          const doneDrink = State.recordMissionProgress('drink_match', 1);
+          if (doneDrink && this.callbacks.onToast) {
+            this.callbacks.onToast(`📋 일일 미션 완료! [${doneDrink.title}] 보상을 받으세요!`);
+          }
+        }
+
+        // 황금 타일 쌍 보너스 (+200G & 오픈런 +3초 & 코인 분수 연출)
+        const isGoldenPair = Boolean(tile1.isGolden && clickedTile.isGolden);
+        const isCapsulePair = Boolean(tile1.isCapsule && clickedTile.isCapsule);
+        if (isGoldenPair) {
+          const bonusG = Math.round((gmCfg.goldenBonusGold || 200) * (this.feverActive ? (gmCfg.feverRewardMultiplier || 2.0) : 1));
+          st.gold += bonusG;
+          if (st.puzzleMode === 'openRun') {
+            this.timeLeftSec = Math.min(this.timeLimitSec, this.timeLeftSec + (gmCfg.goldenBonusTimeSec || 3));
+          }
+          AudioFX.goldenCoinBurst();
+          State.recordMissionProgress('golden_match', 1);
+          if (this.callbacks.onGoldenBonus) this.callbacks.onGoldenBonus(bonusG);
+          if (this.callbacks.onToast) {
+            this.callbacks.onToast(`👑 황금 타일 대박! 즉시 +${bonusG}G${st.puzzleMode === 'openRun' ? ` · ⏱️+${gmCfg.goldenBonusTimeSec || 3}초!` : '!'}`);
+          }
+        }
+
+        // 럭키 캡슐 타일 쌍 보너스 (주간 가챠 황금 스탬프 +1개!)
+        if (isCapsulePair) {
+          st.gachaState.stamps = (st.gachaState.stamps || 0) + 1;
+          AudioFX.gachaSrPop();
+          if (this.callbacks.onCapsuleBonus) this.callbacks.onCapsuleBonus();
+          if (this.callbacks.onToast) {
+            this.callbacks.onToast(`🎰 럭키 캡슐 획득! 주간 가챠 황금 스탬프 +1개 (보유 ${st.gachaState.stamps}개)`);
+          }
+        }
+
+        State.save();
+        if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+
+        this.drawConnectionFx(path, {
+          rainbow: this.feverActive || isFeverBypass,
+          coinFountain: isGoldenPair
+        });
+
+        // 0.21초 동안 연결선/번개/코인 파티클 표시 후 두 타일 제거 + 얼음 해동 + 중력 밀림
         setTimeout(() => {
           this.board.grid[r1][c1] = 0;
           this.board.grid[r][c] = 0;
@@ -441,16 +752,39 @@
           btn.classList.add('matched');
           this.selected = null;
 
+          // 인접 얼음 해동 ('쨍그랑!')
+          const thawedCoords = this.thawAdjacentIce([[r1, c1], [r, c]], this.feverActive);
+
           setTimeout(() => {
             if (btn1) btn1.remove();
             btn.remove();
             this.clearFxCanvas();
+
+            if (thawedCoords.length > 0) {
+              this.drawIceShardFx(thawedCoords);
+            }
+
+            if (this.board.remainingTiles <= 0) {
+              this.isLocked = false;
+              this.updateUI();
+              this.handleStageClear();
+              return;
+            }
+
+            // 중력 밀림 (아래로 / 왼쪽으로) 적용
+            const gType = this.board.gimmick.type;
+            if (gType === 'gravity_down' || gType === 'gravity_left') {
+              const animMap = this.applyGravity(gType);
+              if (animMap) {
+                this.renderBoard(animMap);
+              }
+            }
+
             this.isLocked = false;
             this.updateUI();
 
-            if (this.board.remainingTiles <= 0) {
-              this.handleStageClear();
-            } else if (!findValidPair(this.board.grid)) {
+            // 중력 이동 및 해동 직후 유효 연결 쌍 재검사 (교착 시 자동 안전 셔플)
+            if (!findValidPair(this.board.grid, this.feverActive)) {
               AudioFX.shuffle();
               ensurePlayableShuffle(this.board.grid);
               this.renderBoard();
@@ -458,8 +792,8 @@
                 this.callbacks.onToast('🔀 연결할 수 있는 패가 없어 자동으로 섞습니다!');
               }
             }
-          }, 170);
-        }, 220);
+          }, 165);
+        }, 210);
       } else {
         AudioFX.wrong();
         if (btn1) {
@@ -470,7 +804,7 @@
         btn.classList.add('wrong');
         setTimeout(() => btn.classList.remove('wrong'), 280);
 
-        if (this.board.grid[r1][c1] !== this.board.grid[r][c]) {
+        if (!tile1 || tile1.id !== clickedTile.id) {
           this.selected = [r, c];
           btn.classList.add('selected');
         } else {
@@ -479,79 +813,127 @@
       }
     },
 
-    /**
-     * Canvas에 꺾이는 꼭짓점 좌표를 따라 밝은 황금색 연결선 + 반짝이 파티클 렌더링
-     */
-    drawGoldenConnectionFx(coords) {
-      this.resizeFxCanvas();
-      const canvas = this.dom.fxCanvas;
-      const ctx = canvas.getContext('2d');
-      const dpr = window.devicePixelRatio || 1;
+    gridCoordToFxPoint(r, c) {
       const stageRect = this.dom.boardStageInner.getBoundingClientRect();
       const gridRect = this.dom.tileGrid.getBoundingClientRect();
       const ox = gridRect.left - stageRect.left;
       const oy = gridRect.top - stageRect.top;
       const strideX = this.tileW + this.tileGap;
       const strideY = this.tileH + this.tileGap;
+      let x;
+      let y;
+      if (c === 0) x = Math.max(5, ox - 7);
+      else if (c === this.board.cols + 1) x = ox + this.board.cols * strideX - this.tileGap + 7;
+      else x = ox + (c - 1) * strideX + this.tileW / 2;
 
-      const pts = coords.map(([r, c]) => {
-        let x;
-        let y;
-        if (c === 0) x = Math.max(5, ox - 7);
-        else if (c === this.board.cols + 1) x = ox + this.board.cols * strideX - this.tileGap + 7;
-        else x = ox + (c - 1) * strideX + this.tileW / 2;
+      if (r === 0) y = Math.max(5, oy - 7);
+      else if (r === this.board.rows + 1) y = oy + this.board.rows * strideY - this.tileGap + 7;
+      else y = oy + (r - 1) * strideY + this.tileH / 2;
+      return { x, y, stageW: stageRect.width, stageH: stageRect.height };
+    },
 
-        if (r === 0) y = Math.max(5, oy - 7);
-        else if (r === this.board.rows + 1) y = oy + this.board.rows * strideY - this.tileGap + 7;
-        else y = oy + (r - 1) * strideY + this.tileH / 2;
-        return { x, y };
-      });
+    /**
+     * 황금 연결선 / 피버 무지개 번개선 / 황금 코인 분수 파티클 렌더링
+     */
+    drawConnectionFx(coords, opts = {}) {
+      this.resizeFxCanvas();
+      const canvas = this.dom.fxCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const pts = coords.map(([r, c]) => this.gridCoordToFxPoint(r, c));
+      const stageW = pts[0] ? pts[0].stageW : canvas.width;
+      const stageH = pts[0] ? pts[0].stageH : canvas.height;
 
-      // 두 끝점 및 꺾이는 꼭짓점에 반짝이 파티클 생성
       const sparks = [];
       pts.forEach((p, idx) => {
-        const count = idx === 0 || idx === pts.length - 1 ? 8 : 4;
+        const isEnd = idx === 0 || idx === pts.length - 1;
+        const count = opts.coinFountain && isEnd ? 14 : isEnd ? 8 : 4;
         for (let i = 0; i < count; i++) {
-          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-          const spd = 22 + Math.random() * 38;
-          sparks.push({ x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 2.5 + Math.random() * 2.5 });
+          const ang = opts.coinFountain
+            ? -Math.PI / 2 + (Math.random() - 0.5) * 1.4
+            : (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = opts.coinFountain ? 55 + Math.random() * 90 : 22 + Math.random() * 38;
+          sparks.push({
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: opts.coinFountain ? 4.2 : 2.5 + Math.random() * 2.5,
+            isCoin: Boolean(opts.coinFountain)
+          });
         }
       });
 
       const start = performance.now();
-      const duration = 260;
+      const duration = opts.coinFountain ? 340 : 260;
 
       const renderFrame = (now) => {
         const t = Math.min(1, (now - start) / duration);
         ctx.save();
         ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, stageRect.width, stageRect.height);
+        ctx.clearRect(0, 0, stageW, stageH);
 
-        // 외곽 황금 글로우 라인
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.shadowColor = 'rgba(255, 196, 36, 0.95)';
-        ctx.shadowBlur = 12;
-        ctx.strokeStyle = `rgba(245, 168, 22, ${1 - t * 0.35})`;
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.stroke();
 
-        // 내부 밝은 크림 골드 코어 라인
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = `rgba(255, 251, 224, ${1 - t * 0.25})`;
-        ctx.lineWidth = 2.8;
-        ctx.stroke();
+        if (opts.rainbow && pts.length === 2) {
+          // 피버 타임 무지개 번개 직선 빔!
+          const [a, b] = pts;
+          const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+          grad.addColorStop(0, '#FF5E8A');
+          grad.addColorStop(0.28, '#FFD43B');
+          grad.addColorStop(0.55, '#63E6BE');
+          grad.addColorStop(0.8, '#74C0FC');
+          grad.addColorStop(1, '#DA77F2');
 
-        // 반짝이 파티클
-        sparks.forEach((sp) => {
-          const px = sp.x + sp.vx * t * 0.55;
-          const py = sp.y + sp.vy * t * 0.55;
-          ctx.fillStyle = `rgba(255, 225, 92, ${1 - t})`;
+          ctx.shadowColor = 'rgba(255, 212, 59, 0.95)';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 8.5;
           ctx.beginPath();
-          ctx.arc(px, py, sp.r * (1 - t * 0.5), 0, Math.PI * 2);
+          ctx.moveTo(a.x, a.y);
+          const steps = 6;
+          for (let i = 1; i < steps; i++) {
+            const frac = i / steps;
+            const jitter = (Math.sin(now * 0.08 + i * 2.3) * 7) * (1 - t);
+            ctx.lineTo(a.x + (b.x - a.x) * frac + jitter, a.y + (b.y - a.y) * frac - jitter * 0.7);
+          }
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${1 - t * 0.3})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        } else {
+          // 기존 황금 연결선
+          ctx.shadowColor = 'rgba(255, 196, 36, 0.95)';
+          ctx.shadowBlur = 12;
+          ctx.strokeStyle = `rgba(245, 168, 22, ${1 - t * 0.35})`;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `rgba(255, 251, 224, ${1 - t * 0.25})`;
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+        }
+
+        // 반짝이 & 황금 코인 분수 파티클
+        sparks.forEach((sp) => {
+          const px = sp.x + sp.vx * t * 0.65;
+          const py = sp.y + sp.vy * t * 0.65 + (sp.isCoin ? 120 * t * t : 0);
+          ctx.fillStyle = sp.isCoin ? `rgba(255, 212, 59, ${1 - t * 0.7})` : `rgba(255, 225, 92, ${1 - t})`;
+          ctx.beginPath();
+          ctx.arc(px, py, sp.r * (1 - t * 0.35), 0, Math.PI * 2);
           ctx.fill();
+          if (sp.isCoin) {
+            ctx.strokeStyle = `rgba(148, 80, 16, ${1 - t * 0.7})`;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
         });
 
         ctx.restore();
@@ -562,6 +944,62 @@
 
       if (this.fxRaf) cancelAnimationFrame(this.fxRaf);
       this.fxRaf = requestAnimationFrame(renderFrame);
+    },
+
+    // 얼음 해동 '쨍그랑!' 파편 파티클 이펙트
+    drawIceShardFx(coords) {
+      this.resizeFxCanvas();
+      const canvas = this.dom.fxCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const pts = coords.map(([r, c]) => this.gridCoordToFxPoint(r, c));
+      if (pts.length === 0) return;
+      const { stageW, stageH } = pts[0];
+
+      const shards = [];
+      pts.forEach((p) => {
+        for (let i = 0; i < 10; i++) {
+          const ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+          const spd = 34 + Math.random() * 52;
+          shards.push({
+            x: p.x,
+            y: p.y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 20,
+            s: 4 + Math.random() * 4
+          });
+        }
+      });
+
+      const start = performance.now();
+      const duration = 300;
+      const frame = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, stageW, stageH);
+        shards.forEach((sh) => {
+          const x = sh.x + sh.vx * t;
+          const y = sh.y + sh.vy * t + 70 * t * t;
+          ctx.fillStyle = `rgba(170, 234, 255, ${1 - t})`;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${1 - t})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x, y - sh.s);
+          ctx.lineTo(x + sh.s * 0.7, y);
+          ctx.lineTo(x, y + sh.s);
+          ctx.lineTo(x - sh.s * 0.7, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+        ctx.restore();
+        if (t < 1) {
+          this.fxRaf = requestAnimationFrame(frame);
+        }
+      };
+      if (this.fxRaf) cancelAnimationFrame(this.fxRaf);
+      this.fxRaf = requestAnimationFrame(frame);
     },
 
     useHint() {
@@ -585,7 +1023,7 @@
         this.hintsLeft -= 1;
       }
 
-      const pair = findValidPair(this.board.grid);
+      const pair = findValidPair(this.board.grid, this.feverActive);
       if (!pair) {
         ensurePlayableShuffle(this.board.grid);
         this.renderBoard();
@@ -636,7 +1074,22 @@
       if (!this.board || this.paused || this.board.remainingTiles <= 0) return;
 
       const now = Date.now();
-      if (this.combo > 0 && now < this.comboExpiresAt) {
+      // 피버 타임 6초 종료 판정 (무한 리셋 없이 깔끔하게 종료 후 다시 콤보 누적)
+      if (this.feverActive) {
+        if (now >= this.feverUntil) {
+          this.feverActive = false;
+          this.feverUntil = 0;
+          this.combo = 0;
+          this.comboExpiresAt = 0;
+          this.syncFeverVisual();
+          this.updateUI();
+        } else {
+          const durMs = (GAME_CONFIG.PUZZLE_GIMMICKS.feverDurationSec || 6.0) * 1000;
+          const pct = ((this.feverUntil - now) / durMs) * 100;
+          this.dom.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+          this.syncFeverVisual();
+        }
+      } else if (this.combo > 0 && now < this.comboExpiresAt) {
         const pct = ((this.comboExpiresAt - now) / this.board.spec.comboWindowMs) * 100;
         this.dom.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
       } else {
@@ -678,10 +1131,14 @@
 
       this.dom.stageBadge.textContent = spec.isEndless ? `Stage ${spec.stage} · 무한` : `Stage ${spec.stage}`;
       this.dom.stageBadge.classList.toggle('is-endless', spec.isEndless);
+      if (this.dom.gimmickBadge && this.board.gimmick) {
+        this.dom.gimmickBadge.textContent = this.board.gimmick.badge;
+        this.dom.gimmickBadge.dataset.gimmick = this.board.gimmick.type;
+      }
       this.dom.stageName.textContent = spec.name;
       this.dom.stageSpec.textContent = `${spec.cols}×${spec.rows} · ${spec.tileTypes}종 · 콤보 ${(spec.comboWindowMs / 1000).toFixed(1)}초 · 배율 ${spec.rewardMultiplier}x${this.ddaActive ? ' (+15초 보정!)' : ''}`;
       this.dom.remainText.textContent = `${this.board.remainingTiles}장`;
-      this.dom.comboText.textContent = `x${Math.max(1, this.combo)}`;
+      this.dom.comboText.textContent = this.feverActive ? '🔥2x' : `x${Math.max(1, this.combo)}`;
 
       const hintTix = (st.gachaState && st.gachaState.hintTickets) || 0;
       const shufTix = (st.gachaState && st.gachaState.shuffleTickets) || 0;
@@ -713,6 +1170,9 @@
 
     handleStageClear() {
       this.paused = true;
+      this.feverActive = false;
+      this.feverUntil = 0;
+      this.syncFeverVisual();
       this.dom.comboBarFill.style.width = '0%';
       AudioFX.stageClear();
 
@@ -745,6 +1205,7 @@
       st.currentStage = clearedStage + 1;
       if (st.currentStage > st.highestStage) st.highestStage = st.currentStage;
       if (justUnlockedEndless) st.endlessUnlocked = true;
+      State.recordMissionProgress('stage_clear', 1);
       State.save();
 
       if (this.callbacks.onClear) {

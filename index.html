@@ -23,6 +23,10 @@
           </div>
         </div>
         <div class="hud-top-right">
+          <button id="openDailyMissionBtn" class="daily-mission-btn" title="매일 자정(KST) 갱신 일일 미션">
+            <span>📋 일일 미션</span>
+            <span id="dailyMissionDot" class="daily-red-dot hidden"></span>
+          </button>
           <div id="hudStageChip" class="stage-chip">
             <span id="hudStageTxt">Stage 1</span>
             <span id="hudMultTxt" class="mult-pill">1.0x</span>
@@ -160,7 +164,10 @@
         <div class="puzzle-info-card">
           <div class="puzzle-info-top">
             <div>
-              <span id="puzzleStageBadge" class="p-stage-badge">Stage 1</span>
+              <div class="p-badge-row">
+                <span id="puzzleStageBadge" class="p-stage-badge">Stage 1</span>
+                <span id="puzzleGimmickBadge" class="p-gimmick-badge" data-gimmick="normal">🧩 기본 보드</span>
+              </div>
               <strong id="puzzleStageName" class="p-stage-name">14m 데크 첫 오픈</strong>
               <p id="puzzleStageSpec" class="p-stage-spec">4×6 · 6종 · 콤보 4.5초 · 배율 1.0x</p>
             </div>
@@ -185,6 +192,9 @@
           <div class="bar-track combo-track">
             <div id="comboBarFill" class="bar-fill combo-fill" style="width: 0%"></div>
           </div>
+
+          <!-- 7콤보 피버 타임 실시간 배너 -->
+          <div id="feverBanner" class="fever-banner hidden">🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (6.0초)</div>
         </div>
 
         <!-- 사천성 보드 + Canvas 황금 연결선 FX -->
@@ -342,8 +352,8 @@
         <!-- 1회 / 10회 연속 뽑기 버튼 -->
         <div class="gacha-pull-btns">
           <button id="gachaPull1Btn" class="gacha-btn gacha-btn-1">
-            <span>🎰 1회 뽑기</span>
-            <strong>🪙 1,500G</strong>
+            <span id="gachaPull1Label">🎰 1회 뽑기</span>
+            <strong id="gachaPull1Cost">🪙 1,500G</strong>
           </button>
           <button id="gachaPull10Btn" class="gacha-btn gacha-btn-10">
             <span>✨ 10회 연속 뽑기 <small>(10%↓ · SR+ 확정)</small></span>
@@ -393,6 +403,25 @@
           <button id="inspectSaveNickBtn" class="lc-btn">💾 애칭 저장</button>
           <button id="inspectResetNickBtn" class="lc-btn alt">기본 이름</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2-D: 매일 접속 일일 바리스타 미션 3종 ==================== -->
+  <div id="dailyMissionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2>📋 오늘의 바리스타 미션</h2>
+        <button class="modal-close" data-close-modal="dailyMissionModal" aria-label="닫기">✕</button>
+      </div>
+      <p id="dailyMissionDateSub" class="modal-desc">매일 자정(KST) 새 미션이 도착해요! 3종 모두 달성 시 주간 가챠 무료 1회 뽑기권 지급!</p>
+      <div id="dailyMissionList" class="modal-list"></div>
+      <div id="dailyAllClearBox" class="daily-allclear-box">
+        <div>
+          <strong>🎁 일일 올클리어 보너스</strong>
+          <small>오늘의 미션 3종 모두 완료 시 🎟️ 주간 가챠 무료 1회 뽑기권 증정!</small>
+        </div>
+        <button id="claimDailyAllClearBtn" class="lc-btn" disabled>🎁 일일 완료 보상 받기</button>
       </div>
     </div>
   </div>

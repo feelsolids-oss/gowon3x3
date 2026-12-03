@@ -109,6 +109,20 @@
       starMultipliers: [1.0, 1.35, 1.7, 2.1, 2.5], // 성급별 고유 버프 배율 (최대 2.5배)
       maxStarStampReward: 3,        // ★5 만렙 중복 획득 시 지급 황금 스탬프
       stampExchangeCost: 15         // 스탬프 교환소 복각 SSR 교환 비용
+    },
+
+    // 사천성 퍼즐 기믹 & 피버 타임 중앙 밸런스 설정
+    PUZZLE_GIMMICKS: {
+      feverComboThreshold: 7,       // 7콤보 달성 시 피버 타임 발동
+      feverDurationSec: 6.0,        // 피버 타임 유지 시간 (초)
+      feverRewardMultiplier: 2.0,   // 피버 중 매칭 골드/점수 배율
+      feverBaseMatchGold: 15,       // 피버 중 1쌍 매칭당 기본 보너스 골드 (2배 = +30G)
+      goldenPairsPerStage: 2,       // 판당 등장하는 황금 보너스 타일 쌍 수
+      goldenBonusGold: 200,         // 황금 쌍 제거 시 즉시 추가 골드
+      goldenBonusTimeSec: 3,        // 황금 쌍 제거 시 오픈런 모드 추가 시간(초)
+      capsulePairChance: 0.5,       // 판당 럭키 캡슐 타일 쌍 등장 확률
+      icePairsMin: 2,               // 얼음 스테이지 최소 얼음 쌍
+      icePairsMax: 3                // 얼음 스테이지 최대 얼음 쌍
     }
   };
 
@@ -939,6 +953,80 @@
     };
   }
 
+  // 스테이지별 사천성 보드 기믹 결정 (1~3 기본 / 4,7,무한%3=1 아래 중력 / 6,9,무한%3=2 왼쪽 밀착 / 5,8,10,무한%3=0 얼음)
+  function getStageGimmick(stageNum) {
+    const s = Math.max(1, Number(stageNum) || 1);
+    if (s <= 3) {
+      return { type: 'normal', badge: '🧩 기본 보드', desc: '초보자 적응용 기본 사천성 보드' };
+    }
+    if (s === 4 || s === 7 || (s > 10 && s % 3 === 1)) {
+      return { type: 'gravity_down', badge: '⬇️ 아래로 중력 밀림', desc: '타일이 터지면 위쪽 타일이 아래로 툭! 내려앉아요' };
+    }
+    if (s === 6 || s === 9 || (s > 10 && s % 3 === 2)) {
+      return { type: 'gravity_left', badge: '⬅️ 왼쪽으로 밀착', desc: '타일이 터지면 오른쪽 타일이 왼쪽으로 밀착돼요' };
+    }
+    return { type: 'ice', badge: '❄️ 얼음 해동', desc: '주변 타일을 맞추면 얼음이 쨍그랑 녹아 선택 가능해져요' };
+  }
+
+  // 음료/커피 계열 타일 ID (일일 미션 '커피/음료 타일 20쌍 맞추기' 판별용)
+  const DRINK_TILE_IDS = ['americano', 'latte', 'lemon_ade', 'hongsam', 'omija'];
+
+  // 한국 표준시(KST) 기준 오늘 날짜 문자열 YYYY-MM-DD 반환 (매일 자정 자동 초기화)
+  function getKstDateKey(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    const y = kst.getUTCFullYear();
+    const m = String(kst.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(kst.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  // 날짜별 일일 바리스타 미션 3종 생성
+  function createDailyMissionsForDate(dateKey) {
+    const dayNum = Number(String(dateKey || '2026-01-01').replace(/-/g, '')) || 1;
+    const thirdMission =
+      dayNum % 2 === 0
+        ? {
+            id: 'dm_fever_2',
+            title: '🔥 피버 타임 2회 발동시키기',
+            metric: 'fever_trigger',
+            target: 2,
+            progress: 0,
+            claimed: false,
+            reward: { type: 'hint_ticket', amount: 2, label: '💡 사천성 힌트 +2권' }
+          }
+        : {
+            id: 'dm_golden_3',
+            title: '👑 황금 타일 3쌍 획득하기',
+            metric: 'golden_match',
+            target: 3,
+            progress: 0,
+            claimed: false,
+            reward: { type: 'hint_ticket', amount: 2, label: '💡 사천성 힌트 +2권' }
+          };
+
+    return [
+      {
+        id: 'dm_clear_3',
+        title: '🧩 사천성 퍼즐 3판 클리어하기',
+        metric: 'stage_clear',
+        target: 3,
+        progress: 0,
+        claimed: false,
+        reward: { type: 'beans', amount: 100, label: '🫘 원두 100개' }
+      },
+      {
+        id: 'dm_drink_20',
+        title: '☕ 커피·음료 타일 20쌍 맞추기',
+        metric: 'drink_match',
+        target: 20,
+        progress: 0,
+        claimed: false,
+        reward: { type: 'gold', amount: 1000, label: '🪙 1,000G' }
+      },
+      thirdMission
+    ];
+  }
+
   global.CBConfig = {
     GAME_CONFIG,
     ASSET_PATHS,
@@ -956,6 +1044,10 @@
     ALL_FURNITURE_MAP,
     getCurrentWeekIndex,
     getWeeklyPickupInfo,
+    getStageGimmick,
+    DRINK_TILE_IDS,
+    getKstDateKey,
+    createDailyMissionsForDate,
     MENU_CATALOG,
     MENU_MAP,
     QUEST_LIST,

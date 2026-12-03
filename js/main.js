@@ -123,11 +123,13 @@
     $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
     $('cafeHeartsText').textContent = st.hearts;
 
-    // 건축 가능 & 땅 확장 가능 배지
+    // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 배지
     const buildReady = canAffordNextBuilding();
     const expandReady = Boolean(nextDeck && st.gold >= nextDeck.cost);
+    const dailyReady = State.hasClaimableDailyMission();
     $('buildReadyBadge').classList.toggle('hidden', !buildReady);
     if ($('expandReadyBadge')) $('expandReadyBadge').classList.toggle('hidden', !expandReady);
+    if ($('dailyMissionDot')) $('dailyMissionDot').classList.toggle('hidden', !dailyReady);
     $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
     $('navStagePill').textContent = spec.isEndless ? `${stageNum}·무한` : `${stageNum}단계`;
 
@@ -498,12 +500,21 @@
     Cafe.renderSpecialPreview($('gachaPickupCanvas'), item.id, owned ? owned.stars : 1);
 
     const remainPity = Math.max(1, cfg.pityLimit - gs.pityCount);
+    const freeTix = gs.freePullTickets || 0;
     $('gachaPityText').innerHTML = `🎯 확정 획득까지 <strong>${remainPity}회</strong> (${gs.pityCount}/${cfg.pityLimit})`;
     $('gachaPityFill').style.width = `${Math.min(100, (gs.pityCount / cfg.pityLimit) * 100)}%`;
-    $('gachaMyGold').textContent = `${Math.floor(st.gold).toLocaleString()}G`;
+    $('gachaMyGold').textContent = freeTix > 0
+      ? `🎟️${freeTix}장 · ${Math.floor(st.gold).toLocaleString()}G`
+      : `${Math.floor(st.gold).toLocaleString()}G`;
     $('gachaStampPill').textContent = gs.stamps;
 
-    $('gachaPull1Btn').disabled = gachaSpinning || st.gold < cfg.singleCost;
+    // 무료 1회 뽑기권이 있으면 골드 대신 티켓 우선 사용 UI로 자동 전환!
+    const pull1Btn = $('gachaPull1Btn');
+    pull1Btn.classList.toggle('gacha-btn-free', freeTix > 0);
+    if ($('gachaPull1Label')) $('gachaPull1Label').textContent = freeTix > 0 ? '🎟️ 무료 1회 뽑기' : '🎰 1회 뽑기';
+    if ($('gachaPull1Cost')) $('gachaPull1Cost').textContent = freeTix > 0 ? `무료권 사용 (${freeTix}장)` : `🪙 ${cfg.singleCost.toLocaleString()}G`;
+
+    pull1Btn.disabled = gachaSpinning || (freeTix <= 0 && st.gold < cfg.singleCost);
     $('gachaPull10Btn').disabled = gachaSpinning || st.gold < cfg.tenCost;
 
     setGachaTab(gachaModalTab);
@@ -825,6 +836,63 @@
     });
   }
 
+  // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
+  function renderDailyMissionModal() {
+    const dm = State.ensureDailyMissions();
+    $('dailyMissionDateSub').textContent = `${dm.dateKey} (KST 매일 자정 초기화) · 3종 모두 달성 시 주간 가챠 무료 1회 뽑기권!`;
+
+    $('dailyMissionList').innerHTML = dm.missions
+      .map((m) => {
+        const done = m.progress >= m.target;
+        const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+        return `
+          <article class="list-card ${m.claimed ? 'done' : ''}">
+            <div class="lc-top">
+              <span class="lc-title">${m.title}</span>
+              <span class="lc-tag ${done ? 'ok' : ''}">${m.progress} / ${m.target}</span>
+            </div>
+            <div class="bar-track" style="height:8px;margin:2px 0;">
+              <div class="bar-fill timer-fill" style="width:${pct}%"></div>
+            </div>
+            <div class="lc-meta">보상: ${m.reward.label}</div>
+            <div class="lc-btn-row">
+              <button class="lc-btn" data-claim-daily="${m.id}" ${done && !m.claimed ? '' : 'disabled'}>
+                ${m.claimed ? '✅ 보상 수령 완료' : done ? `🎁 보상 받기 (${m.reward.label})` : `진행 중 (${pct}%)`}
+              </button>
+            </div>
+          </article>`;
+      })
+      .join('');
+
+    $('dailyMissionList').querySelectorAll('[data-claim-daily]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mid = btn.getAttribute('data-claim-daily');
+        const res = State.claimDailyMission(mid);
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.coin();
+        if (res.reward.type === 'beans') flyRewards(res.reward.amount, 0);
+        else if (res.reward.type === 'gold') flyRewards(0, res.reward.amount);
+        showToast(`🎁 일일 미션 보상 획득! ${res.reward.label}`);
+        renderDailyMissionModal();
+        syncHud();
+        Puzzle.updateUI();
+      });
+    });
+
+    const allDone = dm.missions.every((m) => m.progress >= m.target);
+    const allBtn = $('claimDailyAllClearBtn');
+    allBtn.disabled = !allDone || dm.allClearClaimed;
+    allBtn.textContent = dm.allClearClaimed
+      ? '✅ 오늘의 무료 1회 뽑기권 수령 완료!'
+      : allDone
+        ? '🎁 일일 완료 보상 받기 (🎟️ 주간 가챠 무료 1회권!)'
+        : `미션 ${dm.missions.filter((m) => m.progress >= m.target).length}/3 완료 시 해금`;
+  }
+
   // 3) 원두 로스팅 & 메뉴 모달 (퍼즐 2x2 시트 추출 아이콘 재사용)
   function renderMenuModal() {
     const st = State.get();
@@ -1002,6 +1070,25 @@
     });
 
     // 매장 액션 모달 오픈 & 주간 가챠 & 카메라 원터치 컨트롤
+    $('openDailyMissionBtn').addEventListener('click', () => {
+      AudioFX.click();
+      renderDailyMissionModal();
+      openModal('dailyMissionModal');
+    });
+    $('claimDailyAllClearBtn').addEventListener('click', () => {
+      const res = State.claimDailyAllClear();
+      if (!res.ok) {
+        AudioFX.wrong();
+        showToast(res.reason);
+        return;
+      }
+      AudioFX.gachaSsrFanfare();
+      launchGoldenConfetti();
+      showToast(`🎟️ 일일 올클리어 보너스! 주간 가챠 무료 1회 뽑기권 획득 (보유 ${res.freePullTickets}장)`);
+      renderDailyMissionModal();
+      syncHud();
+    });
+
     $('openBuildModalBtn').addEventListener('click', () => { AudioFX.click(); renderBuildModal(); openModal('buildModal'); });
     $('openExpandModalBtn').addEventListener('click', () => { AudioFX.click(); renderExpandModal(); openModal('expandModal'); });
     $('openGachaModalBtn').addEventListener('click', () => {
@@ -1225,6 +1312,8 @@
         tileGrid: $('tileGrid'),
         fxCanvas: $('puzzleFxCanvas'),
         stageBadge: $('puzzleStageBadge'),
+        gimmickBadge: $('puzzleGimmickBadge'),
+        feverBanner: $('feverBanner'),
         stageName: $('puzzleStageName'),
         stageSpec: $('puzzleStageSpec'),
         remainText: $('puzzleRemainText'),
@@ -1241,6 +1330,31 @@
       {
         onToast: showToast,
         onHudSync: syncHud,
+        onGoldenBonus: (bonusGold) => {
+          flyRewards(0, bonusGold);
+        },
+        onCapsuleBonus: () => {
+          // 럭키 캡슐 획득 시 황금 스탬프(🏅)가 화면 상단으로 날아가는 연출
+          const layer = $('flyLayer');
+          const tok = document.createElement('div');
+          tok.className = 'fly-tok';
+          tok.textContent = '🏅';
+          const sx = window.innerWidth / 2;
+          const sy = window.innerHeight * 0.55;
+          const targetRect = $('chipGold').getBoundingClientRect();
+          tok.style.left = `${sx}px`;
+          tok.style.top = `${sy}px`;
+          layer.appendChild(tok);
+          const anim = tok.animate(
+            [
+              { transform: 'translate(-50%,-50%) scale(0.9)', opacity: 1 },
+              { transform: `translate(${(targetRect.left - sx) * 0.4}px, -90px) scale(1.5)`, opacity: 1, offset: 0.5 },
+              { transform: `translate(${targetRect.left - sx}px, ${targetRect.top - sy}px) scale(0.6)`, opacity: 0.2 }
+            ],
+            { duration: 760, easing: 'cubic-bezier(0.22,0.85,0.36,1)', fill: 'forwards' }
+          );
+          anim.onfinish = () => tok.remove();
+        },
         onStageReady: (board, ddaActive) => {
           renderStageSelect();
           syncHud();
