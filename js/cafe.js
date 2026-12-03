@@ -2193,31 +2193,71 @@
       }
       ctx.restore();
 
-      // 둥근 크림색 말풍선 (항상 정방향으로 선명하게 표시)
+      // 둥근 크림색 말풍선 (주문/음용 중에는 퍼즐 2x2 시트에서 추출한 고화질 메뉴 아이콘 재사용!)
       if (g.bubbleIcon) {
         const headTop = -(look.targetH || 48) - bob;
+        const isMenuBubble =
+          (g.state === 'ordering' || g.state === 'to_seat' || g.state === 'drinking') &&
+          g.menu &&
+          g.menu.tileId;
+        const menuIconCanvas =
+          isMenuBubble && State.TileAtlas ? State.TileAtlas.getCanvas(g.menu.tileId) : null;
         const hasSub = Boolean(g.bubbleSub);
-        const bw = hasSub ? 56 : 28;
-        const bh = 22;
-        const by = headTop - 26;
-        ctx.fillStyle = '#FFFDF7';
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.roundRect(-bw / 2, by, bw, bh, 11);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(-3, by + bh); ctx.lineTo(0, by + bh + 5); ctx.lineTo(3, by + bh);
-        ctx.fillStyle = '#FFFDF7';
-        ctx.fill();
-        ctx.stroke();
 
-        ctx.fillStyle = g.bubbleIcon === '♥' ? '#E55B82' : OUTLINE;
-        ctx.font = '800 11px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(hasSub ? `${g.bubbleIcon} ${g.bubbleSub}` : g.bubbleIcon, 0, by + 15);
-        ctx.textAlign = 'left';
+        if (menuIconCanvas) {
+          ctx.font = '800 10px "Noto Sans KR", sans-serif';
+          const textW = hasSub ? Math.ceil(ctx.measureText(g.bubbleSub).width) : 0;
+          const iconSz = hasSub ? 20 : 22;
+          const bw = hasSub ? Math.max(66, iconSz + textW + 18) : 34;
+          const bh = hasSub ? 26 : 28;
+          const by = headTop - bh - 6;
+
+          ctx.fillStyle = '#FFFDF7';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, by, bw, bh, 12);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-3.5, by + bh); ctx.lineTo(0, by + bh + 5); ctx.lineTo(3.5, by + bh);
+          ctx.fillStyle = '#FFFDF7';
+          ctx.fill();
+          ctx.stroke();
+
+          if (hasSub) {
+            const ix = -bw / 2 + 6;
+            const iy = by + Math.round((bh - iconSz) / 2);
+            ctx.drawImage(menuIconCanvas, ix, iy, iconSz, iconSz);
+            ctx.fillStyle = OUTLINE;
+            ctx.textAlign = 'left';
+            ctx.fillText(g.bubbleSub, ix + iconSz + 4, by + 16.5);
+          } else {
+            ctx.drawImage(menuIconCanvas, -iconSz / 2, by + Math.round((bh - iconSz) / 2), iconSz, iconSz);
+          }
+        } else {
+          const bw = hasSub ? 56 : 28;
+          const bh = 22;
+          const by = headTop - 26;
+          ctx.fillStyle = '#FFFDF7';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, by, bw, bh, 11);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-3, by + bh); ctx.lineTo(0, by + bh + 5); ctx.lineTo(3, by + bh);
+          ctx.fillStyle = '#FFFDF7';
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = g.bubbleIcon === '♥' ? '#E55B82' : OUTLINE;
+          ctx.font = '800 11px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(hasSub ? `${g.bubbleIcon} ${g.bubbleSub}` : g.bubbleIcon, 0, by + 15);
+          ctx.textAlign = 'left';
+        }
       }
 
       ctx.restore();

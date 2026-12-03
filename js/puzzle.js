@@ -214,8 +214,31 @@
       this.dom = domRefs;
       this.callbacks = callbacks;
       this.tickHandle = setInterval(() => this.onTick(), 100);
+      if (State.TileAtlas) {
+        State.TileAtlas.preloadAll();
+        State.TileAtlas.onUpdate(() => this.refreshTileIcons());
+      }
       window.addEventListener('resize', () => {
         if (this.board && !this.paused) this.fitBoardSize();
+      });
+    },
+
+    refreshTileIcons() {
+      if (!this.dom || !this.dom.tileGrid || !State.TileAtlas) return;
+      this.dom.tileGrid.querySelectorAll('.tile-btn[data-tile-id]').forEach((btn) => {
+        const id = btn.dataset.tileId;
+        const dataUrl = State.TileAtlas.getDataUrl(id);
+        if (!dataUrl) return;
+        const artWrap = btn.querySelector('.tile-art');
+        if (!artWrap || artWrap.dataset.atlasApplied === '1') return;
+        const theme = TILE_MAP[id];
+        artWrap.innerHTML = '';
+        const imgEl = document.createElement('img');
+        imgEl.src = dataUrl;
+        imgEl.alt = theme ? theme.name : id;
+        imgEl.className = 'tile-png';
+        artWrap.appendChild(imgEl);
+        artWrap.dataset.atlasApplied = '1';
       });
     },
 
@@ -320,24 +343,33 @@
             btn.style.setProperty('--t-border', theme.border);
             btn.dataset.r = r;
             btn.dataset.c = c;
+            btn.dataset.tileId = id;
             btn.setAttribute('aria-label', theme.name);
 
-            // 하이브리드 타일 로더: PNG가 실제로 로드되면 표시, 없으면 즉시 내장 SVG (깨진 이미지 0%)
+            // 2x2 스프라이트 시트 추출 아이콘(1순위) -> 개별 PNG(2순위) -> 내장 SVG(폴백, 깨진 이미지 0%)
             const svgWrap = document.createElement('span');
             svgWrap.className = 'tile-art';
-            svgWrap.innerHTML = theme.svg;
-            btn.appendChild(svgWrap);
-
+            const atlasUrl = State.TileAtlas ? State.TileAtlas.getDataUrl(id) : '';
             const pngPath = ASSET_PATHS.tiles[id];
-            const cachedImg = State.ImageCache.get(pngPath);
-            if (cachedImg) {
-              svgWrap.innerHTML = '';
+            const cachedImg = !atlasUrl ? State.ImageCache.get(pngPath) : null;
+
+            if (atlasUrl) {
+              const imgEl = document.createElement('img');
+              imgEl.src = atlasUrl;
+              imgEl.alt = theme.name;
+              imgEl.className = 'tile-png';
+              svgWrap.appendChild(imgEl);
+              svgWrap.dataset.atlasApplied = '1';
+            } else if (cachedImg) {
               const imgEl = document.createElement('img');
               imgEl.src = cachedImg.src;
               imgEl.alt = theme.name;
               imgEl.className = 'tile-png';
               svgWrap.appendChild(imgEl);
+            } else {
+              svgWrap.innerHTML = theme.svg;
             }
+            btn.appendChild(svgWrap);
 
             const cap = document.createElement('span');
             cap.className = 'tile-label';

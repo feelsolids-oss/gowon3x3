@@ -320,7 +320,7 @@
     });
   }
 
-  // 3) 원두 로스팅 & 메뉴 모달
+  // 3) 원두 로스팅 & 메뉴 모달 (퍼즐 2x2 시트 추출 아이콘 재사용)
   function renderMenuModal() {
     const st = State.get();
     $('menuShopList').innerHTML = MENU_CATALOG.map((m) => {
@@ -329,13 +329,17 @@
       const unitNormal = State.getMenuUnitPrice(m.id, false);
       const unitDouble = State.getMenuUnitPrice(m.id, true);
       const upCost = Math.round(m.upgradeGoldBase * Math.pow(1.45, ms.level - 1));
+      const iconUrl = State.TileAtlas && m.tileId ? State.TileAtlas.getDataUrl(m.tileId) : '';
+      const iconHtml = iconUrl
+        ? `<img src="${iconUrl}" alt="${m.shortName}" class="menu-icon-img" />`
+        : `<span class="menu-icon-emoji">${m.icon}</span>`;
 
       if (!ms.unlocked) {
         const canUnlock = stageOk && st.gold >= m.unlockGold;
         return `
           <article class="list-card ${stageOk ? '' : 'locked'}">
             <div class="lc-top">
-              <span class="lc-title">${m.icon} ${m.name}</span>
+              <span class="lc-title lc-title-with-icon">${iconHtml}<span>${m.name}</span></span>
               <span class="lc-tag">미해금</span>
             </div>
             <p class="lc-desc">${m.desc}</p>
@@ -350,7 +354,7 @@
       return `
         <article class="list-card done">
           <div class="lc-top">
-            <span class="lc-title">${m.icon} ${m.name} (Lv.${ms.level})</span>
+            <span class="lc-title lc-title-with-icon">${iconHtml}<span>${m.name} (Lv.${ms.level})</span></span>
             <span class="lc-tag ok">재고 ${ms.stock}잔</span>
           </div>
           <p class="lc-desc">${m.desc}</p>
@@ -594,6 +598,17 @@
   function init() {
     const st = State.load();
     AudioFX.setMuted(st.muted);
+
+    // 2x2 퍼즐 아이콘 스프라이트 시트 사전 로드 & 메뉴 모달 자동 갱신 연결
+    if (State.TileAtlas) {
+      State.TileAtlas.preloadAll();
+      State.TileAtlas.onUpdate(() => {
+        const menuModal = $('menuModal');
+        if (menuModal && !menuModal.classList.contains('hidden')) {
+          renderMenuModal();
+        }
+      });
+    }
 
     // 오프라인 방치 수익 정산
     const awaySec = Math.floor((Date.now() - (st.lastSavedAt || Date.now())) / 1000);

@@ -98,6 +98,12 @@
       stand_sign: 'assets/prop_menu_plants.png',
       hipmangi_standee: 'assets/prop_hipmangi_standee.png'
     },
+    tileSheets: [
+      { path: 'assets/tiles_sheet_1.png', ids: ['americano', 'latte', 'sandwich', 'salad'] },
+      { path: 'assets/tiles_sheet_2.png', ids: ['lemon_ade', 'croissant', 'maisan', 'hongsam'] },
+      { path: 'assets/tiles_sheet_3.png', ids: ['apple', 'heukdwaeji', 'omija', 'yongdam'] },
+      { path: 'assets/tiles_sheet_4.png', ids: ['unilam', 'gotgam', 'hipmangi', 'coffee_vroom'] }
+    ],
     tiles: {
       americano: 'assets/tiles/americano.png',
       latte: 'assets/tiles/latte.png',
@@ -119,69 +125,70 @@
   };
 
   // 진안군 & 커피브루 사천성 타일 16종
+  // (카테고리별 파스텔 틴트: 음료=크림옐로우, 브런치=연살구, 진안 자연=연민트·하늘, 특산물·캐릭터=연분홍·연라벤더)
   const TILE_THEMES = [
     {
-      id: 'americano', name: '아메리카노', shortName: '아메리카노', bg: '#F4EAE0', border: '#B98E68',
+      id: 'americano', name: '아메리카노', shortName: '아메리카노', bg: '#FFF7D6', border: '#C99B58',
       svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3.5 32h-17L20 20z" fill="#6B3E24" stroke="#3B2112" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 20c0-5.5 5.4-9 12-9s12 3.5 12 9" fill="#E6F4FA" stroke="#5B8EA8" stroke-width="2.2"/><rect x="25" y="26" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><rect x="34" y="31" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><path d="M35 7l-2 20" stroke="#2D6A8A" stroke-width="3.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'latte', name: '카페라떼', shortName: '카페라떼', bg: '#FDEEE2', border: '#D49E74',
+      id: 'latte', name: '카페라떼', shortName: '카페라떼', bg: '#FFF5CC', border: '#D49E62',
       svg: `<svg viewBox="0 0 64 64"><circle cx="31" cy="34" r="19" fill="#F6DEC5" stroke="#9C6238" stroke-width="3.2"/><circle cx="31" cy="34" r="14" fill="#BA7B4A"/><path d="M31 43 C22 36 20 29 25 26 C28 24.5 30 27 31 29 C32 27 34 24.5 37 26 C42 29 40 36 31 43Z" fill="#FFF9F0"/><path d="M50 30h4c2 0 3.5 1.5 3.5 4s-1.5 4-3.5 4h-4" fill="none" stroke="#9C6238" stroke-width="3.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'sandwich', name: '샌드위치', shortName: '샌드위치', bg: '#FFF6DE', border: '#D9AC5E',
+      id: 'sandwich', name: '샌드위치', shortName: '샌드위치', bg: '#FFEDE0', border: '#D99E68',
       svg: `<svg viewBox="0 0 64 64"><path d="M10 42 L32 15 L54 42 Z" fill="#F2C88B" stroke="#9E6A2E" stroke-width="2.5" stroke-linejoin="round"/><rect x="12" y="42" width="40" height="5" rx="2" fill="#63A854"/><rect x="13" y="46" width="38" height="4" rx="2" fill="#E85858"/><rect x="12" y="49" width="40" height="5" rx="2.5" fill="#E8B872" stroke="#9E6A2E" stroke-width="2"/></svg>`
     },
     {
-      id: 'salad', name: '샐러드', shortName: '샐러드', bg: '#EAF8E8', border: '#75AD71',
+      id: 'salad', name: '샐러드', shortName: '샐러드', bg: '#FFF0E4', border: '#8CB578',
       svg: `<svg viewBox="0 0 64 64"><circle cx="24" cy="29" r="10" fill="#64AD5B" stroke="#3B7534" stroke-width="2"/><circle cx="39" cy="28" r="10" fill="#7AC46A" stroke="#3B7534" stroke-width="2"/><circle cx="32" cy="24" r="9" fill="#89D177" stroke="#3B7534" stroke-width="2"/><circle cx="25" cy="27" r="4" fill="#EB4B55"/><circle cx="39" cy="29" r="3.8" fill="#F5C74C"/><path d="M12 35h40c-2 12-10 18-20 18S14 47 12 35z" fill="#FFF8EE" stroke="#9E7B58" stroke-width="2.5"/></svg>`
     },
     {
-      id: 'lemon_ade', name: '수제청레몬', shortName: '수제청', bg: '#FFFBE0', border: '#DFC245',
+      id: 'lemon_ade', name: '수제청레몬', shortName: '수제청', bg: '#FFF9D4', border: '#DFB942',
       svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3 32H23L20 20z" fill="#FFE86E" stroke="#B89316" stroke-width="2.4" stroke-linejoin="round"/><circle cx="32" cy="34" r="9" fill="#FFF7C2" stroke="#D9A91A" stroke-width="2"/><path d="M32 25v18M23 34h18" stroke="#D9A91A" stroke-width="1.6"/><path d="M37 8l-3 22" stroke="#539E55" stroke-width="3.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'croissant', name: '크루아상', shortName: '크루아상', bg: '#FFF4D6', border: '#D99E48',
+      id: 'croissant', name: '크루아상', shortName: '크루아상', bg: '#FFECDB', border: '#D99448',
       svg: `<svg viewBox="0 0 64 64"><path d="M11 41c2-11 11-21 21-21s19 10 21 21c1 4-3 7-7 5-5-2-9-3-14-3s-9 1-14 3c-4 2-8-1-7-5z" fill="#E59A3E" stroke="#995814" stroke-width="2.5"/><path d="M23 23c2 6 2 14 0 19M41 23c-2 6-2 14 0 19M32 20v23" stroke="#B56A1B" stroke-width="2.4" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'maisan', name: '마이산', shortName: '마이산', bg: '#E7F3FA', border: '#6EA3C4',
+      id: 'maisan', name: '마이산', shortName: '마이산', bg: '#E6F7EE', border: '#65A880',
       svg: `<svg viewBox="0 0 64 64"><circle cx="48" cy="16" r="6.5" fill="#FFD66B"/><path d="M7 48 L22 18 Q25 13 28 18 L38 48 Z" fill="#5B8A66" stroke="#31543A" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 48 L40 20 Q43 15 46 20 L57 48 Z" fill="#467350" stroke="#28472F" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 48 Q32 42 55 48 L57 53 H7 Z" fill="#81AD75"/></svg>`
     },
     {
-      id: 'hongsam', name: '진안홍삼', shortName: '진안홍삼', bg: '#FFF0E6', border: '#D67B5A',
+      id: 'hongsam', name: '진안홍삼', shortName: '진안홍삼', bg: '#FFECEE', border: '#D97B80',
       svg: `<svg viewBox="0 0 64 64"><path d="M32 22 C24 14 16 14 14 20 C19 22 25 22 32 22Z" fill="#5D9958"/><path d="M32 22 C40 14 48 14 50 20 C45 22 39 22 32 22Z" fill="#4B8547"/><circle cx="32" cy="14" r="3.5" fill="#E04343"/><path d="M27 24 C25 33 24 39 20 49 M37 24 C39 33 40 39 44 49" stroke="#B84B32" stroke-width="5.2" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="31" rx="8" ry="10" fill="#CC563B" stroke="#852E1A" stroke-width="2"/></svg>`
     },
     {
-      id: 'apple', name: '고원사과', shortName: '고원사과', bg: '#FFECEF', border: '#DE7C86',
+      id: 'apple', name: '고원사과', shortName: '고원사과', bg: '#FFE8EC', border: '#E07585',
       svg: `<svg viewBox="0 0 64 64"><path d="M32 18c-8-4-18 2-18 14 0 12 8 21 15 21 2 0 3-1 3-1s1 1 3 1c7 0 15-9 15-21 0-12-10-18-18-14z" fill="#E3444B" stroke="#962328" stroke-width="2.4"/><path d="M32 18 V10" stroke="#6E4427" stroke-width="3" stroke-linecap="round"/><path d="M32 13 C38 8 45 10 46 15 C40 17 35 16 32 13Z" fill="#5CA357"/></svg>`
     },
     {
-      id: 'heukdwaeji', name: '흑돼지', shortName: '흑돼지', bg: '#F3EDF7', border: '#9C88AD',
+      id: 'heukdwaeji', name: '흑돼지', shortName: '흑돼지', bg: '#F4ECFA', border: '#9D86B2',
       svg: `<svg viewBox="0 0 64 64"><polygon points="15,24 19,11 28,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><polygon points="49,24 45,11 36,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><circle cx="32" cy="35" r="18" fill="#4A464F" stroke="#222026" stroke-width="2.4"/><circle cx="25" cy="31" r="2.3" fill="#FFF"/><circle cx="39" cy="31" r="2.3" fill="#FFF"/><ellipse cx="32" cy="40" rx="8.5" ry="6" fill="#F2A7B5" stroke="#B86B7B" stroke-width="1.8"/><circle cx="29" cy="40" r="1.6" fill="#6E3B47"/><circle cx="35" cy="40" r="1.6" fill="#6E3B47"/></svg>`
     },
     {
-      id: 'omija', name: '오미자', shortName: '오미자', bg: '#FFEBF3', border: '#D97398',
+      id: 'omija', name: '오미자', shortName: '오미자', bg: '#FFE8F2', border: '#D96D98',
       svg: `<svg viewBox="0 0 64 64"><path d="M32 11 C36 16 34 22 32 24" fill="none" stroke="#4D8547" stroke-width="3" stroke-linecap="round"/><path d="M32 15 C41 11 48 15 47 21 C41 22 36 20 32 15Z" fill="#5CA357"/><circle cx="25" cy="27" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="38" cy="27" r="6.2" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="22" cy="37" r="6" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="32" cy="36" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="42" cy="37" r="6" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="27" cy="46" r="5.8" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="37" cy="46" r="5.8" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/></svg>`
     },
     {
-      id: 'yongdam', name: '용담호', shortName: '용담호', bg: '#E6F6FA', border: '#5BA3C2',
+      id: 'yongdam', name: '용담호', shortName: '용담호', bg: '#E4F5FC', border: '#5BA3C8',
       svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#BCE3F5" stroke="#4C8EB3" stroke-width="2.4"/><path d="M12 35 Q24 23 36 35 T52 35" fill="#69A874"/><path d="M11 38 C18 35 26 41 34 38 C42 35 48 40 53 38 L50 47 A20 20 0 0 1 14 47 Z" fill="#4191BF"/><path d="M20 44 Q26 41 32 44 T44 44" fill="none" stroke="#E8F8FF" stroke-width="2.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'unilam', name: '운일암계곡', shortName: '운일암', bg: '#E6F5F4', border: '#5BA6A0',
+      id: 'unilam', name: '운일암계곡', shortName: '운일암', bg: '#E3F7F4', border: '#55ABA2',
       svg: `<svg viewBox="0 0 64 64"><path d="M6 48 L18 16 L30 48 Z" fill="#6A7E78" stroke="#3E4E4A" stroke-width="2"/><path d="M34 48 L47 18 L58 48 Z" fill="#586C66" stroke="#354540" stroke-width="2"/><path d="M26 24 C30 32 24 40 28 52 H38 C34 40 40 32 34 24 Z" fill="#64C4DE"/><path d="M14 51 Q32 46 50 51" fill="none" stroke="#2F8BA8" stroke-width="4" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'gotgam', name: '곶감', shortName: '곶감', bg: '#FFF1E0', border: '#DC8743',
+      id: 'gotgam', name: '곶감', shortName: '곶감', bg: '#FFF0DF', border: '#DC8540',
       svg: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="15" fill="#E8772E" stroke="#9C4512" stroke-width="2.4"/><ellipse cx="32" cy="38" rx="10" ry="7" fill="#FFF7EB" opacity="0.32"/><path d="M23 23 L32 17 L41 23 L36 27 L32 24 L28 27 Z" fill="#5D442C" stroke="#3B2918" stroke-width="1.6"/><line x1="32" y1="11" x2="32" y2="18" stroke="#5D442C" stroke-width="3" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'hipmangi', name: '힙망이', shortName: '힙망이', bg: '#FFF8D6', border: '#E5B03B',
+      id: 'hipmangi', name: '힙망이', shortName: '힙망이', bg: '#FFECEE', border: '#DE7C88',
       svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="18" fill="#FFD966" stroke="#8C5B14" stroke-width="2.4"/><path d="M18 22 L23 11 L30 19 M46 22 L41 11 L34 19" fill="#FFD966" stroke="#8C5B14" stroke-width="2.2" stroke-linejoin="round"/><rect x="19" y="28" width="11" height="7" rx="2.5" fill="#222"/><rect x="34" y="28" width="11" height="7" rx="2.5" fill="#222"/><line x1="30" y1="31" x2="34" y2="31" stroke="#222" stroke-width="2.5"/><path d="M27 42 Q32 46 37 42" fill="none" stroke="#8C5B14" stroke-width="2.4" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'coffee_vroom', name: '커피부릉', shortName: '커피부릉', bg: '#FFF5CC', border: '#D99E26',
+      id: 'coffee_vroom', name: '커피부릉', shortName: '커피부릉', bg: '#FFF7CE', border: '#D9A026',
       svg: `<svg viewBox="0 0 64 64"><rect x="10" y="21" width="32" height="24" rx="5" fill="#F5C43D" stroke="#6E4A10" stroke-width="2.4"/><path d="M42 27h10l5 8v10H42V27z" fill="#323438" stroke="#1E1F22" stroke-width="2.2" stroke-linejoin="round"/><rect x="15" y="26" width="21" height="11" rx="2" fill="#FFFDF6" stroke="#6E4A10" stroke-width="1.6"/><rect x="44" y="30" width="8" height="6" rx="1.5" fill="#BCE3F5"/><circle cx="21" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/><circle cx="48" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/></svg>`
     }
   ];
@@ -426,6 +433,7 @@
   const MENU_CATALOG = [
     {
       id: 'brew_americano',
+      tileId: 'americano',
       name: '브루 클래식 아메리카노',
       shortName: '아메리카노',
       icon: '☕',
@@ -439,6 +447,7 @@
     },
     {
       id: 'creamy_latte',
+      tileId: 'latte',
       name: '고소 카페라떼',
       shortName: '카페라떼',
       icon: '🥛',
@@ -452,6 +461,7 @@
     },
     {
       id: 'lemon_ade',
+      tileId: 'lemon_ade',
       name: '수제청 레몬·자몽 에이드',
       shortName: '수제청에이드',
       icon: '🍋',
@@ -465,6 +475,7 @@
     },
     {
       id: 'club_sandwich',
+      tileId: 'sandwich',
       name: '신선 클럽 샌드위치',
       shortName: '샌드위치',
       icon: '🥪',
@@ -478,6 +489,7 @@
     },
     {
       id: 'ricotta_salad',
+      tileId: 'salad',
       name: '고원 리코타 샐러드',
       shortName: '리코타샐러드',
       icon: '🥗',
@@ -491,6 +503,7 @@
     },
     {
       id: 'jinan_hongsam_latte',
+      tileId: 'hongsam',
       name: '진안 홍삼 라떼 (특선)',
       shortName: '진안홍삼라떼',
       icon: '🫖',

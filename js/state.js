@@ -8,6 +8,7 @@
 
   const {
     GAME_CONFIG,
+    ASSET_PATHS,
     BUILDING_STAGES,
     FURNITURE_MAP,
     MENU_CATALOG,
@@ -270,6 +271,215 @@
     }
   };
 
+  // 2x2 퍼즐 아이콘 스프라이트 시트 자동 분할 & 흰 배경 투명화 & Auto-Center Crop 캐시
+  function extractQuadrantAutoCenter(img, sx, sy, sw, sh, outSize) {
+    const qW = Math.max(1, Math.floor(sw));
+    const qH = Math.max(1, Math.floor(sh));
+    const work = document.createElement('canvas');
+    work.width = qW;
+    work.height = qH;
+    const wctx = work.getContext('2d', { willReadFrequently: true });
+    wctx.drawImage(img, sx, sy, sw, sh, 0, 0, qW, qH);
+
+    let minX = qW;
+    let minY = qH;
+    let maxX = -1;
+    let maxY = -1;
+
+    try {
+      const imgData = wctx.getImageData(0, 0, qW, qH);
+      const data = imgData.data;
+      const visited = new Uint8Array(qW * qH);
+      const queue = new Int32Array(qW * qH);
+      let head = 0;
+      let tail = 0;
+
+      // 외곽에서 연결된 밝은 흰색(#FAFAFA / 근접 흰색) 배경 픽셀만 투명화 (내부 라떼거품·유리 하이라이트 보존)
+      const isBgWhite = (idx) => {
+        const p = idx * 4;
+        const a = data[p + 3];
+        if (a < 24) return true;
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        return r >= 242 && g >= 242 && b >= 242 && (maxC - minC) <= 18;
+      };
+
+      const pushIfBg = (x, y) => {
+        const idx = y * qW + x;
+        if (visited[idx]) return;
+        if (isBgWhite(idx)) {
+          visited[idx] = 1;
+          queue[tail++] = idx;
+        }
+      };
+
+      for (let x = 0; x < qW; x++) {
+        pushIfBg(x, 0);
+        pushIfBg(x, qH - 1);
+      }
+      for (let y = 1; y < qH - 1; y++) {
+        pushIfBg(0, y);
+        pushIfBg(qW - 1, y);
+      }
+
+      while (head < tail) {
+        const idx = queue[head++];
+        data[idx * 4 + 3] = 0;
+        const x = idx % qW;
+        const y = (idx - x) / qW;
+        if (x > 0) pushIfBg(x - 1, y);
+        if (x + 1 < qW) pushIfBg(x + 1, y);
+        if (y > 0) pushIfBg(x, y - 1);
+        if (y + 1 < qH) pushIfBg(x, y + 1);
+      }
+
+      // 1px 외곽 안티앨리어싱 흰 테두리 부드럽게 정리
+      for (let y = 1; y < qH - 1; y++) {
+        for (let x = 1; x < qW - 1; x++) {
+          const idx = y * qW + x;
+          if (visited[idx]) continue;
+          if (
+            visited[idx - 1] ||
+            visited[idx + 1] ||
+            visited[idx - qW] ||
+            visited[idx + qW]
+          ) {
+            const p = idx * 4;
+            const r = data[p];
+            const g = data[p + 1];
+            const b = data[p + 2];
+            const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (r >= 224 && g >= 224 && b >= 224 && (maxC - minC) <= 22) {
+              data[p + 3] = Math.round(data[p + 3] * 0.25);
+            }
+          }
+        }
+      }
+
+      wctx.putImageData(imgData, 0, 0);
+
+      // 실제 그림 픽셀의 타이트 바운딩 박스 계산 (Auto-Center Crop)
+      for (let y = 0; y < qH; y++) {
+        for (let x = 0; x < qW; x++) {
+          if (data[(y * qW + x) * 4 + 3] > 28) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+    } catch {
+      minX = 0;
+      minY = 0;
+      maxX = qW - 1;
+      maxY = qH - 1;
+    }
+
+    if (maxX < minX || maxY < minY) {
+      minX = 0;
+      minY = 0;
+      maxX = qW - 1;
+      maxY = qH - 1;
+    }
+
+    const cropW = maxX - minX + 1;
+    const cropH = maxY - minY + 1;
+    const out = document.createElement('canvas');
+    out.width = outSize;
+    out.height = outSize;
+    const octx = out.getContext('2d');
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+
+    const pad = Math.round(outSize * 0.05);
+    const maxDraw = outSize - pad * 2;
+    const scale = Math.min(maxDraw / cropW, maxDraw / cropH);
+    const dw = Math.round(cropW * scale);
+    const dh = Math.round(cropH * scale);
+    const dx = Math.round((outSize - dw) / 2);
+    const dy = Math.round((outSize - dh) / 2);
+
+    octx.drawImage(work, minX, minY, cropW, cropH, dx, dy, dw, dh);
+
+    let dataUrl = '';
+    try {
+      dataUrl = out.toDataURL('image/png');
+    } catch {
+      dataUrl = '';
+    }
+    return { canvas: out, dataUrl };
+  }
+
+  const TileAtlas = {
+    entries: new Map(), // tileId -> { canvas, dataUrl }
+    listeners: new Set(),
+    started: false,
+
+    onUpdate(cb) {
+      if (typeof cb === 'function') this.listeners.add(cb);
+    },
+
+    notify() {
+      this.listeners.forEach((cb) => {
+        try {
+          cb();
+        } catch {
+          // ignore subscriber error
+        }
+      });
+    },
+
+    preloadAll() {
+      if (this.started) return;
+      this.started = true;
+      const sheets = (ASSET_PATHS && ASSET_PATHS.tileSheets) || [];
+      sheets.forEach((sheet) => {
+        const img = new Image();
+        img.onload = () => {
+          const halfW = img.naturalWidth / 2;
+          const halfH = img.naturalHeight / 2;
+          // 사분면 순서: 0=좌상, 1=우상, 2=좌하, 3=우하
+          const quads = [
+            { sx: 0, sy: 0, sw: halfW, sh: halfH },
+            { sx: halfW, sy: 0, sw: img.naturalWidth - halfW, sh: halfH },
+            { sx: 0, sy: halfH, sw: halfW, sh: img.naturalHeight - halfH },
+            { sx: halfW, sy: halfH, sw: img.naturalWidth - halfW, sh: img.naturalHeight - halfH }
+          ];
+          sheet.ids.forEach((tileId, idx) => {
+            const q = quads[idx];
+            if (!q || !tileId) return;
+            const extracted = extractQuadrantAutoCenter(img, q.sx, q.sy, q.sw, q.sh, 128);
+            this.entries.set(tileId, extracted);
+          });
+          this.notify();
+        };
+        img.onerror = () => {
+          // 시트 로드 실패 시 기존 내장 SVG 폴백 유지
+        };
+        img.src = sheet.path;
+      });
+    },
+
+    getCanvas(tileId) {
+      if (!tileId) return null;
+      if (!this.started) this.preloadAll();
+      const entry = this.entries.get(tileId);
+      return entry ? entry.canvas : null;
+    },
+
+    getDataUrl(tileId) {
+      if (!tileId) return '';
+      if (!this.started) this.preloadAll();
+      const entry = this.entries.get(tileId);
+      return entry ? entry.dataUrl : '';
+    }
+  };
+
   global.CBState = {
     load,
     save,
@@ -280,6 +490,7 @@
     canPlaceFurnitureAt,
     getMenuUnitPrice,
     getActiveQuest,
-    ImageCache
+    ImageCache,
+    TileAtlas
   };
 })(window);
