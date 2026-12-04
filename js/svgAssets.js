@@ -29,6 +29,42 @@
       <path d="M24 25 V49" stroke="rgba(255,255,255,0.28)" stroke-width="2.2" stroke-linecap="round"/>
     </svg>`,
 
+    bugwi_meta: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="6" y="8" width="52" height="47" rx="11" fill="#DCF2FF" stroke="${STROKE}" stroke-width="2.4"/>
+      <circle cx="32" cy="19" r="5.5" fill="#FFE066"/>
+      <path d="M7 39 H57 V45 Q57 54 47 54 H17 Q7 54 7 45 Z" fill="#6BB85C"/>
+      <path d="M13 54 L28 36 H36 L51 54 Z" fill="#66707A" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M32 38 V41 M32 44 V48 M32 51 V53.5" stroke="#FFD43B" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="25" y1="36" x2="25" y2="41" stroke="#6E4427" stroke-width="2.2"/>
+      <line x1="39" y1="36" x2="39" y2="41" stroke="#6E4427" stroke-width="2.2"/>
+      <path d="M21 37 L25 19 L29 37 Z" fill="#4BA35E" stroke="${STROKE}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M35 37 L39 19 L43 37 Z" fill="#4BA35E" stroke="${STROKE}" stroke-width="1.6" stroke-linejoin="round"/>
+      <line x1="15" y1="42" x2="15" y2="51" stroke="#5C361C" stroke-width="3"/>
+      <line x1="49" y1="42" x2="49" y2="51" stroke="#5C361C" stroke-width="3"/>
+      <path d="M8 44 L15 11 L22 44 Z" fill="#2E7D47" stroke="${STROKE}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M42 44 L49 11 L56 44 Z" fill="#2E7D47" stroke="${STROKE}" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M12 31 L15 17 L18 31 Z M46 31 L49 17 L52 31 Z" fill="#5CC272" opacity="0.65"/>
+    </svg>`,
+
+    jinan_cherry: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="6" y="8" width="52" height="47" rx="11" fill="#FFF1F6" stroke="${STROKE}" stroke-width="2.4"/>
+      <path d="M7 40 H57 V45 Q57 54 47 54 H17 Q7 54 7 45 Z" fill="#A6D48A"/>
+      <path d="M14 54 L28 37 H36 L50 54 Z" fill="#8C7E8A" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M14 53 Q15 41 19 35 M50 53 Q49 41 45 35" fill="none" stroke="#6E4036" stroke-width="3.6" stroke-linecap="round"/>
+      <circle cx="15" cy="24" r="10.5" fill="#FF9EC4" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="49" cy="24" r="10.5" fill="#FF9EC4" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="25" cy="17" r="9.5" fill="#FFB8D4" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="39" cy="17" r="9.5" fill="#FFB8D4" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="32" cy="15" r="7.5" fill="#FFD6E7" stroke="${STROKE}" stroke-width="1.8"/>
+      <circle cx="19" cy="31" r="7" fill="#FF85B3" stroke="${STROKE}" stroke-width="1.8"/>
+      <circle cx="45" cy="31" r="7" fill="#FF85B3" stroke="${STROKE}" stroke-width="1.8"/>
+      <circle cx="27" cy="29" r="2.2" fill="#FF6B9E"/>
+      <circle cx="36" cy="33" r="2.2" fill="#FF85B3"/>
+      <circle cx="31" cy="44" r="2" fill="#FFB8D4"/>
+      <circle cx="36" cy="49" r="1.8" fill="#FFD6E7"/>
+      <circle cx="26" cy="50" r="1.8" fill="#FF9EC4"/>
+    </svg>`,
+
     latte: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
       <ellipse cx="31" cy="53" rx="19" ry="4.5" fill="rgba(74,49,35,0.16)"/>
       <path d="M47 26 H52 C55.5 26 57.5 29 57.5 33 C57.5 37 55.5 40 52 40 H47" fill="none" stroke="${STROKE}" stroke-width="4.2" stroke-linecap="round"/>

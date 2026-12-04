@@ -218,16 +218,16 @@
       svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3.5 32h-17L20 20z" fill="#6B3E24" stroke="#3B2112" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 20c0-5.5 5.4-9 12-9s12 3.5 12 9" fill="#E6F4FA" stroke="#5B8EA8" stroke-width="2.2"/><rect x="25" y="26" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><rect x="34" y="31" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><path d="M35 7l-2 20" stroke="#2D6A8A" stroke-width="3.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'latte', name: '카페라떼', shortName: '카페라떼', bg: '#FFF5CC', border: '#D49E62',
-      svg: `<svg viewBox="0 0 64 64"><circle cx="31" cy="34" r="19" fill="#F6DEC5" stroke="#9C6238" stroke-width="3.2"/><circle cx="31" cy="34" r="14" fill="#BA7B4A"/><path d="M31 43 C22 36 20 29 25 26 C28 24.5 30 27 31 29 C32 27 34 24.5 37 26 C42 29 40 36 31 43Z" fill="#FFF9F0"/><path d="M50 30h4c2 0 3.5 1.5 3.5 4s-1.5 4-3.5 4h-4" fill="none" stroke="#9C6238" stroke-width="3.2" stroke-linecap="round"/></svg>`
+      id: 'jinan_cherry', name: '진안 벚꽃길', shortName: '진안벚꽃길', bg: '#FFEBF2', border: '#E87CA4',
+      svg: `<svg viewBox="0 0 64 64"><rect x="6" y="8" width="52" height="47" rx="11" fill="#FFF1F6" stroke="#4A3123" stroke-width="2.2"/><path d="M14 54 L28 37 H36 L50 54 Z" fill="#8C7E8A"/><circle cx="16" cy="24" r="10" fill="#FF9EC4"/><circle cx="48" cy="24" r="10" fill="#FF9EC4"/><circle cx="32" cy="16" r="10" fill="#FFB8D4"/></svg>`
     },
     {
       id: 'sandwich', name: '샌드위치', shortName: '샌드위치', bg: '#FFEDE0', border: '#D99E68',
       svg: `<svg viewBox="0 0 64 64"><path d="M10 42 L32 15 L54 42 Z" fill="#F2C88B" stroke="#9E6A2E" stroke-width="2.5" stroke-linejoin="round"/><rect x="12" y="42" width="40" height="5" rx="2" fill="#63A854"/><rect x="13" y="46" width="38" height="4" rx="2" fill="#E85858"/><rect x="12" y="49" width="40" height="5" rx="2.5" fill="#E8B872" stroke="#9E6A2E" stroke-width="2"/></svg>`
     },
     {
-      id: 'salad', name: '샐러드', shortName: '샐러드', bg: '#FFF0E4', border: '#8CB578',
-      svg: `<svg viewBox="0 0 64 64"><circle cx="24" cy="29" r="10" fill="#64AD5B" stroke="#3B7534" stroke-width="2"/><circle cx="39" cy="28" r="10" fill="#7AC46A" stroke="#3B7534" stroke-width="2"/><circle cx="32" cy="24" r="9" fill="#89D177" stroke="#3B7534" stroke-width="2"/><circle cx="25" cy="27" r="4" fill="#EB4B55"/><circle cx="39" cy="29" r="3.8" fill="#F5C74C"/><path d="M12 35h40c-2 12-10 18-20 18S14 47 12 35z" fill="#FFF8EE" stroke="#9E7B58" stroke-width="2.5"/></svg>`
+      id: 'bugwi_meta', name: '부귀메타세콰이어길', shortName: '부귀메타길', bg: '#E6F6E8', border: '#4D9A62',
+      svg: `<svg viewBox="0 0 64 64"><rect x="6" y="8" width="52" height="47" rx="11" fill="#DCF2FF" stroke="#4A3123" stroke-width="2.2"/><path d="M13 54 L28 36 H36 L51 54 Z" fill="#66707A"/><path d="M8 44 L15 11 L22 44 Z M42 44 L49 11 L56 44 Z" fill="#2E7D47" stroke="#4A3123" stroke-width="2"/></svg>`
     },
     {
       id: 'lemon_ade', name: '수제청레몬', shortName: '수제청', bg: '#FFF9D4', border: '#DFB942',
@@ -2171,7 +2171,7 @@
   }
 
   // 음료/커피 계열 타일 ID (일일 미션 '커피/음료 타일 20쌍 맞추기' 판별용)
-  const DRINK_TILE_IDS = ['americano', 'latte', 'lemon_ade', 'hongsam', 'omija'];
+  const DRINK_TILE_IDS = ['americano', 'lemon_ade', 'hongsam', 'omija', 'coffee_vroom'];
 
   // 한국 표준시(KST) 기준 오늘 날짜 문자열 YYYY-MM-DD 반환 (매일 자정 자동 초기화)
   function getKstDateKey(nowMs = Date.now()) {
