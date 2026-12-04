@@ -7,12 +7,14 @@
 (function (global) {
   'use strict';
 
-  const WEATHER_CACHE_KEY = 'coffeebrew_jinan_weather_v1';
+  const WEATHER_CACHE_KEY = 'coffeebrew_jinan_weather_v2';
   const WEATHER_PREVIEW_KEY = 'coffeebrew_weather_preview_v1';
   const CACHE_TTL_MS = 30 * 60 * 1000; // 30분 캐시
   const FETCH_TIMEOUT_MS = 4000; // 기상 API 4초 타임아웃
+  const JINAN_LAT = 35.7917;
+  const JINAN_LON = 127.4248;
   const OPEN_METEO_URL =
-    'https://api.open-meteo.com/v1/forecast?latitude=35.7917&longitude=127.4248&current=temperature_2m,weather_code&timezone=Asia%2FSeoul';
+    'https://api.open-meteo.com/v1/forecast?latitude=35.7917&longitude=127.4248&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&forecast_days=1&timezone=Asia%2FSeoul';
 
   const WEATHER_META = {
     SNOW: {
@@ -54,17 +56,79 @@
     return 'CLEAR';
   }
 
-  // 한국 시간(Asia/Seoul, UTC+9) 기준 시간대 계산: morning(06~10), day(10~17), sunset(17~19), night(19~06)
+  // 전북 진안군(35.79°N, 127.42°E) 계절별 실제 천문 일출·일몰 시각(분 단위, KST) 계산
+  // - 겨울(12월): 일출 ~07:25 / 일몰 ~17:15 -> 17:40 이후 완전 야간(night) 전환!
+  // - 여름(6월): 일출 ~05:13 / 일몰 ~19:50 -> 20:15 이후 야간 전환!
+  function getJinanSunTimesMinutes(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    const yearStart = Date.UTC(kst.getUTCFullYear(), 0, 0);
+    const doy = Math.max(1, Math.min(366, Math.floor((kst.getTime() - yearStart) / 86400000)));
+    const rad = Math.PI / 180;
+    const gamma = ((2 * Math.PI) / 365) * (doy - 1);
+    const eqTimeMin =
+      229.18 *
+      (0.000075 +
+        0.001868 * Math.cos(gamma) -
+        0.032077 * Math.sin(gamma) -
+        0.014615 * Math.cos(2 * gamma) -
+        0.040849 * Math.sin(2 * gamma));
+    const declRad =
+      0.006918 -
+      0.399912 * Math.cos(gamma) +
+      0.070257 * Math.sin(gamma) -
+      0.006758 * Math.cos(2 * gamma) +
+      0.000907 * Math.sin(2 * gamma);
+    const latRad = JINAN_LAT * rad;
+    const zenithRad = 90.833 * rad;
+    const cosH = Math.max(
+      -1,
+      Math.min(
+        1,
+        (Math.cos(zenithRad) - Math.sin(latRad) * Math.sin(declRad)) /
+          (Math.cos(latRad) * Math.cos(declRad))
+      )
+    );
+    const haDeg = Math.acos(cosH) / rad;
+    const solarNoonMin = 720 - 4 * JINAN_LON - eqTimeMin + 9 * 60;
+    const sunriseMin = Math.round(solarNoonMin - haDeg * 4);
+    const sunsetMin = Math.round(solarNoonMin + haDeg * 4);
+    return { sunriseMin, sunsetMin };
+  }
+
+  function parseIsoKstMinutes(isoStr) {
+    if (!isoStr || typeof isoStr !== 'string') return null;
+    const m = isoStr.match(/T(\d{2}):(\d{2})/);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
   function getKstHour(nowMs = Date.now()) {
     const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
     return kst.getUTCHours();
   }
 
+  function getKstMinutesOfDay(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    return kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  }
+
   function getKstTimePhase(nowMs = Date.now()) {
-    const h = getKstHour(nowMs);
-    if (h >= 6 && h < 10) return 'morning';
-    if (h >= 10 && h < 17) return 'day';
-    if (h >= 17 && h < 19) return 'sunset';
+    const curMin = getKstMinutesOfDay(nowMs);
+    const astro = getJinanSunTimesMinutes(nowMs);
+    const sunriseMin = Number.isFinite(realWeather && realWeather.sunriseMin)
+      ? realWeather.sunriseMin
+      : astro.sunriseMin;
+    const sunsetMin = Number.isFinite(realWeather && realWeather.sunsetMin)
+      ? realWeather.sunsetMin
+      : astro.sunsetMin;
+
+    // 일출 25분 전(여명) ~ 일출 후 95분: 아침
+    if (curMin >= sunriseMin - 25 && curMin < sunriseMin + 95) return 'morning';
+    // 일출 후 95분 ~ 일몰 35분 전: 낮
+    if (curMin >= sunriseMin + 95 && curMin < sunsetMin - 35) return 'day';
+    // 일몰 35분 전 ~ 일몰 후 24분(박명 종료 직전): 노을
+    if (curMin >= sunsetMin - 35 && curMin < sunsetMin + 24) return 'sunset';
+    // 일몰 24분 이후 ~ 다음날 여명 전: 완전한 밤!
     return 'night';
   }
 
@@ -124,6 +188,8 @@
           mode: WEATHER_META[parsed.mode] ? parsed.mode : 'CLEAR',
           temperature: Math.round(Number(parsed.temperature)),
           weatherCode: Number(parsed.weatherCode) || 0,
+          sunriseMin: Number.isFinite(Number(parsed.sunriseMin)) ? Number(parsed.sunriseMin) : null,
+          sunsetMin: Number.isFinite(Number(parsed.sunsetMin)) ? Number(parsed.sunsetMin) : null,
           fetchedAt: Number(parsed.fetchedAt) || 0,
           isLive: true
         };
@@ -205,9 +271,20 @@
       night: { icon: '🌙', name: '별빛 야간' }
     }[phase] || { icon: '☀️', name: '화창한 고원' };
 
-    const isNightClear = mode === 'CLEAR' && phase === 'night';
-    const icon = !live ? phaseMeta.icon : (isNightClear ? '🌙' : base.icon);
-    const name = !live ? phaseMeta.name : (isNightClear ? '별빛 야간' : base.name);
+    const icon = !live
+      ? phaseMeta.icon
+      : mode === 'CLEAR'
+        ? phaseMeta.icon
+        : phase === 'night'
+          ? `${base.icon}`
+          : base.icon;
+    const name = !live
+      ? phaseMeta.name
+      : mode === 'CLEAR'
+        ? phaseMeta.name
+        : phase === 'night'
+          ? `${base.name} · 야간`
+          : base.name;
     const tempTxt = `${realWeather.temperature}°C`;
     const previewLabels = { snow: '❄️ 함박눈 체험', rain: '🌧️ 빗소리 체험', night: '🌙 별밤 체험', off: '효과 끔' };
     const buffShort = live ? base.buffShort : '기본 날씨 · 버프 대기';
@@ -548,10 +625,15 @@
         const cur = json && json.current;
         if (!cur || typeof cur.weather_code === 'undefined') throw new Error('Invalid payload');
 
+        const sunriseIso = json && json.daily && Array.isArray(json.daily.sunrise) ? json.daily.sunrise[0] : null;
+        const sunsetIso = json && json.daily && Array.isArray(json.daily.sunset) ? json.daily.sunset[0] : null;
+
         realWeather = {
           mode: mapWmoCodeToMode(cur.weather_code),
           temperature: Math.round(Number(cur.temperature_2m) || 0),
           weatherCode: Number(cur.weather_code) || 0,
+          sunriseMin: parseIsoKstMinutes(sunriseIso),
+          sunsetMin: parseIsoKstMinutes(sunsetIso),
           fetchedAt: Date.now(),
           isLive: true
         };

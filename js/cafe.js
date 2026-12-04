@@ -3129,9 +3129,14 @@
       const pBot = gridToIso(size, size);
       const pLeft = gridToIso(size, 0);
 
+      const vs = this.getWeatherVisual();
+      const isNight = Boolean(vs && vs.enabled && vs.timePhase === 'night');
+      const isSunset = Boolean(vs && vs.enabled && vs.timePhase === 'sunset');
+      const isLit = this.isDeckLightsOn();
+
       // 부드러운 전체 데크 바닥 그림자
       ctx.save();
-      ctx.fillStyle = 'rgba(130, 92, 58, 0.16)';
+      ctx.fillStyle = isNight ? 'rgba(8, 12, 26, 0.42)' : 'rgba(130, 92, 58, 0.16)';
       ctx.beginPath();
       ctx.moveTo(pTop.x, pTop.y + 18);
       ctx.lineTo(pRight.x + 10, pRight.y + 22);
@@ -3142,7 +3147,7 @@
       ctx.restore();
 
       // 데크 입체 옆면 (SW 좌하 면 14px)
-      ctx.fillStyle = '#B87B4B';
+      ctx.fillStyle = isNight ? (isLit ? '#7E5332' : '#584131') : '#B87B4B';
       ctx.beginPath();
       ctx.moveTo(pLeft.x, pLeft.y);
       ctx.lineTo(pBot.x, pBot.y);
@@ -3156,7 +3161,7 @@
       ctx.stroke();
 
       // 데크 입체 옆면 (SE 우하 면 14px)
-      ctx.fillStyle = '#9F653A';
+      ctx.fillStyle = isNight ? (isLit ? '#664024' : '#463225') : '#9F653A';
       ctx.beginPath();
       ctx.moveTo(pBot.x, pBot.y);
       ctx.lineTo(pRight.x, pRight.y);
@@ -3176,15 +3181,31 @@
         ctx.beginPath(); ctx.moveTo(se.x, se.y); ctx.lineTo(se.x, se.y + DECK_DEPTH_PX); ctx.stroke();
       }
 
-      // 데크 윗면 (따뜻한 오크 우드 판자 마름모)
+      // 데크 윗면 (시간대·조명 ON/OFF에 맞춰 자연스럽게 어두워지는 우드 판자 마름모)
       ctx.save();
       traceDiamond(ctx, 0, 0, size, size);
       ctx.clip();
 
       const woodGrad = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
-      woodGrad.addColorStop(0, '#ECC796');
-      woodGrad.addColorStop(0.5, '#E2B681');
-      woodGrad.addColorStop(1, '#D39E66');
+      if (isNight) {
+        if (isLit) {
+          woodGrad.addColorStop(0, '#B58B60');
+          woodGrad.addColorStop(0.5, '#9E744B');
+          woodGrad.addColorStop(1, '#855E3A');
+        } else {
+          woodGrad.addColorStop(0, '#725C4C');
+          woodGrad.addColorStop(0.5, '#604C3E');
+          woodGrad.addColorStop(1, '#4F3E33');
+        }
+      } else if (isSunset) {
+        woodGrad.addColorStop(0, '#E6B886');
+        woodGrad.addColorStop(0.5, '#D9A671');
+        woodGrad.addColorStop(1, '#C58E58');
+      } else {
+        woodGrad.addColorStop(0, '#ECC796');
+        woodGrad.addColorStop(0.5, '#E2B681');
+        woodGrad.addColorStop(1, '#D39E66');
+      }
       ctx.fillStyle = woodGrad;
       ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
 
@@ -3192,13 +3213,13 @@
       for (let r = 0; r < size; r += 1) {
         if (r % 2 === 0) {
           traceDiamond(ctx, r, 0, 0.5, size);
-          ctx.fillStyle = 'rgba(255, 245, 224, 0.14)';
+          ctx.fillStyle = isNight ? 'rgba(255, 236, 200, 0.06)' : 'rgba(255, 245, 224, 0.14)';
           ctx.fill();
         }
       }
 
       // 오크 우드 판자 결(Plank 라인)
-      ctx.strokeStyle = 'rgba(122, 74, 38, 0.28)';
+      ctx.strokeStyle = isNight ? 'rgba(38, 22, 12, 0.34)' : 'rgba(122, 74, 38, 0.28)';
       ctx.lineWidth = 1.15;
       for (let r = 0.5; r < size; r += 0.5) {
         const a = gridToIso(r, 0);
@@ -3209,7 +3230,7 @@
         ctx.stroke();
       }
       // 어긋난 판자 세로 이음매
-      ctx.strokeStyle = 'rgba(122, 74, 38, 0.18)';
+      ctx.strokeStyle = isNight ? 'rgba(38, 22, 12, 0.22)' : 'rgba(122, 74, 38, 0.18)';
       for (let r = 0; r < size; r++) {
         for (let c = (r % 2) + 2; c < size; c += 3) {
           const a = gridToIso(r, c);
@@ -3217,13 +3238,13 @@
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         }
       }
-      // 조명 ON 상태일 때 데크 바닥을 감싸는 아늑한 황금빛 온기 & 테두리 림 하이라이트
-      if (this.isDeckLightsOn()) {
+      // 조명 ON 상태일 때 데크 바닥을 감싸는 아늑한 황금빛 온기 & 테두리 림 하이라이트 (야간에 더욱 포근하게 강조!)
+      if (isLit) {
         const mid = gridToIso(size * 0.5, size * 0.5);
         const warmR = Math.max(160, size * 18);
-        const warmGrad = ctx.createRadialGradient(mid.x, mid.y, 18, mid.x, mid.y, warmR);
-        warmGrad.addColorStop(0, 'rgba(255, 228, 138, 0.17)');
-        warmGrad.addColorStop(0.65, 'rgba(255, 206, 102, 0.11)');
+        const warmGrad = ctx.createRadialGradient(mid.x, mid.y, 16, mid.x, mid.y, warmR);
+        warmGrad.addColorStop(0, isNight ? 'rgba(255, 224, 124, 0.32)' : 'rgba(255, 228, 138, 0.17)');
+        warmGrad.addColorStop(0.65, isNight ? 'rgba(255, 198, 86, 0.18)' : 'rgba(255, 206, 102, 0.11)');
         warmGrad.addColorStop(1, 'rgba(255, 190, 80, 0.04)');
         ctx.fillStyle = warmGrad;
         ctx.fillRect(pLeft.x, pTop.y, pRight.x - pLeft.x, pBot.y - pTop.y);
@@ -3231,10 +3252,10 @@
       ctx.restore();
 
       // 조명 ON 시 따뜻한 허니골드 데크 안쪽 몰딩 라인 (지점 데크와 통일감 부여!)
-      if (this.isDeckLightsOn()) {
+      if (isLit) {
         ctx.save();
         traceDiamond(ctx, 0.16, 0.16, size - 0.32, size - 0.32);
-        ctx.strokeStyle = 'rgba(255, 218, 106, 0.72)';
+        ctx.strokeStyle = isNight ? 'rgba(255, 220, 108, 0.88)' : 'rgba(255, 218, 106, 0.72)';
         ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
@@ -3334,8 +3355,15 @@
       // 기본 상태: 동적 N×N 오크 우드 데크 전체 렌더링
       this.drawOakDeckBlock(ctx, N);
 
-      // 전면 중앙 2단 나무 계단 (격자 크기에 따라 항상 정중앙 정렬)
-      const stairColor = { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
+      // 전면 중앙 2단 나무 계단 (야간 조도 및 격자 크기 연동)
+      const vs = this.getWeatherVisual();
+      const isNight = Boolean(vs && vs.enabled && vs.timePhase === 'night');
+      const isLit = this.isDeckLightsOn();
+      const stairColor = isNight
+        ? isLit
+          ? { top: '#AF8559', left: '#875C35', right: '#6E4626', strokeWidth: 2 }
+          : { top: '#705A4A', left: '#564234', right: '#443328', strokeWidth: 2 }
+        : { top: '#E3B682', left: '#BD804F', right: '#A3683C', strokeWidth: 2 };
       drawIsoBox(ctx, N, stair.start, 1.5, stair.width, 5, stairColor);
       drawIsoBox(ctx, N, stair.start, 0.78, stair.width, 10, stairColor);
     },

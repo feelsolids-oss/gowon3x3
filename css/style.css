@@ -4323,7 +4323,11 @@ body.weather-fog .jinan-weather-badge {
   color: #313d4a;
 }
 
-/* 야간(time-night) 모드: 별밤 대비 톤 */
+/* 야간(time-night) 모드: 실시간 밤하늘 감성 페이지 배경 & 별밤 배지 대비 */
+body.time-night {
+  background: linear-gradient(180deg, #1a2442 0%, #243050 46%, #312c40 100%);
+}
+
 body.time-night:not(.weather-snow) .jinan-weather-badge {
   border-color: #2f3b5c;
   background: linear-gradient(135deg, #273252 0%, #1c2440 100%);

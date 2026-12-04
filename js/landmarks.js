@@ -383,9 +383,9 @@
     // 1) 시간대·날씨 연동 파스텔 하늘 그라데이션
     const skyGrad = ctx.createLinearGradient(0, skyTopY, 0, horizonY + 12);
     if (phase === 'night') {
-      skyGrad.addColorStop(0, '#182346');
-      skyGrad.addColorStop(0.58, '#293864');
-      skyGrad.addColorStop(1, '#44527a');
+      skyGrad.addColorStop(0, '#0f1632');
+      skyGrad.addColorStop(0.56, '#1b2850');
+      skyGrad.addColorStop(1, '#2c3d68');
     } else if (phase === 'sunset') {
       skyGrad.addColorStop(0, '#6e5888');
       skyGrad.addColorStop(0.48, '#e58e6e');
@@ -474,9 +474,9 @@
     // 4) 데크 주변 파스텔 잔디 초원 / 호반 지면
     const groundGrad = ctx.createLinearGradient(0, horizonY, 0, Math.max(horizonY + 260, deckBotY + 120));
     if (phase === 'night') {
-      groundGrad.addColorStop(0, pal.water === true ? '#233e5c' : '#263c36');
-      groundGrad.addColorStop(0.55, pal.water === true ? '#1f354e' : '#20332e');
-      groundGrad.addColorStop(1, '#182824');
+      groundGrad.addColorStop(0, pal.water === true ? '#182e49' : '#182a29');
+      groundGrad.addColorStop(0.55, pal.water === true ? '#13243b' : '#132221');
+      groundGrad.addColorStop(1, '#0e1919');
     } else if (weather === 'SNOW') {
       groundGrad.addColorStop(0, '#e8f2fa');
       groundGrad.addColorStop(0.55, '#dce9f5');
