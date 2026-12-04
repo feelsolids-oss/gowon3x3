@@ -26,7 +26,7 @@
   const LOCAL_BOARD_KEY = 'coffeebrew_local_ranking_v2';
   const LOGIN_GUARD_KEY = 'coffeebrew_login_guard_v1';
   const RANKING_THROTTLE_MS = 5000;
-  const AUTO_SAVE_INTERVAL_MS = 8000;
+  const AUTO_SAVE_INTERVAL_MS = 3500;
   const NETWORK_TIMEOUT_MS = 4500;
   const LOGIN_MAX_FAILS = 5;
   const LOGIN_LOCK_MS = 60 * 1000;
@@ -471,7 +471,9 @@
     // 2-B) 확인 완료 후 클라우드 세이브 데이터를 로컬에 즉시 적용 & 세션 저장
     async commitLogin(accountData, pinHash) {
       const now = Date.now();
-      State.applyCloudSaveData(accountData.save_data, {
+      const cloudSave = accountData && accountData.save_data && typeof accountData.save_data === 'object' ? accountData.save_data : null;
+      const cloudTs = Number(cloudSave && cloudSave.lastSavedAt) || now;
+      State.applyCloudSaveData(cloudSave, {
         user_id: accountData.user_id,
         nickname: accountData.nickname,
         town: accountData.town
@@ -482,13 +484,13 @@
         pin_hash: pinHash,
         nickname: accountData.nickname,
         town: accountData.town,
-        lastSavedAt: now
+        lastSavedAt: cloudTs
       });
       await RankingService.syncMyScore({ force: true });
       return { ok: true, session: loadSession() };
     },
 
-    // 3) 앱 재접속 시 저장된 (user_id, pin_hash)로 조용히 자동 로그인 & 최신 데이터 동기화
+    // 3) 앱 재접속·탭 복귀 시 저장된 (user_id, pin_hash)로 조용히 자동 로그인 & 타 기기 최신 데이터 동기화
     async autoRestoreSession() {
       const sess = loadSession();
       if (!sess) return { ok: false, guest: true };
@@ -518,10 +520,14 @@
 
         const cloudSave = data.save_data && typeof data.save_data === 'object' ? data.save_data : null;
         const cloudTs = Number(cloudSave && cloudSave.lastSavedAt) || 0;
+        const sessCloudTs = Number(sess.lastSavedAt) || 0;
         const localTs = Number(st.lastSavedAt) || 0;
         let hydratedFromCloud = false;
 
-        if (cloudSave && Object.keys(cloudSave).length > 3 && cloudTs > localTs + 3000) {
+        // 다른 기기(PC↔스마트폰)가 이 기기의 마지막 클라우드 동기화 이후 새로 저장했거나, 클라우드가 더 최신이면 무조건 클라우드 우선 반영!
+        const cloudIsNewerThanDeviceSync = cloudTs > 0 && cloudTs > sessCloudTs + 1000;
+        const cloudIsNewerThanLocal = cloudTs > localTs + 1500;
+        if (cloudSave && Object.keys(cloudSave).length > 3 && (cloudIsNewerThanDeviceSync || cloudIsNewerThanLocal)) {
           State.applyCloudSaveData(cloudSave, {
             user_id: data.user_id,
             nickname: data.nickname,
@@ -539,7 +545,7 @@
           pin_hash: sess.pin_hash,
           nickname: data.nickname,
           town: data.town,
-          lastSavedAt: Math.max(cloudTs, localTs, Date.now())
+          lastSavedAt: Math.max(cloudTs, sessCloudTs)
         });
         return { ok: true, hydratedFromCloud, session: loadSession() };
       } catch {
@@ -547,7 +553,7 @@
       }
     },
 
-    // 4) 클라우드 세이브 업로드 (force: true 즉시 저장, 기본은 최소 8초 디바운스/쓰로틀링)
+    // 4) 클라우드 세이브 업로드 (force: true 즉시 저장, 기본은 최소 3.5초 디바운스/쓰로틀링)
     async syncSave(options = {}) {
       const sess = loadSession();
       if (!sess) return { ok: false, guest: true };
@@ -568,6 +574,7 @@
       if (!client) return { ok: false, offline: true };
 
       State.save();
+      const savedTs = Date.now();
       const savePayload = {
         ...State.get(),
         player_id: sess.user_id,
@@ -578,7 +585,7 @@
           registered: true
         },
         deckSnapshot: buildMyDeckSnapshot(),
-        lastSavedAt: Date.now()
+        lastSavedAt: savedTs
       };
 
       lastCloudSaveAt = now;
@@ -593,12 +600,63 @@
         if (error || !data || !data.ok) {
           return { ok: false, reason: (data && data.error) || (error && error.message) || '저장에 실패했어요.' };
         }
-        saveSession({ ...sess, lastSavedAt: Date.now() });
+        saveSession({ ...sess, lastSavedAt: savedTs });
         // 매장 성장·스테이지 지표도 랭킹 테이블에 함께 반영
         RankingService.syncMyScore({ force });
         return { ok: true, online: true };
       } catch {
         return { ok: false, offline: true, reason: '오프라인 상태라 이 기기에만 임시 저장되었어요.' };
+      }
+    },
+
+    // 4-B) 탭 전환·창 닫힘 시 마지막 플레이 데이터를 끊김 없이 서버로 즉시 전송 (fetch keepalive)
+    syncSaveBeacon() {
+      const sess = loadSession();
+      if (!sess || !isSupabaseConfigured()) return false;
+      const baseUrl = resolveSupabaseUrl(SUPABASE_URL);
+      const apiKey = String(SUPABASE_ANON_KEY || '').trim();
+      if (!baseUrl || !apiKey) return false;
+
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+      const savedTs = Date.now();
+      const savePayload = {
+        ...State.get(),
+        player_id: sess.user_id,
+        profile: {
+          nickname: sess.nickname,
+          region: sess.town,
+          town: sess.town,
+          registered: true
+        },
+        deckSnapshot: buildMyDeckSnapshot(),
+        lastSavedAt: savedTs
+      };
+      lastCloudSaveAt = savedTs;
+      saveSession({ ...sess, lastSavedAt: savedTs });
+
+      try {
+        fetch(`${baseUrl}/rest/v1/rpc/sync_gowon_save`, {
+          method: 'POST',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: apiKey,
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            p_user_id: sess.user_id,
+            p_pin_hash: sess.pin_hash,
+            p_nickname: sess.nickname,
+            p_town: sess.town,
+            p_save_data: savePayload
+          })
+        }).catch(() => {});
+        return true;
+      } catch {
+        return false;
       }
     },
 

@@ -5150,9 +5150,10 @@
       });
     }
 
-    // 오프라인 방치 수익 정산
+    // 오프라인 방치 수익 정산 (로그인 유저는 클라우드 최신 동기화 덮어쓰기 방지를 위해 게스트일 때만 init에서 선적용)
+    const isLoggedInOnBoot = Boolean(Account && Account.isLoggedIn && Account.isLoggedIn());
     const awaySec = Math.floor((Date.now() - (st.lastSavedAt || Date.now())) / 1000);
-    if (awaySec >= 30) {
+    if (!isLoggedInOnBoot && awaySec >= 30) {
       const m = State.getMetrics();
       const bonus = Math.min(800, Math.max(10, Math.round((awaySec / 10) * (2 + m.interiorScore * 0.04))));
       st.gold += bonus;
@@ -5431,11 +5432,15 @@
     }
 
     // 커피부릉 쿨타임 · 프랜차이즈 로열티 금고 · 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
-    // 탭 이탈/복귀 및 창 닫힘(visibilitychange / pagehide / beforeunload) 시 마지막 활동 시각 즉시 기록
-    // -> 5분 이상 장시간 복귀 시 POS 마감 정산 영수증 자동 표시!
+    // 탭 이탈/복귀 및 창 닫힘(visibilitychange / pagehide / beforeunload) 시
+    // 1) 마지막 활동 시각 기록 + 클라우드 즉시 전송(keepalive)으로 PC↔스마트폰 유실 차단
+    // 2) 복귀 시 다른 기기에서 플레이한 최신 클라우드 데이터가 있으면 즉시 자동 반영!
     const recordLeaveTimestamp = () => {
       if (!inTitleScreen && State.touchLastActiveAt) {
         State.touchLastActiveAt(Date.now(), true);
+      }
+      if (!inTitleScreen && Account && Account.isLoggedIn && Account.isLoggedIn() && Account.syncSaveBeacon) {
+        Account.syncSaveBeacon();
       }
     };
     document.addEventListener('visibilitychange', () => {
@@ -5444,6 +5449,15 @@
         if (AudioFX && AudioFX.pauseBgmForVisibility) AudioFX.pauseBgmForVisibility();
       } else {
         if (AudioFX && AudioFX.resumeBgmFromVisibility) AudioFX.resumeBgmFromVisibility();
+        if (Account && Account.isLoggedIn && Account.isLoggedIn()) {
+          Account.autoRestoreSession().then((res) => {
+            syncAccountUI();
+            if (res && res.ok && res.hydratedFromCloud) {
+              hydrateGameAfterCloudLoad();
+              showToast('☁️ 다른 기기에서 진행한 최신 카페 데이터를 불러왔어요!');
+            }
+          });
+        }
         if (!inTitleScreen) {
           checkAndShowOfflineReceipt();
         }
