@@ -84,6 +84,8 @@
       buildingStage: 0, // 0 ~ 4
       // 데크 부지 확장 단계 (1 ~ 5: 14x14 ~ 30x30)
       deckLevel: 1,
+      // 본점 외부 데크 테두리 등불·알전구 조명 ON/OFF 상태 (기본 켜짐)
+      deckLightsOn: true,
       // 후면 본채(노란 메인 컨테이너) 그리드 위치 (꾸미기 모드에서 자유 재배치 가능)
       buildingPositions: {
         main: { r: fp.main.defaultR, c: fp.main.defaultC }
@@ -458,6 +460,7 @@
         dailyCheer: mergedDailyCheer,
         syncedNeighborLikes: mergedSyncedNeighborLikes,
         bgmEnabled: typeof parsed.bgmEnabled === 'boolean' ? parsed.bgmEnabled : true,
+        deckLightsOn: typeof parsed.deckLightsOn === 'boolean' ? parsed.deckLightsOn : true,
         bgmVolume:
           Number.isFinite(Number(parsed.bgmVolume)) && Number(parsed.bgmVolume) >= 0 && Number(parsed.bgmVolume) <= 1
             ? Number(parsed.bgmVolume)

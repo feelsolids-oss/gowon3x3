@@ -1065,7 +1065,18 @@
     });
   }
 
+  function syncDeckLightsUi() {
+    const btn = $('toggleDeckLightsBtn');
+    if (!btn) return;
+    const st = State.get();
+    const isLit = st.deckLightsOn !== false;
+    btn.classList.toggle('is-lit', isLit);
+    btn.setAttribute('aria-pressed', String(isLit));
+    btn.textContent = isLit ? '💡 조명 ON' : '🌙 조명 OFF';
+  }
+
   function syncDecorateBanner() {
+    syncDeckLightsUi();
     const banner = $('decorateBanner');
     const toggleBtn = $('toggleGridMoveBtn');
     banner.classList.toggle('hidden', !Cafe.decorateMode);
@@ -5005,6 +5016,20 @@
     }
     if ($('decRemoveFurnBtn')) {
       $('decRemoveFurnBtn').addEventListener('click', () => Cafe.removeSelectedFurniture());
+    }
+    if ($('toggleDeckLightsBtn')) {
+      $('toggleDeckLightsBtn').addEventListener('click', () => {
+        const st = State.get();
+        st.deckLightsOn = !(st.deckLightsOn !== false);
+        State.save();
+        AudioFX.click();
+        syncDeckLightsUi();
+        showToast(
+          st.deckLightsOn
+            ? '💡 데크 테두리 등불과 알전구 조명을 켰어요! 아늑한 카페 감성 ON!'
+            : '🌙 데크 조명을 잠시 껐어요. 다시 누르면 언제든 켜집니다!'
+        );
+      });
     }
     $('dispatchTruckBtn').addEventListener('click', () => Cafe.dispatchCoffeeTruck());
     if ($('dispatchSupplyBoostBtn')) {
