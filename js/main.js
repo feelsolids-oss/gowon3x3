@@ -1503,81 +1503,11 @@
       $('gachaWeeklySpecialNote').classList.toggle('hidden', isSpecial);
     }
 
-    // 보유 골드 부족 판정도 현재 활성화된 실제 가격(5,000G / 20,000G / 45,000G / 425,000G) 기준으로 정확히 동기화
-    const pull100Btn = $('gachaPull100Btn');
-    if (pull100Btn) {
-      if ($('gachaPull100Cost')) {
-        $('gachaPull100Cost').innerHTML = `<del class="gacha-strike">${pricing.hundredRegularCost.toLocaleString()}G</del> 🪙 ${pricing.hundredCost.toLocaleString()}G`;
-      }
-      pull100Btn.disabled = gachaSpinning || st.gold < pricing.hundredCost;
-    }
+    // 보유 골드 부족 판정도 현재 활성화된 실제 가격(5,000G / 20,000G / 45,000G) 기준으로 정확히 동기화
     pull1Btn.disabled = gachaSpinning || (freeTix <= 0 && st.gold < pricing.singleCost);
     pull10Btn.disabled = gachaSpinning || st.gold < pricing.tenCost;
 
     setGachaTab(gachaModalTab);
-  }
-
-  function buildGacha100DisplayCards(results) {
-    const st = State.get();
-    const rarityOrder = { SSR: 0, SR: 1, R: 2 };
-    const map = new Map();
-    results.forEach((entry) => {
-      const id = entry.item.id;
-      let grp = map.get(id);
-      if (!grp) {
-        grp = {
-          rarity: entry.rarity,
-          item: entry.item,
-          pullCount: 0,
-          firstIsNew: false,
-          startStars: entry.prevStars || entry.newStars || 1,
-          finalStars: entry.newStars || 1,
-          finalCount: entry.count || 1,
-          totalStamps: 0,
-          totalAmount: 0,
-          recipeUps: 0
-        };
-        map.set(id, grp);
-      }
-      grp.pullCount += 1;
-      if (entry.isNew) grp.firstIsNew = true;
-      if (entry.newStars) grp.finalStars = entry.newStars;
-      if (entry.count) grp.finalCount = entry.count;
-      grp.totalStamps += entry.convertedStamps || 0;
-      grp.totalAmount += entry.amount || 0;
-      if (entry.item.rewardType === 'recipe_boost') grp.recipeUps += 1;
-    });
-
-    return Array.from(map.values())
-      .sort((a, b) => (rarityOrder[a.rarity] - rarityOrder[b.rarity]) || (b.pullCount - a.pullCount))
-      .map((grp) => {
-        const it = grp.item;
-        let detailText = '';
-        if (it.rewardType === 'beans') {
-          detailText = `원두 총 +${grp.totalAmount.toLocaleString()}개 획득`;
-        } else if (it.rewardType === 'hint_ticket') {
-          detailText = `힌트권 총 +${grp.totalAmount}장 (보유 ${st.gachaState.hintTickets}장)`;
-        } else if (it.rewardType === 'shuffle_ticket') {
-          detailText = `패섞기권 총 +${grp.totalAmount}장 (보유 ${st.gachaState.shuffleTickets}장)`;
-        } else if (it.rewardType === 'recipe_boost') {
-          detailText = `메뉴 레시피 총 +${grp.recipeUps}레벨 상승!`;
-        } else if (grp.firstIsNew) {
-          detailText = `NEW 해금 → ★${grp.finalStars}${grp.totalStamps > 0 ? ` · 🏅+${grp.totalStamps}` : ''}`;
-        } else if (grp.finalStars > grp.startStars) {
-          detailText = `★${grp.startStars} → ★${grp.finalStars} 돌파!${grp.totalStamps > 0 ? ` · 🏅+${grp.totalStamps}` : ''}`;
-        } else if (grp.totalStamps > 0) {
-          detailText = `★5 만렙 중복 → 🏅스탬프 +${grp.totalStamps}개!`;
-        } else {
-          detailText = `보유 ${grp.finalCount}개 (★${grp.finalStars})`;
-        }
-        return {
-          rarity: grp.rarity,
-          item: it,
-          newStars: grp.finalStars,
-          pullCount: grp.pullCount,
-          detailText
-        };
-      });
   }
 
   function runGachaPull(times) {
@@ -1597,7 +1527,6 @@
     machine.classList.add('is-spinning');
     $('gachaPull1Btn').disabled = true;
     $('gachaPull10Btn').disabled = true;
-    if ($('gachaPull100Btn')) $('gachaPull100Btn').disabled = true;
     $('gachaResultArea').classList.add('hidden');
     AudioFX.gachaRoll();
     syncHud();
@@ -1608,16 +1537,10 @@
       renderGachaModal();
       syncHud();
 
-      const sum = res.summary || { ssrCount: 0, srCount: 0, rCount: 0, beansGained: 0, stampsGained: 0, hintGained: 0, shuffleGained: 0, recipeUps: 0 };
-
       if (res.hasSsr) {
         AudioFX.gachaSsrFanfare();
         launchGoldenConfetti();
-        showToast(
-          res.count === 100
-            ? `👑 100연뽑 대박!! 한정 SSR ${sum.ssrCount}개 · SR ${sum.srCount}개 획득!!`
-            : '🎉 대박!! 이번 주 한정 SSR 구조물 당첨!! ✨ 한정판 보관함에서 배치해 보세요!'
-        );
+        showToast('🎉 대박!! 이번 주 한정 SSR 구조물 당첨!! ✨ 한정판 보관함에서 배치해 보세요!');
       } else if (res.hasSr) {
         AudioFX.gachaSrPop();
         showToast('✨ 희귀 SR 보상을 획득했어요!');
@@ -1626,57 +1549,25 @@
       }
 
       $('gachaResultTitle').textContent =
-        res.count === 100
-          ? `👑 100회 연속 개봉 결과 (SSR ${sum.ssrCount} · SR ${sum.srCount} · R ${sum.rCount})`
-          : res.count === 10
-            ? (res.hasSsr ? '🌟 10회 뽑기 결과 — 한정 SSR 대박 당첨!' : '🎉 10회 연속 뽑기 결과!')
-            : (res.hasSsr ? '🌟 한정 SSR 당첨!' : '🎁 캡슐 개봉 결과!');
+        res.count === 10
+          ? (res.hasSsr ? '🌟 10회 뽑기 결과 — 한정 SSR 대박 당첨!' : '🎉 10회 연속 뽑기 결과!')
+          : (res.hasSsr ? '🌟 한정 SSR 당첨!' : '🎁 캡슐 개봉 결과!');
 
-      const bulkBox = $('gachaBulkSummary');
-      if (bulkBox) {
-        if (res.count === 100) {
-          const chips = [
-            `<span class="gbs-pill is-ssr">🌟 SSR ${sum.ssrCount}개</span>`,
-            `<span class="gbs-pill is-sr">💜 SR ${sum.srCount}개</span>`,
-            `<span class="gbs-pill is-r">🤎 R ${sum.rCount}개</span>`
-          ];
-          if (sum.stampsGained > 0) chips.push(`<span class="gbs-pill">🏅 스탬프 +${sum.stampsGained}</span>`);
-          if (sum.beansGained > 0) chips.push(`<span class="gbs-pill">🫘 원두 +${sum.beansGained.toLocaleString()}</span>`);
-          if (sum.recipeUps > 0) chips.push(`<span class="gbs-pill">📖 레시피 +${sum.recipeUps}Lv</span>`);
-          if (sum.hintGained > 0 || sum.shuffleGained > 0) {
-            chips.push(`<span class="gbs-pill">💡힌트 +${sum.hintGained} · 🔀섞기 +${sum.shuffleGained}</span>`);
-          }
-          bulkBox.innerHTML = chips.join('');
-          bulkBox.classList.remove('hidden');
-        } else {
-          bulkBox.innerHTML = '';
-          bulkBox.classList.add('hidden');
-        }
-      }
-
-      const displayEntries = res.count === 100 ? buildGacha100DisplayCards(res.results) : res.results;
-      const delayStep = res.count === 100 ? 40 : 85;
       const grid = $('gachaResultGrid');
-      grid.innerHTML = displayEntries
+      grid.innerHTML = res.results
         .map((entry, idx) => {
           const it = entry.item;
           const isSpecialPreview = Boolean(it.isSpecial);
-          const countPill = entry.pullCount && entry.pullCount > 1
-            ? `<span class="gacha-count-badge">×${entry.pullCount}</span>`
-            : '';
           const nameplateHtml = it.isLimited
             ? `<div class="card-nameplate-slot">${renderNameplateBadgeHtml(it, entry.newStars || 1, true)}</div>`
             : `<strong class="gacha-slot-name">${it.shortName || it.name}</strong>`;
           return `
-            <div class="gacha-slot rarity-${entry.rarity}" style="animation-delay: ${Math.min(idx * delayStep, 480)}ms">
+            <div class="gacha-slot rarity-${entry.rarity}" style="animation-delay: ${idx * 85}ms">
               <div class="gacha-slot-ico">
                 ${isSpecialPreview ? `<canvas data-slot-preview="${it.id}" data-slot-stars="${entry.newStars || 1}" width="54" height="50"></canvas>` : it.icon}
               </div>
               <div class="gacha-slot-meta">
-                <div class="gacha-rarity-row">
-                  <span class="gacha-rarity-pill ${entry.rarity}">${entry.rarity}</span>
-                  ${countPill}
-                </div>
+                <span class="gacha-rarity-pill ${entry.rarity}">${entry.rarity}</span>
                 ${nameplateHtml}
                 <span class="gacha-slot-sub">${entry.detailText}</span>
               </div>
@@ -4928,9 +4819,6 @@
     $('gachaTabStampBtn').addEventListener('click', () => { AudioFX.click(); setGachaTab('stamp'); });
     $('gachaPull1Btn').addEventListener('click', () => runGachaPull(1));
     $('gachaPull10Btn').addEventListener('click', () => runGachaPull(10));
-    if ($('gachaPull100Btn')) {
-      $('gachaPull100Btn').addEventListener('click', () => runGachaPull(100));
-    }
     $('gachaGoStorageBtn').addEventListener('click', () => {
       AudioFX.click();
       closeModal('gachaModal');
