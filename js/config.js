@@ -2182,6 +2182,63 @@
     return `${y}-${m}-${d}`;
   }
 
+  // KST 매일 밤 12시(00:00:00) 단가 초기화까지 남은 시간 HH:MM:SS 반환
+  function getKstMidnightCountdown(nowMs = Date.now()) {
+    const safeNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const kstMs = safeNow + 9 * 60 * 60 * 1000;
+    const elapsedTodayMs = ((kstMs % dayMs) + dayMs) % dayMs;
+    const remainMs = Math.max(1000, dayMs - elapsedTodayMs);
+    const totalSec = Math.ceil(remainMs / 1000);
+    const hh = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(totalSec % 60).padStart(2, '0');
+    return { remainMs, totalSec, text: `${hh}:${mm}:${ss}` };
+  }
+
+  // 일일 할증형 진안고원 원두 도매 경매장 밸런스 상수 & 가격 계산 공식
+  const BEAN_MARKET_CONFIG = {
+    beansPerPack: 10,
+    bulkPackCount: 5,
+    retailMaxOrder: 3,       // 1~3회차: 5,000G 고정
+    retailPrice: 5000,
+    wholesaleMaxOrder: 10,   // 4~10회차: 5,000 + (n - 3) * 3,000 (8,000G ~ 26,000G)
+    wholesaleStepGold: 3000,
+    premiumMaxOrder: 20,     // 11~20회차: 26,000 + (n - 10) * 7,000 (33,000G ~ 96,000G)
+    premiumBaseGold: 26000,
+    premiumStepGold: 7000,
+    whaleBaseGold: 96000,    // 21회차+: Math.min(250000, 96000 + (n - 20) * 15000)
+    whaleStepGold: 15000,
+    maxPriceCap: 250000
+  };
+
+  // n번째 묶음(1부터 시작, n = beanMarketCount + 1)의 1포대(+10원두) 단가 계산
+  function getSingleBeanPackCost(orderNum = 1) {
+    const c = BEAN_MARKET_CONFIG;
+    const n = Math.max(1, Math.floor(Number(orderNum) || 1));
+    if (n <= c.retailMaxOrder) {
+      return c.retailPrice;
+    }
+    if (n <= c.wholesaleMaxOrder) {
+      return c.retailPrice + (n - c.retailMaxOrder) * c.wholesaleStepGold;
+    }
+    if (n <= c.premiumMaxOrder) {
+      return c.premiumBaseGold + (n - c.wholesaleMaxOrder) * c.premiumStepGold;
+    }
+    return Math.min(c.maxPriceCap, c.whaleBaseGold + (n - c.premiumMaxOrder) * c.whaleStepGold);
+  }
+
+  // 묶음 일괄 구매 합산 가격: currentCount + 1회차 ~ currentCount + packs회차까지 개별 단가 정확 합산
+  function getBulkBeanCost(currentCount = 0, packs = 5) {
+    const base = Math.max(0, Math.floor(Number(currentCount) || 0));
+    const totalPacks = Math.max(1, Math.floor(Number(packs) || 1));
+    let sum = 0;
+    for (let i = 1; i <= totalPacks; i++) {
+      sum += getSingleBeanPackCost(base + i);
+    }
+    return sum;
+  }
+
   // 날짜별 일일 바리스타 미션 3종 생성
   function createDailyMissionsForDate(dateKey) {
     const dayNum = Number(String(dateKey || '2026-01-01').replace(/-/g, '')) || 1;
@@ -2276,6 +2333,10 @@
     getStageGimmick,
     DRINK_TILE_IDS,
     getKstDateKey,
+    getKstMidnightCountdown,
+    BEAN_MARKET_CONFIG,
+    getSingleBeanPackCost,
+    getBulkBeanCost,
     createDailyMissionsForDate,
     JINAN_REGIONS,
     MENU_CATALOG,

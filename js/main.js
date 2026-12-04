@@ -2388,16 +2388,207 @@
         : `미션 ${dm.missions.filter((m) => m.progress >= m.target).length}/3 완료 시 해금`;
   }
 
-  // 3) 원두 로스팅 재고 & 11개 읍·면 시그니처 연구소 2탭 모달
+  // 3) 원두 로스팅 재고 · 11개 읍·면 시그니처 연구소 · 진안고원 원두 도매 경매장 3탭 모달
+  let beanMarketBusy = false;
+
+  function buildBeanMarketCardHtml() {
+    const bm = State.getBeanMarketStatus(Date.now());
+    const sub1 = bm.canAfford1
+      ? `${bm.nextOrder}회차 적용 단가 · 터치 즉시 +${bm.beansPerPack}개 입고`
+      : `골드가 부족해요 (보유 ${bm.gold.toLocaleString()}G)`;
+    const sub5 = bm.canAfford5
+      ? `${bm.nextOrder}~${bm.nextOrder + bm.bulkPacks - 1}회차 개별 할증 합산가`
+      : `골드가 부족해요 (필요 ${bm.cost5.toLocaleString()}G)`;
+
+    return `
+      <section class="bean-market-card" aria-label="진안고원 원두 도매 경매장">
+        <div class="bm-status-head">
+          <span class="bm-tier-badge is-${bm.tierKey}">${bm.tierBadge}</span>
+          <div class="bm-reset-timer">
+            <span>⏰ 단가 초기화(00시 KST)까지 남은 시간</span>
+            <strong data-bm-timer="1">${bm.countdownText}</strong>
+          </div>
+        </div>
+
+        <div class="bm-wallet-row">
+          <div class="bm-wallet-pill">
+            <span>🫘 보유 원두</span>
+            <strong data-bm-my-beans="1">${bm.beans.toLocaleString()}개</strong>
+          </div>
+          <div class="bm-wallet-pill">
+            <span>🪙 보유 골드</span>
+            <strong data-bm-my-gold="1">${bm.gold.toLocaleString()}G</strong>
+          </div>
+        </div>
+
+        <div class="bm-buy-actions">
+          <button type="button" class="bm-buy-btn" data-buy-bean-packs="1" ${bm.canAfford1 ? '' : 'disabled'}>
+            <span class="bm-btn-main">🫘 생두 1포대 매입 (+${bm.beansPerPack}개) · 🪙 ${bm.cost1.toLocaleString()}G</span>
+            <span class="bm-btn-sub">${sub1}</span>
+          </button>
+          <button type="button" class="bm-buy-btn is-bulk" data-buy-bean-packs="${bm.bulkPacks}" ${bm.canAfford5 ? '' : 'disabled'}>
+            <span class="bm-btn-main">📦 커피부릉 ${bm.bulkPacks}포대 대량 매입 (+${bm.bulkBeans}개) · 🪙 ${bm.cost5.toLocaleString()}G</span>
+            <span class="bm-btn-sub">${sub5}</span>
+          </button>
+        </div>
+
+        <div class="bm-tier-table" aria-label="회차별 할증 단가 안내">
+          <span>🟢 1~3회 특가: <strong>5,000G</strong></span>
+          <span>🟡 4~10회 도매: <strong>+3,000G씩</strong></span>
+          <span>🟠 11~20회 경매: <strong>+7,000G씩</strong></span>
+          <span>🔥 21회+ 큰손: <strong>최대 250,000G</strong></span>
+        </div>
+
+        <p class="bm-guide-note">
+          💡 많이 매입할수록 당일 경매 단가가 올라가며, 매일 밤 12시에 5,000G로 초기화됩니다. (사천성 퍼즐에서는 언제든 무료 수급!)
+        </p>
+
+        <button type="button" class="bm-puzzle-shortcut-btn" data-bm-go-puzzle="1">
+          🧩 사천성 퍼즐 플레이하고 무료 원두 수급하기
+        </button>
+      </section>`;
+  }
+
+  function animateBeanMarketCountUp(containerEl, fromVal, toVal) {
+    if (!containerEl) return;
+    const targetEl = containerEl.querySelector('[data-bm-my-beans]');
+    if (!targetEl) return;
+    targetEl.classList.add('is-pop');
+    const start = performance.now();
+    const dur = 280;
+    const step = (now) => {
+      const p = Math.min(1, (now - start) / dur);
+      const cur = Math.round(fromVal + (toVal - fromVal) * (1 - Math.pow(1 - p, 2)));
+      targetEl.textContent = `${cur.toLocaleString()}개`;
+      if (p < 1) {
+        requestAnimationFrame(step);
+      } else {
+        setTimeout(() => targetEl.classList.remove('is-pop'), 140);
+      }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function bindBeanMarketEvents(containerEl) {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('[data-buy-bean-packs]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const packs = Number(btn.getAttribute('data-buy-bean-packs')) || 1;
+        handleBuyBeanMarket(packs);
+      });
+    });
+    containerEl.querySelectorAll('[data-bm-go-puzzle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('beanMarketModal');
+        closeModal('menuModal');
+        switchTab('puzzle');
+      });
+    });
+  }
+
+  function renderBeanMarketViews(prevBeans = null, nextBeans = null) {
+    const html = buildBeanMarketCardHtml();
+    const mounts = [$('quickBeanMarketMount'), $('menuBeanMarketMount')];
+    mounts.forEach((el) => {
+      if (!el) return;
+      el.innerHTML = html;
+      bindBeanMarketEvents(el);
+      if (prevBeans !== null && nextBeans !== null && nextBeans > prevBeans) {
+        animateBeanMarketCountUp(el, prevBeans, nextBeans);
+      }
+    });
+  }
+
+  function handleBuyBeanMarket(packs = 1) {
+    if (beanMarketBusy) return;
+    beanMarketBusy = true;
+    try {
+      const prevBeans = Math.floor(Number(State.get().beans) || 0);
+      const res = State.buyBeanMarketPacks(packs);
+      if (!res || !res.ok) {
+        AudioFX.wrong();
+        showToast((res && res.reason) || '골드가 부족해요!');
+        renderBeanMarketViews();
+        return;
+      }
+
+      AudioFX.coin();
+      flyRewards(res.addedBeans, 0);
+      syncHud();
+      syncTruckBar();
+      syncUrgentOrderUI();
+      renderBeanMarketViews(prevBeans, res.beans);
+
+      const uoModal = $('urgentOrderModal');
+      if (uoModal && !uoModal.classList.contains('hidden')) {
+        renderUrgentOrderModal();
+      }
+      const buildModal = $('buildModal');
+      if (buildModal && !buildModal.classList.contains('hidden')) {
+        renderBuildModal();
+      }
+      const furnModal = $('furnitureModal');
+      if (furnModal && !furnModal.classList.contains('hidden')) {
+        renderFurnitureModal();
+      }
+      if (cafeSpaceTab === 'franchise') {
+        lastFranchiseRenderKey = '';
+        renderFranchisePanel();
+      }
+      if (Account) Account.scheduleAutoSave();
+
+      showToast(
+        `🫘 원두 +${res.addedBeans}개 도매 매입 완료! (-${res.totalCost.toLocaleString()}G · 오늘 누적 ${res.newCount}포대)`
+      );
+    } finally {
+      beanMarketBusy = false;
+    }
+  }
+
+  function openBeanMarketQuickModal() {
+    AudioFX.click();
+    const menuModal = $('menuModal');
+    if (menuModal && !menuModal.classList.contains('hidden')) {
+      setMenuModalTab('market');
+      return;
+    }
+    renderBeanMarketViews();
+    openModal('beanMarketModal');
+  }
+
+  function tickBeanMarketTimers() {
+    const quickOpen = $('beanMarketModal') && !$('beanMarketModal').classList.contains('hidden');
+    const menuMarketOpen =
+      $('menuModal') && !$('menuModal').classList.contains('hidden') && menuModalTab === 'market';
+    if (!quickOpen && !menuMarketOpen) return;
+
+    const didReset = State.ensureBeanMarketDaily ? State.ensureBeanMarketDaily(Date.now()) : false;
+    if (didReset) {
+      renderBeanMarketViews();
+      showToast('🌅 밤 12시(KST)가 지나 원두 도매 경매 단가가 5,000G 특가로 초기화되었어요!');
+      return;
+    }
+    const bm = State.getBeanMarketStatus(Date.now());
+    document.querySelectorAll('[data-bm-timer]').forEach((el) => {
+      el.textContent = bm.countdownText;
+    });
+  }
+
   function setMenuModalTab(tab) {
-    menuModalTab = tab === 'signature' ? 'signature' : 'roast';
+    menuModalTab = tab === 'signature' ? 'signature' : tab === 'market' ? 'market' : 'roast';
     const isRoast = menuModalTab === 'roast';
+    const isSig = menuModalTab === 'signature';
+    const isMarket = menuModalTab === 'market';
     if ($('menuTabRoastBtn')) $('menuTabRoastBtn').classList.toggle('active', isRoast);
-    if ($('menuTabSignatureBtn')) $('menuTabSignatureBtn').classList.toggle('active', !isRoast);
+    if ($('menuTabSignatureBtn')) $('menuTabSignatureBtn').classList.toggle('active', isSig);
+    if ($('menuTabMarketBtn')) $('menuTabMarketBtn').classList.toggle('active', isMarket);
     if ($('menuRoastPanel')) $('menuRoastPanel').classList.toggle('hidden', !isRoast);
-    if ($('menuSignaturePanel')) $('menuSignaturePanel').classList.toggle('hidden', isRoast);
+    if ($('menuSignaturePanel')) $('menuSignaturePanel').classList.toggle('hidden', !isSig);
+    if ($('menuMarketPanel')) $('menuMarketPanel').classList.toggle('hidden', !isMarket);
     if (isRoast) renderMenuRoastList();
-    else renderSignatureLab();
+    else if (isSig) renderSignatureLab();
+    else renderBeanMarketViews();
   }
 
   function openMenuModalAtTab(tab = 'roast', focusBranchId = null) {
@@ -2417,6 +2608,7 @@
 
   function renderMenuModal() {
     if (menuModalTab === 'signature') renderSignatureLab();
+    else if (menuModalTab === 'market') renderBeanMarketViews();
     else renderMenuRoastList();
   }
 
@@ -2508,7 +2700,7 @@
               data-upgrade-sig="${br.id}"
               ${isMaster ? 'disabled' : ''}
             >${btnText}</button>
-            ${lackBeans && !isMaster ? '<button class="lc-btn alt" type="button" data-go-puzzle-sig="1" style="flex:0 0 auto;padding:7px 9px;">🧩 원두</button>' : ''}
+            ${lackBeans && !isMaster ? '<button class="lc-btn alt" type="button" data-go-market-sig="1" style="flex:0 0 auto;padding:7px 8px;">🪙 도매</button><button class="lc-btn alt" type="button" data-go-puzzle-sig="1" style="flex:0 0 auto;padding:7px 8px;">🧩 퍼즐</button>' : ''}
           </div>
         </article>`;
     }).join('');
@@ -2558,6 +2750,13 @@
         if (cafeSpaceTab === 'franchise') renderFranchisePanel();
         if (Account) Account.scheduleAutoSave();
         if (Ranking) Ranking.syncMyScore({ force: false });
+      });
+    });
+
+    listEl.querySelectorAll('[data-go-market-sig]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        setMenuModalTab('market');
       });
     });
 
@@ -4180,6 +4379,19 @@
     if ($('menuTabSignatureBtn')) {
       $('menuTabSignatureBtn').addEventListener('click', () => { AudioFX.click(); setMenuModalTab('signature'); });
     }
+    if ($('menuTabMarketBtn')) {
+      $('menuTabMarketBtn').addEventListener('click', () => { AudioFX.click(); setMenuModalTab('market'); });
+    }
+    if ($('chipBeans')) {
+      $('chipBeans').addEventListener('click', () => openBeanMarketQuickModal());
+      $('chipBeans').addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          openBeanMarketQuickModal();
+        }
+      });
+    }
+    setInterval(tickBeanMarketTimers, 1000);
 
     $('muteBtn').addEventListener('click', () => {
       const st = State.get();
@@ -5645,6 +5857,7 @@
       'rankingModal',
       'gachaModal',
       'furnitureModal',
+      'beanMarketModal',
       'menuModal',
       'buildModal',
       'expandModal',

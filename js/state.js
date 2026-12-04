@@ -29,6 +29,10 @@
     getKstWeekKey,
     getWeeklyPickupInfo,
     getKstDateKey,
+    getKstMidnightCountdown,
+    BEAN_MARKET_CONFIG,
+    getSingleBeanPackCost,
+    getBulkBeanCost,
     createDailyMissionsForDate,
     JINAN_REGIONS,
     MENU_CATALOG,
@@ -129,6 +133,9 @@
         missions: createDailyMissionsForDate(getKstDateKey()),
         allClearClaimed: false
       },
+      // 일일 할증형 진안고원 원두 도매 경매장 (매일 00:00 KST 단가 초기화)
+      beanMarketDate: getKstDateKey(),
+      beanMarketCount: 0,
       // 진안군 랭킹 프로필 & 주간 기록 (KST 월요일 00:00 week_key 자동 리셋)
       profile: {
         nickname: '',
@@ -459,6 +466,14 @@
         pendingOfflineReceipt: mergedPendingReceipt,
         dailyCheer: mergedDailyCheer,
         syncedNeighborLikes: mergedSyncedNeighborLikes,
+        beanMarketDate: todayKst,
+        beanMarketCount:
+          typeof parsed.beanMarketDate === 'string' &&
+          parsed.beanMarketDate === todayKst &&
+          Number.isFinite(Number(parsed.beanMarketCount)) &&
+          Number(parsed.beanMarketCount) >= 0
+            ? Math.min(999999, Math.floor(Number(parsed.beanMarketCount)))
+            : 0,
         bgmEnabled: typeof parsed.bgmEnabled === 'boolean' ? parsed.bgmEnabled : true,
         deckLightsOn: typeof parsed.deckLightsOn === 'boolean' ? parsed.deckLightsOn : true,
         bgmVolume:
@@ -1151,6 +1166,10 @@
     if (!Number.isFinite(bStage) || bStage < 0 || bStage > 4) return false;
     if (!Number.isFinite(deckLv) || deckLv < 1 || deckLv > 5) return false;
     if (!Number.isFinite(highest) || highest < 1 || highest > 9999) return false;
+    if (typeof data.beanMarketCount !== 'undefined') {
+      const bmc = Number(data.beanMarketCount);
+      if (!Number.isFinite(bmc) || bmc < 0 || bmc > 999999) return false;
+    }
     return true;
   }
 
@@ -1283,6 +1302,103 @@
     state.gold += refundGold;
     save();
     return { ok: true, isSpecial: false, def, refundBeans, refundGold };
+  }
+
+  // ==================== 일일 할증형 진안고원 원두 도매 경매장 (00:00 KST 단가 초기화) ====================
+  function ensureBeanMarketDaily(nowMs = Date.now()) {
+    const todayKey = getKstDateKey(nowMs);
+    const curCount = Number(state.beanMarketCount);
+    const validCount = Number.isFinite(curCount) && curCount >= 0 ? Math.min(999999, Math.floor(curCount)) : 0;
+    if (state.beanMarketDate !== todayKey) {
+      state.beanMarketDate = todayKey;
+      state.beanMarketCount = 0;
+      save();
+      return true;
+    }
+    if (state.beanMarketCount !== validCount) {
+      state.beanMarketCount = validCount;
+      save();
+    }
+    return false;
+  }
+
+  function getBeanMarketStatus(nowMs = Date.now()) {
+    ensureBeanMarketDaily(nowMs);
+    const c = BEAN_MARKET_CONFIG;
+    const count = Math.max(0, Math.floor(Number(state.beanMarketCount) || 0));
+    const nextOrder = count + 1;
+    const cost1 = getBulkBeanCost(count, 1);
+    const cost5 = getBulkBeanCost(count, c.bulkPackCount);
+    const countdown = getKstMidnightCountdown(nowMs);
+    const curGold = Math.max(0, Math.floor(Number(state.gold) || 0));
+    const curBeans = Math.max(0, Math.floor(Number(state.beans) || 0));
+
+    let tierKey = 'retail';
+    let tierBadge = `🟢 오늘의 특가 구간 (남은 특가 ${Math.max(0, c.retailMaxOrder - count)}/${c.retailMaxOrder}회)`;
+    if (nextOrder > c.premiumMaxOrder) {
+      tierKey = 'whale';
+      tierBadge = `🔥 큰손 경매 구간 (오늘 ${count}포대 매입${cost1 >= c.maxPriceCap ? ' · 상한선 도달' : ''})`;
+    } else if (nextOrder > c.wholesaleMaxOrder) {
+      tierKey = 'premium';
+      tierBadge = `🔥 큰손 경매 구간 · 프리미엄 (오늘 ${count}포대 매입)`;
+    } else if (nextOrder > c.retailMaxOrder) {
+      tierKey = 'wholesale';
+      tierBadge = `🟡 일반 도매 할증 중 (오늘 ${count}포대 매입)`;
+    }
+
+    return {
+      dateKey: state.beanMarketDate,
+      count,
+      nextOrder,
+      beansPerPack: c.beansPerPack,
+      bulkPacks: c.bulkPackCount,
+      bulkBeans: c.beansPerPack * c.bulkPackCount,
+      cost1,
+      cost5,
+      canAfford1: curGold >= cost1,
+      canAfford5: curGold >= cost5,
+      tierKey,
+      tierBadge,
+      countdownText: countdown.text,
+      gold: curGold,
+      beans: curBeans
+    };
+  }
+
+  function buyBeanMarketPacks(packs = 1) {
+    ensureBeanMarketDaily(Date.now());
+    const c = BEAN_MARKET_CONFIG;
+    const safePacks = Number(packs) === c.bulkPackCount ? c.bulkPackCount : 1;
+    const curCount = Math.max(0, Math.floor(Number(state.beanMarketCount) || 0));
+    const totalCost = getBulkBeanCost(curCount, safePacks);
+    const curGold = Number(state.gold) || 0;
+
+    if (!Number.isFinite(totalCost) || totalCost <= 0) {
+      return { ok: false, reason: '유효하지 않은 경매 단가입니다.' };
+    }
+    if (curGold < totalCost) {
+      return {
+        ok: false,
+        reason: `골드가 부족해요! (필요 🪙 ${totalCost.toLocaleString()}G / 보유 🪙 ${Math.floor(curGold).toLocaleString()}G)`
+      };
+    }
+
+    const addedBeans = safePacks * c.beansPerPack;
+    state.gold = Math.max(0, Math.round(curGold - totalCost));
+    state.beans = Math.max(0, Math.round((Number(state.beans) || 0) + addedBeans));
+    state.beanMarketDate = getKstDateKey();
+    state.beanMarketCount = curCount + safePacks;
+    save();
+
+    return {
+      ok: true,
+      packs: safePacks,
+      addedBeans,
+      totalCost,
+      newCount: state.beanMarketCount,
+      beans: state.beans,
+      gold: state.gold
+    };
   }
 
   // ==================== Phase 1: 실내 5대 바리스타 설비 버프 & 업그레이드 ====================
@@ -3499,6 +3615,9 @@
     exchangeStampForSpecial,
     recallPlacedFurniture,
     removePlacedFurniture,
+    ensureBeanMarketDaily,
+    getBeanMarketStatus,
+    buyBeanMarketPacks,
     ensureDailyMissions,
     recordMissionProgress,
     claimDailyMission,
