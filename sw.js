@@ -2,7 +2,7 @@
 // sw.js — 커피브루 키우기 PWA 서비스 워커 (코드 Network-First + 에셋 캐시 갱신)
 // ============================================================================
 
-const CACHE_VERSION = 'coffeebrew-pwa-v48';
+const CACHE_VERSION = 'coffeebrew-pwa-v49';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   './css/style.css',
   './js/config.js',
   './js/svgAssets.js',
+  './js/qr.js',
   './js/audio.js',
   './js/weather.js',
   './js/state.js',

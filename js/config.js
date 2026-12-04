@@ -55,15 +55,15 @@
     startingBeans: 15,
     startingGold: 80,
 
-    // 퍼즐 스테이지 & 무한 모드 설정
+    // 퍼즐 스테이지 & 무한 모드 설정 (1~10단계: 초등 저학년 맞춤형 튜토리얼 / 11단계~: 무한 모드 연착륙)
     basicStageCount: 10,
     endlessCols: 6,
     endlessRows: 8,
     endlessMaxTileTypes: 16,
     endlessMinTimeSec: 65,
-    endlessTimeDropPerStage: 2,
+    endlessTimeDropPerStage: 4,
     endlessComboWindowMs: 3000,
-    endlessBaseMultiplier: 2.5,
+    endlessBaseMultiplier: 1.75,
     endlessMultiplierStep: 0.15,
 
     // 전 세대 2트랙 모드 배율
@@ -77,7 +77,9 @@
     openRunTimeBonusBeansPer10Sec: 2,
     comboBonusGoldPerStep: 12,
 
-    // 보조 아이템 (스테이지당 기본 횟수 + 소진 시 골드 추가 구매)
+    // 보조 아이템 (1~10단계 튜토리얼: 힌트 5회·셔플 3회 / 11단계+ 무한: 힌트 3회·셔플 2회)
+    tutorialHints: 5,
+    tutorialShuffles: 3,
     initialHints: 3,
     initialShuffles: 2,
     extraHintGoldCost: 80,
@@ -279,18 +281,18 @@
 
   const TILE_MAP = Object.fromEntries(TILE_THEMES.map((t) => [t.id, t]));
 
-  // 1~10단계 정밀 밸런스 테이블
+  // 1~10단계 초등 저학년 맞춤형 튜토리얼 밸런스 테이블 (전체 타일 수 행×열은 항상 짝수 유지)
   const STAGE_PRESETS = [
-    { stage: 1,  name: '14m 데크 첫 오픈',           cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 120, comboWindowMs: 4500, rewardMultiplier: 1.0 },
-    { stage: 2,  name: '마이산 아침 원두 로스팅',    cols: 4, rows: 6, tileTypes: 7,  timeLimitSec: 110, comboWindowMs: 4500, rewardMultiplier: 1.1 },
-    { stage: 3,  name: '진안읍 첫 손님 맞이',        cols: 6, rows: 6, tileTypes: 8,  timeLimitSec: 110, comboWindowMs: 4000, rewardMultiplier: 1.2 },
-    { stage: 4,  name: '노란 파라솔 테라스 오픈',    cols: 6, rows: 6, tileTypes: 9,  timeLimitSec: 100, comboWindowMs: 4000, rewardMultiplier: 1.3 },
-    { stage: 5,  name: '용담호 물안개 드라이브',     cols: 6, rows: 8, tileTypes: 10, timeLimitSec: 100, comboWindowMs: 4000, rewardMultiplier: 1.5 },
-    { stage: 6,  name: '수제청 브런치 피크타임',     cols: 6, rows: 8, tileTypes: 11, timeLimitSec: 95,  comboWindowMs: 3500, rewardMultiplier: 1.6 },
-    { stage: 7,  name: '운일암반일암 계곡 나들이',   cols: 6, rows: 8, tileTypes: 12, timeLimitSec: 95,  comboWindowMs: 3500, rewardMultiplier: 1.8 },
-    { stage: 8,  name: '진안고원 사과·곶감 장터',    cols: 6, rows: 8, tileTypes: 13, timeLimitSec: 90,  comboWindowMs: 3500, rewardMultiplier: 2.0 },
-    { stage: 9,  name: '힙망이와 주말 카페 만석',    cols: 6, rows: 8, tileTypes: 14, timeLimitSec: 90,  comboWindowMs: 3000, rewardMultiplier: 2.2 },
-    { stage: 10, name: 'BREWCOFFEE Lab 마스터전',    cols: 6, rows: 8, tileTypes: 15, timeLimitSec: 85,  comboWindowMs: 3000, rewardMultiplier: 2.5 }
+    { stage: 1,  name: '14m 데크 첫 오픈',           cols: 4, rows: 4, tileTypes: 4,  timeLimitSec: 150, comboWindowMs: 6000, rewardMultiplier: 1.0  },
+    { stage: 2,  name: '마이산 아침 원두 로스팅',    cols: 4, rows: 6, tileTypes: 5,  timeLimitSec: 150, comboWindowMs: 6000, rewardMultiplier: 1.05 },
+    { stage: 3,  name: '진안읍 첫 손님 맞이',        cols: 4, rows: 6, tileTypes: 5,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.1  },
+    { stage: 4,  name: '노란 파라솔 테라스 오픈',    cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.15 },
+    { stage: 5,  name: '용담호 물안개 드라이브',     cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.2  },
+    { stage: 6,  name: '수제청 브런치 피크타임',     cols: 4, rows: 6, tileTypes: 7,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.25 },
+    { stage: 7,  name: '운일암반일암 계곡 나들이',   cols: 5, rows: 6, tileTypes: 7,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.35 },
+    { stage: 8,  name: '진안고원 사과·곶감 장터',    cols: 5, rows: 6, tileTypes: 8,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.45 },
+    { stage: 9,  name: '힙망이와 주말 카페 만석',    cols: 6, rows: 6, tileTypes: 9,  timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.55 },
+    { stage: 10, name: 'BREWCOFFEE Lab 졸업전',      cols: 6, rows: 6, tileTypes: 10, timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.6  }
   ];
 
   // 5단계 건축 로드맵 (Stage 0 -> Stage 4)
@@ -2118,29 +2120,47 @@
       return { ...STAGE_PRESETS[idx], stage: stageNum, isEndless: false };
     }
     const step = stageNum - GAME_CONFIG.basicStageCount;
+    // 무한 모드 연착륙: 11단계는 6×6(11종·120초)로 부드럽게 시작 -> 12단계부터 6×8(12~16종) 점진 상승
+    const endlessRows = step === 1 ? 6 : GAME_CONFIG.endlessRows;
+    const endlessTypes = Math.min(GAME_CONFIG.endlessMaxTileTypes, TILE_THEMES.length, 10 + step);
+    const endlessTime = Math.max(GAME_CONFIG.endlessMinTimeSec, 124 - step * GAME_CONFIG.endlessTimeDropPerStage);
+    const endlessCombo = Math.max(GAME_CONFIG.endlessComboWindowMs, 4600 - step * 150);
     return {
       stage: stageNum,
       name: `진안고원 무한 챌린지 #${step}`,
       cols: GAME_CONFIG.endlessCols,
-      rows: GAME_CONFIG.endlessRows,
-      tileTypes: Math.min(GAME_CONFIG.endlessMaxTileTypes, TILE_THEMES.length),
-      timeLimitSec: Math.max(GAME_CONFIG.endlessMinTimeSec, 85 - step * GAME_CONFIG.endlessTimeDropPerStage),
-      comboWindowMs: GAME_CONFIG.endlessComboWindowMs,
+      rows: endlessRows,
+      tileTypes: endlessTypes,
+      timeLimitSec: endlessTime,
+      comboWindowMs: endlessCombo,
       rewardMultiplier: Math.round((GAME_CONFIG.endlessBaseMultiplier + step * GAME_CONFIG.endlessMultiplierStep) * 100) / 100,
       isEndless: true
     };
   }
 
-  // 스테이지별 사천성 보드 기믹 결정 (1~3 기본 / 4,7,무한%3=1 아래 중력 / 6,9,무한%3=2 왼쪽 밀착 / 5,8,10,무한%3=0 얼음)
+  // 스테이지별 사천성 보드 기믹 결정
+  // 1~6 & 10단계: 기본 보드(튜토리얼) / 7·8·9단계: 3대 기믹 각 1회 가볍게 맛보기 / 11단계~: 무한 순환
   function getStageGimmick(stageNum) {
     const s = Math.max(1, Number(stageNum) || 1);
-    if (s <= 3) {
-      return { type: 'normal', badge: '🧩 기본 보드', desc: '초보자 적응용 기본 사천성 보드' };
+    if (s <= 6) {
+      return { type: 'normal', badge: '🌱 튜토리얼 기본 보드', desc: '초보자·어린이 적응용 기본 사천성 보드' };
     }
-    if (s === 4 || s === 7 || (s > 10 && s % 3 === 1)) {
+    if (s === 7) {
+      return { type: 'gravity_down', badge: '⬇️ 아래 중력 체험', desc: '타일이 터지면 위쪽 타일이 아래로 툭! 내려앉아요' };
+    }
+    if (s === 8) {
+      return { type: 'gravity_left', badge: '⬅️ 왼쪽 밀착 체험', desc: '타일이 터지면 오른쪽 타일이 왼쪽으로 밀착돼요' };
+    }
+    if (s === 9) {
+      return { type: 'ice', badge: '❄️ 얼음 해동 체험', desc: '얼음 1쌍만 등장! 주변 타일을 맞추면 쨍그랑 녹아요' };
+    }
+    if (s === 10) {
+      return { type: 'normal', badge: '🎓 튜토리얼 졸업전', desc: '6×6 기본 보드로 튜토리얼을 멋지게 졸업해 봐요!' };
+    }
+    if (s % 3 === 1) {
       return { type: 'gravity_down', badge: '⬇️ 아래로 중력 밀림', desc: '타일이 터지면 위쪽 타일이 아래로 툭! 내려앉아요' };
     }
-    if (s === 6 || s === 9 || (s > 10 && s % 3 === 2)) {
+    if (s % 3 === 2) {
       return { type: 'gravity_left', badge: '⬅️ 왼쪽으로 밀착', desc: '타일이 터지면 오른쪽 타일이 왼쪽으로 밀착돼요' };
     }
     return { type: 'ice', badge: '❄️ 얼음 해동', desc: '주변 타일을 맞추면 얼음이 쨍그랑 녹아 선택 가능해져요' };

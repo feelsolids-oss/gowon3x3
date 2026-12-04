@@ -4,18 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>진안고원사천성</title>
-  <link rel="manifest" href="manifest.json?v=3" />
+  <link rel="manifest" href="manifest.json?v=4" />
+  <link rel="canonical" href="https://feelsolids-oss.github.io/gowon3x3/" />
   <meta name="application-name" content="진안고원사천성" />
   <meta name="theme-color" content="#FFFDF7" />
   <meta name="description" content="커피브루 매장을 키우며 즐기는 진안고원 사천성 퍼즐 & 우리동네 랭킹전!" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="진안고원사천성" />
-  <meta property="og:description" content="커피브루 매장을 키우며 즐기는 진안고원 사천성 퍼즐 & 우리동네 랭킹전!" />
-  <meta property="og:image" content="assets/app_icon.png" />
+  <meta property="og:site_name" content="진안고원사천성" />
+  <meta property="og:url" content="https://feelsolids-oss.github.io/gowon3x3/" />
+  <meta property="og:title" content="☕ 진안고원사천성 — 커피브루 카페 키우기" />
+  <meta property="og:description" content="초등학생부터 어른까지! 사천성 퍼즐로 원두를 모아 진안군 카페를 키워보세요!" />
+  <meta property="og:image" content="https://feelsolids-oss.github.io/gowon3x3/assets/app_icon.png" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="진안고원사천성" />
-  <meta name="twitter:description" content="커피브루 매장을 키우며 즐기는 진안고원 사천성 퍼즐 & 우리동네 랭킹전!" />
+  <meta name="twitter:title" content="☕ 진안고원사천성 — 커피브루 카페 키우기" />
+  <meta name="twitter:description" content="초등학생부터 어른까지! 사천성 퍼즐로 원두를 모아 진안군 카페를 키워보세요!" />
+  <meta name="twitter:image" content="https://feelsolids-oss.github.io/gowon3x3/assets/app_icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="진안고원사천성" />
   <link rel="apple-touch-icon" href="assets/app_icon.png" />
@@ -23,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261204a" />
+  <link rel="stylesheet" href="css/style.css?v=20261204b" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -77,6 +84,10 @@
           <button id="titleRankingBtn" class="title-glass-ico" title="우리동네 랭킹전">
             <span class="tgi-em">🏆</span>
             <span class="tgi-lbl">랭킹</span>
+          </button>
+          <button id="titleShareBtn" class="title-glass-ico" title="주소 공유 및 QR 코드">
+            <span class="tgi-em">🔗</span>
+            <span class="tgi-lbl">공유</span>
           </button>
           <button id="titleInstallBtn" class="title-glass-ico" title="스마트폰 앱 설치">
             <span class="tgi-em">📲</span>
@@ -880,7 +891,19 @@
           <p class="lc-desc">홈 화면에 추가하면 주소창 없이 진짜 앱처럼 시원하게 즐길 수 있어요!</p>
           <div class="lc-btn-row">
             <button id="installAppBtn" class="lc-btn">📲 홈 화면에 앱 설치</button>
-            <button id="openInstallGuideBtn" class="lc-btn alt">📖 설치 방법 (갤럭시·아이폰)</button>
+            <button id="openInstallGuideBtn" class="lc-btn alt">📖 기종별 설치 가이드</button>
+          </div>
+        </article>
+
+        <!-- 1-B. 게임 주소 공유 + QR 코드 -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">🔗 친구·가족에게 게임 공유 (QR)</span>
+            <span class="lc-tag ok">링크 + QR 동시</span>
+          </div>
+          <p class="lc-desc">게임 주소 공유와 함께 바로 찍어 들어올 수 있는 QR 코드를 띄워 드려요!</p>
+          <div class="lc-btn-row">
+            <button id="settingsShareQrBtn" class="lc-btn" type="button">🔗 주소 공유 &amp; QR 코드 보기</button>
           </div>
         </article>
 
@@ -959,73 +982,146 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 4-C: 갤럭시 & 아이폰 친절 앱 설치 안내 ==================== -->
+  <!-- ==================== 모달 4-C: 기종별 원터치 & 화살표 친절 앱 설치 안내 ==================== -->
   <div id="iosInstallModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card center-card">
+    <div class="modal-card center-card install-smart-card">
       <div class="modal-head">
-        <h2>📲 스마트폰 앱 설치 방법</h2>
+        <h2>📲 스마트폰 앱 설치</h2>
         <button class="modal-close" data-close-modal="iosInstallModal" aria-label="닫기">✕</button>
       </div>
+
+      <div class="install-device-row">
+        <span id="installDeviceBadge" class="install-device-badge">📱 기기 확인 중...</span>
+      </div>
+
       <div class="install-guide-scroll">
-        <div class="install-tip-banner">
+        <!-- 케이스 1: 안드로이드/PC 원터치 설치 지원 시 최상단 노출 -->
+        <div id="installOneTouchBox" class="install-onetouch-box hidden">
+          <div class="iot-title">✨ 이 기기는 원터치 바로 설치를 지원해요!</div>
+          <p class="iot-desc">아래 버튼을 한 번만 누르면 홈 화면에 진안고원사천성 앱 아이콘이 바로 추가됩니다.</p>
+          <button id="installOneTouchBtn" class="btn-primary-wide iot-cta" type="button">
+            📲 지금 바로 원터치 앱 설치하기
+          </button>
+        </div>
+
+        <!-- 케이스 2: 카카오톡·네이버·인스타 인앱 브라우저 감지 시 -->
+        <div id="installInAppBox" class="install-inapp-box hidden">
+          <div class="iia-title">💬 카카오톡·인앱 브라우저에서는 바로 설치가 안 돼요!</div>
+          <p class="iia-desc">먼저 <strong>[다른 브라우저로 열기]</strong>(크롬·사파리)로 연 뒤 설치해 주세요.</p>
+          <div class="iia-btn-row">
+            <button id="installOpenExternalBtn" class="lc-btn" type="button">🌐 외부 브라우저로 열기</button>
+            <button id="installCopyLinkBtn" class="lc-btn alt" type="button">📋 주소 복사</button>
+          </div>
+        </div>
+
+        <!-- 일반 브라우저 기본 안내 배너 -->
+        <div id="installTipBanner" class="install-tip-banner">
           💡 카카오톡에서 열었다면 먼저 <strong>[다른 브라우저로 열기]</strong>(크롬·사파리)를 눌러주세요!
         </div>
 
-        <section class="install-os-box is-galaxy">
-          <h3 class="install-os-title">🤖 갤럭시 (안드로이드 · 크롬 / 삼성 인터넷)</h3>
-          <div class="ios-guide-steps">
-            <div class="ios-step-card">
-              <span class="ios-step-num galaxy">1</span>
-              <div>
-                <strong>화면 메뉴 버튼 [ ⋮ ] 또는 [ ☰ ] 누르기</strong>
-                <small>크롬은 오른쪽 위 점 3개(⋮), 삼성 인터넷은 오른쪽 아래 줄 3개(☰)예요.</small>
+        <!-- 기종별 가이드 컨테이너 (JS가 현재 기종을 최상단으로 자동 정렬/강조) -->
+        <div id="installOsContainer" class="install-os-container">
+          <section id="installGalaxySection" class="install-os-box is-galaxy">
+            <h3 class="install-os-title">🤖 갤럭시 (안드로이드 · 크롬 / 삼성 인터넷)</h3>
+            <div class="ios-guide-steps">
+              <div class="ios-step-card">
+                <span class="ios-step-num galaxy">1</span>
+                <div>
+                  <strong>화면 메뉴 버튼 [ ⋮ ] 또는 [ ☰ ] 누르기</strong>
+                  <small>크롬은 <strong>오른쪽 위 점 3개(⋮)</strong>, 삼성 인터넷은 <strong>오른쪽 아래 줄 3개(☰)</strong>예요.</small>
+                </div>
+              </div>
+              <div class="ios-step-card">
+                <span class="ios-step-num galaxy">2</span>
+                <div>
+                  <strong>[앱 설치] 또는 [홈 화면에 추가] 선택</strong>
+                  <small>삼성 인터넷은 [현재 페이지 추가] → [홈 화면]을 눌러주세요.</small>
+                </div>
+              </div>
+              <div class="ios-step-card">
+                <span class="ios-step-num galaxy">3</span>
+                <div>
+                  <strong>[설치] 또는 [추가] 누르면 완성!</strong>
+                  <small>바탕화면에 귀여운 진안고원사천성 앱 아이콘이 생겨요 ☕</small>
+                </div>
               </div>
             </div>
-            <div class="ios-step-card">
-              <span class="ios-step-num galaxy">2</span>
-              <div>
-                <strong>[앱 설치] 또는 [홈 화면에 추가] 선택</strong>
-                <small>삼성 인터넷은 [현재 페이지 추가] → [홈 화면]을 눌러주세요.</small>
-              </div>
-            </div>
-            <div class="ios-step-card">
-              <span class="ios-step-num galaxy">3</span>
-              <div>
-                <strong>[설치] 또는 [추가] 누르면 완성!</strong>
-                <small>바탕화면에 귀여운 진안고원사천성 앱 아이콘이 생겨요 ☕</small>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <section class="install-os-box is-iphone">
-          <h3 class="install-os-title">🍎 아이폰 (Safari 사파리 브라우저)</h3>
-          <div class="ios-guide-steps">
-            <div class="ios-step-card">
-              <span class="ios-step-num">1</span>
-              <div>
-                <strong>화면 맨 아래 [공유 ⬆️] 버튼 누르기</strong>
-                <small>네모 상자 위로 화살표가 올라간 아이콘을 눌러주세요.</small>
+          <section id="installIphoneSection" class="install-os-box is-iphone">
+            <h3 class="install-os-title">🍎 아이폰 (Safari 사파리 브라우저)</h3>
+            <div class="ios-guide-steps">
+              <div class="ios-step-card">
+                <span class="ios-step-num">1</span>
+                <div>
+                  <strong>화면 맨 아래 중앙 [공유 ⬆️] 버튼 누르기</strong>
+                  <small>아래 움직이는 화살표가 가리키는 <strong>네모 위로 화살표(⬆️)</strong> 아이콘을 눌러주세요.</small>
+                </div>
+              </div>
+              <div class="ios-step-card">
+                <span class="ios-step-num">2</span>
+                <div>
+                  <strong>메뉴에서 [홈 화면에 추가 ➕] 선택</strong>
+                  <small>목록을 살짝 위로 올리면 '홈 화면에 추가'가 보여요.</small>
+                </div>
+              </div>
+              <div class="ios-step-card">
+                <span class="ios-step-num">3</span>
+                <div>
+                  <strong>오른쪽 위 [추가] 누르면 완성!</strong>
+                  <small>바탕화면에 귀여운 진안고원사천성 앱 아이콘이 생겨요 ☕</small>
+                </div>
               </div>
             </div>
-            <div class="ios-step-card">
-              <span class="ios-step-num">2</span>
-              <div>
-                <strong>메뉴에서 [홈 화면에 추가 ➕] 선택</strong>
-                <small>목록을 살짝 위로 올리면 '홈 화면에 추가'가 보여요.</small>
-              </div>
-            </div>
-            <div class="ios-step-card">
-              <span class="ios-step-num">3</span>
-              <div>
-                <strong>오른쪽 위 [추가] 누르면 완성!</strong>
-                <small>바탕화면에 귀여운 진안고원사천성 앱 아이콘이 생겨요 ☕</small>
-              </div>
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
-      <button class="btn-primary-wide" data-close-modal="iosInstallModal">확인했어요!</button>
+
+      <div class="install-footer-actions">
+        <button id="installOpenQrBtn" class="btn-secondary-wide" type="button">📱 QR로 다른 폰에 설치</button>
+        <button class="btn-primary-wide" data-close-modal="iosInstallModal">확인했어요!</button>
+      </div>
+    </div>
+
+    <!-- 기종별 실제 메뉴/공유 버튼 방향을 가리키는 움직이는 화살표 오버레이 -->
+    <div id="installArrowHint" class="install-arrow-hint hidden" aria-hidden="true">
+      <span id="installArrowText" class="iah-text">아래 [공유 ⬆️] 버튼을 눌러주세요!</span>
+      <span id="installArrowGlyph" class="iah-glyph">⬇️</span>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4-C2: 게임 주소 공유 + 실시간 QR 코드 동시 노출 ==================== -->
+  <div id="shareQrModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card center-card share-qr-card">
+      <div class="modal-head">
+        <h2>🔗 게임 공유 &amp; QR 코드</h2>
+        <button class="modal-close" data-close-modal="shareQrModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="share-qr-scroll">
+        <p class="share-qr-lead">
+          옆에 있는 친구·가족은 <strong>카메라로 QR을 비추고</strong>,<br />
+          멀리 있는 분께는 <strong>아래 버튼으로 주소를 바로 공유</strong>해 보세요!
+        </p>
+
+        <div class="share-qr-frame">
+          <div class="share-qr-badge">☕ 진안고원사천성</div>
+          <canvas id="shareQrCanvas" class="share-qr-canvas" width="220" height="220" aria-label="진안고원사천성 접속 QR 코드"></canvas>
+          <div class="share-qr-scan-tip">📷 기본 카메라로 비추면 바로 실행돼요!</div>
+        </div>
+
+        <div class="share-url-box">
+          <span class="share-url-lbl">게임 주소</span>
+          <code id="shareUrlText" class="share-url-code">https://feelsolids-oss.github.io/gowon3x3/</code>
+        </div>
+
+        <div class="share-qr-actions">
+          <button id="shareNativeBtn" class="btn-primary-wide" type="button">📤 카톡·문자로 주소 바로 공유하기</button>
+          <div class="share-qr-subrow">
+            <button id="shareCopyUrlBtn" class="lc-btn" type="button">📋 주소 복사</button>
+            <button id="shareSaveQrBtn" class="lc-btn alt" type="button">💾 QR 카드 저장</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1405,18 +1501,19 @@
   <!-- Supabase JS v2 CDN (오프라인/미연동 시 자동 폴백) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- 명확히 분리된 12개 JS 모듈 -->
-  <script src="js/config.js?v=20261203zr"></script>
+  <!-- 명확히 분리된 13개 JS 모듈 -->
+  <script src="js/config.js?v=20261204b"></script>
   <script src="js/svgAssets.js?v=20261203zq"></script>
+  <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261203zr"></script>
   <script src="js/state.js?v=20261203zr"></script>
   <script src="js/ranking.js?v=20261203zr"></script>
-  <script src="js/puzzle.js?v=20261203zq"></script>
+  <script src="js/puzzle.js?v=20261204b"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
   <script src="js/cafe.js?v=20261203zm"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261204a"></script>
+  <script src="js/main.js?v=20261204b"></script>
 </body>
 </html>

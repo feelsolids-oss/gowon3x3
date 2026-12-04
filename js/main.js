@@ -1092,8 +1092,8 @@
     for (let s = 1; s <= maxS; s++) {
       const sp = getStageSpec(s);
       const txt = sp.isEndless
-        ? `Stage ${s} · 무한 (${sp.rewardMultiplier}x)`
-        : `Stage ${s} (${sp.cols}×${sp.rows} · ${sp.tileTypes}종)`;
+        ? `Stage ${s} · 무한 (${sp.cols}×${sp.rows} · ${sp.rewardMultiplier}x)`
+        : `Stage ${s} · 튜토리얼 (${sp.cols}×${sp.rows} · ${sp.tileTypes}종)`;
       opts.push(`<option value="${s}" ${s === curS ? 'selected' : ''}>${txt}</option>`);
     }
     $('stageSelect').innerHTML = opts.join('');
@@ -3820,6 +3820,226 @@
     }
   }
 
+  const PUBLIC_SHARE_URL = 'https://feelsolids-oss.github.io/gowon3x3/';
+
+  function getPublicShareUrl() {
+    try {
+      const host = String(location.hostname || '').toLowerCase();
+      if (location.protocol === 'https:' && host && host !== 'localhost' && host !== '127.0.0.1') {
+        const cleanPath = location.pathname.replace(/index\.html$/i, '');
+        return `${location.origin}${cleanPath}`;
+      }
+    } catch {
+      // ignore
+    }
+    return PUBLIC_SHARE_URL;
+  }
+
+  function detectInstallEnv() {
+    const ua = navigator.userAgent || '';
+    const isIpadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    const isIos = /iphone|ipad|ipod/i.test(ua) || isIpadOs;
+    const isAndroid = /android/i.test(ua);
+    const isSamsung = /SamsungBrowser/i.test(ua);
+    const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|wv\)/i.test(ua);
+    const isStandalone = isStandalonePwa();
+    const canNativePrompt = Boolean(deferredInstallPrompt);
+    return { isIos, isAndroid, isSamsung, isInApp, isStandalone, canNativePrompt };
+  }
+
+  function renderSmartInstallModal() {
+    const env = detectInstallEnv();
+    const badge = $('installDeviceBadge');
+    const oneTouchBox = $('installOneTouchBox');
+    const inAppBox = $('installInAppBox');
+    const tipBanner = $('installTipBanner');
+    const galaxySec = $('installGalaxySection');
+    const iphoneSec = $('installIphoneSection');
+    const arrowEl = $('installArrowHint');
+    const arrowText = $('installArrowText');
+    const arrowGlyph = $('installArrowGlyph');
+
+    if (badge) {
+      if (env.isStandalone) badge.textContent = '✅ 이미 홈 화면 앱으로 실행 중';
+      else if (env.isInApp) badge.textContent = '💬 인앱 브라우저 감지 · 외부 브라우저 열기 필요';
+      else if (env.canNativePrompt) badge.textContent = env.isAndroid ? '🤖 갤럭시 · 원터치 바로 설치 지원!' : '💻 원터치 바로 설치 지원!';
+      else if (env.isIos) badge.textContent = '🍎 아이폰 Safari 감지됨';
+      else if (env.isSamsung) badge.textContent = '🤖 갤럭시 삼성 인터넷 감지됨';
+      else if (env.isAndroid) badge.textContent = '🤖 갤럭시(안드로이드) 크롬 감지됨';
+      else badge.textContent = '💻 PC / 모바일 웹 브라우저 안내';
+    }
+
+    if (oneTouchBox) oneTouchBox.classList.toggle('hidden', !env.canNativePrompt || env.isStandalone);
+    if (inAppBox) inAppBox.classList.toggle('hidden', !env.isInApp || env.isStandalone);
+    if (tipBanner) tipBanner.classList.toggle('hidden', env.isInApp || env.canNativePrompt);
+
+    if (galaxySec && iphoneSec) {
+      galaxySec.classList.remove('is-primary-os', 'is-secondary-os');
+      iphoneSec.classList.remove('is-primary-os', 'is-secondary-os');
+      if (env.isIos) {
+        iphoneSec.classList.add('is-primary-os');
+        galaxySec.classList.add('is-secondary-os');
+      } else if (env.isAndroid) {
+        galaxySec.classList.add('is-primary-os');
+        iphoneSec.classList.add('is-secondary-os');
+      }
+    }
+
+    if (arrowEl && arrowText && arrowGlyph) {
+      arrowEl.classList.remove('pos-bottom-center', 'pos-top-right', 'pos-bottom-right');
+      if (env.isStandalone || env.canNativePrompt) {
+        arrowEl.classList.add('hidden');
+      } else if (env.isInApp) {
+        arrowEl.classList.remove('hidden');
+        arrowEl.classList.add('pos-top-right');
+        arrowText.textContent = '오른쪽 위 [⋮] → 다른 브라우저로 열기';
+        arrowGlyph.textContent = '↗️';
+      } else if (env.isIos) {
+        arrowEl.classList.remove('hidden');
+        arrowEl.classList.add('pos-bottom-center');
+        arrowText.textContent = '화면 맨 아래 [공유 ⬆️] 버튼을 눌러주세요!';
+        arrowGlyph.textContent = '⬇️';
+      } else if (env.isSamsung) {
+        arrowEl.classList.remove('hidden');
+        arrowEl.classList.add('pos-bottom-right');
+        arrowText.textContent = '오른쪽 아래 [☰] → 현재 페이지 추가';
+        arrowGlyph.textContent = '↘️';
+      } else if (env.isAndroid) {
+        arrowEl.classList.remove('hidden');
+        arrowEl.classList.add('pos-top-right');
+        arrowText.textContent = '오른쪽 위 [⋮] → 앱 설치';
+        arrowGlyph.textContent = '↗️';
+      } else {
+        arrowEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function openSmartInstallModal() {
+    renderSmartInstallModal();
+    openModal('iosInstallModal');
+  }
+
+  async function triggerNativeOneTouchInstall() {
+    if (!deferredInstallPrompt) {
+      renderSmartInstallModal();
+      showToast('📲 브라우저 메뉴에서 [앱 설치] 또는 [홈 화면에 추가]를 선택해 주세요!');
+      return false;
+    }
+    try {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        closeModal('iosInstallModal');
+        showToast('🎉 진안고원사천성 앱 설치가 완료되었어요! 홈 화면에서 바로 실행하세요.');
+      }
+      renderSettingsModal();
+      renderSmartInstallModal();
+      return Boolean(choice && choice.outcome === 'accepted');
+    } catch {
+      renderSmartInstallModal();
+      return false;
+    }
+  }
+
+  function openInExternalBrowser() {
+    const url = getPublicShareUrl();
+    const env = detectInstallEnv();
+    if (env.isAndroid) {
+      const bare = url.replace(/^https?:\/\//i, '');
+      location.href = `intent://${bare}#Intent;scheme=https;package=com.android.chrome;end`;
+      setTimeout(() => copyTextToClipboard(url, '📋 크롬 실행이 안 되면 복사된 주소를 크롬에 붙여넣어 주세요!'), 900);
+      return;
+    }
+    copyTextToClipboard(url, '📋 주소를 복사했어요! Safari(사파리) 주소창에 붙여넣어 열어주세요.');
+  }
+
+  async function copyTextToClipboard(text, okMsg = '📋 주소를 클립보드에 복사했어요!') {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg);
+        return true;
+      }
+    } catch {
+      // fallback below
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(okMsg);
+      return true;
+    } catch {
+      showToast('복사에 실패했어요. 주소를 길게 눌러 복사해 주세요.');
+      return false;
+    }
+  }
+
+  function openShareQrModal() {
+    AudioFX.click();
+    const url = getPublicShareUrl();
+    const urlEl = $('shareUrlText');
+    if (urlEl) urlEl.textContent = url;
+    const canvas = $('shareQrCanvas');
+    if (canvas && window.CBQr && window.CBQr.renderToCanvas) {
+      window.CBQr.renderToCanvas(canvas, url, { size: 220, quiet: 4, fg: '#1F1711', bg: '#FFFFFF' });
+    }
+    openModal('shareQrModal');
+  }
+
+  async function handleNativeUrlShare() {
+    AudioFX.click();
+    const url = getPublicShareUrl();
+    const sharePayload = {
+      title: '☕ 진안고원사천성 — 커피브루 카페 키우기',
+      text: '초등학생부터 어른까지! 사천성 퍼즐로 원두를 모아 진안군 카페를 키워보세요 ☕',
+      url
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(sharePayload);
+        showToast('📤 주소를 공유했어요! 옆 사람에게는 화면의 QR 코드도 보여주세요!');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await copyTextToClipboard(url, '📋 게임 주소를 복사했어요! 카톡·문자에 붙여넣거나 화면의 QR을 보여주세요!');
+  }
+
+  function downloadQrSharePoster() {
+    AudioFX.click();
+    const url = getPublicShareUrl();
+    if (!window.CBQr || !window.CBQr.buildSharePosterCanvas) {
+      showToast('QR 생성 모듈을 불러오지 못했어요.');
+      return;
+    }
+    const poster = window.CBQr.buildSharePosterCanvas(url);
+    poster.toBlob((blob) => {
+      if (!blob) {
+        showToast('QR 카드 생성에 실패했어요.');
+        return;
+      }
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = 'jinan_gowon_sichuan_qr.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
+      AudioFX.coin();
+      showToast('💾 스캔 가능한 진안고원사천성 QR 카드를 저장했어요!');
+    }, 'image/png');
+  }
+
   async function handleInstallAppClick() {
     AudioFX.click();
     if (isStandalonePwa()) {
@@ -3827,30 +4047,25 @@
       return;
     }
     if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      if (choice && choice.outcome === 'accepted') {
-        showToast('🎉 진안고원사천성 앱 설치가 완료되었어요! 홈 화면에서 바로 실행하세요.');
-      }
-      renderSettingsModal();
+      await triggerNativeOneTouchInstall();
       return;
     }
-    if (isIosDevice()) {
-      closeModal('settingsModal');
-      openModal('iosInstallModal');
-      return;
-    }
-    // 데스크톱/기타 브라우저 안내
     closeModal('settingsModal');
-    openModal('iosInstallModal');
-    showToast('📲 브라우저 메뉴에서 [홈 화면에 추가] 또는 [앱 설치]를 눌러 설치할 수 있어요!');
+    openSmartInstallModal();
   }
 
   function registerPwaServiceWorker() {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      renderSmartInstallModal();
+      renderSettingsModal();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      closeModal('iosInstallModal');
+      renderSettingsModal();
+      showToast('🎉 진안고원사천성 앱이 홈 화면에 설치되었어요!');
     });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -4487,6 +4702,9 @@
       renderRankingModal();
       openModal('rankingModal');
     });
+    if ($('titleShareBtn')) {
+      $('titleShareBtn').addEventListener('click', () => openShareQrModal());
+    }
     $('titleInstallBtn').addEventListener('click', () => handleInstallAppClick());
     $('titleSettingsBtn').addEventListener('click', () => {
       AudioFX.click();
@@ -4580,8 +4798,38 @@
     $('openInstallGuideBtn').addEventListener('click', () => {
       AudioFX.click();
       closeModal('settingsModal');
-      openModal('iosInstallModal');
+      openSmartInstallModal();
     });
+    if ($('settingsShareQrBtn')) {
+      $('settingsShareQrBtn').addEventListener('click', () => {
+        closeModal('settingsModal');
+        openShareQrModal();
+      });
+    }
+    if ($('installOneTouchBtn')) {
+      $('installOneTouchBtn').addEventListener('click', () => triggerNativeOneTouchInstall());
+    }
+    if ($('installOpenExternalBtn')) {
+      $('installOpenExternalBtn').addEventListener('click', () => openInExternalBrowser());
+    }
+    if ($('installCopyLinkBtn')) {
+      $('installCopyLinkBtn').addEventListener('click', () => copyTextToClipboard(getPublicShareUrl()));
+    }
+    if ($('installOpenQrBtn')) {
+      $('installOpenQrBtn').addEventListener('click', () => {
+        closeModal('iosInstallModal');
+        openShareQrModal();
+      });
+    }
+    if ($('shareNativeBtn')) {
+      $('shareNativeBtn').addEventListener('click', () => handleNativeUrlShare());
+    }
+    if ($('shareCopyUrlBtn')) {
+      $('shareCopyUrlBtn').addEventListener('click', () => copyTextToClipboard(getPublicShareUrl()));
+    }
+    if ($('shareSaveQrBtn')) {
+      $('shareSaveQrBtn').addEventListener('click', () => downloadQrSharePoster());
+    }
     $('settingsSoundToggleBtn').addEventListener('click', () => {
       const st = State.get();
       st.muted = !st.muted;
@@ -5277,6 +5525,7 @@
 
     const DISMISSIBLE_MODALS = [
       'accountModal',
+      'shareQrModal',
       'iosInstallModal',
       'photoCardModal',
       'coffeeKingCelebrationModal',

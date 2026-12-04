@@ -217,10 +217,11 @@
       b.isCapsule = true;
     }
 
-    // 3) 얼음 스테이지(5, 8, 10, 무한 %3===0): 무작위 2~3쌍 동결 (남은 비얼음 쌍 충분히 유지)
+    // 3) 얼음 스테이지: 튜토리얼(Stage 9)은 얼음 1쌍만 가볍게 체험, 무한 모드는 2~3쌍 동결
     if (gimmick.type === 'ice') {
-      const minIce = gmCfg.icePairsMin || 2;
-      const maxIce = gmCfg.icePairsMax || 3;
+      const isTutorialIce = stageNum <= GAME_CONFIG.basicStageCount;
+      const minIce = isTutorialIce ? 1 : (gmCfg.icePairsMin || 2);
+      const maxIce = isTutorialIce ? 1 : (gmCfg.icePairsMax || 3);
       const iceCount = Math.min(
         Math.max(1, Math.floor(pairCount / 4)),
         minIce + Math.floor(Math.random() * (maxIce - minIce + 1))
@@ -346,10 +347,14 @@
         st.ddaStage === stageNum &&
         st.ddaConsecutiveFails >= GAME_CONFIG.ddaFailThreshold;
 
+      const isTutorialStage = !spec.isEndless;
       this.timeLimitSec = spec.timeLimitSec + (this.ddaActive ? GAME_CONFIG.ddaBonusSec : 0);
       this.timeLeftSec = this.timeLimitSec;
-      this.hintsLeft = GAME_CONFIG.initialHints;
-      this.shufflesLeft = GAME_CONFIG.initialShuffles;
+      this.hintsLeft = isTutorialStage ? (GAME_CONFIG.tutorialHints || 5) : GAME_CONFIG.initialHints;
+      this.shufflesLeft = isTutorialStage ? (GAME_CONFIG.tutorialShuffles || 3) : GAME_CONFIG.initialShuffles;
+      this.lastMatchAt = Date.now();
+      this.hintNudged = false;
+      if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
       this.selected = null;
       this.isLocked = false;
       this.combo = 0;
@@ -389,7 +394,7 @@
       const measuredH = vpEl.clientHeight > 140 ? vpEl.clientHeight - 22 : Math.max(260, window.innerHeight - 280);
       const vpH = Math.max(180, measuredH);
 
-      const maxCap = this.board.cols <= 4 ? 86 : 68;
+      const maxCap = this.board.cols <= 4 ? 86 : this.board.cols === 5 ? 74 : 68;
       const byW = Math.floor((vpW - (this.board.cols - 1) * this.tileGap) / this.board.cols);
       const byH = Math.floor((vpH - (this.board.rows - 1) * this.tileGap) / this.board.rows);
 
@@ -777,15 +782,18 @@
             }
 
             this.isLocked = false;
+            this.lastMatchAt = Date.now();
+            this.hintNudged = false;
+            if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
             this.updateUI();
 
-            // 중력 이동 및 해동 직후 유효 연결 쌍 재검사 (교착 시 자동 안전 셔플)
+            // 중력 이동 및 해동 직후 유효 연결 쌍 재검사 (교착 시 셔플 차감 없이 무료 자동 셔플)
             if (!findValidPair(this.board.grid, this.feverActive)) {
               AudioFX.shuffle();
               ensurePlayableShuffle(this.board.grid);
               this.renderBoard();
               if (this.callbacks.onToast) {
-                this.callbacks.onToast('🔀 연결할 수 있는 패가 없어 자동으로 섞습니다!');
+                this.callbacks.onToast('🔀 맞출 수 있는 패가 없어 무료로 다시 섞었어요!');
               }
             }
           }, 165);
@@ -1032,6 +1040,9 @@
         if (b2) b2.classList.add('hinted');
         AudioFX.click();
       }
+      this.lastMatchAt = Date.now();
+      this.hintNudged = false;
+      if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
       this.updateUI();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
     },
@@ -1078,6 +1089,14 @@
           this.combo = 0;
           this.comboExpiresAt = 0;
           this.syncFeverVisual();
+          if (!findValidPair(this.board.grid, false)) {
+            AudioFX.shuffle();
+            ensurePlayableShuffle(this.board.grid);
+            this.renderBoard();
+            if (this.callbacks.onToast) {
+              this.callbacks.onToast('🔀 맞출 수 있는 패가 없어 무료로 다시 섞었어요!');
+            }
+          }
           this.updateUI();
         } else {
           const durMs = (GAME_CONFIG.PUZZLE_GIMMICKS.feverDurationSec || 6.0) * 1000;
@@ -1091,6 +1110,12 @@
       } else {
         this.combo = 0;
         this.dom.comboBarFill.style.width = '0%';
+      }
+
+      // Stage 1~10 튜토리얼: 12초 이상 고민 중이면 힌트 버튼 은은하게 반짝여 안내
+      if (!this.board.spec.isEndless && !this.hintNudged && this.hintsLeft > 0 && now - (this.lastMatchAt || now) >= 12000) {
+        this.hintNudged = true;
+        if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.add('is-nudge');
       }
 
       if (State.get().puzzleMode === 'openRun') {
@@ -1125,7 +1150,7 @@
       const spec = this.board.spec;
       const isRelax = st.puzzleMode === 'relax';
 
-      this.dom.stageBadge.textContent = spec.isEndless ? `Stage ${spec.stage} · 무한` : `Stage ${spec.stage}`;
+      this.dom.stageBadge.textContent = spec.isEndless ? `Stage ${spec.stage} · 무한` : `Stage ${spec.stage} · 튜토리얼`;
       this.dom.stageBadge.classList.toggle('is-endless', spec.isEndless);
       if (this.dom.gimmickBadge && this.board.gimmick) {
         this.dom.gimmickBadge.textContent = this.board.gimmick.badge;

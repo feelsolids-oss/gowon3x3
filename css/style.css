@@ -6793,3 +6793,320 @@ body.has-golden-aura .brand-badge {
   height: 100%;
   display: block;
 }
+
+/* ==================== 1~10단계 힌트 넛지 + 기종별 원터치/화살표 설치 + QR 공유 모달 ==================== */
+@media (max-width: 420px) {
+  .title-top-right {
+    gap: 5px;
+  }
+  .title-glass-ico {
+    width: 42px;
+    height: 46px;
+    border-radius: 12px;
+  }
+  .tgi-em {
+    font-size: 1.08rem;
+  }
+  .tgi-lbl {
+    font-size: 0.58rem;
+  }
+}
+
+/* Stage 1~10 12초 이상 고민 시 힌트 버튼 은은한 안내 펄스 */
+.tool-btn.is-nudge {
+  border-color: #f59f00 !important;
+  background: linear-gradient(180deg, #fff9db 0%, #ffe066 100%) !important;
+  box-shadow: 0 0 0 3px rgba(245, 159, 0, 0.32) !important;
+  animation: hintNudgePulse 1.3s ease-in-out infinite;
+}
+
+@keyframes hintNudgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* 기종별 원터치 & 화살표 설치 모달 */
+.install-smart-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 82dvh;
+}
+
+.install-device-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.install-device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #f3ede2;
+  border: 1.5px solid #d5c1a3;
+  color: #4f311b;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.install-onetouch-box {
+  background: linear-gradient(180deg, #fffbe8 0%, #fff1c2 100%);
+  border: 2px solid #e6a817;
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.iot-title {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #5c3608;
+  margin-bottom: 4px;
+}
+
+.iot-desc {
+  font-size: 0.75rem;
+  color: #744d18;
+  line-height: 1.4;
+  margin: 0 0 10px;
+}
+
+.iot-cta {
+  margin-top: 0 !important;
+  animation: hintNudgePulse 1.8s ease-in-out infinite;
+}
+
+.install-inapp-box {
+  background: #fff1f0;
+  border: 2px solid #e86b5e;
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.iia-title {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #9e2216;
+  margin-bottom: 4px;
+}
+
+.iia-desc {
+  font-size: 0.75rem;
+  color: #6b231b;
+  line-height: 1.42;
+  margin: 0 0 8px;
+}
+
+.iia-btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.iia-btn-row .lc-btn {
+  flex: 1;
+}
+
+.install-os-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.install-os-box.is-primary-os {
+  order: -1;
+  border-width: 2px;
+  box-shadow: 0 4px 12px rgba(74, 53, 37, 0.12);
+}
+
+.install-os-box.is-secondary-os {
+  opacity: 0.78;
+}
+
+.install-footer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-shrink: 0;
+}
+
+.install-footer-actions > button {
+  flex: 1;
+  margin-top: 0 !important;
+  font-size: 0.82rem;
+  padding: 11px 8px;
+}
+
+/* 실제 브라우저 메뉴/공유 버튼 방향을 가리키는 움직이는 화살표 오버레이 */
+.install-arrow-hint {
+  position: fixed;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffdd57 0%, #f59f00 100%);
+  color: #361e06;
+  border: 2px solid #fff9db;
+  font-size: 0.8rem;
+  font-weight: 900;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+
+.install-arrow-hint.pos-bottom-center {
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  flex-direction: column;
+  gap: 2px;
+  animation: arrowBounceDown 1.15s ease-in-out infinite;
+}
+
+.install-arrow-hint.pos-top-right {
+  top: max(12px, env(safe-area-inset-top, 12px));
+  right: 14px;
+  animation: arrowBounceUpRight 1.15s ease-in-out infinite;
+}
+
+.install-arrow-hint.pos-bottom-right {
+  right: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  animation: arrowBounceDownRight 1.15s ease-in-out infinite;
+}
+
+.iah-glyph {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+@keyframes arrowBounceDown {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 7px); }
+}
+
+@keyframes arrowBounceUpRight {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(4px, -6px); }
+}
+
+@keyframes arrowBounceDownRight {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(4px, 6px); }
+}
+
+/* 주소 공유 + 실시간 QR 코드 동시 노출 모달 */
+.share-qr-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 86dvh;
+}
+
+.share-qr-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.share-qr-lead {
+  font-size: 0.8rem;
+  color: #5c4330;
+  line-height: 1.48;
+  margin: 2px 0 12px;
+}
+
+.share-qr-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf8 0%, #f7ebd4 100%);
+  border: 2px solid #d9bf97;
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 14px rgba(74, 53, 37, 0.1);
+  margin-bottom: 12px;
+}
+
+.share-qr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #5b341c;
+  color: #fff8e7;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.share-qr-canvas {
+  width: 196px;
+  height: 196px;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 6px;
+  border: 2px solid #e2cca8;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.share-qr-scan-tip {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #6b4628;
+}
+
+.share-url-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f5efe6;
+  border: 1.5px solid #dac8b0;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.share-url-lbl {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #7c5838;
+  flex-shrink: 0;
+}
+
+.share-url-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #3a2313;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.share-qr-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-qr-subrow {
+  display: flex;
+  gap: 8px;
+}
+
+.share-qr-subrow .lc-btn {
+  flex: 1;
+}
