@@ -7132,3 +7132,378 @@ summary,
   pointer-events: none;
   z-index: 5;
 }
+
+/* ==================== 전 화면 · 전 모달 모바일 잘림(Clipping) 방어 & 안전 영역(Safe-Area) 보강 ==================== */
+
+/* 1) 최상단 고정 HUD: 상태 표시줄 안전 여백 + 우측 아이콘 축소 방어 + 배지/그림자 잘림 원천 차단 */
+.app-viewport {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+.top-hud {
+  padding: calc(max(env(safe-area-inset-top, 0px), 6px) + 12px) 12px 11px;
+  overflow: visible;
+}
+
+.hud-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: 8px;
+  column-gap: 8px;
+  padding-top: 2px;
+  overflow: visible;
+}
+
+.brand-lockup {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.brand-text {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.app-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-title-badge {
+  flex-shrink: 0;
+}
+
+.hud-top-icons {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  padding: 2px 3px 3px 0;
+  overflow: visible;
+}
+
+.icon-circle-btn {
+  position: relative;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.hud-top-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  row-gap: 6px;
+  column-gap: 6px;
+  padding: 3px 3px 3px 1px;
+  overflow: visible;
+}
+
+.daily-mission-btn,
+.stage-chip {
+  flex-shrink: 0;
+  min-height: 29px;
+}
+
+/* 3열 재화 바: 백만 단위 골드도 말줄임 없이 표시 */
+.res-box {
+  min-height: 40px;
+}
+
+.res-col strong {
+  font-size: clamp(0.72rem, 3.2vw, 0.88rem);
+  letter-spacing: -0.025em;
+}
+
+/* 2) 메인 매장 공간 탭 · 상태 바 · 하단 6종 액션 카드 배지 잘림 방어 */
+.cafe-space-tabs.cafe-space-tabs-3 {
+  min-width: 0;
+}
+
+.cafe-space-tabs-3 .space-tab-btn {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.cafe-action-grid {
+  padding: 7px 3px 5px;
+  overflow: visible;
+}
+
+.action-tile-btn {
+  min-height: 62px;
+  overflow: visible;
+}
+
+.act-lbl {
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.bottom-nav {
+  padding: 8px 11px calc(max(env(safe-area-inset-bottom, 0px), 4px) + 11px);
+}
+
+.bnav-btn {
+  min-width: 0;
+}
+
+/* 3) 오프닝 타이틀 로비 & 사천성 퍼즐 플레이 화면 상하단 Safe-Area 보강 */
+.title-inner {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 6px) + 12px);
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 6px) + 16px);
+}
+
+.title-top-bar {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+}
+
+.title-top-right {
+  margin-left: auto;
+}
+
+.app-viewport.is-puzzle-mode {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-viewport.is-puzzle-mode .main-body {
+  padding: calc(max(env(safe-area-inset-top, 0px), 6px) + 10px) 10px 12px;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-mode-bar {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.app-viewport.is-puzzle-mode .mode-toggle {
+  flex-shrink: 0;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-tool-row {
+  padding-bottom: 4px;
+}
+
+/* 4) 전 모달(24종) 공통: 상하단 안전 영역 + 헤더/닫기 정렬 + 가로 탭 스크롤 + 리스트 하단 넉넉한 여백 */
+.modal-backdrop {
+  padding:
+    calc(max(env(safe-area-inset-top, 0px), 6px) + 10px)
+    10px
+    calc(max(env(safe-area-inset-bottom, 0px), 6px) + 12px);
+}
+
+.modal-sheet,
+.modal-card,
+.gacha-sheet,
+.pos-receipt-shell,
+.neighbor-visit-sheet {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 26px);
+}
+
+.modal-head {
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.modal-head h2 {
+  flex: 1 1 0%;
+  min-width: 0;
+  line-height: 1.28;
+  word-break: keep-all;
+}
+
+.modal-close,
+.rank-head-actions {
+  flex-shrink: 0;
+}
+
+.modal-subpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 모달 내부 가로 탭: 좁은 화면에서 글자 잘림 없이 자연스러운 좌우 스크롤 지원 */
+.modal-tabs {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.modal-tab-btn {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* 모달 스크롤 영역 하단 여백 대폭 보강: 마지막 카드가 하단 테두리에 딱 붙어 잘려 보이는 현상 완전 해결! */
+.modal-list,
+.modal-body,
+.gacha-body,
+.install-guide-scroll,
+.share-qr-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding-top: 3px;
+  padding-left: 2px;
+  padding-right: 4px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+}
+
+/* 이중 패딩 방지: 중첩된 card-list는 자체 스크롤 없이 부모 modal-body 패딩을 따름 */
+.modal-body .card-list {
+  padding-bottom: 4px;
+}
+
+/* 계정 모달: 모바일 가상 키보드 올라올 때도 하단 제출 버튼이 잘리지 않도록 스크롤 보장 */
+#accountAuthArea,
+#accountLoggedInBox {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+
+.pos-receipt-paper {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+}
+
+.neighbor-visit-sheet {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+
+/* 5) 스마트폰 480px 이하 & 갤럭시 360px / 폴드 외부 화면(320~340px) 정밀 방어 */
+@media (max-width: 480px) {
+  .top-hud {
+    padding: calc(max(env(safe-area-inset-top, 0px), 6px) + 11px) 10px 10px;
+  }
+
+  .modal-sheet,
+  .modal-card {
+    padding: 14px 12px 12px;
+  }
+}
+
+@media (max-width: 390px) {
+  .modal-tabs {
+    gap: 5px;
+  }
+
+  .modal-tabs > .modal-tab-btn {
+    flex: 1 1 0%;
+    min-width: 0;
+    padding: 7px 5px;
+    font-size: 0.72rem;
+    gap: 3px;
+    letter-spacing: -0.025em;
+  }
+
+  .modal-tabs-3 > .modal-tab-btn {
+    padding: 7px 3px;
+    font-size: 0.69rem;
+    gap: 2px;
+  }
+
+  .cafe-space-tabs-3 .space-tab-btn {
+    font-size: 0.71rem;
+    padding: 7px 3px;
+    gap: 2px;
+  }
+
+  .space-lock-badge {
+    font-size: 0.58rem;
+    padding: 1px 4px;
+  }
+}
+
+@media (max-width: 335px) {
+  .modal-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 3px;
+  }
+
+  .modal-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .modal-tabs > .modal-tab-btn {
+    flex: 1 0 auto;
+    padding: 6px 8px;
+  }
+}
+
+@media (max-width: 370px) {
+  .top-hud {
+    padding: calc(max(env(safe-area-inset-top, 0px), 6px) + 10px) 8px 9px;
+  }
+
+  .daily-mission-btn {
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+
+  .stage-chip {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+    gap: 4px;
+  }
+
+  .mult-pill {
+    padding: 1px 5px;
+    font-size: 0.62rem;
+  }
+
+  .cafe-bottom-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .app-viewport.is-puzzle-mode .mode-btn {
+    font-size: 0.66rem;
+    padding: 5px 6px;
+  }
+
+  .app-viewport.is-puzzle-mode .stage-select {
+    font-size: 0.68rem;
+    padding: 5px 6px;
+  }
+}
+
+@media (max-width: 345px) {
+  .hud-top-icons {
+    gap: 4px;
+  }
+
+  .icon-circle-btn {
+    width: 29px;
+    height: 29px;
+    font-size: 0.8rem;
+  }
+
+  .title-glass-ico {
+    width: 38px;
+    height: 43px;
+  }
+
+  .action-tile-btn {
+    font-size: 0.69rem;
+    min-height: 58px;
+  }
+
+  .bnav-btn {
+    font-size: 0.72rem;
+    padding: 8px 4px;
+  }
+}

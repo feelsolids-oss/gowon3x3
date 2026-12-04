@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261204i" />
+  <link rel="stylesheet" href="css/style.css?v=20261204l" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -718,7 +718,7 @@
       </div>
 
       <!-- 탭 2: 황금 스탬프 복각 교환소 -->
-      <div id="gachaStampView" class="modal-list hidden">
+      <div id="gachaStampView" class="modal-subpanel hidden">
         <div class="stamp-info-bar">
           <span>🏅 보유 황금 스탬프: <strong id="stampCountBig">0개</strong></span>
           <small>★5 만렙 구조물 중복 획득 시 +3개 자동 적립! (15개로 복각 SSR 교환)</small>
@@ -1262,33 +1262,35 @@
         <button class="modal-close" data-close-modal="hallOfFameModal" aria-label="닫기">✕</button>
       </div>
 
-      <div id="hofHeroCard" class="hof-hero-card">
-        <div class="hof-hero-top">
-          <span class="hof-eyebrow">🏆 나의 마스터 칭호</span>
-          <span id="hofTitlePill" class="hof-title-pill">🌱 진안고원 도전자</span>
-        </div>
-        <p id="hofHeroSub" class="hof-hero-sub">4단계 마스터 업적을 달성하고 황금 플래그십 오라와 전설 조형물을 획득하세요!</p>
-      </div>
-
-      <!-- 4단계 마스터 업적 리스트 -->
-      <div id="hofAchievementList" class="modal-list"></div>
-
-      <!-- 무한 엔드콘텐츠: 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.1 ~ ∞) -->
-      <section id="honorDonationSection" class="honor-card">
-        <div class="honor-head">
-          <div>
-            <span class="honor-eyebrow">🌟 무한 명예 후원</span>
-            <strong id="honorLvTitle">🚐 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.0)</strong>
+      <div class="modal-body">
+        <div id="hofHeroCard" class="hof-hero-card">
+          <div class="hof-hero-top">
+            <span class="hof-eyebrow">🏆 나의 마스터 칭호</span>
+            <span id="hofTitlePill" class="hof-title-pill">🌱 진안고원 도전자</span>
           </div>
-          <span id="honorVibeTotalTag" class="lc-tag ok">영구 ✨ +0</span>
+          <p id="hofHeroSub" class="hof-hero-sub">4단계 마스터 업적을 달성하고 황금 플래그십 오라와 전설 조형물을 획득하세요!</p>
         </div>
-        <p id="honorDesc" class="lc-desc">
-          남는 골드와 원두로 진안군 어르신·이웃에게 무료 커피차 봉사를 출동시키세요! 레벨당 <strong>✨분위기 +25 영구</strong> &amp; <strong>🏅 황금 스탬프</strong> 지급!
-        </p>
-        <div class="eq-btn-row">
-          <button id="donateHonorBtn" class="lc-btn" type="button">🚐 나눔 출동하기</button>
-        </div>
-      </section>
+
+        <!-- 4단계 마스터 업적 리스트 -->
+        <div id="hofAchievementList" class="card-list"></div>
+
+        <!-- 무한 엔드콘텐츠: 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.1 ~ ∞) -->
+        <section id="honorDonationSection" class="honor-card">
+          <div class="honor-head">
+            <div>
+              <span class="honor-eyebrow">🌟 무한 명예 후원</span>
+              <strong id="honorLvTitle">🚐 커피부릉 진안군 이웃사랑 나눔 출동 (Lv.0)</strong>
+            </div>
+            <span id="honorVibeTotalTag" class="lc-tag ok">영구 ✨ +0</span>
+          </div>
+          <p id="honorDesc" class="lc-desc">
+            남는 골드와 원두로 진안군 어르신·이웃에게 무료 커피차 봉사를 출동시키세요! 레벨당 <strong>✨분위기 +25 영구</strong> &amp; <strong>🏅 황금 스탬프</strong> 지급!
+          </p>
+          <div class="eq-btn-row">
+            <button id="donateHonorBtn" class="lc-btn" type="button">🚐 나눔 출동하기</button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
