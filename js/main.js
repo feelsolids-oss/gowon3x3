@@ -1628,7 +1628,9 @@
     const ownedSpecialCount = Object.keys((st.gachaState && st.gachaState.ownedSpecials) || {}).length;
     if ($('specialOwnedBadge')) $('specialOwnedBadge').textContent = ownedSpecialCount;
 
+    const filterBarEl = $('furnitureFilterBar');
     if (furnitureModalTab === 'special') {
+      if (filterBarEl) filterBarEl.classList.add('hidden');
       $('furnitureModalDesc').textContent =
         '주간 뽑기·스탬프 교환소에서 획득한 한정판 구조물 보관함입니다! 넓어진 데크에 자유롭게 배치·회수해 보세요.';
 
@@ -1769,17 +1771,14 @@
       return 0;
     });
 
-    const filterBarHtml = `
-      <div class="furn-filter-bar" role="tablist" aria-label="가구 상점 카테고리 필터">
-        ${filterDefs
-          .map(
-            (fd) => `
-          <button type="button" class="furn-filter-chip ${furnitureShopFilter === fd.id ? 'active' : ''}" data-furn-filter="${fd.id}">
-            ${fd.label}
-          </button>`
-          )
-          .join('')}
-      </div>`;
+    const filterChipsHtml = filterDefs
+      .map(
+        (fd) => `
+      <button type="button" class="furn-filter-chip ${furnitureShopFilter === fd.id ? 'active' : ''}" role="tab" aria-selected="${furnitureShopFilter === fd.id ? 'true' : 'false'}" data-furn-filter="${fd.id}">
+        ${fd.label}
+      </button>`
+      )
+      .join('');
 
     const cardsHtml = sortedItems.map((f) => {
       const deckUnlocked = !f.reqDeckGrid || curGrid >= f.reqDeckGrid;
@@ -1836,13 +1835,21 @@
         </article>`;
     }).join('');
 
-    $('furnitureShopList').innerHTML = filterBarHtml + cardsHtml;
+    if (filterBarEl) {
+      filterBarEl.classList.remove('hidden');
+      filterBarEl.innerHTML = filterChipsHtml;
+    }
+    $('furnitureShopList').innerHTML = filterBarEl
+      ? cardsHtml
+      : `<div class="furn-filter-bar" role="tablist" aria-label="가구 상점 카테고리 필터">${filterChipsHtml}</div>${cardsHtml}`;
 
-    $('furnitureShopList').querySelectorAll('[data-furn-filter]').forEach((btn) => {
+    const filterScope = filterBarEl || $('furnitureShopList');
+    filterScope.querySelectorAll('[data-furn-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         furnitureShopFilter = btn.getAttribute('data-furn-filter') || 'all';
         AudioFX.click();
         renderFurnitureModal();
+        if ($('furnitureShopList')) $('furnitureShopList').scrollTop = 0;
       });
     });
 
