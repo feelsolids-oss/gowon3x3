@@ -275,6 +275,7 @@
     callbacks: null,
     board: null,
     boardGeneration: 0,
+    fxGeneration: 0,
     selected: null,
     isLocked: false,
     paused: true,
@@ -515,7 +516,18 @@
             cap.textContent = theme.shortName;
             btn.appendChild(cap);
 
-            btn.addEventListener('click', () => this.onTileClick(r, c, btn));
+            // 스마트폰 0ms 즉각 터치 반응(pointerdown) + 미세 미끄러짐 씹힘 방지 + 키보드 접근성 click 폴백
+            let lastPointerDownAt = 0;
+            btn.addEventListener('pointerdown', (e) => {
+              if (e.button && e.button !== 0) return;
+              lastPointerDownAt = performance.now();
+              e.preventDefault();
+              this.onTileClick(r, c, btn);
+            });
+            btn.addEventListener('click', () => {
+              if (performance.now() - lastPointerDownAt < 500) return;
+              this.onTileClick(r, c, btn);
+            });
             cell.appendChild(btn);
           }
           gridEl.appendChild(cell);
@@ -629,6 +641,7 @@
 
     onTileClick(r, c, btn) {
       if (this.isLocked || this.paused || !this.board) return;
+      if (btn && btn.dataset.matched === '1') return;
       const clickedTile = this.board.grid[r][c];
       if (!clickedTile) return;
       this.clearHints();
@@ -672,8 +685,27 @@
       }
 
       if (path) {
-        this.isLocked = true;
-        btn.classList.add('selected');
+        const gType = this.board.gimmick.type;
+        const isGravity = gType === 'gravity_down' || gType === 'gravity_left';
+
+        // 논리 보드 즉시 반영 -> 일반 보드에서는 0ms 연속 터치(연타) 완전 허용!
+        this.board.grid[r1][c1] = 0;
+        this.board.grid[r][c] = 0;
+        this.board.remainingTiles -= 2;
+        this.selected = null;
+        this.lastMatchAt = Date.now();
+        this.hintNudged = false;
+        if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
+
+        if (btn1) {
+          btn1.dataset.matched = '1';
+          btn1.classList.add('is-matching');
+        }
+        btn.dataset.matched = '1';
+        btn.classList.add('selected', 'is-matching');
+
+        // 중력 보드 또는 마지막 쌍(클리어)일 때만 짧게 잠금
+        this.isLocked = isGravity || this.board.remainingTiles <= 0;
 
         const gmCfg = GAME_CONFIG.PUZZLE_GIMMICKS;
         const now = Date.now();
@@ -747,34 +779,35 @@
         State.save();
         if (this.callbacks.onHudSync) this.callbacks.onHudSync();
 
+        // 인접 얼음 즉시 해동 -> 녹은 타일도 딜레이 없이 바로 선택 가능!
+        const thawedCoords = this.thawAdjacentIce([[r1, c1], [r, c]], this.feverActive);
+
+        this.fxGeneration = (this.fxGeneration || 0) + 1;
+        const fxGen = this.fxGeneration;
         this.drawConnectionFx(path, {
           rainbow: this.feverActive || isFeverBypass,
           coinFountain: isGoldenPair
         });
+        this.updateUI();
 
-        // 0.21초 동안 연결선/번개/코인 파티클 표시 후 두 타일 제거 + 얼음 해동 + 중력 밀림
+        // 연결선 연출 후 두 타일 제거 (+ 중력 밀림 보드는 빠르게 착지 후 잠금 해제)
         const matchGen = this.boardGeneration;
+        const popDelay = isGravity ? 130 : 165;
+        const removeDelay = isGravity ? 95 : 120;
         setTimeout(() => {
           if (matchGen !== this.boardGeneration || !this.board) return;
-          this.board.grid[r1][c1] = 0;
-          this.board.grid[r][c] = 0;
-          this.board.remainingTiles -= 2;
-
           if (btn1) btn1.classList.add('matched');
           btn.classList.add('matched');
-          this.selected = null;
-
-          // 인접 얼음 해동 ('쨍그랑!')
-          const thawedCoords = this.thawAdjacentIce([[r1, c1], [r, c]], this.feverActive);
 
           setTimeout(() => {
             if (matchGen !== this.boardGeneration || !this.board) return;
-            if (btn1) btn1.remove();
-            btn.remove();
-            this.clearFxCanvas();
-
-            if (thawedCoords.length > 0) {
-              this.drawIceShardFx(thawedCoords);
+            if (btn1 && btn1.parentNode) btn1.remove();
+            if (btn && btn.parentNode) btn.remove();
+            if (fxGen === this.fxGeneration) {
+              this.clearFxCanvas();
+              if (thawedCoords.length > 0) {
+                this.drawIceShardFx(thawedCoords);
+              }
             }
 
             if (this.board.remainingTiles <= 0) {
@@ -784,22 +817,16 @@
               return;
             }
 
-            // 중력 밀림 (아래로 / 왼쪽으로) 적용
-            const gType = this.board.gimmick.type;
-            if (gType === 'gravity_down' || gType === 'gravity_left') {
+            if (isGravity) {
               const animMap = this.applyGravity(gType);
               if (animMap) {
                 this.renderBoard(animMap);
               }
+              this.isLocked = false;
+              this.updateUI();
             }
 
-            this.isLocked = false;
-            this.lastMatchAt = Date.now();
-            this.hintNudged = false;
-            if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
-            this.updateUI();
-
-            // 중력 이동 및 해동 직후 유효 연결 쌍 재검사 (교착 시 셔플 차감 없이 무료 자동 셔플)
+            // 유효 연결 쌍 재검사 (교착 시 셔플 차감 없이 무료 자동 셔플)
             if (!findValidPair(this.board.grid, this.feverActive)) {
               AudioFX.shuffle();
               ensurePlayableShuffle(this.board.grid);
@@ -808,8 +835,8 @@
                 this.callbacks.onToast('🔀 맞출 수 있는 패가 없어 무료로 다시 섞었어요!');
               }
             }
-          }, 165);
-        }, 210);
+          }, removeDelay);
+        }, popDelay);
       } else {
         AudioFX.wrong();
         if (btn1) {

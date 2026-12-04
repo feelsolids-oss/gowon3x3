@@ -7110,3 +7110,25 @@ body.has-golden-aura .brand-badge {
 .share-qr-subrow .lc-btn {
   flex: 1;
 }
+
+/* ==================== 스마트폰 초고속 터치 최적화 (더블탭 줌 지연 제거 & 퍼즐 연타) ==================== */
+button,
+a,
+select,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-viewport.is-puzzle-mode .tile-btn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tile-btn.is-matching {
+  pointer-events: none;
+  z-index: 5;
+}

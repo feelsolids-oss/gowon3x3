@@ -769,7 +769,7 @@
     onPointerMove(clientX, clientY) {
       if (this.objectDrag) {
         const dist = Math.hypot(clientX - this.objectDrag.startX, clientY - this.objectDrag.startY);
-        if (dist > 7) this.objectDrag.moved = true;
+        if (dist > 14) this.objectDrag.moved = true;
         this.updateHoverFromClient(clientX, clientY);
         return;
       }
@@ -777,7 +777,7 @@
       if (this.panDrag) {
         const dxPx = clientX - this.panDrag.startX;
         const dyPx = clientY - this.panDrag.startY;
-        if (Math.hypot(dxPx, dyPx) > 6) this.panDrag.moved = true;
+        if (Math.hypot(dxPx, dyPx) > 14) this.panDrag.moved = true;
         // '🏠 한눈에' 보기 상태에서는 드래그 카메라 패닝 완전 잠금!
         if (this.panDrag.locked || !this.panDrag.moved) return;
 
