@@ -256,6 +256,7 @@
     if ($('dailyMissionDot')) $('dailyMissionDot').classList.toggle('hidden', !dailyReady);
     if ($('hallReadyDot') && ms) $('hallReadyDot').classList.toggle('hidden', !ms.hasClaimable);
     $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
+    if ($('puzzleBackUpDot')) $('puzzleBackUpDot').classList.toggle('hidden', !(buildReady || expandReady));
     $('navStagePill').textContent = spec.isEndless ? `${stageNum}·무한` : `${stageNum}단계`;
 
     const titleBadge = $('hudTitleBadge');
@@ -1134,8 +1135,8 @@
     for (let s = 1; s <= maxS; s++) {
       const sp = getStageSpec(s);
       const txt = sp.isEndless
-        ? `Stage ${s} · 무한 (${sp.cols}×${sp.rows} · ${sp.rewardMultiplier}x)`
-        : `Stage ${s} · 튜토리얼 (${sp.cols}×${sp.rows} · ${sp.tileTypes}종)`;
+        ? `Stage ${s}·무한`
+        : `Stage ${s} (${sp.cols}×${sp.rows})`;
       opts.push(`<option value="${s}" ${s === curS ? 'selected' : ''}>${txt}</option>`);
     }
     $('stageSelect').innerHTML = opts.join('');
@@ -4319,15 +4320,15 @@
 
   // ==================== 이벤트 연결 & 부트스트랩 ====================
   function bindEvents() {
-    $('tabCafeBtn').addEventListener('click', () => {
+    const handleReturnToCafe = () => {
       AudioFX.click();
       if (isPuzzleInProgress()) {
         openConfirmModal({
           icon: '🧩',
-          title: '사천성 퍼즐에서 나가시겠어요?',
+          title: '커피브루 매장으로 나가시겠어요?',
           message: '현재 스테이지를 진행 중입니다. 매장으로 이동하면 타이머가 일시정지됩니다. 정말 나가시겠어요?',
           cancelText: '취소',
-          okText: '확인',
+          okText: '매장으로 이동',
           pausePuzzle: true,
           onConfirm: () => {
             settleOfflineBoostFallback('오픈런 중단');
@@ -4337,9 +4338,23 @@
         return;
       }
       switchTab('cafe');
-    });
+    };
+    $('tabCafeBtn').addEventListener('click', handleReturnToCafe);
+    if ($('puzzleBackCafeBtn')) {
+      $('puzzleBackCafeBtn').addEventListener('click', handleReturnToCafe);
+    }
     $('tabPuzzleBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
     $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+    if ($('hudStageChip')) {
+      $('hudStageChip').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+      $('hudStageChip').addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          AudioFX.click();
+          switchTab('puzzle');
+        }
+      });
+    }
     $('spaceTabDeckBtn').addEventListener('click', () => { AudioFX.click(); switchCafeSpaceTab('deck'); });
     $('spaceTabInteriorBtn').addEventListener('click', () => { switchCafeSpaceTab('interior'); });
     if ($('spaceTabFranchiseBtn')) {

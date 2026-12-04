@@ -942,16 +942,16 @@ button, select, input, textarea {
 .tile-btn {
   width: 100%;
   height: 100%;
-  border-radius: 13px;
-  border: 2.5px solid var(--espresso);
+  border-radius: 12px;
+  border: 2.3px solid var(--espresso);
   background: var(--t-bg, var(--cream));
-  box-shadow: inset 0 0 0 2px var(--t-border, transparent), 0 4px 0 rgba(74, 49, 35, 0.32);
+  box-shadow: inset 0 0 0 1.6px var(--t-border, transparent), 0 3.5px 0 rgba(74, 49, 35, 0.32);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 2px 1px;
+  padding: 2px 1px 1px;
   overflow: hidden;
   position: relative;
   user-select: none;
@@ -984,12 +984,13 @@ button, select, input, textarea {
 }
 
 .tile-art {
-  width: 94%;
-  height: 75%;
+  width: 98%;
+  height: 76.5%;
   display: grid;
   place-items: center;
-  padding: 1px;
+  padding: 0;
   pointer-events: none;
+  overflow: hidden;
 }
 
 .tile-art svg,
@@ -997,23 +998,24 @@ button, select, input, textarea {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 1px 0 rgba(74, 49, 35, 0.14));
+  transform: scale(1.09);
+  filter: drop-shadow(0 1px 0 rgba(74, 49, 35, 0.16));
 }
 
 .tile-label {
   width: 100%;
-  height: 25%;
+  height: 23.5%;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: clamp(8.5px, 2.2vw, 10.5px);
+  font-size: clamp(9.5px, 2.75vw, 12px);
   font-weight: 900;
-  letter-spacing: -0.04em;
-  color: #362013;
-  background: rgba(255, 253, 247, 0.78);
-  border-top: 1px solid rgba(74, 49, 35, 0.16);
-  border-radius: 0 0 9px 9px;
+  letter-spacing: -0.045em;
+  color: #2f1b0f;
+  background: rgba(255, 253, 247, 0.88);
+  border-top: 1px solid rgba(74, 49, 35, 0.18);
+  border-radius: 0 0 8px 8px;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
@@ -7907,5 +7909,237 @@ summary,
 
   .bm-tier-table {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 사천성 퍼즐 보드 대형화 (하단 탭바 숨김 + 상단 매장 복귀 버튼 + 초슬림 정보바) ==================== */
+#hudStageChip {
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+#hudStageChip:active {
+  transform: scale(0.96);
+}
+
+.puzzle-back-cafe-btn {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2.2px solid var(--espresso);
+  background: linear-gradient(180deg, #fffdf7 0%, #ffeec7 100%);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.24);
+}
+
+.puzzle-back-cafe-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 rgba(74, 49, 35, 0.24);
+}
+
+.puzzle-back-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #e04658;
+  color: #ffffff;
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.app-viewport.is-puzzle-mode {
+  padding-bottom: 0 !important;
+}
+
+.app-viewport.is-puzzle-mode .bottom-nav {
+  display: none !important;
+}
+
+.app-viewport.is-puzzle-mode .main-body {
+  padding:
+    calc(max(env(safe-area-inset-top, 0px), 6px) + 5px)
+    5px
+    calc(max(env(safe-area-inset-bottom, 0px), 6px) + 5px);
+}
+
+.app-viewport.is-puzzle-mode .puzzle-mode-bar {
+  gap: 5px;
+  margin-bottom: 5px;
+  align-items: center;
+}
+
+.app-viewport.is-puzzle-mode .mode-toggle {
+  padding: 2px;
+  gap: 2px;
+}
+
+.app-viewport.is-puzzle-mode .mode-btn {
+  padding: 5px 8px;
+  font-size: 0.72rem;
+}
+
+.app-viewport.is-puzzle-mode .stage-select {
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: none;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 퍼즐 상단 정보 카드를 절반 높이로 슬림화하여 보드 세로 면적 극대화 */
+.app-viewport.is-puzzle-mode .puzzle-info-card {
+  padding: 6px 9px;
+  margin-bottom: 5px;
+  border-radius: 14px;
+  box-shadow: 0 2px 0 rgba(74, 49, 35, 0.16);
+}
+
+.app-viewport.is-puzzle-mode .puzzle-info-top {
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.app-viewport.is-puzzle-mode .p-stage-name {
+  display: none;
+}
+
+.app-viewport.is-puzzle-mode .p-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 0;
+}
+
+.app-viewport.is-puzzle-mode .p-stage-badge {
+  font-size: 0.67rem;
+  padding: 2px 7px;
+  margin-right: 0;
+}
+
+.app-viewport.is-puzzle-mode .p-gimmick-badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+}
+
+.app-viewport.is-puzzle-mode .p-stage-spec {
+  font-size: 0.65rem;
+  margin-top: 1px;
+  line-height: 1.2;
+}
+
+.app-viewport.is-puzzle-mode .p-mini-kpis {
+  gap: 4px;
+}
+
+.app-viewport.is-puzzle-mode .p-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.app-viewport.is-puzzle-mode .p-kpi span {
+  display: inline;
+  font-size: 0.61rem;
+}
+
+.app-viewport.is-puzzle-mode .p-kpi strong {
+  font-size: 0.76rem;
+}
+
+.app-viewport.is-puzzle-mode .timer-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.app-viewport.is-puzzle-mode .timer-row {
+  flex-shrink: 0;
+  gap: 4px;
+  margin-bottom: 0;
+  font-size: 0.71rem;
+}
+
+.app-viewport.is-puzzle-mode .timer-row span {
+  display: none;
+}
+
+.app-viewport.is-puzzle-mode .timer-row strong::before {
+  content: '⏱️ ';
+  font-weight: 800;
+}
+
+.app-viewport.is-puzzle-mode .timer-bar-wrap .bar-track {
+  flex: 1 1 0%;
+  height: 8px;
+}
+
+.app-viewport.is-puzzle-mode .combo-track {
+  height: 5px;
+}
+
+.app-viewport.is-puzzle-mode .board-viewport {
+  padding: 3px 2px;
+  border-radius: 16px;
+}
+
+.app-viewport.is-puzzle-mode .board-stage-inner {
+  padding: 5px;
+}
+
+.app-viewport.is-puzzle-mode .puzzle-tool-row {
+  grid-template-columns: 1fr 1fr 42px;
+  gap: 6px;
+  margin-top: 6px;
+  padding-bottom: 2px;
+}
+
+.app-viewport.is-puzzle-mode .tool-big-btn {
+  padding: 8px 6px;
+  font-size: 0.8rem;
+  box-shadow: 0 2.5px 0 var(--espresso);
+}
+
+.app-viewport.is-puzzle-mode .tool-reset-btn {
+  height: 39px;
+  font-size: 1.08rem;
+  box-shadow: 0 2.5px 0 var(--espresso);
+}
+
+@media (max-width: 370px) {
+  .puzzle-back-cafe-btn {
+    padding: 5px 8px;
+    font-size: 0.69rem;
+  }
+
+  .app-viewport.is-puzzle-mode .mode-btn {
+    padding: 5px 6px;
+    font-size: 0.67rem;
+  }
+
+  .app-viewport.is-puzzle-mode .stage-select {
+    padding: 5px 5px;
+    font-size: 0.67rem;
   }
 }

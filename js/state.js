@@ -1166,8 +1166,8 @@
     if (!Number.isFinite(bStage) || bStage < 0 || bStage > 4) return false;
     if (!Number.isFinite(deckLv) || deckLv < 1 || deckLv > 5) return false;
     if (!Number.isFinite(highest) || highest < 1 || highest > 9999) return false;
-    if (typeof data.beanMarketCount !== 'undefined') {
-      const bmc = Number(data.beanMarketCount);
+    if (typeof dataObj.beanMarketCount !== 'undefined') {
+      const bmc = Number(dataObj.beanMarketCount);
       if (!Number.isFinite(bmc) || bmc < 0 || bmc > 999999) return false;
     }
     return true;

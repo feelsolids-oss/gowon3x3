@@ -396,20 +396,22 @@
 
     fitBoardSize() {
       if (!this.board) return;
-      const isNarrow = window.innerWidth <= 420;
-      this.tileGap = isNarrow ? 4 : 5;
+      const isNarrow = window.innerWidth <= 430;
+      this.tileGap = isNarrow ? (this.board.cols >= 6 ? 3 : 4) : 5;
 
       const vpEl = this.dom.boardViewport;
-      const vpW = Math.min(vpEl.clientWidth || window.innerWidth - 20, 508) - 22;
-      const measuredH = vpEl.clientHeight > 140 ? vpEl.clientHeight - 22 : Math.max(260, window.innerHeight - 280);
-      const vpH = Math.max(180, measuredH);
+      const innerPad = isNarrow ? 12 : 16;
+      const vpW = Math.min(vpEl.clientWidth || window.innerWidth - 12, 520) - innerPad;
+      const measuredH = vpEl.clientHeight > 140 ? vpEl.clientHeight - innerPad : Math.max(300, window.innerHeight - 190);
+      const vpH = Math.max(200, measuredH);
 
-      const maxCap = this.board.cols <= 4 ? 86 : this.board.cols === 5 ? 74 : 68;
+      const maxCap = this.board.cols <= 4 ? 92 : this.board.cols === 5 ? 78 : 70;
       const byW = Math.floor((vpW - (this.board.cols - 1) * this.tileGap) / this.board.cols);
       const byH = Math.floor((vpH - (this.board.rows - 1) * this.tileGap) / this.board.rows);
 
-      this.tileW = Math.max(32, Math.min(maxCap, byW, Math.floor(byH * 0.94)));
-      this.tileH = Math.max(36, Math.min(maxCap + 6, Math.round(this.tileW * 1.08), byH));
+      // 가로 폭을 최대한 활용해 6×8 무한 보드에서도 큼직한 타일 면적을 확보!
+      this.tileW = Math.max(36, Math.min(maxCap, byW, Math.floor(byH * 1.06)));
+      this.tileH = Math.max(40, Math.min(maxCap + 8, Math.round(this.tileW * 1.13), byH));
 
       const gridEl = this.dom.tileGrid;
       gridEl.style.setProperty('--tile-w', `${this.tileW}px`);
@@ -865,12 +867,12 @@
       const strideY = this.tileH + this.tileGap;
       let x;
       let y;
-      if (c === 0) x = Math.max(5, ox - 7);
-      else if (c === this.board.cols + 1) x = ox + this.board.cols * strideX - this.tileGap + 7;
+      if (c === 0) x = Math.max(3, ox - 4);
+      else if (c === this.board.cols + 1) x = Math.min(stageRect.width - 3, ox + this.board.cols * strideX - this.tileGap + 4);
       else x = ox + (c - 1) * strideX + this.tileW / 2;
 
-      if (r === 0) y = Math.max(5, oy - 7);
-      else if (r === this.board.rows + 1) y = oy + this.board.rows * strideY - this.tileGap + 7;
+      if (r === 0) y = Math.max(3, oy - 4);
+      else if (r === this.board.rows + 1) y = Math.min(stageRect.height - 3, oy + this.board.rows * strideY - this.tileGap + 4);
       else y = oy + (r - 1) * strideY + this.tileH / 2;
       return { x, y, stageW: stageRect.width, stageH: stageRect.height };
     },
@@ -1189,14 +1191,14 @@
       const spec = this.board.spec;
       const isRelax = st.puzzleMode === 'relax';
 
-      this.dom.stageBadge.textContent = spec.isEndless ? `Stage ${spec.stage} · 무한` : `Stage ${spec.stage} · 튜토리얼`;
+      this.dom.stageBadge.textContent = spec.isEndless ? `Stage ${spec.stage}·무한` : `Stage ${spec.stage}`;
       this.dom.stageBadge.classList.toggle('is-endless', spec.isEndless);
       if (this.dom.gimmickBadge && this.board.gimmick) {
         this.dom.gimmickBadge.textContent = this.board.gimmick.badge;
         this.dom.gimmickBadge.dataset.gimmick = this.board.gimmick.type;
       }
       this.dom.stageName.textContent = spec.name;
-      this.dom.stageSpec.textContent = `${spec.cols}×${spec.rows} · ${spec.tileTypes}종 · 콤보 ${(spec.comboWindowMs / 1000).toFixed(1)}초 · 배율 ${spec.rewardMultiplier}x${this.ddaActive ? ' (+15초 보정!)' : ''}`;
+      this.dom.stageSpec.textContent = `${spec.cols}×${spec.rows} · ${spec.tileTypes}종 · 배율 ${spec.rewardMultiplier}x${this.ddaActive ? ' (+15초!)' : ''}`;
       this.dom.remainText.textContent = `${this.board.remainingTiles}장`;
       this.dom.comboText.textContent = this.feverActive ? '🔥2x' : `x${Math.max(1, this.combo)}`;
 
