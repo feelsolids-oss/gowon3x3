@@ -2874,7 +2874,7 @@
       ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
     },
 
-    // 데크 월드 좌표에 100% 고정되는 진안군 읍·면 손그림 풍경 배경 (팬/줌 시 데크와 일체 이동)
+    // 데크 월드 좌표에 100% 고정되는 파스텔 SNG 진안 읍·면 자연 배경 (팬/줌 시 데크와 일체 이동)
     drawWorldLockedTownBackdrop(ctx, N, ts = 0) {
       const Landmarks = global.CBLandmarks;
       if (!Landmarks || typeof Landmarks.drawTownBackdropImage !== 'function') return;
@@ -2887,13 +2887,23 @@
       const vs = this.getWeatherVisual();
 
       const deckHalfW = N * (TILE_W / 2);
+      const deckBotY = ORIGIN_Y + N * TILE_H;
+      const stair = this.getStairSpan(N);
+      const stairPt = gridToIso(N + 1.1, stair.center);
       const bgW = Math.max(1140, deckHalfW * 2 + 560);
       const bgH = Math.round(bgW / 1.85);
       const bgX = CENTER_X - bgW / 2;
       const bgY = ORIGIN_Y - bgH * 0.43;
 
       Landmarks.drawTownBackdropImage(ctx, townKey, bgX, bgY, bgW, bgH, vs, ts, {
-        extendWorld: true
+        extendWorld: true,
+        isMainDeck: true,
+        deckCenterX: CENTER_X,
+        horizonY: ORIGIN_Y + 6,
+        deckHalfW,
+        deckBotY,
+        stairX: stairPt.x,
+        stairY: stairPt.y
       });
     },
 

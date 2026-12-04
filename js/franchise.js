@@ -529,25 +529,29 @@
       ctx.scale(this.zoom, this.zoom);
       ctx.translate(-this.camX, -this.camY);
 
-      // 1.5) 11개 읍·면 손그림 일러스트 배경 (데크 월드 좌표에 100% 고정 + 크로스페이드 전환)
+      // 1.5) 11개 읍·면 맞춤형 파스텔 SNG 풍경 배경 (데크 지평선과 완벽히 정렬 + 부드러운 크로스페이드 전환)
       const Landmarks = global.CBLandmarks;
       const bgX = -110;
       const bgY = -58;
       const bgW = 860;
       const bgH = 465;
+      const bgOpts = {
+        extendWorld: true,
+        isMainDeck: false,
+        deckCenterX: DECK.cx,
+        horizonY: DECK.cy - DECK.hh + 8,
+        deckHalfW: DECK.hw,
+        deckBotY: DECK.cy + DECK.hh
+      };
       if (Landmarks && typeof Landmarks.drawTownBackdropImage === 'function') {
         if (this.prevBranchId && this.bgFade < 1) {
-          Landmarks.drawTownBackdropImage(ctx, this.prevBranchId, bgX, bgY, bgW, bgH, wv, ts, {
-            extendWorld: true
-          });
+          Landmarks.drawTownBackdropImage(ctx, this.prevBranchId, bgX, bgY, bgW, bgH, wv, ts, bgOpts);
           Landmarks.drawTownBackdropImage(ctx, br.id, bgX, bgY, bgW, bgH, wv, ts, {
-            extendWorld: true,
+            ...bgOpts,
             alpha: this.bgFade
           });
         } else {
-          Landmarks.drawTownBackdropImage(ctx, br.id, bgX, bgY, bgW, bgH, wv, ts, {
-            extendWorld: true
-          });
+          Landmarks.drawTownBackdropImage(ctx, br.id, bgX, bgY, bgW, bgH, wv, ts, bgOpts);
         }
       } else {
         this.drawTownBackdrop(ctx, theme, wv, ts);
