@@ -8143,3 +8143,144 @@ summary,
     font-size: 0.67rem;
   }
 }
+
+/* ==================== 주간 캡슐 100회 연속 뽑기 (100연뽑) 버튼 & 묶음 요약 UI ==================== */
+.gacha-btn-100 {
+  width: 100%;
+  margin-top: 7px;
+  padding: 9px 10px;
+  background: linear-gradient(135deg, #fff3b0 0%, #ffd43b 42%, #d0bfff 100%);
+  border-color: #4c1d95;
+  box-shadow:
+    0 3.5px 0 #4c1d95,
+    0 0 12px rgba(124, 58, 237, 0.24);
+}
+
+.gacha-btn-100-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.gacha-100-badge {
+  display: inline-flex;
+  align-items: center;
+  font-style: normal;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5b21b6 0%, #9333ea 100%);
+  color: #fffdf7;
+  font-size: 0.65rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.gacha-btn-100 #gachaPull100Title {
+  font-size: 0.79rem;
+  color: #2e1065;
+}
+
+.gacha-btn-100 #gachaPull100Title small {
+  display: inline;
+  margin-left: 2px;
+  font-size: 0.66rem;
+  color: #5b21b6;
+}
+
+.gacha-btn-100 #gachaPull100Cost {
+  font-size: 0.88rem;
+  color: #2e1065;
+}
+
+.gacha-bulk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  background: #f8f3e9;
+  border: 1.5px solid rgba(74, 49, 35, 0.2);
+}
+
+.gbs-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.4px solid rgba(74, 49, 35, 0.24);
+  font-size: 0.67rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.gbs-pill.is-ssr {
+  background: #fff3bf;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.gbs-pill.is-sr {
+  background: #f3e8ff;
+  border-color: #7c3aed;
+  color: #5b21b6;
+}
+
+.gacha-rarity-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 1px;
+}
+
+.gacha-rarity-row .gacha-rarity-pill {
+  margin-bottom: 0;
+}
+
+.gacha-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #2f1b0f;
+  color: #ffd43b;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.gacha-body {
+  overflow-x: hidden;
+}
+
+.gacha-result-head {
+  gap: 6px;
+}
+
+#gachaResultTitle {
+  flex: 1 1 0%;
+  min-width: 0;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+#gachaGoStorageBtn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.gacha-result-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.gacha-slot {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.gacha-slot.rarity-SSR {
+  grid-column: 1 / -1;
+}

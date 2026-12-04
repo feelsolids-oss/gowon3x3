@@ -627,6 +627,8 @@
     const normalTenCost = cfg.tenCost;
     const specialTenCost = cfg.weeklySpecialTenCost || 20000;
     const tenCost = isWeeklySpecialAvailable ? specialTenCost : normalTenCost;
+    const hundredRegularCost = cfg.hundredBaseCost || cfg.singleCost * 100;
+    const hundredCost = cfg.hundredCost || 425000;
     return {
       weekKey,
       isWeeklySpecialAvailable,
@@ -635,18 +637,26 @@
       normalTenCost,
       specialTenCost,
       tenCost,
+      hundredRegularCost,
+      hundredCost,
       freeTickets: gs.freePullTickets || 0
     };
   }
 
   function pullGacha(times = 1) {
     const cfg = GAME_CONFIG.GACHA;
-    const count = times === 10 ? 10 : 1;
+    const count = times === 100 ? 100 : times === 10 ? 10 : 1;
     const gs = state.gachaState;
     const pricing = getGachaPricingInfo();
     const useFreeTicket = count === 1 && pricing.freeTickets > 0;
     const usedWeeklySpecial = count === 10 && pricing.isWeeklySpecialAvailable;
-    const cost = useFreeTicket ? 0 : (count === 10 ? pricing.tenCost : pricing.singleCost);
+    const cost = useFreeTicket
+      ? 0
+      : count === 100
+        ? pricing.hundredCost
+        : count === 10
+          ? pricing.tenCost
+          : pricing.singleCost;
 
     if (!useFreeTicket && state.gold < cost) {
       return {
@@ -666,11 +676,24 @@
     const pickupInfo = getWeeklyPickupInfo();
     const pickupSsr = pickupInfo.item;
     const results = [];
-    let gotSrOrHigher = false;
+    let gotSrInBlock = false;
     let hasSsr = false;
     let hasSr = false;
+    const summary = {
+      ssrCount: 0,
+      srCount: 0,
+      rCount: 0,
+      beansGained: 0,
+      stampsGained: 0,
+      hintGained: 0,
+      shuffleGained: 0,
+      recipeUps: 0
+    };
 
     for (let i = 0; i < count; i++) {
+      if (i % 10 === 0) {
+        gotSrInBlock = false;
+      }
       gs.pityCount += 1;
       gs.totalPulls += 1;
 
@@ -683,17 +706,19 @@
           rarity = 'SSR';
         } else if (roll < cfg.ssrRate + cfg.srRate) {
           rarity = 'SR';
-        } else if (count === 10 && i === count - 1 && !gotSrOrHigher) {
-          // 10회 연속 뽑기 시 희귀 SR 이상 1개 확정
+        } else if (count >= 10 && (i + 1) % 10 === 0 && !gotSrInBlock) {
+          // 10회 / 100회 연속 뽑기 시 매 10회 구간마다 희귀 SR 이상 1개 확정
           rarity = 'SR';
         }
       }
 
       if (rarity === 'SSR') {
-        gotSrOrHigher = true;
+        gotSrInBlock = true;
         hasSsr = true;
+        summary.ssrCount += 1;
         gs.pityCount = 0;
         const grant = grantSpecialCopy(pickupSsr);
+        summary.stampsGained += grant.convertedStamps || 0;
         results.push({
           rarity: 'SSR',
           item: pickupSsr,
@@ -707,21 +732,26 @@
                 : `조각 합산 (${grant.count}개 · 현재 ★${grant.newStars})`
         });
       } else if (rarity === 'SR') {
-        gotSrOrHigher = true;
+        gotSrInBlock = true;
         hasSr = true;
+        summary.srCount += 1;
         const srPool = COMMON_GACHA_POOL.SR;
         const item = srPool[Math.floor(Math.random() * srPool.length)];
         if (item.rewardType === 'recipe_boost') {
           const unlockedMenus = MENU_CATALOG.filter((m) => state.menus[m.id] && state.menus[m.id].unlocked);
           const targetMenu = unlockedMenus[Math.floor(Math.random() * unlockedMenus.length)] || MENU_CATALOG[0];
           state.menus[targetMenu.id].level += 1;
+          summary.recipeUps += 1;
           results.push({
             rarity: 'SR',
             item,
+            targetMenuName: targetMenu.shortName,
+            targetMenuLv: state.menus[targetMenu.id].level,
             detailText: `[${targetMenu.shortName}] 레시피 Lv.${state.menus[targetMenu.id].level} 상승!`
           });
         } else {
           const grant = grantSpecialCopy(item);
+          summary.stampsGained += grant.convertedStamps || 0;
           results.push({
             rarity: 'SR',
             item,
@@ -736,19 +766,24 @@
           });
         }
       } else {
+        summary.rCount += 1;
         const rPool = COMMON_GACHA_POOL.R;
         const item = rPool[Math.floor(Math.random() * rPool.length)];
         if (item.rewardType === 'beans') {
           state.beans += item.amount;
-          results.push({ rarity: 'R', item, detailText: `원두 +${item.amount}개 획득` });
+          summary.beansGained += item.amount;
+          results.push({ rarity: 'R', item, amount: item.amount, detailText: `원두 +${item.amount}개 획득` });
         } else if (item.rewardType === 'hint_ticket') {
           gs.hintTickets += item.amount;
-          results.push({ rarity: 'R', item, detailText: `사천성 힌트권 +1 (보유 ${gs.hintTickets}장)` });
+          summary.hintGained += item.amount;
+          results.push({ rarity: 'R', item, amount: item.amount, detailText: `사천성 힌트권 +1 (보유 ${gs.hintTickets}장)` });
         } else if (item.rewardType === 'shuffle_ticket') {
           gs.shuffleTickets += item.amount;
-          results.push({ rarity: 'R', item, detailText: `사천성 패섞기권 +1 (보유 ${gs.shuffleTickets}장)` });
+          summary.shuffleGained += item.amount;
+          results.push({ rarity: 'R', item, amount: item.amount, detailText: `사천성 패섞기권 +1 (보유 ${gs.shuffleTickets}장)` });
         } else {
           const grant = grantSpecialCopy(item);
+          summary.stampsGained += grant.convertedStamps || 0;
           results.push({
             rarity: 'R',
             item,
@@ -769,6 +804,7 @@
       usedWeeklySpecial,
       count,
       results,
+      summary,
       hasSsr,
       hasSr,
       pityCount: gs.pityCount,
