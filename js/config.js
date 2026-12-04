@@ -250,7 +250,7 @@
       svg: `<svg viewBox="0 0 64 64"><path d="M32 18c-8-4-18 2-18 14 0 12 8 21 15 21 2 0 3-1 3-1s1 1 3 1c7 0 15-9 15-21 0-12-10-18-18-14z" fill="#E3444B" stroke="#962328" stroke-width="2.4"/><path d="M32 18 V10" stroke="#6E4427" stroke-width="3" stroke-linecap="round"/><path d="M32 13 C38 8 45 10 46 15 C40 17 35 16 32 13Z" fill="#5CA357"/></svg>`
     },
     {
-      id: 'heukdwaeji', name: '흑돼지', shortName: '흑돼지', bg: '#F4ECFA', border: '#9D86B2',
+      id: 'heukdwaeji', name: '깜도야', shortName: '깜도야', bg: '#F4ECFA', border: '#9D86B2',
       svg: `<svg viewBox="0 0 64 64"><polygon points="15,24 19,11 28,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><polygon points="49,24 45,11 36,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><circle cx="32" cy="35" r="18" fill="#4A464F" stroke="#222026" stroke-width="2.4"/><circle cx="25" cy="31" r="2.3" fill="#FFF"/><circle cx="39" cy="31" r="2.3" fill="#FFF"/><ellipse cx="32" cy="40" rx="8.5" ry="6" fill="#F2A7B5" stroke="#B86B7B" stroke-width="1.8"/><circle cx="29" cy="40" r="1.6" fill="#6E3B47"/><circle cx="35" cy="40" r="1.6" fill="#6E3B47"/></svg>`
     },
     {
