@@ -1278,59 +1278,72 @@
       for (const pf of shuffledFurns) {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        const furnCenterDepth = pf.r + pf.c + (sr + sc) * 0.5;
         let slots = [];
+        // 참고: drawChibiGuest는 gridToIso(g.r + 0.5, g.c + 0.5)에 그리므로
+        // 실제 의자 방석 월드 좌표(chairR, chairC)에서 -0.5를 보정한 정밀 착석 좌표를 배정!
         if (pf.itemId === 'yongdam_campfire') {
           slots = [
-            { r: pf.r + 0.45, c: pf.c + 0.35, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
-            { r: pf.r + 0.55, c: pf.c + 1.35, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 캠핑🔥' },
-            { r: pf.r + 1.35, c: pf.c + 1.15, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '야외 불멍🔥' }
+            { r: pf.r + 0.75, c: pf.c - 0.11, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
+            { r: pf.r - 0.14, c: pf.c + 0.68, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 캠핑🔥' },
+            { r: pf.r + 0.79, c: pf.c + 1.56, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '야외 불멍🔥' }
           ];
         } else if (pf.itemId === 'deco_zone_04') {
           slots = [
-            { r: pf.r + 0.85, c: pf.c + 0.55, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '고원 캠핑⛺' },
-            { r: pf.r + 1.85, c: pf.c + 0.85, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 피크닉☕' },
-            { r: pf.r + 1.45, c: pf.c + 1.95, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '바람 솔솔🌿' }
+            { r: pf.r + 0.38, c: pf.c + 0.27, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '고원 캠핑⛺' },
+            { r: pf.r + 1.61, c: pf.c + 1.51, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '감성 피크닉☕' },
+            { r: pf.r + 0.45, c: pf.c + 1.65, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '바람 솔솔🌿' }
           ];
         } else if (pf.itemId === 'deco_zone_05') {
           slots = [
-            { r: pf.r + 0.35, c: pf.c + 1.15, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
-            { r: pf.r + 1.25, c: pf.c + 0.35, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '따뜻하다🔥' }
+            { r: pf.r - 0.15, c: pf.c + 0.65, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '불멍 힐링🔥' },
+            { r: pf.r + 0.85, c: pf.c - 0.15, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '따뜻하다🔥' },
+            { r: pf.r + 1.08, c: pf.c + 1.05, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '모닥불 온기🔥' }
           ];
         } else if (pf.itemId === 'deco_zone_06') {
           slots = [
-            { r: pf.r + 0.75, c: pf.c + 0.75, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '평상 꿀쉼터🏡' },
-            { r: pf.r + 0.85, c: pf.c + 1.85, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '쿠션 푹신~' },
-            { r: pf.r + 1.85, c: pf.c + 0.85, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '퍼걸러 힐링🌿' },
-            { r: pf.r + 1.85, c: pf.c + 1.85, key: `${pf.uid}_d`, isOutdoorFurn: true, mood: '수다 한잔☕' }
+            { r: pf.r + 0.22, c: pf.c + 0.22, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '평상 꿀쉼터🏡' },
+            { r: pf.r + 0.22, c: pf.c + 1.38, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '쿠션 푹신~' },
+            { r: pf.r + 1.38, c: pf.c + 0.22, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '퍼걸러 힐링🌿' },
+            { r: pf.r + 1.38, c: pf.c + 1.38, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_d`, isOutdoorFurn: true, mood: '수다 한잔☕' }
           ];
         } else if (pf.itemId === 'camping_chair_set') {
+          // 좌측 올리브 체어(-23, +3) & 우측 베이지 체어(+23, -1) 방석 정중앙 착석
           slots = [
-            { r: pf.r + 0.5, c: pf.c + 0.4, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '캠핑 꿀맛⛺' },
-            { r: pf.r + 1.2, c: pf.c + 1.2, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '바람 좋다~' }
+            { r: pf.r + 1.16, c: pf.c + 0.11, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '캠핑 꿀맛⛺' },
+            { r: pf.r - 0.02, c: pf.c + 1.02, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '바람 좋다~' }
           ];
         } else if (pf.itemId === 'yellow_parasol') {
+          // prop_yellow_parasol.png 우측 상단 의자(+16, -8) & 우측 하단 의자(+12, +10) 방석 정중앙 착석 (테이블 가림 방지!)
           slots = [
-            { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 꿀맛☀️' },
-            { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '테라스 힐링' }
+            { r: pf.r - 0.14, c: pf.c + 0.59, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 꿀맛☀️' },
+            { r: pf.r + 0.68, c: pf.c + 1.22, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '테라스 힐링' }
+          ];
+        } else if (pf.itemId === 'sr_oak_sofa') {
+          slots = [
+            { r: pf.r + 0.72, c: pf.c + 0.28, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '푹신 라운지🛋️' },
+            { r: pf.r + 0.28, c: pf.c + 0.72, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '여유 한잔☕' }
           ];
         } else if (pf.itemId === 'wood_table') {
+          // 뒤쪽 벤치(테이블 뒤 레이어) 1석 + 앞쪽 벤치(테이블 앞 레이어) 2석
           slots = [
-            { r: pf.r + 0.05, c: pf.c + 0.1, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '브런치 최고!' },
-            { r: pf.r + 0.45, c: pf.c + 0.5, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '야외 피크닉' },
-            { r: pf.r + 0.45, c: pf.c - 0.15, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
+            { r: pf.r - 0.45, c: pf.c + 0.0,  facing: 1,  renderFront: false, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '브런치 최고!' },
+            { r: pf.r + 0.46, c: pf.c - 0.18, facing: 1,  renderFront: true,  furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '야외 피크닉' },
+            { r: pf.r + 0.46, c: pf.c + 0.22, facing: -1, renderFront: true,  furnDepth: furnCenterDepth, key: `${pf.uid}_c`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
           ];
         } else if (pf.itemId === 'outdoor_bench') {
           slots = [
-            { r: pf.r + 0.2, c: pf.c + 0.2, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
+            { r: pf.r - 0.02, c: pf.c + 0.0,  facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '마이산 뷰🌿' }
           ];
         } else if (sr >= 2) {
           slots = [
-            { r: pf.r + 0.55, c: pf.c + 0.45, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' },
-            { r: pf.r + 1.15, c: pf.c + 1.15, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '여유 한잔☕' }
+            { r: pf.r + 1.1,  c: pf.c + 0.15, facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' },
+            { r: pf.r + 0.05, c: pf.c + 1.05, facing: -1, renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_b`, isOutdoorFurn: true, mood: '여유 한잔☕' }
           ];
         } else {
           slots = [
-            { r: pf.r + 0.15, c: pf.c + 0.15, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' }
+            { r: pf.r + 0.0,  c: pf.c + 0.0,  facing: 1,  renderFront: true, furnDepth: furnCenterDepth, key: `${pf.uid}_a`, isOutdoorFurn: true, mood: '야외 힐링☀️' }
           ];
         }
         for (const sl of slots) {
@@ -1874,6 +1887,9 @@
           if (this.moveToward(g, g.seatTarget.r, g.seatTarget.c, dt)) {
             g.state = 'drinking';
             g.stateTimer = 0;
+            if (g.seatTarget && g.seatTarget.facing) {
+              g.facing = g.seatTarget.facing;
+            }
             g.ateAtOutdoorFurn = Boolean(g.seatTarget && g.seatTarget.isOutdoorFurn);
             g.bubbleIcon = g.menu.icon;
             g.bubbleSub = (g.seatTarget && g.seatTarget.mood) || '야외 힐링☀️';
@@ -2021,24 +2037,35 @@
         queue.push({ depth: (N - 2.2) + (N - 2.4), sub: 2, draw: () => this.drawMiniFlowerPot(ctx, N - 2.2, N - 2.4, '#F59B6E') });
       }
 
-      // (E) 플레이어가 배치한 N×N 가구·설비 (1x1~3x3 중심 깊이 정렬, 바닥 러그는 손님 아래로 정렬)
+      // (E) 플레이어가 배치한 N×N 가구·설비 (실제 시각 중심 깊이 기준 정렬, 바닥 러그는 손님 아래로 정렬)
       st.placedFurniture.forEach((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = (def && def.spanR) || 1;
         const sc = (def && def.spanC) || 1;
         const isFlat = Boolean(def && def.isFloorFlat);
         queue.push({
-          depth: isFlat ? pf.r + pf.c - 0.5 : (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
+          depth: isFlat ? pf.r + pf.c - 0.5 : pf.r + pf.c + (sr + sc) * 0.5,
           sub: isFlat ? 0 : 3,
           draw: () => this.drawIsoFurniture(ctx, pf, ts)
         });
       });
 
-      // (F) 이동/착석 중인 2등신 치비 손님들
+      // (F) 이동/착석 중인 2등신 치비 손님들 (착석 시 해당 가구 기준 앞/뒤 의자 레이어 정밀 보장)
       this.guests.forEach((g) => {
+        let gDepth = g.r + g.c + 1.0;
+        let gSub = 4;
+        if (g.state === 'drinking' && g.seatTarget && Number.isFinite(g.seatTarget.furnDepth)) {
+          if (g.seatTarget.renderFront === false) {
+            gDepth = g.seatTarget.furnDepth - 0.08;
+            gSub = 2;
+          } else {
+            gDepth = g.seatTarget.furnDepth + 0.08 + (g.r + g.c) * 0.001;
+            gSub = 4;
+          }
+        }
         queue.push({
-          depth: g.r + g.c + 0.6,
-          sub: 4,
+          depth: gDepth,
+          sub: gSub,
           draw: () => this.drawChibiGuest(ctx, g, ts)
         });
       });
@@ -4265,8 +4292,8 @@
           ctx.beginPath(); ctx.roundRect(pt.x + ox - 5, pt.y + oy - 12, 10, 10, 3); ctx.fill(); ctx.stroke();
           ctx.beginPath(); ctx.ellipse(pt.x + ox, pt.y + oy, 6.5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         };
-        drawChair(-14, 2);
-        drawChair(14, -2);
+        drawChair(15, -6);
+        drawChair(12, 10);
 
         // 원형 노란 테이블
         ctx.strokeStyle = OUTLINE;
@@ -4341,8 +4368,8 @@
           ctx.beginPath(); ctx.roundRect(pt.x + ox - 8, pt.y + oy - 16, 16, 12, 4); ctx.fill(); ctx.stroke();
           ctx.beginPath(); ctx.ellipse(pt.x + ox, pt.y + oy - 3, 8.5, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         };
-        drawCampChair(-20, 2, '#7EA876');
-        drawCampChair(20, -2, '#E9C893');
+        drawCampChair(-23, 3, '#7EA876');
+        drawCampChair(23, -1, '#E9C893');
 
         // 중앙 롤 우드 캠핑 테이블
         drawIsoBox(ctx, pf.r + 0.55, pf.c + 0.55, 0.9, 0.9, 13, {
@@ -5331,26 +5358,29 @@
       ctx.restore();
     },
 
-    // Step 3 손님 4종 (young_woman / kid / hiker / senior) — Bobbing + 가로 반전 + 그림자
+    // Step 3 손님 4종 (young_woman / kid / hiker / senior) — Bobbing + 착석 포즈 + 가로 반전 + 그림자
     drawChibiGuest(ctx, g, ts) {
       const pt = gridToIso(g.r + 0.5, g.c + 0.5);
+      const isSeated = g.state === 'drinking' && Boolean(g.seatTarget && g.seatTarget.isOutdoorFurn);
       const isWalking = g.state !== 'drinking' && g.state !== 'ordering' && g.state !== 'photo_pose';
       const bob = isWalking ? Math.abs(Math.sin(ts * 0.014 + g.uid)) * 4.5 : 0;
+      const seatLiftY = isSeated ? -6 + Math.sin(ts * 0.004 + g.uid) * 0.8 : 0;
       const look = g.look;
       const sprite = SpriteLoader.getNamed(look.spriteKey);
 
       ctx.save();
       ctx.translate(pt.x, pt.y);
 
-      // 발밑 반투명 타원 그림자
-      ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
+      // 발밑 반투명 타원 그림자 (의자 착석 시 의자 밑 잔잔한 그림자)
+      ctx.fillStyle = isSeated ? 'rgba(74, 49, 35, 0.14)' : 'rgba(74, 49, 35, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(0, 2, 11.5 - bob * 0.35, 4.8 - bob * 0.12, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, isSeated ? 0 : 2, (isSeated ? 9 : 11.5) - bob * 0.35, (isSeated ? 3.6 : 4.8) - bob * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 캐릭터 본체 (상하 바운스 + 이동 방향에 따른 자연스러운 가로 반전)
+      // 캐릭터 본체 (착석 시 의자 방석 높이로 살며시 올리고 무릎 접은 아담한 착석 비율 연출)
       ctx.save();
-      ctx.translate(0, -bob);
+      ctx.translate(0, -bob + seatLiftY);
+      if (isSeated) ctx.scale(1, 0.92);
       if (sprite) {
         const needFlip = (g.facing || 1) !== (look.naturalFacing || 1);
         if (needFlip) ctx.scale(-1, 1);
@@ -5382,28 +5412,30 @@
       }
       ctx.restore();
 
-      // 야외 착석 식사(drinking) 중: 손님 옆 미니 커피·브런치 플레이트 & 따뜻한 김 연출
+      // 야외 음용(drinking) 연출: 테이블 좌석 착석 시엔 공중 부양 접시 없이 테이블 방향 따뜻한 김만 솔솔, 스탠딩 뷰에선 미니 잔 표시
       if (g.state === 'drinking') {
         const steamPhase = (ts * 0.004 + g.uid) % 1;
+        const dirX = (g.facing || 1) * (isSeated ? 9 : 13);
         ctx.save();
-        // 작은 야외 식사 트레이 배지
-        ctx.fillStyle = '#FFFDF7';
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.ellipse(13, -10, 7.5, 4.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#A16236';
-        ctx.beginPath();
-        ctx.arc(13, -11, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-        // 솔솔 올라오는 따뜻한 김
+        if (!isSeated) {
+          ctx.fillStyle = '#FFFDF7';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(dirX, -10, 7.5, 4.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#A16236';
+          ctx.beginPath();
+          ctx.arc(dirX, -11, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 솔솔 올라오는 따뜻한 커피 김
         ctx.strokeStyle = `rgba(255, 253, 247, ${0.85 * (1 - steamPhase)})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(12, -15 - steamPhase * 7);
-        ctx.quadraticCurveTo(15, -18 - steamPhase * 7, 13, -22 - steamPhase * 7);
+        ctx.moveTo(dirX, -18 - steamPhase * 7);
+        ctx.quadraticCurveTo(dirX + 2.5, -21 - steamPhase * 7, dirX + 0.5, -25 - steamPhase * 7);
         ctx.stroke();
         ctx.restore();
       }
@@ -6476,7 +6508,7 @@
           const sc = def.spanC || 1;
           const isFlat = Boolean(def.isFloorFlat);
           queue.push({
-            depth: isFlat ? pf.r + pf.c - 0.5 : (pf.r + sr - 0.5) + (pf.c + sc - 0.5),
+            depth: isFlat ? pf.r + pf.c - 0.5 : pf.r + pf.c + (sr + sc) * 0.5,
             sub: isFlat ? 0 : 3,
             draw: () => this.drawIsoFurniture(ctx, pf, ts)
           });
@@ -6505,7 +6537,7 @@
         // 산책 중인 치비 손님
         np.guests.forEach((g) => {
           queue.push({
-            depth: g.r + g.c + 0.6,
+            depth: g.r + g.c + 1.0,
             sub: 4,
             draw: () => this.drawChibiGuest(ctx, g, ts)
           });
