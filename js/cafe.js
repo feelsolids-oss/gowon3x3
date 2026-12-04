@@ -4693,7 +4693,7 @@
 
       // ★5 달성 시 황금 오라 하단 레이어
       if (stars >= 5) {
-        const rx = itemId === 'golden_hipmangi' || itemId === 'sr_neon_sign' || itemId === 'r_mini_pot' ? 24 : 38;
+        const rx = ['golden_hipmangi', 'sr_neon_sign', 'r_mini_pot', 'r_wood_lantern', 'r_herb_planter'].includes(itemId) ? 24 : 38;
         this.drawFiveStarAura(ctx, 0, 2, rx, ts);
       }
 
@@ -5019,6 +5019,31 @@
         ctx.font = '900 8px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('BREW', 0, -22);
+      } else if (itemId === 'r_wood_lantern') {
+        // R: 고원 원목 무드 등불 (1x1)
+        const lg = 0.8 + Math.sin(ts * 0.006) * 0.18;
+        ctx.fillStyle = `rgba(255, 214, 102, ${0.28 * lg})`;
+        ctx.beginPath(); ctx.ellipse(0, -14, 15, 13, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6E472B';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.roundRect(-9, -6, 18, 6, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = `rgba(255, 236, 153, ${lg})`;
+        ctx.beginPath(); ctx.roundRect(-8, -24, 16, 18, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5C3A21';
+        ctx.beginPath();
+        ctx.moveTo(-11, -24); ctx.lineTo(0, -32); ctx.lineTo(11, -24); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (itemId === 'r_herb_planter') {
+        // R: 로즈마리 향기 화단 (1x1)
+        ctx.fillStyle = '#B07A4B';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.roundRect(-12, -13, 24, 14, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#439A67';
+        ctx.beginPath(); ctx.arc(-6, -18, 6.5, 0, Math.PI * 2); ctx.arc(6, -18, 6.5, 0, Math.PI * 2); ctx.arc(0, -21, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#A7F3D0';
+        ctx.beginPath(); ctx.arc(-2, -23, 2.5, 0, Math.PI * 2); ctx.arc(5, -19, 2.2, 0, Math.PI * 2); ctx.fill();
       } else {
         // R: 미니 도자기 편백 화분 (1x1)
         ctx.fillStyle = '#FFF3E0';

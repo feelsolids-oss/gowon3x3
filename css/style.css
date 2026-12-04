@@ -8208,3 +8208,97 @@ summary,
   justify-content: flex-end;
   max-width: 100%;
 }
+
+/* ==================== 스탬프 조각(0/5) 미니 게이지 & 스탬프 명예 현판 & 10포대 통매입 스타일 ==================== */
+.gacha-stamp-piece-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1.3px dashed rgba(74, 49, 35, 0.18);
+  font-size: 0.72rem;
+}
+
+.gsp-stamps {
+  font-weight: 800;
+  color: var(--espresso);
+}
+
+.gsp-piece-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gsp-piece-label {
+  font-size: 0.69rem;
+  font-weight: 900;
+  color: #b45309;
+  white-space: nowrap;
+}
+
+.gsp-mini-track {
+  width: 68px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f0e3cf;
+  border: 1.5px solid var(--espresso);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.gsp-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffa94d 0%, #ffd43b 100%);
+  transition: width 0.2s ease;
+}
+
+.stamp-info-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.gsp-piece-shop-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff3bf;
+  border: 1.4px solid #d97706;
+  color: #92400e;
+  font-size: 0.69rem;
+  font-weight: 900;
+}
+
+.gsp-shop-track {
+  width: 100%;
+  margin: 4px 0 3px;
+}
+
+.stamp-honor-card {
+  background: linear-gradient(135deg, #fffdf5 0%, #fff3bf 100%);
+  border-color: #c2820a;
+}
+
+.bm-buy-btn.is-mega {
+  background: linear-gradient(180deg, #ffdeeb 0%, #fcc2d7 38%, #ffd43b 100%);
+  border-color: #7c1840;
+  box-shadow: 0 3px 0 #7c1840;
+}
+
+.bm-buy-btn.is-mega .bm-btn-main {
+  color: #3b0d20;
+}
+
+.bm-buy-btn.is-mega .bm-btn-sub {
+  color: #6b1535;
+}

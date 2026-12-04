@@ -127,6 +127,9 @@
         weeklySpecial10UsedWeek: '',
         ownedSpecials: {}
       },
+      // R등급 ★5 만렙 중복 시 적립되는 스탬프 조각(5조각 = 황금 스탬프 +1 자동 전환) & 스탬프 명예 현판 강화 레벨
+      gachaStampPiece: 0,
+      gachaHonorPlaqueLv: 0,
       // 한국 표준시(KST) 매일 자정 갱신 일일 바리스타 미션 3종
       dailyMissions: {
         dateKey: getKstDateKey(),
@@ -239,6 +242,14 @@
         weeklySpecial10UsedWeek: typeof pg.weeklySpecial10UsedWeek === 'string' ? pg.weeklySpecial10UsedWeek : '',
         ownedSpecials: pg.ownedSpecials && typeof pg.ownedSpecials === 'object' ? { ...pg.ownedSpecials } : {}
       };
+
+      const rawStampPiece = Math.max(0, Math.floor(Number(parsed.gachaStampPiece) || 0));
+      const pieceCarryStamps = Math.floor(rawStampPiece / 5);
+      const mergedStampPiece = rawStampPiece % 5;
+      if (pieceCarryStamps > 0) {
+        mergedGacha.stamps += pieceCarryStamps;
+      }
+      const mergedGachaHonorPlaqueLv = Math.max(0, Math.min(9999, Math.floor(Number(parsed.gachaHonorPlaqueLv) || 0)));
 
       const todayKst = getKstDateKey();
       const pdm = parsed.dailyMissions;
@@ -466,6 +477,8 @@
         pendingOfflineReceipt: mergedPendingReceipt,
         dailyCheer: mergedDailyCheer,
         syncedNeighborLikes: mergedSyncedNeighborLikes,
+        gachaStampPiece: mergedStampPiece,
+        gachaHonorPlaqueLv: mergedGachaHonorPlaqueLv,
         beanMarketDate: todayKst,
         beanMarketCount:
           typeof parsed.beanMarketDate === 'string' &&
@@ -593,14 +606,42 @@
 
   function grantSpecialCopy(item) {
     const gs = state.gachaState;
+    const cfg = GAME_CONFIG.GACHA;
     const prev = gs.ownedSpecials[item.id];
     const prevCount = prev ? prev.count : 0;
     const prevStars = prev ? prev.stars : 0;
     const keepNickname = prev && typeof prev.customNickname === 'string' ? prev.customNickname : '';
 
-    // 이미 ★5 만렙이면 황금 스탬프로 자동 전환!
+    // ★5 만렙 중복 변환 규칙 일원화 (원두·골드 지급 없이 순수 스탬프/조각으로만 전환!)
+    // - SSR ★5 중복: 황금 스탬프 +3개
+    // - SR  ★5 중복: 황금 스탬프 +1개
+    // - R   ★5 중복: 스탬프 조각 +1개 (5개 누적 시 자동으로 황금 스탬프 +1개 전환!)
     if (prevStars >= 5) {
-      const bonusStamps = GAME_CONFIG.GACHA.maxStarStampReward || 3;
+      if (item.rarity === 'R') {
+        const addPieces = cfg.maxStarRPieceReward || 1;
+        const perStamp = cfg.stampPiecesPerStamp || 5;
+        const totalPieces = Math.max(0, Math.floor(Number(state.gachaStampPiece) || 0)) + addPieces;
+        const autoStamps = Math.floor(totalPieces / perStamp);
+        state.gachaStampPiece = totalPieces % perStamp;
+        if (autoStamps > 0) {
+          gs.stamps += autoStamps;
+        }
+        return {
+          isNew: false,
+          prevStars: 5,
+          newStars: 5,
+          count: prevCount,
+          upgradedStar: false,
+          convertedStamps: autoStamps,
+          convertedPieces: addPieces,
+          currentPieces: state.gachaStampPiece,
+          piecesPerStamp: perStamp
+        };
+      }
+
+      const bonusStamps = item.rarity === 'SR'
+        ? (cfg.maxStarSrStampReward || 1)
+        : (cfg.maxStarSsrStampReward || 3);
       gs.stamps += bonusStamps;
       return {
         isNew: false,
@@ -608,7 +649,10 @@
         newStars: 5,
         count: prevCount,
         upgradedStar: false,
-        convertedStamps: bonusStamps
+        convertedStamps: bonusStamps,
+        convertedPieces: 0,
+        currentPieces: Math.max(0, Math.floor(Number(state.gachaStampPiece) || 0)),
+        piecesPerStamp: cfg.stampPiecesPerStamp || 5
       };
     }
 
@@ -621,7 +665,10 @@
       newStars,
       count: newCount,
       upgradedStar: prevStars > 0 && newStars > prevStars,
-      convertedStamps: 0
+      convertedStamps: 0,
+      convertedPieces: 0,
+      currentPieces: Math.max(0, Math.floor(Number(state.gachaStampPiece) || 0)),
+      piecesPerStamp: cfg.stampPiecesPerStamp || 5
     };
   }
 
@@ -747,10 +794,7 @@
       } else {
         const rPool = COMMON_GACHA_POOL.R;
         const item = rPool[Math.floor(Math.random() * rPool.length)];
-        if (item.rewardType === 'beans') {
-          state.beans += item.amount;
-          results.push({ rarity: 'R', item, detailText: `원두 +${item.amount}개 획득` });
-        } else if (item.rewardType === 'hint_ticket') {
+        if (item.rewardType === 'hint_ticket') {
           gs.hintTickets += item.amount;
           results.push({ rarity: 'R', item, detailText: `사천성 힌트권 +1 (보유 ${gs.hintTickets}장)` });
         } else if (item.rewardType === 'shuffle_ticket') {
@@ -758,13 +802,23 @@
           results.push({ rarity: 'R', item, detailText: `사천성 패섞기권 +1 (보유 ${gs.shuffleTickets}장)` });
         } else {
           const grant = grantSpecialCopy(item);
+          let rDetail = '';
+          if (grant.convertedPieces) {
+            rDetail = grant.convertedStamps > 0
+              ? `★5 중복 → 🔸조각 완성! 🏅황금 스탬프 +${grant.convertedStamps}개!`
+              : `★5 중복 → 🔸스탬프 조각 +1 (${grant.currentPieces}/${grant.piecesPerStamp})`;
+          } else if (grant.isNew) {
+            rDetail = `NEW! ★1 획득 (한정판 보관함)`;
+          } else if (grant.upgradedStar) {
+            rDetail = `★${grant.prevStars} → ★${grant.newStars} 돌파!`;
+          } else {
+            rDetail = `보유 ${grant.count}개 (★${grant.newStars})`;
+          }
           results.push({
             rarity: 'R',
             item,
             ...grant,
-            detailText: grant.convertedStamps
-              ? `★5 중복 → 황금 스탬프 +${grant.convertedStamps}개!`
-              : `한정판 보관함 지급 (★${grant.newStars})`
+            detailText: rDetail
           });
         }
       }
@@ -1179,6 +1233,10 @@
       const bmc = Number(dataObj.beanMarketCount);
       if (!Number.isFinite(bmc) || bmc < 0 || bmc > 999999) return false;
     }
+    if (typeof dataObj.gachaStampPiece !== 'undefined') {
+      const sp = Number(dataObj.gachaStampPiece);
+      if (!Number.isFinite(sp) || sp < 0 || sp > 999999) return false;
+    }
     return true;
   }
 
@@ -1287,6 +1345,30 @@
     return { ok: true, item, grant };
   }
 
+  // 스탬프 교환소 졸업자용 영구 명예 보상 무한 교환 (황금 스탬프 10개 -> ✨영구 분위기 +30 & 명예 후원 배지 강화, 원두 지급 없음)
+  function exchangeStampForHonor() {
+    const cfg = GAME_CONFIG.GACHA;
+    const cost = cfg.honorStampExchangeCost || 10;
+    const vibeGain = cfg.honorStampVibeBonus || 30;
+    if (state.gachaState.stamps < cost) {
+      return {
+        ok: false,
+        reason: `황금 스탬프가 부족해요! (필요: ${cost}개 / 보유: ${state.gachaState.stamps}개)`
+      };
+    }
+    state.gachaState.stamps -= cost;
+    state.gachaHonorPlaqueLv = Math.max(0, Math.floor(Number(state.gachaHonorPlaqueLv) || 0)) + 1;
+    save();
+    return {
+      ok: true,
+      cost,
+      vibeGain,
+      newLv: state.gachaHonorPlaqueLv,
+      totalVibeBonus: state.gachaHonorPlaqueLv * vibeGain,
+      remainStamps: state.gachaState.stamps
+    };
+  }
+
   function recallPlacedFurniture(uid) {
     const idx = state.placedFurniture.findIndex((p) => p.uid === uid);
     if (idx < 0) return false;
@@ -1338,21 +1420,23 @@
     const nextOrder = count + 1;
     const cost1 = getBulkBeanCost(count, 1);
     const cost5 = getBulkBeanCost(count, c.bulkPackCount);
+    const megaPacks = c.megaPackCount || 10;
+    const cost10 = getBulkBeanCost(count, megaPacks);
     const countdown = getKstMidnightCountdown(nowMs);
     const curGold = Math.max(0, Math.floor(Number(state.gold) || 0));
     const curBeans = Math.max(0, Math.floor(Number(state.beans) || 0));
 
     let tierKey = 'retail';
-    let tierBadge = `🟢 오늘의 특가 구간 (남은 특가 ${Math.max(0, c.retailMaxOrder - count)}/${c.retailMaxOrder}회)`;
-    if (nextOrder > c.premiumMaxOrder) {
+    let tierBadge = `🟢 초반 소매 구간 (${nextOrder}회차 · 1포대 +${c.beansPerPack}개)`;
+    if (nextOrder >= 9) {
       tierKey = 'whale';
-      tierBadge = `🔥 큰손 경매 구간 (오늘 ${count}포대 매입${cost1 >= c.maxPriceCap ? ' · 상한선 도달' : ''})`;
-    } else if (nextOrder > c.wholesaleMaxOrder) {
+      tierBadge = `🔥 큰손 복리 경매 구간 (오늘 ${count}포대 매입 · 1.65배 할증 중)`;
+    } else if (nextOrder >= 6) {
       tierKey = 'premium';
-      tierBadge = `🔥 큰손 경매 구간 · 프리미엄 (오늘 ${count}포대 매입)`;
-    } else if (nextOrder > c.retailMaxOrder) {
+      tierBadge = `🟠 복리 경매 할증 구간 (오늘 ${count}포대 매입 · 회당 ×1.65)`;
+    } else if (nextOrder >= 3) {
       tierKey = 'wholesale';
-      tierBadge = `🟡 일반 도매 할증 중 (오늘 ${count}포대 매입)`;
+      tierBadge = `🟡 일반 도매 구간 (오늘 ${count}포대 매입 · 1포대 +${c.beansPerPack}개)`;
     }
 
     return {
@@ -1362,10 +1446,15 @@
       beansPerPack: c.beansPerPack,
       bulkPacks: c.bulkPackCount,
       bulkBeans: c.beansPerPack * c.bulkPackCount,
+      megaPacks,
+      megaBeans: c.beansPerPack * megaPacks,
       cost1,
       cost5,
+      cost10,
       canAfford1: curGold >= cost1,
       canAfford5: curGold >= cost5,
+      canAfford10: curGold >= cost10,
+      confirmThreshold: c.confirmGoldThreshold || 1000000,
       tierKey,
       tierBadge,
       countdownText: countdown.text,
@@ -1377,7 +1466,9 @@
   function buyBeanMarketPacks(packs = 1) {
     ensureBeanMarketDaily(Date.now());
     const c = BEAN_MARKET_CONFIG;
-    const safePacks = Number(packs) === c.bulkPackCount ? c.bulkPackCount : 1;
+    const nPacks = Number(packs);
+    const megaPacks = c.megaPackCount || 10;
+    const safePacks = nPacks === megaPacks ? megaPacks : nPacks === c.bulkPackCount ? c.bulkPackCount : 1;
     const curCount = Math.max(0, Math.floor(Number(state.beanMarketCount) || 0));
     const totalCost = getBulkBeanCost(curCount, safePacks);
     const curGold = Number(state.gold) || 0;
@@ -1388,7 +1479,7 @@
     if (curGold < totalCost) {
       return {
         ok: false,
-        reason: `골드가 부족해요! (필요 🪙 ${totalCost.toLocaleString()}G / 보유 🪙 ${Math.floor(curGold).toLocaleString()}G)`
+        reason: `골드가 부족해요! (필요 🪙 ${formatKoreanGold(totalCost)} / 보유 🪙 ${formatKoreanGold(curGold)})`
       };
     }
 
@@ -1606,16 +1697,20 @@
     };
   }
 
-  // ==================== 로열티 합연산 밸런스 & 6시간 금고 상한(Vault Cap) 상수 ====================
-  const SUPPLY_BOOST_BONUS_PCT = 0.50;      // 전 지점 원두 보급 버프: 기본 로열티 기준 +50% 합연산 (단독 시 1.5x)
-  const LANDMARK_COMPLETE_BONUS_PCT = 0.10; // 지점 5대 슬롯 완전 완공 시 기본 로열티 +10% 합연산
-  const GRAND_MASTER_ROYALTY_PCT = 0.25;    // 그랜드 마스터 달성 시 기본 로열티 +25% 합연산
-  const ROYALTY_VAULT_MAX_HOURS = 6;        // 최대 6시간 분량까지만 금고 누적 인정
-  const ROYALTY_VAULT_MIN_CAP = 30000;      // 금고 최소 보장 보관 한도 (30,000G)
-  const ROYALTY_VAULT_HARD_CAP = 200000;    // 전 지점 완공·풀버프 포함 금고 절대 상한 (200,000G)
+  // ==================== 로열티 합연산 밸런스(100만G/시 기준) & 5시간 금고 상한(Vault Cap) 상수 ====================
+  const SUPPLY_BOOST_MULT = 1.5;              // 전 지점 원두 보급 버프: 최종 로열티 1.5x (+50%)
+  const SUPPLY_BOOST_BONUS_PCT = 0.50;
+  const LANDMARK_COMPLETE_BONUS_PCT = 0.15;   // 지점 5대 슬롯 완전 완공 시 기본 로열티 +15% 합연산
+  const GRAND_MASTER_ROYALTY_PCT = 0.15;      // 그랜드 마스터 달성 시 기본 로열티 +15% 합연산
+  const ROYALTY_VAULT_MAX_HOURS = 5;          // 최대 5시간 분량까지만 금고 누적 인정
+  const ROYALTY_VAULT_MIN_CAP = 50000;        // 금고 최소 보장 보관 한도 (50,000G)
+  const ROYALTY_VAULT_HARD_CAP = 7500000;     // 풀마스터 포함 금고 절대 하드캡 (7,500,000G)
 
   function getFranchiseMetrics(nowMs = Date.now()) {
     const sb = getSignatureBuffs();
+    const ib = getInteriorBuffs();
+    const rb = getRegularGuestBuffs();
+    const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     let openTotalCount = 0;
     let openExtraCount = 0;
     let pureRoyaltyPerMin = 0;
@@ -1625,6 +1720,7 @@
     const openTownNames = [];
     const branchRoyaltyMap = {};
     const branchEffectiveRoyaltyMap = {};
+    const openBranchCalcList = [];
 
     const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
     const boostActive = boostUntil > nowMs;
@@ -1633,6 +1729,7 @@
       ? GRAND_MASTER_ROYALTY_PCT
       : 0;
 
+    // 1차 패스: 오픈 지점 확인 + 지점 자체 슬롯 합연산 보너스 & 지점 분위기 합산
     FRANCHISE_BRANCHES.forEach((br) => {
       const bs = getBranchState(br.id);
       const isOpen = br.isHeadquarters || bs.tier >= 1;
@@ -1656,30 +1753,13 @@
       const mgrSpec = FRANCHISE_SLOT_DEFS.manager.tiers[Math.max(0, Math.min(4, bs.managerLv - 1))];
       const isComplete = isBranchCompleteLandmark(br.id);
 
-      // 1) 지점 내 5대 슬롯 + 완전 완공 보너스 모두 순수 합연산 (풀완공 시 1.0 + 0.40 + 0.16 + 0.15 + 0.18 + 0.21 + 0.10 = 2.20x)
       const slotAddPct =
         (tSpec.royaltyBonusPct || 0) +
         (terSpec ? terSpec.royaltyBonusPct : 0) +
         (pickSpec ? pickSpec.royaltyBonusPct : 0) +
         (landSpec ? landSpec.royaltyBonusPct : 0) +
-        (mgrSpec ? mgrSpec.royaltyBonusPct : 0) +
-        (isComplete ? LANDMARK_COMPLETE_BONUS_PCT : 0);
-      const branchPure = br.baseRoyaltyPerMin * (1 + slotAddPct);
-
-      // 2) 시그니처 연구 · 그랜드 마스터 · 원두 보급(+50%) 모두 곱연산 없이 기본 로열티 기준 합연산(+ %) 적용!
-      const branchSigPct = sb.branchRoyaltyBonusMap[br.id] || 0;
-      const normalBuffPct = branchSigPct + sb.globalRoyaltyBonusPct + gmBonusPct;
-      const boostedBuffPct = normalBuffPct + SUPPLY_BOOST_BONUS_PCT;
-
-      const brNormal = branchPure * (1 + normalBuffPct);
-      const brBoosted = branchPure * (1 + boostedBuffPct);
-      const brEffective = boostActive ? brBoosted : brNormal;
-
-      pureRoyaltyPerMin += branchPure;
-      normalRoyaltyPerMin += brNormal;
-      boostedRoyaltyPerMin += brBoosted;
-      branchRoyaltyMap[br.id] = Math.round(brNormal * 10) / 10;
-      branchEffectiveRoyaltyMap[br.id] = Math.round(brEffective * 10) / 10;
+        (mgrSpec ? mgrSpec.royaltyBonusPct : 0);
+      const completeAddPct = isComplete ? LANDMARK_COMPLETE_BONUS_PCT : 0;
 
       franchiseVibeBonus +=
         tSpec.vibeBonus +
@@ -1688,6 +1768,49 @@
         (landSpec ? landSpec.vibe : 0) +
         (mgrSpec ? mgrSpec.vibe : 0) +
         (isComplete ? 45 : 0);
+
+      openBranchCalcList.push({ br, slotAddPct, completeAddPct });
+    });
+
+    // 본점 시너지 합연산 보너스 (분위기 Lv.1~6 최대 +10% + 실내바 Lv.0~25 최대 +8% + 단골 ★3 최대 +4% = 최대 +22%)
+    let furnScoreApprox = 0;
+    if (Array.isArray(state.placedFurniture)) {
+      state.placedFurniture.forEach((pf) => {
+        const def = ALL_FURNITURE_MAP[pf.itemId];
+        if (def) furnScoreApprox += def.interiorScore || 0;
+      });
+    }
+    const approxTotalVibe = bStage.interiorBonus + ib.vibeBonus + sb.vibeBonus + franchiseVibeBonus + rb.vibeBonus + furnScoreApprox;
+    let cafeLvNum = 1;
+    CAFE_LEVELS.forEach((lvObj) => {
+      if (approxTotalVibe >= lvObj.minScore) cafeLvNum = lvObj.level;
+    });
+    const hqSynergyAddPct =
+      Math.max(0, cafeLvNum - 1) * 0.02 +
+      (ib.totalLevel || 0) * 0.0032 +
+      (rb.maxStarCount || 0) * 0.005;
+
+    // 2차 패스: 모든 내부·본점·시그니처·마스터 보너스를 순수 합연산으로 계산하고, 원두 보급은 최종 1.5x 적용!
+    openBranchCalcList.forEach(({ br, slotAddPct, completeAddPct }) => {
+      const branchSigPct = sb.branchRoyaltyBonusMap[br.id] || 0;
+      const totalAddPct =
+        slotAddPct +
+        completeAddPct +
+        hqSynergyAddPct +
+        branchSigPct +
+        sb.globalRoyaltyBonusPct +
+        gmBonusPct;
+
+      const branchPure = br.baseRoyaltyPerMin * (1 + slotAddPct + completeAddPct);
+      const brNormal = Math.round(br.baseRoyaltyPerMin * (1 + totalAddPct));
+      const brBoosted = Math.round(brNormal * SUPPLY_BOOST_MULT);
+      const brEffective = boostActive ? brBoosted : brNormal;
+
+      pureRoyaltyPerMin += branchPure;
+      normalRoyaltyPerMin += brNormal;
+      boostedRoyaltyPerMin += brBoosted;
+      branchRoyaltyMap[br.id] = brNormal;
+      branchEffectiveRoyaltyMap[br.id] = brEffective;
     });
 
     const normalHourly = Math.round(normalRoyaltyPerMin * 60);
@@ -1703,7 +1826,7 @@
       openTotalCount,
       openExtraCount,
       openTownNames,
-      pureRoyaltyPerMin,
+      pureRoyaltyPerMin: Math.round(pureRoyaltyPerMin),
       pureRoyaltyPerHour: Math.round(pureRoyaltyPerMin * 60),
       baseRoyaltyPerMin: normalRoyaltyPerMin,
       normalRoyaltyPerMin,
@@ -1715,9 +1838,11 @@
       branchRoyaltyMap,
       branchEffectiveRoyaltyMap,
       franchiseVibeBonus,
+      hqSynergyAddPct,
       boostActive,
       boostUntil,
       boostRemainMs,
+      boostMult: boostActive ? SUPPLY_BOOST_MULT : 1.0,
       supplyBoostBonusPct: SUPPLY_BOOST_BONUS_PCT,
       grandMasterRoyaltyBonusPct: gmBonusPct,
       vaultCap,
@@ -2026,6 +2151,8 @@
     });
 
     const honorLv = Math.max(0, Math.floor(Number(state.honorDonationLv) || 0));
+    const plaqueLv = Math.max(0, Math.floor(Number(state.gachaHonorPlaqueLv) || 0));
+    const plaqueVibePerLv = (GAME_CONFIG.GACHA && GAME_CONFIG.GACHA.honorStampVibeBonus) || 30;
     // 그랜드 마스터 달성 OR (본점 최종 완공 Stage 4 + 11개 전 지점 오픈) 시 무한 나눔 출동 개방
     const honorUnlocked = Boolean(m4Done || (state.buildingStage >= 4 && openTotalCount >= 11));
     const highestTier = Math.max(claimedTier, achievedTier);
@@ -2042,10 +2169,11 @@
     const isGoldenAuraUnlocked = Boolean(claimed.m3_coffee_king);
     const isGoldenAuraActive = Boolean(isGoldenAuraUnlocked && state.goldenAuraEnabled !== false);
     const puzzleGoldBonusPct = claimed.m2_roaster_master ? 0.15 : 0;
-    const permanentVibeBonus = (claimed.m1_pioneer ? 120 : 0) + honorLv * 25;
+    const permanentVibeBonus = (claimed.m1_pioneer ? 120 : 0) + honorLv * 25 + plaqueLv * plaqueVibePerLv;
     const grandMasterRoyaltyBonusPct = claimed.m4_grand_master ? GRAND_MASTER_ROYALTY_PCT : 0;
-    // 랭킹 전송용 통합 master_tier: 0~4(기본 업적 등급) + 명예 후원 레벨 반영(4 + honorLv)
-    const rankingMasterTier = honorLv > 0 ? Math.max(4, highestTier) + honorLv : highestTier;
+    const totalHonorRankBonus = honorLv + plaqueLv;
+    // 랭킹 전송용 통합 master_tier: 0~4(기본 업적 등급) + 명예 후원·스탬프 명예 현판 레벨 반영
+    const rankingMasterTier = totalHonorRankBonus > 0 ? Math.max(4, highestTier) + totalHonorRankBonus : highestTier;
 
     return {
       achievements,
@@ -3700,6 +3828,7 @@
     getGachaPricingInfo,
     pullGacha,
     exchangeStampForSpecial,
+    exchangeStampForHonor,
     recallPlacedFurniture,
     removePlacedFurniture,
     ensureBeanMarketDaily,

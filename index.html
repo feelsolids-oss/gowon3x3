@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261204v" />
+  <link rel="stylesheet" href="css/style.css?v=20261204w" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -444,17 +444,17 @@
             </div>
 
             <div id="franchiseBoostBanner" class="fv-boost-banner hidden">
-              🔥 전 지점 원두 보급 버프 가동 중 <strong id="franchiseBoostTimerTxt">30:00</strong> (+50% 보급 버프!)
+              🔥 전 지점 원두 보급 버프 가동 중 <strong id="franchiseBoostTimerTxt">30:00</strong> (로열티 +50%!)
             </div>
 
             <div id="franchiseVaultFullBadge" class="fv-vault-full-badge hidden" role="status">
-              🏦 금고 가득 참! 정산 필요 (최대 6시간분 보관 한도 도달)
+              🏦 금고 가득 참 (MAX)! 정산 필요 (최대 5시간분 보관 한도 도달)
             </div>
 
             <div class="fv-vault-row">
               <div class="fv-vault-amount">
-                <span>🏦 로열티 정산 금고 <small class="fv-vault-cap-hint">(최대 6시간)</small></span>
-                <strong id="franchiseVaultGoldTxt">🪙 0G / 30,000G</strong>
+                <span>🏦 로열티 정산 금고 <small class="fv-vault-cap-hint">(최대 5시간)</small></span>
+                <strong id="franchiseVaultGoldTxt">🪙 0G / 50,000G</strong>
               </div>
               <div class="fv-vault-actions">
                 <button id="collectRoyaltyBtn" class="lc-btn" type="button">💰 정산</button>
@@ -691,7 +691,7 @@
             <span class="cap-ball c1">☕</span>
             <span class="cap-ball c2">✨</span>
             <span class="cap-ball c3">🏆</span>
-            <span class="cap-ball c4">🫘</span>
+            <span class="cap-ball c4">🪴</span>
             <span class="cap-ball c5">💛</span>
             <span class="cap-ball c6">🌸</span>
           </div>
@@ -719,6 +719,15 @@
           </div>
           <div class="bar-track">
             <div id="gachaPityFill" class="bar-fill pity-fill" style="width: 0%"></div>
+          </div>
+          <div class="gacha-stamp-piece-row">
+            <span class="gsp-stamps">🏅 황금 스탬프 <strong id="gachaPullStampCount">0개</strong></span>
+            <div class="gsp-piece-wrap">
+              <span id="gachaPullPieceText" class="gsp-piece-label">🔸 스탬프 조각 (0 / 5)</span>
+              <div class="gsp-mini-track" aria-hidden="true">
+                <div id="gachaPullPieceFill" class="gsp-mini-fill" style="width: 0%"></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -749,8 +758,14 @@
       <!-- 탭 2: 황금 스탬프 복각 교환소 -->
       <div id="gachaStampView" class="modal-subpanel hidden">
         <div class="stamp-info-bar">
-          <span>🏅 보유 황금 스탬프: <strong id="stampCountBig">0개</strong></span>
-          <small>★5 만렙 구조물 중복 획득 시 +3개 자동 적립! (15개로 복각 SSR 교환)</small>
+          <div class="stamp-info-top">
+            <span>🏅 보유 황금 스탬프: <strong id="stampCountBig">0개</strong></span>
+            <span id="stampPieceShopText" class="gsp-piece-shop-pill">🔸 조각 0 / 5</span>
+          </div>
+          <div class="gsp-mini-track gsp-shop-track" aria-hidden="true">
+            <div id="stampPieceShopFill" class="gsp-mini-fill" style="width: 0%"></div>
+          </div>
+          <small>★5 중복 보상: SSR +3개 · SR +1개 · R 🔸조각 +1 (5조각 모이면 스탬프 +1 자동 전환!)</small>
         </div>
         <div id="stampShopList" class="modal-list"></div>
       </div>
@@ -1550,18 +1565,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 13개 JS 모듈 -->
-  <script src="js/config.js?v=20261204v"></script>
+  <script src="js/config.js?v=20261204w"></script>
   <script src="js/svgAssets.js?v=20261204h"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261204v"></script>
+  <script src="js/state.js?v=20261204w"></script>
   <script src="js/ranking.js?v=20261204j"></script>
   <script src="js/puzzle.js?v=20261204s"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
-  <script src="js/cafe.js?v=20261204q"></script>
+  <script src="js/cafe.js?v=20261204w"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261204v"></script>
+  <script src="js/main.js?v=20261204w"></script>
 </body>
 </html>

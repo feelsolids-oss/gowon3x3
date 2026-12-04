@@ -28,6 +28,8 @@
     getSignatureResearchCost,
     MASTER_ACHIEVEMENTS,
     getHonorDonationCost,
+    formatKoreanGold,
+    getBulkBeanCost,
     getStageSpec
   } = window.CBConfig;
 
@@ -421,7 +423,7 @@
 
     if (boostBadge) {
       if (sup.boostActive) {
-        boostBadge.textContent = `🔥 보급 +50% · ${formatBoostMmSs(sup.boostRemainMs)}`;
+        boostBadge.textContent = `🔥 보급 1.5x · ${formatBoostMmSs(sup.boostRemainMs)}`;
         boostBadge.classList.remove('hidden');
       } else {
         boostBadge.classList.add('hidden');
@@ -464,14 +466,14 @@
       AudioFX.wrong();
       showToast(res.reason);
       if (res.missing === 'beans') {
-        showToast('💡 사천성 퍼즐에서 원두를 모으면 전 지점 +50% 보급 버프를 보낼 수 있어요!');
+        showToast('💡 사천성 퍼즐에서 원두를 모으면 전 지점 로열티 +50%(1.5x) 보급 버프를 보낼 수 있어요!');
       }
       return;
     }
     AudioFX.gachaSsrFanfare();
     launchGoldenConfetti();
     flyRewards(0, res.instantGold);
-    showToast(`📦 커피부릉이 ${res.openTotalCount}개 지점에 원두 보급 완료! 즉시 +${res.instantGold.toLocaleString()}G · 30분간 +50% 보급 버프!`);
+    showToast(`📦 커피부릉이 ${res.openTotalCount}개 지점에 원두 보급 완료! 즉시 +${res.instantGold.toLocaleString()}G · 30분간 로열티 +50%(1.5x)!`);
     syncHud();
     syncTruckBar();
     if (cafeSpaceTab === 'franchise') renderFranchisePanel(true);
@@ -599,10 +601,10 @@
       $('franchiseOpenCountTxt').textContent = `출점 현황 ${fm.openTotalCount} / ${FRANCHISE_BRANCHES.length}호점`;
     }
     if ($('franchiseRoyaltyRateTxt')) {
-      $('franchiseRoyaltyRateTxt').textContent = `${hourlyRoyalty.toLocaleString()}G/시${fm.boostActive ? ' (+50%)' : ''}`;
+      $('franchiseRoyaltyRateTxt').textContent = `${hourlyRoyalty.toLocaleString()}G/시${fm.boostActive ? ' (1.5x!)' : ''}`;
     }
     if ($('franchiseVaultGoldTxt')) {
-      $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G / ${vaultCap.toLocaleString()}G`;
+      $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G / ${vaultCap.toLocaleString()}G${isFull ? ' (MAX)' : ''}`;
     }
     const fullBadge = $('franchiseVaultFullBadge');
     if (fullBadge) {
@@ -664,7 +666,7 @@
     if (res.justOpened) {
       showToast(`🎉 [${res.branch.branchName}] 첫 오픈! 핸드드립 부스 & 시그니처 [${res.branch.sig.icon} ${res.branch.sig.name}] 해금!`);
     } else if (res.justCompletedLandmark) {
-      showToast(`👑 [${res.branch.branchName}] 랜드마크 완전 완공!! 황금 테두리 & 기본 로열티 +10% 보너스 점등!`);
+      showToast(`👑 [${res.branch.branchName}] 랜드마크 완전 완공!! 황금 테두리 & 기본 로열티 +15% 보너스 점등!`);
     } else {
       showToast(`✨ [${res.branch.town}] ${res.slotDef.icon} ${res.slotDef.name} Lv.${res.newLv} 완료!`);
     }
@@ -732,12 +734,11 @@
     if (stageCard) stageCard.classList.toggle('is-complete', !br.isHeadquarters && isComplete);
 
     const effPerMin = (fm.branchEffectiveRoyaltyMap && fm.branchEffectiveRoyaltyMap[br.id]) || fm.branchRoyaltyMap[br.id] || 0;
-    const effPerHour = Math.round(effPerMin * 60);
     if ($('frStageTitlePill')) {
       $('frStageTitlePill').textContent = br.isHeadquarters
         ? '1호점 · 진안읍 본점'
         : isOpen
-          ? `${br.order}호점 · ${br.town} (+${effPerHour.toLocaleString()}G/시)`
+          ? `${br.order}호점 · ${br.town} (+${effPerMin.toLocaleString()}G/분)`
           : `${br.order}호점 · ${br.branchName} (미개설)`;
     }
     if ($('frCompleteBadge')) {
@@ -763,7 +764,7 @@
         const canAfford = st.gold >= cost.goldCost && st.beans >= cost.beanCost;
         if (openSub) {
           openSub.textContent = check.ok
-            ? `📍 ${br.town} · ${br.landmark} (오픈 시 시간당 +${Math.round(br.baseRoyaltyPerMin * 60).toLocaleString()}G/시 & 시그니처 해금!)`
+            ? `📍 ${br.town} · ${br.landmark} (오픈 시 분당 +${br.baseRoyaltyPerMin.toLocaleString()}G/분 & 시그니처 해금!)`
             : check.reason;
         }
         if (openBtn) {
@@ -858,7 +859,7 @@
     // 오픈된 지점: 5개 고정 슬롯 업그레이드 카드 + 완전 완공 배너 + 시그니처 바로가기
     const slotOrder = ['building', 'terrace', 'pickup', 'landmark', 'manager'];
     const completeBannerHtml = isComplete
-      ? '<div class="fr-complete-banner">👑 랜드마크 완전 완공 달성! 이 지점 기본 로열티 +10% 합연산 보너스 & 황금 테두리 적용 중!</div>'
+      ? '<div class="fr-complete-banner">👑 랜드마크 완전 완공 달성! 이 지점 기본 로열티 +15% 합연산 보너스 & 황금 테두리 적용 중!</div>'
       : '';
 
     const cardsHtml = slotOrder.map((slotId) => {
@@ -1490,12 +1491,19 @@
     const remainPity = Math.max(1, cfg.pityLimit - gs.pityCount);
     const pricing = State.getGachaPricingInfo();
     const freeTix = pricing.freeTickets;
+    const pieces = Math.max(0, Math.floor(Number(st.gachaStampPiece) || 0));
+    const perStamp = cfg.stampPiecesPerStamp || 5;
+    const piecePct = Math.min(100, Math.round((pieces / perStamp) * 100));
+
     $('gachaPityText').innerHTML = `🎯 확정 획득까지 <strong>${remainPity}회</strong> (${gs.pityCount}/${cfg.pityLimit})`;
     $('gachaPityFill').style.width = `${Math.min(100, (gs.pityCount / cfg.pityLimit) * 100)}%`;
     $('gachaMyGold').textContent = freeTix > 0
       ? `🎟️${freeTix}장 · ${Math.floor(st.gold).toLocaleString()}G`
       : `${Math.floor(st.gold).toLocaleString()}G`;
     $('gachaStampPill').textContent = gs.stamps;
+    if ($('gachaPullStampCount')) $('gachaPullStampCount').textContent = `${gs.stamps}개`;
+    if ($('gachaPullPieceText')) $('gachaPullPieceText').textContent = `🔸 스탬프 조각 (${pieces} / ${perStamp})`;
+    if ($('gachaPullPieceFill')) $('gachaPullPieceFill').style.width = `${piecePct}%`;
 
     // 1) 1회 뽑기 버튼 (무료 뽑기권 최우선 차감, 일반 5,000G)
     const pull1Btn = $('gachaPull1Btn');
@@ -1616,13 +1624,21 @@
   function renderStampShop() {
     const st = State.get();
     const gs = st.gachaState;
-    const cost = GAME_CONFIG.GACHA.stampExchangeCost;
+    const cfg = GAME_CONFIG.GACHA;
+    const cost = cfg.stampExchangeCost;
+    const honorCost = cfg.honorStampExchangeCost || 10;
+    const honorVibe = cfg.honorStampVibeBonus || 30;
+    const plaqueLv = Math.max(0, Math.floor(Number(st.gachaHonorPlaqueLv) || 0));
+    const pieces = Math.max(0, Math.floor(Number(st.gachaStampPiece) || 0));
+    const perStamp = cfg.stampPiecesPerStamp || 5;
     const pickupId = getWeeklyPickupInfo().item.id;
 
     $('stampCountBig').textContent = `${gs.stamps}개`;
     $('gachaStampPill').textContent = gs.stamps;
+    if ($('stampPieceShopText')) $('stampPieceShopText').textContent = `🔸 스탬프 조각 (${pieces} / ${perStamp})`;
+    if ($('stampPieceShopFill')) $('stampPieceShopFill').style.width = `${Math.min(100, Math.round((pieces / perStamp) * 100))}%`;
 
-    $('stampShopList').innerHTML = WEEKLY_GACHA_POOL.map((item) => {
+    const ssrCardsHtml = WEEKLY_GACHA_POOL.map((item) => {
       const owned = State.getOwnedSpecial(item.id);
       const isMax = Boolean(owned && owned.stars >= 5);
       const canBuy = !isMax && gs.stamps >= cost;
@@ -1652,6 +1668,24 @@
         </article>`;
     }).join('');
 
+    const canHonor = gs.stamps >= honorCost;
+    const honorCardHtml = `
+      <article class="list-card stamp-honor-card">
+        <div class="lc-top">
+          <span class="lc-title">✨ 진안고원 명예 로스터리 현판 강화</span>
+          <span class="lc-tag ok">무한 교환 · Lv.${plaqueLv}</span>
+        </div>
+        <p class="lc-desc">복각 SSR을 모두 졸업한 오너님도 황금 스탬프를 모아 매장 영구 분위기와 명예 후원 배지를 끝없이 높일 수 있어요!</p>
+        <div class="lc-meta">누적 영구 보너스: <strong>✨ 분위기 +${plaqueLv * honorVibe}</strong> · 명예 랭킹 배지 +${plaqueLv}단</div>
+        <div class="lc-btn-row">
+          <button class="lc-btn" type="button" data-exchange-stamp-honor="1" ${canHonor ? '' : 'disabled'}>
+            🏅 황금 스탬프 ${honorCost}개로 교환 (✨ 영구 분위기 +${honorVibe} &amp; 명예 강화)
+          </button>
+        </div>
+      </article>`;
+
+    $('stampShopList').innerHTML = ssrCardsHtml + honorCardHtml;
+
     $('stampShopList').querySelectorAll('canvas[data-stamp-preview]').forEach((cv) => {
       Cafe.renderSpecialPreview(
         cv,
@@ -1675,6 +1709,26 @@
         renderGachaModal();
         renderStampShop();
         syncHud();
+        if (Account) Account.scheduleAutoSave();
+      });
+    });
+
+    $('stampShopList').querySelectorAll('[data-exchange-stamp-honor]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = State.exchangeStampForHonor();
+        if (!res.ok) {
+          AudioFX.wrong();
+          showToast(res.reason);
+          return;
+        }
+        AudioFX.gachaSsrFanfare();
+        launchGoldenConfetti();
+        showToast(`✨ 명예 로스터리 현판 Lv.${res.newLv} 달성! 매장 영구 분위기 +${res.vibeGain} 상승!`);
+        renderGachaModal();
+        renderStampShop();
+        syncHud();
+        if (Account) Account.scheduleAutoSave();
+        if (Ranking) Ranking.syncMyScore({ force: false });
       });
     });
   }
@@ -2417,12 +2471,16 @@
 
   function buildBeanMarketCardHtml() {
     const bm = State.getBeanMarketStatus(Date.now());
+    const fmt = (g) => (typeof formatKoreanGold === 'function' ? formatKoreanGold(g) : `${g.toLocaleString()}G`);
     const sub1 = bm.canAfford1
-      ? `${bm.nextOrder}회차 적용 단가 · 터치 즉시 +${bm.beansPerPack}개 입고`
-      : `골드가 부족해요 (보유 ${bm.gold.toLocaleString()}G)`;
+      ? `${bm.nextOrder}회차 단가 · 터치 시 원두 +${bm.beansPerPack}개 입고`
+      : `골드가 부족해요 (보유 ${fmt(bm.gold)})`;
     const sub5 = bm.canAfford5
-      ? `${bm.nextOrder}~${bm.nextOrder + bm.bulkPacks - 1}회차 개별 할증 합산가`
-      : `골드가 부족해요 (필요 ${bm.cost5.toLocaleString()}G)`;
+      ? `${bm.nextOrder}~${bm.nextOrder + bm.bulkPacks - 1}회차 개별 복리 합산가`
+      : `골드가 부족해요 (필요 ${fmt(bm.cost5)})`;
+    const sub10 = bm.canAfford10
+      ? `${bm.nextOrder}~${bm.nextOrder + bm.megaPacks - 1}회차 컨테이너 개별 복리 합산가`
+      : `골드가 부족해요 (필요 ${fmt(bm.cost10)})`;
 
     return `
       <section class="bean-market-card" aria-label="진안고원 원두 도매 경매장">
@@ -2441,30 +2499,34 @@
           </div>
           <div class="bm-wallet-pill">
             <span>🪙 보유 골드</span>
-            <strong data-bm-my-gold="1">${bm.gold.toLocaleString()}G</strong>
+            <strong data-bm-my-gold="1">${fmt(bm.gold)}</strong>
           </div>
         </div>
 
         <div class="bm-buy-actions">
           <button type="button" class="bm-buy-btn" data-buy-bean-packs="1" ${bm.canAfford1 ? '' : 'disabled'}>
-            <span class="bm-btn-main">🫘 생두 1포대 매입 (+${bm.beansPerPack}개) · 🪙 ${bm.cost1.toLocaleString()}G</span>
+            <span class="bm-btn-main">🫘 생두 1포대 매입 (+${bm.beansPerPack}개) · 🪙 ${fmt(bm.cost1)}</span>
             <span class="bm-btn-sub">${sub1}</span>
           </button>
           <button type="button" class="bm-buy-btn is-bulk" data-buy-bean-packs="${bm.bulkPacks}" ${bm.canAfford5 ? '' : 'disabled'}>
-            <span class="bm-btn-main">📦 커피부릉 ${bm.bulkPacks}포대 대량 매입 (+${bm.bulkBeans}개) · 🪙 ${bm.cost5.toLocaleString()}G</span>
+            <span class="bm-btn-main">📦 5포대 묶음 입찰 (+${bm.bulkBeans}개) · 🪙 ${fmt(bm.cost5)}</span>
             <span class="bm-btn-sub">${sub5}</span>
+          </button>
+          <button type="button" class="bm-buy-btn is-mega" data-buy-bean-packs="${bm.megaPacks}" ${bm.canAfford10 ? '' : 'disabled'}>
+            <span class="bm-btn-main">🚛 10포대 컨테이너 통매입 (+${bm.megaBeans}개) · 🪙 ${fmt(bm.cost10)}</span>
+            <span class="bm-btn-sub">${sub10}</span>
           </button>
         </div>
 
-        <div class="bm-tier-table" aria-label="회차별 할증 단가 안내">
-          <span>🟢 1~3회 특가: <strong>5,000G</strong></span>
-          <span>🟡 4~10회 도매: <strong>+3,000G씩</strong></span>
-          <span>🟠 11~20회 경매: <strong>+7,000G씩</strong></span>
-          <span>🔥 21회+ 큰손: <strong>최대 250,000G</strong></span>
+        <div class="bm-tier-table" aria-label="회차별 복리 할증 단가 안내">
+          <span>🟢 1~2회: <strong>5천G / 1.2만G</strong></span>
+          <span>🟡 3~5회: <strong>2.5만 / 5만 / 10만G</strong></span>
+          <span>🟠 6~8회: <strong>16.5만 ~ 44.9만G</strong></span>
+          <span>🔥 6회차+: <strong>회당 ×1.65 무상한 복리</strong></span>
         </div>
 
         <p class="bm-guide-note">
-          💡 많이 매입할수록 당일 경매 단가가 올라가며, 매일 밤 12시에 5,000G로 초기화됩니다. (사천성 퍼즐에서는 언제든 무료 수급!)
+          💡 1포대당 원두 <strong>+25개</strong>가 입고되며, 당일 매입할수록 1.65배 복리 할증 후 매일 밤 12시(KST)에 <strong>5,000G</strong>로 초기화됩니다!
         </p>
 
         <button type="button" class="bm-puzzle-shortcut-btn" data-bm-go-puzzle="1">
@@ -2524,10 +2586,11 @@
     });
   }
 
-  function handleBuyBeanMarket(packs = 1) {
+  function executeBuyBeanMarket(packs = 1) {
     if (beanMarketBusy) return;
     beanMarketBusy = true;
     try {
+      const fmt = (g) => (typeof formatKoreanGold === 'function' ? formatKoreanGold(g) : `${g.toLocaleString()}G`);
       const prevBeans = Math.floor(Number(State.get().beans) || 0);
       const res = State.buyBeanMarketPacks(packs);
       if (!res || !res.ok) {
@@ -2563,11 +2626,37 @@
       if (Account) Account.scheduleAutoSave();
 
       showToast(
-        `🫘 원두 +${res.addedBeans}개 도매 매입 완료! (-${res.totalCost.toLocaleString()}G · 오늘 누적 ${res.newCount}포대)`
+        `🫘 원두 +${res.addedBeans}개 도매 매입 완료! (-${fmt(res.totalCost)} · 오늘 누적 ${res.newCount}포대)`
       );
     } finally {
       beanMarketBusy = false;
     }
+  }
+
+  function handleBuyBeanMarket(packs = 1) {
+    if (beanMarketBusy) return;
+    const bm = State.getBeanMarketStatus(Date.now());
+    const safePacks = Number(packs) === bm.megaPacks ? bm.megaPacks : Number(packs) === bm.bulkPacks ? bm.bulkPacks : 1;
+    const estCost = typeof getBulkBeanCost === 'function'
+      ? getBulkBeanCost(bm.count, safePacks)
+      : (safePacks === bm.megaPacks ? bm.cost10 : safePacks === bm.bulkPacks ? bm.cost5 : bm.cost1);
+    const fmt = (g) => (typeof formatKoreanGold === 'function' ? formatKoreanGold(g) : `${g.toLocaleString()}G`);
+
+    // 1회 결제액 1,000,000G 이상 고액 입찰 시 오터치 방지 확인 팝업 표시!
+    if (estCost >= (bm.confirmThreshold || 1000000) && bm.gold >= estCost) {
+      AudioFX.click();
+      const totalBeans = safePacks * bm.beansPerPack;
+      openConfirmModal({
+        icon: '🚛',
+        title: '고액 원두 경매 입찰 확인',
+        message: `생두 ${safePacks}포대(+${totalBeans}개) 매입에 총 🪙 ${fmt(estCost)} (${estCost.toLocaleString()}G)가 사용됩니다. 입찰을 진행할까요?`,
+        cancelText: '취소',
+        okText: `🪙 ${fmt(estCost)} 입찰`,
+        onConfirm: () => executeBuyBeanMarket(safePacks)
+      });
+      return;
+    }
+    executeBuyBeanMarket(safePacks);
   }
 
   function openBeanMarketQuickModal() {
