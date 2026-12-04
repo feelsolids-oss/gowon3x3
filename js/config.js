@@ -242,8 +242,8 @@
       svg: `<svg viewBox="0 0 64 64"><circle cx="48" cy="16" r="6.5" fill="#FFD66B"/><path d="M7 48 L22 18 Q25 13 28 18 L38 48 Z" fill="#5B8A66" stroke="#31543A" stroke-width="2.2" stroke-linejoin="round"/><path d="M26 48 L40 20 Q43 15 46 20 L57 48 Z" fill="#467350" stroke="#28472F" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 48 Q32 42 55 48 L57 53 H7 Z" fill="#81AD75"/></svg>`
     },
     {
-      id: 'hongsam', name: '진안홍삼', shortName: '진안홍삼', bg: '#FFECEE', border: '#D97B80',
-      svg: `<svg viewBox="0 0 64 64"><path d="M32 22 C24 14 16 14 14 20 C19 22 25 22 32 22Z" fill="#5D9958"/><path d="M32 22 C40 14 48 14 50 20 C45 22 39 22 32 22Z" fill="#4B8547"/><circle cx="32" cy="14" r="3.5" fill="#E04343"/><path d="M27 24 C25 33 24 39 20 49 M37 24 C39 33 40 39 44 49" stroke="#B84B32" stroke-width="5.2" stroke-linecap="round" fill="none"/><ellipse cx="32" cy="31" rx="8" ry="10" fill="#CC563B" stroke="#852E1A" stroke-width="2"/></svg>`
+      id: 'hongsam', name: '진안홍삼', shortName: '진안홍삼', bg: '#FFF2E6', border: '#D96E48',
+      svg: `<svg viewBox="0 0 64 64"><path d="M32 22 C22 12 11 12 9 19 C15 23 23 23 32 22 Z" fill="#58B552" stroke="#4A3123" stroke-width="2"/><path d="M32 22 C42 12 53 12 55 19 C49 23 41 23 32 22 Z" fill="#3F993B" stroke="#4A3123" stroke-width="2"/><circle cx="32" cy="11.5" r="4" fill="#F04452" stroke="#4A3123" stroke-width="1.8"/><path d="M32 20 C21.5 20 17.5 27.5 18.5 36.5 C19.5 44.5 24 49.5 32 49.5 C40 49.5 44.5 44.5 45.5 36.5 C46.5 27.5 42.5 20 32 20 Z" fill="#E0623B" stroke="#4A3123" stroke-width="2.4"/><circle cx="26.5" cy="32.5" r="2.6" fill="#2A1710"/><circle cx="37.5" cy="32.5" r="2.6" fill="#2A1710"/><path d="M28.2 37.2 Q32 42 35.8 37.2 Z" fill="#8C2318"/></svg>`
     },
     {
       id: 'apple', name: '고원사과', shortName: '고원사과', bg: '#FFE8EC', border: '#E07585',
