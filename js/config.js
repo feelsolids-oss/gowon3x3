@@ -222,16 +222,16 @@
       svg: `<svg viewBox="0 0 64 64"><rect x="6" y="8" width="52" height="47" rx="11" fill="#FFF1F6" stroke="#4A3123" stroke-width="2.2"/><path d="M14 54 L28 37 H36 L50 54 Z" fill="#8C7E8A"/><circle cx="16" cy="24" r="10" fill="#FF9EC4"/><circle cx="48" cy="24" r="10" fill="#FF9EC4"/><circle cx="32" cy="16" r="10" fill="#FFB8D4"/></svg>`
     },
     {
-      id: 'sandwich', name: '샌드위치', shortName: '샌드위치', bg: '#FFEDE0', border: '#D99E68',
-      svg: `<svg viewBox="0 0 64 64"><path d="M10 42 L32 15 L54 42 Z" fill="#F2C88B" stroke="#9E6A2E" stroke-width="2.5" stroke-linejoin="round"/><rect x="12" y="42" width="40" height="5" rx="2" fill="#63A854"/><rect x="13" y="46" width="38" height="4" rx="2" fill="#E85858"/><rect x="12" y="49" width="40" height="5" rx="2.5" fill="#E8B872" stroke="#9E6A2E" stroke-width="2"/></svg>`
+      id: 'kim_junghoon', name: '진안초 김정훈', shortName: '김정훈', bg: '#E5F6FF', border: '#4A9ED9',
+      svg: `<svg viewBox="0 0 64 64"><path d="M13 58 C13.5 47 19 42.5 32 42.5 C45 42.5 50.5 47 51 58 Z" fill="#3B9AE1" stroke="#4A3123" stroke-width="2.3"/><circle cx="32" cy="29.5" r="15" fill="#FFE1C4" stroke="#4A3123" stroke-width="2.3"/><path d="M16.5 29 C16 17 22.5 11.5 32 11.5 C41.5 11.5 48 17 47.5 29 Z" fill="#3B2820"/><circle cx="26" cy="30.5" r="2.5" fill="#2A1B14"/><circle cx="38" cy="30.5" r="2.5" fill="#2A1B14"/><path d="M27.2 35.5 Q32 41 36.8 35.5 Z" fill="#D9535F"/></svg>`
     },
     {
       id: 'bugwi_meta', name: '부귀메타세콰이어길', shortName: '부귀메타길', bg: '#E6F6E8', border: '#4D9A62',
       svg: `<svg viewBox="0 0 64 64"><rect x="6" y="8" width="52" height="47" rx="11" fill="#DCF2FF" stroke="#4A3123" stroke-width="2.2"/><path d="M13 54 L28 36 H36 L51 54 Z" fill="#66707A"/><path d="M8 44 L15 11 L22 44 Z M42 44 L49 11 L56 44 Z" fill="#2E7D47" stroke="#4A3123" stroke-width="2"/></svg>`
     },
     {
-      id: 'lemon_ade', name: '수제청레몬', shortName: '수제청', bg: '#FFF9D4', border: '#DFB942',
-      svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3 32H23L20 20z" fill="#FFE86E" stroke="#B89316" stroke-width="2.4" stroke-linejoin="round"/><circle cx="32" cy="34" r="9" fill="#FFF7C2" stroke="#D9A91A" stroke-width="2"/><path d="M32 25v18M23 34h18" stroke="#D9A91A" stroke-width="1.6"/><path d="M37 8l-3 22" stroke="#539E55" stroke-width="3.2" stroke-linecap="round"/></svg>`
+      id: 'kim_junghyo', name: '진안초 김정효', shortName: '김정효', bg: '#FFF0F5', border: '#E86FA0',
+      svg: `<svg viewBox="0 0 64 64"><circle cx="13.5" cy="28" r="7" fill="#4A2E20" stroke="#4A3123" stroke-width="2.1"/><circle cx="50.5" cy="28" r="7" fill="#4A2E20" stroke="#4A3123" stroke-width="2.1"/><path d="M14 58 C14.5 47 20 42.5 32 42.5 C44 42.5 49.5 47 50 58 Z" fill="#FF7AA8" stroke="#4A3123" stroke-width="2.3"/><circle cx="32" cy="29.5" r="15" fill="#FFE2C8" stroke="#4A3123" stroke-width="2.3"/><path d="M17 28.5 C17 16.5 23 11.5 32 11.5 C41 11.5 47 16.5 47 28.5 Z" fill="#4A2E20"/><circle cx="17.5" cy="22.5" r="3.2" fill="#FFD43B"/><circle cx="46.5" cy="22.5" r="3.2" fill="#FFD43B"/><circle cx="26" cy="30.5" r="2.5" fill="#2A1B14"/><circle cx="38" cy="30.5" r="2.5" fill="#2A1B14"/><path d="M27.8 35.8 Q32 40.4 36.2 35.8" fill="none" stroke="#4A3123" stroke-width="2.1" stroke-linecap="round"/></svg>`
     },
     {
       id: 'croissant', name: '크루아상', shortName: '크루아상', bg: '#FFECDB', border: '#D99448',
@@ -2171,7 +2171,7 @@
   }
 
   // 음료/커피 계열 타일 ID (일일 미션 '커피/음료 타일 20쌍 맞추기' 판별용)
-  const DRINK_TILE_IDS = ['americano', 'lemon_ade', 'hongsam', 'omija', 'coffee_vroom'];
+  const DRINK_TILE_IDS = ['americano', 'hongsam', 'omija', 'coffee_vroom'];
 
   // 한국 표준시(KST) 기준 오늘 날짜 문자열 YYYY-MM-DD 반환 (매일 자정 자동 초기화)
   function getKstDateKey(nowMs = Date.now()) {

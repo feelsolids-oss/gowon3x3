@@ -75,6 +75,49 @@
       <path d="M25 22 Q29 20 34 22" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2" stroke-linecap="round"/>
     </svg>`,
 
+    kim_junghoon: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <ellipse cx="32" cy="59" rx="18" ry="3.2" fill="rgba(45,65,90,0.16)"/>
+      <path d="M13 58 C13.5 47 19 42.5 32 42.5 C45 42.5 50.5 47 51 58 Z" fill="#3B9AE1" stroke="${STROKE}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M21 44 L23 58 M43 44 L41 58" stroke="#FFD43B" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M26 43 Q32 48 38 43" fill="#FFFDF7" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M32 49 L33.2 51.4 L35.8 51.8 L33.9 53.6 L34.4 56.1 L32 54.9 L29.6 56.1 L30.1 53.6 L28.2 51.8 L30.8 51.4 Z" fill="#FFE066" stroke="#9C6B00" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="16.5" cy="30.5" r="3.6" fill="#FFD9B8" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="47.5" cy="30.5" r="3.6" fill="#FFD9B8" stroke="${STROKE}" stroke-width="2"/>
+      <circle cx="32" cy="29.5" r="15.2" fill="#FFE1C4" stroke="${STROKE}" stroke-width="2.4"/>
+      <path d="M16.5 29 C16 17 22.5 11.5 32 11.5 C41.5 11.5 48 17 47.5 29 C45 23.5 41.5 21 37.5 23.5 C34.5 20.5 29.5 20.5 26.5 23.5 C22.5 21 19 23.5 16.5 29 Z" fill="#3B2820" stroke="${STROKE}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M30 11.8 Q33 6.5 37.5 9.5 Q34.5 10.8 34 12.2" fill="#3B2820" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M23 16.5 Q29 14.5 36 16" fill="none" stroke="#6E4E3E" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="26" cy="30.5" r="2.6" fill="#2A1B14"/>
+      <circle cx="25.2" cy="29.6" r="0.95" fill="#FFFFFF"/>
+      <circle cx="38" cy="30.5" r="2.6" fill="#2A1B14"/>
+      <circle cx="37.2" cy="29.6" r="0.95" fill="#FFFFFF"/>
+      <ellipse cx="21.8" cy="34.6" rx="2.6" ry="1.6" fill="#FF9AA8" opacity="0.65"/>
+      <ellipse cx="42.2" cy="34.6" rx="2.6" ry="1.6" fill="#FF9AA8" opacity="0.65"/>
+      <path d="M27.2 35.5 Q32 41.2 36.8 35.5 Z" fill="#D9535F" stroke="${STROKE}" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M28.8 36.1 Q32 37.2 35.2 36.1" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+
+    kim_junghyo: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <ellipse cx="32" cy="59" rx="18" ry="3.2" fill="rgba(90,45,65,0.16)"/>
+      <circle cx="13.5" cy="28" r="7.2" fill="#4A2E20" stroke="${STROKE}" stroke-width="2.2"/>
+      <circle cx="50.5" cy="28" r="7.2" fill="#4A2E20" stroke="${STROKE}" stroke-width="2.2"/>
+      <path d="M14 58 C14.5 47 20 42.5 32 42.5 C44 42.5 49.5 47 50 58 Z" fill="#FF7AA8" stroke="${STROKE}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M22 44 Q27 50 32 45.5 Q37 50 42 44 L38 42.5 H26 Z" fill="#FFFFFF" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M29 48.5 L32 46.5 L35 48.5 L32 51.5 Z" fill="#E84368" stroke="${STROKE}" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="32" cy="29.5" r="15" fill="#FFE2C8" stroke="${STROKE}" stroke-width="2.4"/>
+      <path d="M17 28.5 C17 16.5 23 11.5 32 11.5 C41 11.5 47 16.5 47 28.5 C44.5 23 41 21 37 22.5 L35 19.5 L32 23 L29 19.5 L27 22.5 C23 21 19.5 23 17 28.5 Z" fill="#4A2E20" stroke="${STROKE}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M24 16 Q32 14 40 16" fill="none" stroke="#7D533D" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/>
+      <circle cx="17.5" cy="22.5" r="3.4" fill="#FFD43B" stroke="${STROKE}" stroke-width="1.7"/>
+      <circle cx="46.5" cy="22.5" r="3.4" fill="#FFD43B" stroke="${STROKE}" stroke-width="1.7"/>
+      <circle cx="26" cy="30.5" r="2.7" fill="#2A1B14"/>
+      <circle cx="25.2" cy="29.5" r="1" fill="#FFFFFF"/>
+      <circle cx="38" cy="30.5" r="2.7" fill="#2A1B14"/>
+      <circle cx="37.2" cy="29.5" r="1" fill="#FFFFFF"/>
+      <ellipse cx="21.5" cy="34.8" rx="2.8" ry="1.7" fill="#FF8FA8" opacity="0.72"/>
+      <ellipse cx="42.5" cy="34.8" rx="2.8" ry="1.7" fill="#FF8FA8" opacity="0.72"/>
+      <path d="M27.8 35.8 Q32 40.6 36.2 35.8" fill="none" stroke="${STROKE}" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`,
+
     sandwich: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
       <ellipse cx="32" cy="54" rx="22" ry="4" fill="rgba(74,49,35,0.15)"/>
       <path d="M10 38 L32 12 L54 38 Z" fill="#F7D399" stroke="${STROKE}" stroke-width="2.6" stroke-linejoin="round"/>
