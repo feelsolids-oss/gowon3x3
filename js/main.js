@@ -3106,10 +3106,10 @@
     }
   }
 
-  async function refreshTitleLiveStatus() {
+  function applyTitleTickerFromRankingData(data) {
     const badge = $('titleServerBadge');
     const tickerTxt = $('titleTownTickerText');
-    const applyOfflineUi = () => {
+    if (!data || !data.isOnline) {
       if (badge) {
         badge.textContent = '🌿 로컬 플레이 중 (자동 저장 활성화)';
         badge.classList.remove('is-online');
@@ -3117,30 +3117,31 @@
       if (tickerTxt) {
         tickerTxt.textContent = '☕ 진안군 11개 읍·면 바리스타 오픈 준비 중!';
       }
-    };
+      return;
+    }
+    if (badge) {
+      badge.textContent = '🟢 진안군 실시간 서버';
+      badge.classList.add('is-online');
+    }
+    if (tickerTxt) {
+      const top = data.towns && data.towns[0];
+      const topAvg = top ? Number(top.avg_score ?? top.top3_avg_score) || 0 : 0;
+      if (top && topAvg > 0 && (top.participant_count || 0) > 0) {
+        tickerTxt.innerHTML =
+          `이번 주 1등 읍·면: <strong>${escapeHtml(top.town)}</strong> (평균 ${topAvg.toLocaleString()}점 · 에이스 ${escapeHtml(top.ace_nickname)})`;
+      } else {
+        tickerTxt.textContent = '이번 주 1등 읍·면 대기 중 · 첫 대표 바리스타에 도전하세요!';
+      }
+    }
+  }
 
+  async function refreshTitleLiveStatus() {
     try {
       const data = await Ranking.loadBoards();
       cachedRankingData = data;
-      if (!data || !data.isOnline) {
-        applyOfflineUi();
-        return;
-      }
-      if (badge) {
-        badge.textContent = '🟢 진안군 실시간 서버';
-        badge.classList.add('is-online');
-      }
-      if (tickerTxt) {
-        const top = data.towns && data.towns[0];
-        if (top && top.top5_score > 0) {
-          tickerTxt.innerHTML =
-            `이번 주 1등 읍·면: <strong>${escapeHtml(top.town)}</strong> (${top.top5_score.toLocaleString()}점 · 에이스 ${escapeHtml(top.ace_nickname)})`;
-        } else {
-          tickerTxt.textContent = '☕ 진안군 11개 읍·면 바리스타 오픈 준비 중!';
-        }
-      }
+      applyTitleTickerFromRankingData(data);
     } catch {
-      applyOfflineUi();
+      applyTitleTickerFromRankingData(null);
     }
   }
 
@@ -3572,22 +3573,91 @@
       }
     } else if (rankingModalTab === 'region') {
       $('rankingTabDesc').textContent =
-        '⚖️ 인구 편차 보정을 위해 각 읍·면 주간 TOP 5 바리스타 점수를 합산합니다';
+        '🏘️ 각 읍·면 상위 3명의 평균 점수로 공정하게 겨룹니다! (3명 미만 시 빈자리는 0점 계산 · 매주 월요일 00시 초기화)';
       if (footerEl) footerEl.classList.add('hidden');
 
-      el.innerHTML = (data.towns || [])
-        .map(
-          (r, idx) => `
-            <article class="list-card ${r.hasMe ? 'done' : ''}">
-              <div class="lc-top">
-                <span class="lc-title">${medalBadgeHtml(idx)} ${escapeHtml(r.town)}${r.hasMe ? ' (우리 동네)' : ''}</span>
-                <span class="lc-tag ${r.hasMe ? 'ok' : ''}">${r.top5_score.toLocaleString()}점</span>
+      const towns = Array.isArray(data.towns) ? data.towns : [];
+      const myTownRow = towns.find((t) => t.hasMe) || null;
+      let inviteBannerHtml = '';
+      if (myTownRow && (myTownRow.participant_count || 0) < 3) {
+        const curCnt = Number(myTownRow.participant_count) || 0;
+        const needCnt = Math.max(1, 3 - curCnt);
+        const bannerMsg =
+          curCnt > 0
+            ? `🌱 <strong>[${escapeHtml(myTownRow.town)}]</strong> 대표 ${curCnt}/3명 출전 중! 이웃 <strong>${needCnt}명</strong> 더 합류 시 전력 완성!`
+            : `☕ <strong>[${escapeHtml(myTownRow.town)}]</strong> 첫 대표 출전 대기 중! 이웃과 함께 3인 대표팀을 꾸려보세요`;
+        inviteBannerHtml = `
+          <div class="town-invite-callout">
+            <span class="tic-text">${bannerMsg}</span>
+            <button type="button" class="town-invite-btn" data-open-town-invite="${escapeHtml(myTownRow.town)}">📤 동네 이웃 초대</button>
+          </div>`;
+      } else if (!myTownRow && towns.some((t) => (t.participant_count || 0) < 3)) {
+        inviteBannerHtml = `
+          <div class="town-invite-callout is-soft">
+            <span class="tic-text">🏘️ 우리 읍·면 이웃과 3인 대표팀을 꾸려 평균 점수 1위에 도전해 보세요!</span>
+            <button type="button" class="town-invite-btn" data-open-town-invite="">📤 동네 이웃 초대</button>
+          </div>`;
+      }
+
+      const cardsHtml = towns
+        .map((r, idx) => {
+          const count = Math.max(0, Number(r.participant_count) || 0);
+          const avgScore = Math.max(0, Number(r.avg_score ?? r.top3_avg_score) || 0);
+          const aceScore = Math.max(0, Number(r.ace_score) || 0);
+          const top3Names =
+            Array.isArray(r.top3_nicknames) && r.top3_nicknames.length > 0
+              ? r.top3_nicknames
+              : count > 0 && r.ace_nickname
+                ? [r.ace_nickname]
+                : [];
+
+          let rosterBadgeHtml = '';
+          let footHtml = '';
+
+          if (count >= 3) {
+            rosterBadgeHtml = `<span class="town-roster-badge is-full">🔥 정예 3인 완성 (총 ${count}명 참여)</span>`;
+            footHtml = `
+              <div class="town-card-foot">
+                <span class="town-top3-names">👑 상위 3인: <strong>${top3Names.map(escapeHtml).join(' · ')}</strong></span>
+              </div>`;
+          } else if (count >= 1) {
+            const need = 3 - count;
+            rosterBadgeHtml = `<span class="town-roster-badge is-growing">🌱 대표 ${count}/3명 출전 중 (${need}명 더 합류 시 전력 완성!)</span>`;
+            footHtml = `
+              <div class="town-card-foot">
+                <span class="town-top3-names">☕ 출전 대표: <strong>${top3Names.map(escapeHtml).join(' · ')}</strong>${aceScore > 0 ? ` <span class="town-ace-sub">(에이스 ${aceScore.toLocaleString()}점)</span>` : ''}</span>
+                ${r.hasMe ? `<button type="button" class="town-invite-btn is-inline" data-open-town-invite="${escapeHtml(r.town)}">📤 동네 이웃 초대</button>` : ''}
+              </div>`;
+          } else {
+            rosterBadgeHtml = '<span class="town-roster-badge is-empty">☕ 첫 대표 바리스타 대기 중</span>';
+            if (r.hasMe) {
+              footHtml = `
+                <div class="town-card-foot">
+                  <span class="town-top3-names is-muted">사천성 1판 클리어 시 첫 대표로 등록돼요!</span>
+                  <button type="button" class="town-invite-btn is-inline" data-open-town-invite="${escapeHtml(r.town)}">📤 동네 이웃 초대</button>
+                </div>`;
+            }
+          }
+
+          return `
+            <article class="list-card town-rank-card ${r.hasMe ? 'done is-my-town' : ''} ${count === 0 ? 'is-waiting-town' : ''}">
+              <div class="lc-top town-lc-top">
+                <span class="lc-title town-lc-title">${medalBadgeHtml(idx)}<span>${escapeHtml(r.town)}</span>${r.hasMe ? '<em class="town-me-chip">우리 동네</em>' : ''}</span>
+                <span class="lc-tag town-avg-tag ${r.hasMe ? 'ok' : ''}">평균 ${avgScore.toLocaleString()}점</span>
               </div>
-              <div class="lc-meta">TOP 5 합산 점수 · 참여 인원 ${r.participant_count}명</div>
-              <div class="lc-desc">우리 면 에이스: <strong>${escapeHtml(r.ace_nickname)}</strong></div>
-            </article>`
-        )
+              <div class="town-roster-row">${rosterBadgeHtml}</div>
+              ${footHtml}
+            </article>`;
+        })
         .join('');
+
+      el.innerHTML = `${inviteBannerHtml}${cardsHtml}`;
+
+      el.querySelectorAll('[data-open-town-invite]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openShareQrModal();
+        });
+      });
     } else {
       const cheerSt = State.getDailyCheerStatus
         ? State.getDailyCheerStatus()
@@ -3905,6 +3975,7 @@
       await Ranking.syncMyScore({ force: forceSync });
     }
     cachedRankingData = await Ranking.loadBoards();
+    applyTitleTickerFromRankingData(cachedRankingData);
     if (cachedRankingData && cachedRankingData.receivedNewLikes > 0) {
       syncUI();
       showToast(`💗 이웃 바리스타들에게 응원 하트 ♥ +${cachedRankingData.receivedNewLikes}개를 받았어요!`);

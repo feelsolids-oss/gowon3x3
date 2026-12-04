@@ -119,19 +119,19 @@
   let session = null;
   const accountListeners = [];
 
-  // 진안군 11개 읍·면 오프라인 연습 리그 시드 주민 (네트워크 단절 시 폴백용)
+  // 진안군 11개 읍·면 오프라인 연습 리그 시드 주민 (네트워크 단절 시 폴백용 · 인원 편차 반영)
   const SEED_RESIDENTS = [
-    { town: '진안읍', names: ['마이산다람쥐', '진안시장라떼', '브루단골바리스타', '군청앞아메리카노'] },
-    { town: '용담면', names: ['용담호수바리스타', '물안개드라이버', '용담댐노을', '호반드립장인'] },
-    { town: '안천면', names: ['안천커피러버', '구량천산책러', '안천고원아침', '시골카페매니아'] },
-    { town: '동향면', names: ['동향수박바리스타', '천반산등산객', '동향솔바람', '수박청마스터'] },
-    { town: '상전면', names: ['상전호반산책', '금강물빛카페', '상전원두헌터', '호수뷰힐링'] },
-    { town: '백운면', names: ['백운고원사과왕', '덕태산구름', '백운꿀사과라떼', '산골로스터'] },
-    { town: '성수면', names: ['성수산약초장인', '마이산남부단골', '성수편백향기', '솔잎아메리카노'] },
+    { town: '진안읍', names: ['마이산다람쥐', '진안시장라떼', '브루단골바리스타', '군청앞아메리카노', '고원로스터리'] },
+    { town: '용담면', names: ['용담호수바리스타', '물안개드라이버', '용담댐노을'] },
+    { town: '안천면', names: ['안천커피러버'] },
+    { town: '동향면', names: ['동향수박바리스타'] },
+    { town: '상전면', names: [] },
+    { town: '백운면', names: ['백운고원사과왕', '덕태산구름'] },
+    { town: '성수면', names: ['성수산약초장인', '마이산남부단골'] },
     { town: '마령면', names: ['마령면타코야끼', '활인동커피왕', '마령고원바람', '마령브런치러버'] },
     { town: '부귀면', names: ['부귀메타세콰이어', '모래재드라이브', '부귀편백숲', '부귀카페투어'] },
-    { town: '정천면', names: ['정천면홍삼장인', '운장산호랑이', '정천홍삼라떼', '계곡물소리'] },
-    { town: '주천면', names: ['주천운일암물멍', '구봉산정상커피', '주천곶감장인', '운일암캠퍼'] }
+    { town: '정천면', names: ['정천면홍삼장인', '운장산호랑이'] },
+    { town: '주천면', names: ['주천운일암물멍', '구봉산정상커피', '주천곶감장인'] }
   ];
 
   // ==================== Supabase 클라이언트 초기화 ====================
@@ -1190,6 +1190,119 @@
     }
   }
 
+  const TOWN_REPRESENTATIVE_CAP = 3;
+
+  function getDefaultTownOrderIndex(town) {
+    const idx = JINAN_REGIONS.indexOf(town);
+    return idx >= 0 ? idx : 999;
+  }
+
+  // 11개 읍·면 순위 결정(Tie-breaker):
+  // 1순위 Top 3 고정 평균(avg_score) ↓ -> 2순위 1위 에이스 개인 점수(ace_score) ↓ ->
+  // 3순위 총 참여 바리스타 인원수(participant_count) ↓ -> 4순위 기본 진안군 읍·면 순
+  function compareTownStandings(a, b) {
+    if ((b.avg_score || 0) !== (a.avg_score || 0)) return (b.avg_score || 0) - (a.avg_score || 0);
+    if ((b.ace_score || 0) !== (a.ace_score || 0)) return (b.ace_score || 0) - (a.ace_score || 0);
+    if ((b.participant_count || 0) !== (a.participant_count || 0)) {
+      return (b.participant_count || 0) - (a.participant_count || 0);
+    }
+    const orderDiff = getDefaultTownOrderIndex(a.town) - getDefaultTownOrderIndex(b.town);
+    if (orderDiff !== 0) return orderDiff;
+    return String(a.town || '').localeCompare(String(b.town || ''), 'ko');
+  }
+
+  // 참여 유저 목록으로부터 11개 읍·면 'Top 3 고정 평균(합산 ÷ 3)' 집계
+  function computeTownStandingsFromRows(rows, myTown = '') {
+    const townMap = new Map();
+    JINAN_REGIONS.forEach((t) => townMap.set(t, []));
+
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      if (!r || !townMap.has(r.town)) return;
+      const score = Number(r.weekly_score) || 0;
+      if (score <= 0) return;
+      townMap.get(r.town).push(r);
+    });
+
+    return JINAN_REGIONS.map((town) => {
+      const list = (townMap.get(town) || []).slice().sort((a, b) => {
+        const sDiff = (Number(b.weekly_score) || 0) - (Number(a.weekly_score) || 0);
+        if (sDiff !== 0) return sDiff;
+        const stDiff = (Number(b.max_stage) || 0) - (Number(a.max_stage) || 0);
+        if (stDiff !== 0) return stDiff;
+        const upDiff = String(a.updated_at || '').localeCompare(String(b.updated_at || ''));
+        if (upDiff !== 0) return upDiff;
+        return String(a.player_id || '').localeCompare(String(b.player_id || ''));
+      });
+
+      const top3 = list.slice(0, TOWN_REPRESENTATIVE_CAP);
+      const s1 = Number(top3[0] && top3[0].weekly_score) || 0;
+      const s2 = Number(top3[1] && top3[1].weekly_score) || 0;
+      const s3 = Number(top3[2] && top3[2].weekly_score) || 0;
+      const avgScore = Math.round((s1 + s2 + s3) / TOWN_REPRESENTATIVE_CAP);
+      const top5Score = list.slice(0, 5).reduce((acc, cur) => acc + (Number(cur.weekly_score) || 0), 0);
+      const top3Nicknames = top3.map((x) => x.nickname || '익명 바리스타');
+      const count = list.length;
+
+      return {
+        town,
+        avg_score: avgScore,
+        top3_avg_score: avgScore,
+        ace_score: s1,
+        top5_score: top5Score,
+        participant_count: count,
+        roster_filled: Math.min(TOWN_REPRESENTATIVE_CAP, count),
+        roster_needed: Math.max(0, TOWN_REPRESENTATIVE_CAP - count),
+        ace_nickname: top3Nicknames[0] || '도전자 대기 중',
+        top3_nicknames: top3Nicknames,
+        hasMe: Boolean(myTown && myTown === town)
+      };
+    }).sort(compareTownStandings);
+  }
+
+  // Supabase gowon_town_standings 뷰 결과를 클라이언트와 동일한 스키마·정렬로 정규화
+  function normalizeAndSortTownStandings(viewRows, myTown = '') {
+    const standingByTown = new Map();
+    (Array.isArray(viewRows) ? viewRows : []).forEach((row) => {
+      if (!row || !JINAN_REGIONS.includes(row.town)) return;
+      const count = Math.max(0, Number(row.participant_count) || 0);
+      const aceScore = Math.max(0, Number(row.ace_score) || 0);
+      const avgScore = Math.max(0, Math.round(Number(row.top3_avg_score ?? row.avg_score) || 0));
+      const rawNicks = Array.isArray(row.top3_nicknames)
+        ? row.top3_nicknames.filter(Boolean).slice(0, TOWN_REPRESENTATIVE_CAP)
+        : count > 0 && row.ace_nickname
+          ? [row.ace_nickname]
+          : [];
+      standingByTown.set(row.town, {
+        avg_score: avgScore,
+        top3_avg_score: avgScore,
+        ace_score: aceScore,
+        top5_score: Math.max(0, Number(row.top5_score) || 0),
+        participant_count: count,
+        ace_nickname: count > 0 ? row.ace_nickname || rawNicks[0] || '도전자 대기 중' : '도전자 대기 중',
+        top3_nicknames: rawNicks
+      });
+    });
+
+    return JINAN_REGIONS.map((town) => {
+      const found = standingByTown.get(town);
+      const count = found ? found.participant_count : 0;
+      const avgScore = found ? found.avg_score : 0;
+      return {
+        town,
+        avg_score: avgScore,
+        top3_avg_score: avgScore,
+        ace_score: found ? found.ace_score : 0,
+        top5_score: found ? found.top5_score : 0,
+        participant_count: count,
+        roster_filled: Math.min(TOWN_REPRESENTATIVE_CAP, count),
+        roster_needed: Math.max(0, TOWN_REPRESENTATIVE_CAP - count),
+        ace_nickname: found ? found.ace_nickname : '도전자 대기 중',
+        top3_nicknames: found ? found.top3_nicknames : [],
+        hasMe: Boolean(myTown && myTown === town)
+      };
+    }).sort(compareTownStandings);
+  }
+
   function buildOfflineFallback(weekKey, weekIndex) {
     const myPayload = buildMyRankingPayload();
     const myId = myPayload.player_id;
@@ -1244,25 +1357,7 @@
     const individual = sortedAll.slice(0, 50);
     const myIndivIdx = sortedAll.findIndex((x) => x.isMe);
 
-    const townMap = new Map();
-    JINAN_REGIONS.forEach((t) => townMap.set(t, []));
-    rows.forEach((r) => {
-      if (townMap.has(r.town)) townMap.get(r.town).push(r);
-    });
-    const towns = JINAN_REGIONS.map((town) => {
-      const list = (townMap.get(town) || []).sort((a, b) => b.weekly_score - a.weekly_score);
-      const top5 = list.slice(0, 5);
-      const top5Score = top5.reduce((acc, cur) => acc + (cur.weekly_score || 0), 0);
-      return {
-        town,
-        top5_score: top5Score,
-        participant_count: list.length,
-        ace_nickname: top5[0] ? top5[0].nickname : '도전자 대기 중',
-        hasMe: myRow.town === town
-      };
-    }).sort((a, b) =>
-      b.top5_score !== a.top5_score ? b.top5_score - a.top5_score : b.participant_count - a.participant_count
-    );
+    const towns = computeTownStandingsFromRows(rows, myRow.town);
 
     const cafes = [...rows]
       .sort((a, b) => (b.cafe_vibe !== a.cafe_vibe ? b.cafe_vibe - a.cafe_vibe : b.likes_count - a.likes_count))
@@ -1359,6 +1454,8 @@
     buildMyDeckSnapshot,
     resolveCafeSnapshot,
     getNpcShowcaseCafes,
+    computeTownStandingsFromRows,
+    compareTownStandings,
 
     // 로그인 유저 전용: user_id를 player_id로 사용해 gowon_rankings 자동 upsert (게스트는 조회만)
     async syncMyScore(options = {}) {
@@ -1431,7 +1528,19 @@
       const EXT_COLS_NO_SNAP = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
       const EXT_COLS = `${EXT_COLS_NO_SNAP}, deck_snapshot`;
 
-      const fetchBoardsWithCols = async (selectCols) => {
+      const TOWN_EXT_COLS =
+        'week_key, town, top5_score, participant_count, ace_nickname, top3_avg_score, ace_score, top3_nicknames';
+
+      const fetchBoardsWithCols = async (selectCols, includeTownExt = true) => {
+        const townQuery = includeTownExt
+          ? client.from('gowon_town_standings').select(TOWN_EXT_COLS).eq('week_key', weekKey)
+          : client
+              .from('gowon_rankings')
+              .select('player_id, nickname, town, weekly_score, max_stage, updated_at')
+              .eq('week_key', weekKey)
+              .gt('weekly_score', 0)
+              .limit(1000);
+
         const queries = [
           client
             .from('gowon_rankings')
@@ -1440,10 +1549,7 @@
             .order('weekly_score', { ascending: false })
             .order('max_stage', { ascending: false })
             .limit(50),
-          client
-            .from('gowon_town_standings')
-            .select('week_key, town, top5_score, participant_count, ace_nickname')
-            .eq('week_key', weekKey),
+          townQuery,
           client
             .from('gowon_rankings')
             .select(selectCols)
@@ -1467,12 +1573,17 @@
       };
 
       try {
-        let [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS));
-        if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
-          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS_NO_SNAP));
+        let usedRawTownRows = false;
+        let [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS, true));
+        if (townRes.error && isMissingColumnError(townRes.error)) {
+          usedRawTownRows = true;
+          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS, false));
         }
         if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
-          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(BASE_COLS));
+          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(EXT_COLS_NO_SNAP, !usedRawTownRows));
+        }
+        if ((indivRes.error && isMissingColumnError(indivRes.error)) || (cafeRes.error && isMissingColumnError(cafeRes.error))) {
+          [indivRes, townRes, cafeRes, myRes] = await withTimeout(fetchBoardsWithCols(BASE_COLS, !usedRawTownRows));
         }
 
         if (indivRes.error || townRes.error || cafeRes.error) {
@@ -1526,28 +1637,15 @@
           }
         }
 
-        const standingByTown = new Map();
-        (townRes.data || []).forEach((row) => {
-          standingByTown.set(row.town, {
-            town: row.town,
-            top5_score: Number(row.top5_score) || 0,
-            participant_count: Number(row.participant_count) || 0,
-            ace_nickname: row.ace_nickname || '도전자 대기 중'
-          });
-        });
+        const stProf = State.get() && State.get().profile;
+        const myTown =
+          (sess && sess.town) ||
+          (stProf && stProf.registered && (stProf.town || stProf.region)) ||
+          '';
 
-        const towns = JINAN_REGIONS.map((town) => {
-          const found = standingByTown.get(town);
-          return {
-            town,
-            top5_score: found ? found.top5_score : 0,
-            participant_count: found ? found.participant_count : 0,
-            ace_nickname: found && found.participant_count > 0 ? found.ace_nickname : '도전자 대기 중',
-            hasMe: Boolean(sess && sess.town === town)
-          };
-        }).sort((a, b) =>
-          b.top5_score !== a.top5_score ? b.top5_score - a.top5_score : b.participant_count - a.participant_count
-        );
+        const towns = usedRawTownRows
+          ? computeTownStandingsFromRows(townRes.data || [], myTown)
+          : normalizeAndSortTownStandings(townRes.data || [], myTown);
 
         return {
           isOnline: true,
