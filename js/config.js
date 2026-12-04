@@ -1397,8 +1397,8 @@
       title: '진안고원 그랜드 마스터',
       badgeLabel: '💎고원 레전드',
       condText: '11개 전 지점 Lv.3 완공 AND 11종 시그니처 전부 ★10 마스터',
-      rewardText: '전 지점 로열티 영구 +50% + 전설 칭호 [💎고원 레전드]',
-      royaltyBonusPct: 0.5
+      rewardText: '전 지점 기본 로열티 영구 +25% + 전설 칭호 [💎고원 레전드]',
+      royaltyBonusPct: 0.25
     }
   ];
 
@@ -1643,14 +1643,14 @@
   const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
 
   // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 5대 고정 슬롯 & 시그니처 마스터리 ====================
-  // 지점 본채 3단계 진화 (Lv.1 원목 핸드드립 부스 -> Lv.2 시그니처 옐로우 컨테이너 -> Lv.3 블랙 통유리 플래그십)
+  // 지점 본채 3단계 진화 (합연산 보너스: Lv.1 기본 +0% -> Lv.2 +18% -> Lv.3 +40%)
   const FRANCHISE_TIERS = [
-    { tier: 1, label: '원목 핸드드립 부스', royaltyMult: 1.0, costMult: 1.0, vibeBonus: 14 },
-    { tier: 2, label: '옐로우 컨테이너 매장', royaltyMult: 1.85, costMult: 2.3, vibeBonus: 32 },
-    { tier: 3, label: '블랙 통유리 플래그십', royaltyMult: 3.1, costMult: 4.8, vibeBonus: 58 }
+    { tier: 1, label: '원목 핸드드립 부스', royaltyBonusPct: 0, royaltyMult: 1.0, costMult: 1.0, vibeBonus: 14 },
+    { tier: 2, label: '옐로우 컨테이너 매장', royaltyBonusPct: 0.18, royaltyMult: 1.18, costMult: 1.8, vibeBonus: 32 },
+    { tier: 3, label: '블랙 통유리 플래그십', royaltyBonusPct: 0.40, royaltyMult: 1.40, costMult: 3.0, vibeBonus: 58 }
   ];
 
-  // 지점 5개 고정 슬롯 스펙 (자유 드래그·땅 확장 없이 고정 위치에서 단계별 진화!)
+  // 지점 5개 고정 슬롯 스펙 (모든 슬롯 보너스는 지점 기본 로열티 기준 합연산 적용!)
   const FRANCHISE_SLOT_DEFS = {
     building: {
       id: 'building',
@@ -1662,8 +1662,8 @@
       maxLv: 3,
       tiers: [
         { lv: 1, title: '원목 핸드드립 야외 부스', desc: '소박하고 귀여운 원목 핸드드립 부스와 간이 파라솔', royaltyBonusPct: 0, vibe: 14 },
-        { lv: 2, title: '시그니처 옐로우 컨테이너', desc: '따뜻한 창문 조명이 켜진 옐로우 컨테이너 매장', royaltyBonusPct: 0.85, vibe: 32 },
-        { lv: 3, title: '블랙 통유리 플래그십 홀', desc: '블랙 통유리 홀 + 루프탑 간판 대형 플래그십 완성', royaltyBonusPct: 2.1, vibe: 58 }
+        { lv: 2, title: '시그니처 옐로우 컨테이너', desc: '따뜻한 창문 조명이 켜진 옐로우 컨테이너 매장', royaltyBonusPct: 0.18, vibe: 32 },
+        { lv: 3, title: '블랙 통유리 플래그십 홀', desc: '블랙 통유리 홀 + 루프탑 간판 대형 플래그십 완성', royaltyBonusPct: 0.40, vibe: 58 }
       ]
     },
     terrace: {
@@ -1675,9 +1675,9 @@
       minLv: 0,
       maxLv: 3,
       tiers: [
-        { lv: 1, title: '우드 원형 테이블 2세트', desc: '데크 앞마당에 원형 테이블과 첫 손님 착석 시작', royaltyBonusPct: 0.18, vibe: 10 },
-        { lv: 2, title: '노란 파라솔 4세트 & 화분', desc: '파라솔 테이블 4세트와 싱그러운 화분 울타리', royaltyBonusPct: 0.38, vibe: 24 },
-        { lv: 3, title: '알전구 감성 풀 테라스', desc: '따뜻한 스트링 라이트 점등 & 북적이는 야외 테라스', royaltyBonusPct: 0.65, vibe: 42 }
+        { lv: 1, title: '우드 원형 테이블 2세트', desc: '데크 앞마당에 원형 테이블과 첫 손님 착석 시작', royaltyBonusPct: 0.05, vibe: 10 },
+        { lv: 2, title: '노란 파라솔 4세트 & 화분', desc: '파라솔 테이블 4세트와 싱그러운 화분 울타리', royaltyBonusPct: 0.10, vibe: 24 },
+        { lv: 3, title: '알전구 감성 풀 테라스', desc: '따뜻한 스트링 라이트 점등 & 북적이는 야외 테라스', royaltyBonusPct: 0.16, vibe: 42 }
       ]
     },
     pickup: {
@@ -1689,9 +1689,9 @@
       minLv: 0,
       maxLv: 3,
       tiers: [
-        { lv: 1, title: '나무 입간판 & 대기 벤치', desc: '귀여운 메뉴 입간판과 테이크아웃 대기 벤치', royaltyBonusPct: 0.16, vibe: 8 },
-        { lv: 2, title: '전용 키오스크 & 디저트 배너', desc: '빠른 주문 키오스크와 감성 디저트 배너 추가', royaltyBonusPct: 0.34, vibe: 20 },
-        { lv: 3, title: '미니 커피부릉 & 환영 아치', desc: '우측 주차 존에 미니 커피부릉 트럭과 환영 아치 완비', royaltyBonusPct: 0.58, vibe: 38 }
+        { lv: 1, title: '나무 입간판 & 대기 벤치', desc: '귀여운 메뉴 입간판과 테이크아웃 대기 벤치', royaltyBonusPct: 0.04, vibe: 8 },
+        { lv: 2, title: '전용 키오스크 & 디저트 배너', desc: '빠른 주문 키오스크와 감성 디저트 배너 추가', royaltyBonusPct: 0.09, vibe: 20 },
+        { lv: 3, title: '미니 커피부릉 & 환영 아치', desc: '우측 주차 존에 미니 커피부릉 트럭과 환영 아치 완비', royaltyBonusPct: 0.15, vibe: 38 }
       ]
     },
     landmark: {
@@ -1703,9 +1703,9 @@
       minLv: 0,
       maxLv: 3,
       tiers: [
-        { lv: 1, title: '계절 꽃밭 & 나무 조경', desc: '데크 좌측을 감싸는 사계절 꽃밭과 나무 조경', royaltyBonusPct: 0.18, vibe: 12 },
-        { lv: 2, title: '감성 포토 벤치 & 지점 현판', desc: '인증샷 포토존 벤치와 우리 면 지점 현판 설치', royaltyBonusPct: 0.38, vibe: 26 },
-        { lv: 3, title: '우리 면 전용 랜드마크 상징물', desc: '지역 대표 랜드마크 완공 & 손님 찰칵 포토 이펙트!', royaltyBonusPct: 0.70, vibe: 50 }
+        { lv: 1, title: '계절 꽃밭 & 나무 조경', desc: '데크 좌측을 감싸는 사계절 꽃밭과 나무 조경', royaltyBonusPct: 0.05, vibe: 12 },
+        { lv: 2, title: '감성 포토 벤치 & 지점 현판', desc: '인증샷 포토존 벤치와 우리 면 지점 현판 설치', royaltyBonusPct: 0.11, vibe: 26 },
+        { lv: 3, title: '우리 면 전용 랜드마크 상징물', desc: '지역 대표 랜드마크 완공 & 손님 찰칵 포토 이펙트!', royaltyBonusPct: 0.18, vibe: 50 }
       ]
     },
     manager: {
@@ -1718,10 +1718,10 @@
       maxLv: 5,
       tiers: [
         { lv: 1, title: '견습 바리스타', badge: '견습', desc: '정성껏 핸드드립을 내리는 첫 지점 바리스타', royaltyBonusPct: 0, vibe: 4 },
-        { lv: 2, title: '숙련 바리스타', badge: '숙련', desc: '안정적인 추출로 단골 손님 만족도 상승', royaltyBonusPct: 0.14, vibe: 10 },
-        { lv: 3, title: '지점 점장 바리스타', badge: '점장', desc: '매장 운영 노하우로 지점 로열티 크게 향상', royaltyBonusPct: 0.30, vibe: 18 },
-        { lv: 4, title: '수석 로스터 바리스타', badge: '수석', desc: '최상급 원두 블렌딩으로 황금 팁과 하트 폭증', royaltyBonusPct: 0.50, vibe: 28 },
-        { lv: 5, title: '👑 마스터 지점장', badge: '👑마스터', desc: '지역 최고 명장 바리스타! 최상위 로열티 발휘', royaltyBonusPct: 0.75, vibe: 42 }
+        { lv: 2, title: '숙련 바리스타', badge: '숙련', desc: '안정적인 추출로 단골 손님 만족도 상승', royaltyBonusPct: 0.05, vibe: 10 },
+        { lv: 3, title: '지점 점장 바리스타', badge: '점장', desc: '매장 운영 노하우로 지점 로열티 향상', royaltyBonusPct: 0.10, vibe: 18 },
+        { lv: 4, title: '수석 로스터 바리스타', badge: '수석', desc: '최상급 원두 블렌딩으로 황금 팁과 하트 상승', royaltyBonusPct: 0.15, vibe: 28 },
+        { lv: 5, title: '👑 마스터 지점장', badge: '👑마스터', desc: '지역 최고 명장 바리스타! 안정적인 최상위 로열티', royaltyBonusPct: 0.21, vibe: 42 }
       ]
     }
   };
@@ -1741,10 +1741,14 @@
     ancheon:    { bgType: 'sunset',   skyTint: '#ffc694', hill1: '#59587a', hill2: '#7a728c', landmarkName: '골든 리저브 아치',       landmarkKind: 'gold_arch' }
   };
 
-  // 시그니처 연구 ★1~★10 계단식 비용 배율 (후반 ★7~★10 원두 소모 대폭 강화 → 사천성 무한 모드 동기 부여)
+  // 시그니처 연구 ★1~★10 계단식 비용 배율 (원두 중심 소비 + 골드 비용 완만화)
   const SIGNATURE_BEAN_CURVE = [1.0, 1.5, 2.2, 3.1, 4.3, 5.9, 8.2, 11.4, 15.8, 21.5];
-  const SIGNATURE_GOLD_CURVE = [1.0, 1.8, 3.0, 4.8, 7.5, 11.5, 17.5, 26.0, 38.0, 56.0];
+  const SIGNATURE_GOLD_CURVE = [1.0, 1.5, 2.2, 3.1, 4.3, 5.8, 7.8, 10.5, 14.0, 18.5];
 
+  // 완만한 선형·계단식 11개 읍·면 로열티 곡선:
+  // - 2호점 첫 오픈: 10G/분 = 600G/시
+  // - 2~11호점 전체 첫 오픈 합계: 160G/분 = 9,600G/시
+  // - 11개 전 지점 순수 최종 완공(×2.20 합연산) 합계: 352G/분 = 21,120G/시 (목표 18,000~24,000G/시 정중앙!)
   const FRANCHISE_BRANCHES = [
     {
       id: 'jinan',
@@ -1777,17 +1781,17 @@
       isHeadquarters: false,
       openGold: 3500,
       openBeans: 30,
-      baseRoyaltyPerMin: 48,
+      baseRoyaltyPerMin: 10,
       sig: {
         name: '마이산 홍삼 크림라떼',
         icon: '🍯',
         baseBeans: 28,
-        baseGold: 1850,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 1600,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'globalRoyalty',
-        globalEffectPerLv: 0.02,
-        effectDesc: '마령점 로열티 +12%/Lv & 전 지점 로열티 +2%/Lv',
-        formatEffect: (lv) => `마령점 +${lv * 12}% · 전 지점 로열티 +${lv * 2}%`
+        globalEffectPerLv: 0.01,
+        effectDesc: '마령점 로열티 +2%/Lv & 전 지점 로열티 +1%/Lv (합연산)',
+        formatEffect: (lv) => `마령점 +${lv * 2}% · 전 지점 로열티 +${lv}%`
       }
     },
     {
@@ -1797,19 +1801,19 @@
       branchName: '부귀 메타세쿼이아점 (3호점)',
       landmark: '모래재 메타세쿼이아 길',
       isHeadquarters: false,
-      openGold: 8500,
-      openBeans: 55,
-      baseRoyaltyPerMin: 92,
+      openGold: 6000,
+      openBeans: 45,
+      baseRoyaltyPerMin: 11,
       sig: {
         name: '메타세쿼이아 벚꽃 피치티',
         icon: '🌸',
         baseBeans: 31,
-        baseGold: 2250,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 1850,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'vibe',
         globalEffectPerLv: 5,
-        effectDesc: '부귀점 로열티 +12%/Lv & 매장 ✨분위기 +5/Lv',
-        formatEffect: (lv) => `부귀점 +${lv * 12}% · ✨분위기 +${lv * 5}`
+        effectDesc: '부귀점 로열티 +2%/Lv & 매장 ✨분위기 +5/Lv',
+        formatEffect: (lv) => `부귀점 +${lv * 2}% · ✨분위기 +${lv * 5}`
       }
     },
     {
@@ -1819,19 +1823,19 @@
       branchName: '용담호 윤슬점 (4호점)',
       landmark: '용담호 드라이브 전망대',
       isHeadquarters: false,
-      openGold: 18000,
-      openBeans: 90,
-      baseRoyaltyPerMin: 160,
+      openGold: 9500,
+      openBeans: 65,
+      baseRoyaltyPerMin: 12,
       sig: {
         name: '용담호 윤슬 수제청 레몬에이드',
         icon: '🍋',
         baseBeans: 34,
-        baseGold: 2650,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 2100,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'speed',
         globalEffectPerLv: 0.02,
-        effectDesc: '용담점 로열티 +12%/Lv & 본점 손님 회전 속도 +2%/Lv',
-        formatEffect: (lv) => `용담점 +${lv * 12}% · 회전 속도 +${lv * 2}%`
+        effectDesc: '용담점 로열티 +2%/Lv & 본점 손님 회전 속도 +2%/Lv',
+        formatEffect: (lv) => `용담점 +${lv * 2}% · 회전 속도 +${lv * 2}%`
       }
     },
     {
@@ -1841,19 +1845,19 @@
       branchName: '주천 운일암점 (5호점)',
       landmark: '운일암 반일암 계곡',
       isHeadquarters: false,
-      openGold: 34000,
-      openBeans: 135,
-      baseRoyaltyPerMin: 265,
+      openGold: 14000,
+      openBeans: 90,
+      baseRoyaltyPerMin: 14,
       sig: {
         name: '운일암 계곡 생수박 주스',
         icon: '🍉',
         baseBeans: 37,
-        baseGold: 3100,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 2400,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'truckGold',
         globalEffectPerLv: 0.04,
-        effectDesc: '주천점 로열티 +12%/Lv & 커피부릉 출동 골드 +4%/Lv',
-        formatEffect: (lv) => `주천점 +${lv * 12}% · 커피부릉 +${lv * 4}%`
+        effectDesc: '주천점 로열티 +2%/Lv & 커피부릉 출동 골드 +4%/Lv',
+        formatEffect: (lv) => `주천점 +${lv * 2}% · 커피부릉 +${lv * 4}%`
       }
     },
     {
@@ -1863,19 +1867,19 @@
       branchName: '정천 학동숲점 (6호점)',
       landmark: '학동 생태 숲속 산책로',
       isHeadquarters: false,
-      openGold: 62000,
-      openBeans: 190,
-      baseRoyaltyPerMin: 420,
+      openGold: 20000,
+      openBeans: 120,
+      baseRoyaltyPerMin: 15,
       sig: {
         name: '학동 숲속 고원 콜드브루',
         icon: '🧊',
         baseBeans: 40,
-        baseGold: 3600,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 2700,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'puzzleBeans',
         globalEffectPerLv: 0.02,
-        effectDesc: '정천점 로열티 +12%/Lv & 사천성 클리어 원두 +2%/Lv',
-        formatEffect: (lv) => `정천점 +${lv * 12}% · 사천성 원두 +${lv * 2}%`
+        effectDesc: '정천점 로열티 +2%/Lv & 사천성 클리어 원두 +2%/Lv',
+        formatEffect: (lv) => `정천점 +${lv * 2}% · 사천성 원두 +${lv * 2}%`
       }
     },
     {
@@ -1885,19 +1889,19 @@
       branchName: '성수 외궁점 (7호점)',
       landmark: '성수산 왕의 숲 외궁길',
       isHeadquarters: false,
-      openGold: 108000,
-      openBeans: 260,
-      baseRoyaltyPerMin: 660,
+      openGold: 28000,
+      openBeans: 155,
+      baseRoyaltyPerMin: 17,
       sig: {
         name: '외궁 고소한 흑임자 슈페너',
         icon: '🌾',
         baseBeans: 43,
-        baseGold: 4100,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 3000,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'globalRoyalty',
-        globalEffectPerLv: 0.03,
-        effectDesc: '성수점 로열티 +12%/Lv & 전 지점 로열티 +3%/Lv',
-        formatEffect: (lv) => `성수점 +${lv * 12}% · 전 지점 로열티 +${lv * 3}%`
+        globalEffectPerLv: 0.015,
+        effectDesc: '성수점 로열티 +2%/Lv & 전 지점 로열티 +1.5%/Lv (합연산)',
+        formatEffect: (lv) => `성수점 +${lv * 2}% · 전 지점 로열티 +${+(lv * 1.5).toFixed(1)}%`
       }
     },
     {
@@ -1907,19 +1911,19 @@
       branchName: '백운 데미샘점 (8호점)',
       landmark: '섬진강 발원지 데미샘 자연휴양림',
       isHeadquarters: false,
-      openGold: 175000,
-      openBeans: 340,
-      baseRoyaltyPerMin: 1020,
+      openGold: 38000,
+      openBeans: 195,
+      baseRoyaltyPerMin: 18,
       sig: {
         name: '데미샘 애플 캐모마일 티',
         icon: '🍎',
         baseBeans: 46,
-        baseGold: 4650,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 3350,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'vibe',
         globalEffectPerLv: 10,
-        effectDesc: '백운점 로열티 +12%/Lv & 매장 ✨분위기 +10/Lv',
-        formatEffect: (lv) => `백운점 +${lv * 12}% · ✨분위기 +${lv * 10}`
+        effectDesc: '백운점 로열티 +2%/Lv & 매장 ✨분위기 +10/Lv',
+        formatEffect: (lv) => `백운점 +${lv * 2}% · ✨분위기 +${lv * 10}`
       }
     },
     {
@@ -1929,19 +1933,19 @@
       branchName: '동향 구량천점 (9호점)',
       landmark: '구량천 수박·청정 계곡길',
       isHeadquarters: false,
-      openGold: 270000,
-      openBeans: 430,
-      baseRoyaltyPerMin: 1560,
+      openGold: 50000,
+      openBeans: 240,
+      baseRoyaltyPerMin: 20,
       sig: {
         name: '구량천 진한 수제 핫초코',
         icon: '🍫',
         baseBeans: 49,
-        baseGold: 5200,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 3700,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'brunchChance',
         globalEffectPerLv: 0.02,
-        effectDesc: '동향점 로열티 +12%/Lv & 실내 브런치 세트 확률 +2%/Lv',
-        formatEffect: (lv) => `동향점 +${lv * 12}% · 브런치 2배 +${lv * 2}%`
+        effectDesc: '동향점 로열티 +2%/Lv & 실내 브런치 세트 확률 +2%/Lv',
+        formatEffect: (lv) => `동향점 +${lv * 2}% · 브런치 2배 +${lv * 2}%`
       }
     },
     {
@@ -1951,19 +1955,19 @@
       branchName: '상전 호반점 (10호점)',
       landmark: '금강 상류 호반 드라이브',
       isHeadquarters: false,
-      openGold: 410000,
-      openBeans: 540,
-      baseRoyaltyPerMin: 2380,
+      openGold: 65000,
+      openBeans: 290,
+      baseRoyaltyPerMin: 21,
       sig: {
         name: '호반 수제 샌드위치 케이터링 박스',
         icon: '🥪',
         baseBeans: 52,
-        baseGold: 5750,
-        branchRoyaltyPerLv: 0.12,
+        baseGold: 4100,
+        branchRoyaltyPerLv: 0.02,
         globalEffectType: 'truckGold',
         globalEffectPerLv: 0.06,
-        effectDesc: '상전점 로열티 +12%/Lv & 커피부릉 출동 골드 +6%/Lv',
-        formatEffect: (lv) => `상전점 +${lv * 12}% · 커피부릉 +${lv * 6}%`
+        effectDesc: '상전점 로열티 +2%/Lv & 커피부릉 출동 골드 +6%/Lv',
+        formatEffect: (lv) => `상전점 +${lv * 2}% · 커피부릉 +${lv * 6}%`
       }
     },
     {
@@ -1973,19 +1977,19 @@
       branchName: '안천 리저브점 (11호점)',
       landmark: '용담댐 최상류 진안고원 리저브',
       isHeadquarters: false,
-      openGold: 620000,
-      openBeans: 680,
-      baseRoyaltyPerMin: 3650,
+      openGold: 85000,
+      openBeans: 350,
+      baseRoyaltyPerMin: 22,
       sig: {
         name: '진안고원 골든 리저브 드립',
         icon: '👑',
         baseBeans: 56,
-        baseGold: 6250,
-        branchRoyaltyPerLv: 0.15,
+        baseGold: 4500,
+        branchRoyaltyPerLv: 0.03,
         globalEffectType: 'globalRoyalty',
-        globalEffectPerLv: 0.05,
-        effectDesc: '안천점 로열티 +15%/Lv & 전 지점 총 로열티 +5%/Lv',
-        formatEffect: (lv) => `안천점 +${lv * 15}% · 전 지점 로열티 +${lv * 5}%`
+        globalEffectPerLv: 0.025,
+        effectDesc: '안천점 로열티 +3%/Lv & 전 지점 로열티 +2.5%/Lv (합연산)',
+        formatEffect: (lv) => `안천점 +${lv * 3}% · 전 지점 로열티 +${+(lv * 2.5).toFixed(1)}%`
       }
     }
   ];
@@ -1998,21 +2002,21 @@
     if (!br || !tSpec || br.isHeadquarters) return { goldCost: 0, beanCost: 0 };
     return {
       goldCost: Math.round(br.openGold * tSpec.costMult),
-      beanCost: Math.round(br.openBeans * (1 + (nextTier - 1) * 0.78))
+      beanCost: Math.round(br.openBeans * (1 + (nextTier - 1) * 0.65))
     };
   }
 
-  // 지점 고정 서브 슬롯(terrace/pickup/landmark/manager) 비용 — 각 호점 기본 오픈 비용에 비례해 자동 산출!
+  // 지점 고정 서브 슬롯(terrace/pickup/landmark/manager) 비용 — 완만해진 로열티 경제에 맞춰 합리화!
   function getFranchiseSlotCost(branchId, slotId, nextLv) {
     const br = FRANCHISE_BRANCH_MAP[branchId];
     if (!br || br.isHeadquarters) return { goldCost: 0, beanCost: 0 };
     if (slotId === 'building') return getFranchiseUpgradeCost(branchId, nextLv);
 
     const slotScaleMap = {
-      terrace:  { g: [0.42, 1.05, 2.3],  b: [0.40, 0.85, 1.55] },
-      pickup:   { g: [0.48, 1.18, 2.55], b: [0.42, 0.90, 1.65] },
-      landmark: { g: [0.55, 1.35, 2.95], b: [0.48, 1.05, 1.85] },
-      manager:  { g: [0, 0.38, 0.92, 1.95, 3.6], b: [0, 0.35, 0.78, 1.4, 2.35] }
+      terrace:  { g: [0.35, 0.80, 1.55], b: [0.38, 0.80, 1.45] },
+      pickup:   { g: [0.40, 0.90, 1.75], b: [0.40, 0.85, 1.55] },
+      landmark: { g: [0.45, 1.00, 1.95], b: [0.45, 0.95, 1.70] },
+      manager:  { g: [0, 0.32, 0.72, 1.30, 2.10], b: [0, 0.32, 0.70, 1.25, 2.05] }
     };
     const curve = slotScaleMap[slotId];
     if (!curve) return { goldCost: 0, beanCost: 0 };

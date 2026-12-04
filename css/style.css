@@ -8161,3 +8161,50 @@ summary,
 .gacha-slot.rarity-SSR {
   grid-column: 1 / -1;
 }
+
+/* ==================== 프랜차이즈 로열티 금고 6시간 상한(Vault Cap) 배지 스타일 ==================== */
+.fv-vault-cap-hint {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.fv-vault-full-badge {
+  margin: 5px 0 6px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #fff1b8 0%, #ffd43b 100%);
+  border: 1.8px solid #b45309;
+  color: #7c2d12;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-align: center;
+  animation: hintBlink 1.3s ease-in-out infinite;
+}
+
+.franchise-vault-card.is-vault-full {
+  border-color: #d97706;
+  box-shadow: 0 3px 0 rgba(180, 83, 9, 0.28), 0 0 12px rgba(255, 212, 59, 0.45);
+}
+
+.is-vault-full-btn {
+  background: linear-gradient(180deg, #ffe066 0%, #f59f00 100%) !important;
+  color: #2f1b0f !important;
+  border-color: #7c2d12 !important;
+}
+
+.fv-top {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fv-top > div:first-child {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.fv-top-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}

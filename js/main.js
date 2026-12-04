@@ -421,7 +421,7 @@
 
     if (boostBadge) {
       if (sup.boostActive) {
-        boostBadge.textContent = `🔥 보급 2x · ${formatBoostMmSs(sup.boostRemainMs)}`;
+        boostBadge.textContent = `🔥 보급 +50% · ${formatBoostMmSs(sup.boostRemainMs)}`;
         boostBadge.classList.remove('hidden');
       } else {
         boostBadge.classList.add('hidden');
@@ -464,14 +464,14 @@
       AudioFX.wrong();
       showToast(res.reason);
       if (res.missing === 'beans') {
-        showToast('💡 사천성 퍼즐에서 원두를 모으면 전 지점 로열티 2배 특별 보급을 보낼 수 있어요!');
+        showToast('💡 사천성 퍼즐에서 원두를 모으면 전 지점 +50% 보급 버프를 보낼 수 있어요!');
       }
       return;
     }
     AudioFX.gachaSsrFanfare();
     launchGoldenConfetti();
     flyRewards(0, res.instantGold);
-    showToast(`📦 커피부릉이 ${res.openTotalCount}개 지점에 원두 보급 완료! 즉시 +${res.instantGold.toLocaleString()}G · 30분간 로열티 2배!`);
+    showToast(`📦 커피부릉이 ${res.openTotalCount}개 지점에 원두 보급 완료! 즉시 +${res.instantGold.toLocaleString()}G · 30분간 +50% 보급 버프!`);
     syncHud();
     syncTruckBar();
     if (cafeSpaceTab === 'franchise') renderFranchisePanel(true);
@@ -579,20 +579,38 @@
   }
 
   function syncFranchiseVaultLive() {
-    const accrued = State.tickRoyaltyVault(Date.now());
+    const vaultStatus = State.getRoyaltyVaultStatus
+      ? State.getRoyaltyVaultStatus(Date.now())
+      : { accrued: State.tickRoyaltyVault(Date.now()), cap: 30000, isFull: false };
+    const accrued = vaultStatus.accrued;
+    const vaultCap = vaultStatus.cap;
+    const isFull = Boolean(vaultStatus.isFull);
     const fm = State.getFranchiseMetrics();
     const sup = State.getSupplyBoostInfo();
     const st = State.get();
-    const hourlyRoyalty = fm.effectiveRoyaltyPerMin * 60;
+    const hourlyRoyalty = fm.effectiveRoyaltyPerHour != null
+      ? fm.effectiveRoyaltyPerHour
+      : Math.round(fm.effectiveRoyaltyPerMin * 60);
 
+    if ($('franchiseVaultFullDot')) {
+      $('franchiseVaultFullDot').classList.toggle('hidden', !isFull);
+    }
     if ($('franchiseOpenCountTxt')) {
       $('franchiseOpenCountTxt').textContent = `출점 현황 ${fm.openTotalCount} / ${FRANCHISE_BRANCHES.length}호점`;
     }
     if ($('franchiseRoyaltyRateTxt')) {
-      $('franchiseRoyaltyRateTxt').textContent = `${hourlyRoyalty.toLocaleString()}G/시${fm.boostActive ? ' (2x!)' : ''}`;
+      $('franchiseRoyaltyRateTxt').textContent = `${hourlyRoyalty.toLocaleString()}G/시${fm.boostActive ? ' (+50%)' : ''}`;
     }
     if ($('franchiseVaultGoldTxt')) {
-      $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G`;
+      $('franchiseVaultGoldTxt').textContent = `🪙 ${accrued.toLocaleString()}G / ${vaultCap.toLocaleString()}G`;
+    }
+    const fullBadge = $('franchiseVaultFullBadge');
+    if (fullBadge) {
+      fullBadge.classList.toggle('hidden', !isFull);
+    }
+    const vaultCard = document.querySelector('.franchise-vault-card');
+    if (vaultCard) {
+      vaultCard.classList.toggle('is-vault-full', isFull);
     }
     const boostBanner = $('franchiseBoostBanner');
     if (boostBanner) {
@@ -604,7 +622,12 @@
     const collectBtn = $('collectRoyaltyBtn');
     if (collectBtn) {
       collectBtn.disabled = accrued <= 0;
-      collectBtn.textContent = accrued > 0 ? `💰 정산 (+${accrued.toLocaleString()}G)` : '💰 정산 대기';
+      collectBtn.classList.toggle('is-vault-full-btn', isFull);
+      collectBtn.textContent = isFull
+        ? `🏦 정산 필요 (+${accrued.toLocaleString()}G)`
+        : accrued > 0
+          ? `💰 정산 (+${accrued.toLocaleString()}G)`
+          : '💰 정산 대기';
     }
     const supBtn = $('franchiseSupplyBoostBtn');
     if (supBtn) {
@@ -641,7 +664,7 @@
     if (res.justOpened) {
       showToast(`🎉 [${res.branch.branchName}] 첫 오픈! 핸드드립 부스 & 시그니처 [${res.branch.sig.icon} ${res.branch.sig.name}] 해금!`);
     } else if (res.justCompletedLandmark) {
-      showToast(`👑 [${res.branch.branchName}] 랜드마크 완전 완공!! 황금 테두리 & 로열티 +35% 보너스 점등!`);
+      showToast(`👑 [${res.branch.branchName}] 랜드마크 완전 완공!! 황금 테두리 & 기본 로열티 +10% 보너스 점등!`);
     } else {
       showToast(`✨ [${res.branch.town}] ${res.slotDef.icon} ${res.slotDef.name} Lv.${res.newLv} 완료!`);
     }
@@ -708,13 +731,13 @@
     const stageCard = $('franchiseStageCard');
     if (stageCard) stageCard.classList.toggle('is-complete', !br.isHeadquarters && isComplete);
 
-    const perMin = fm.branchRoyaltyMap[br.id] || 0;
-    const effPerMin = fm.boostActive ? perMin * 2 : perMin;
+    const effPerMin = (fm.branchEffectiveRoyaltyMap && fm.branchEffectiveRoyaltyMap[br.id]) || fm.branchRoyaltyMap[br.id] || 0;
+    const effPerHour = Math.round(effPerMin * 60);
     if ($('frStageTitlePill')) {
       $('frStageTitlePill').textContent = br.isHeadquarters
         ? '1호점 · 진안읍 본점'
         : isOpen
-          ? `${br.order}호점 · ${br.town} (+${effPerMin.toLocaleString()}G/분)`
+          ? `${br.order}호점 · ${br.town} (+${effPerHour.toLocaleString()}G/시)`
           : `${br.order}호점 · ${br.branchName} (미개설)`;
     }
     if ($('frCompleteBadge')) {
@@ -740,7 +763,7 @@
         const canAfford = st.gold >= cost.goldCost && st.beans >= cost.beanCost;
         if (openSub) {
           openSub.textContent = check.ok
-            ? `📍 ${br.town} · ${br.landmark} (오픈 시 분당 +${br.baseRoyaltyPerMin.toLocaleString()}G & 시그니처 해금!)`
+            ? `📍 ${br.town} · ${br.landmark} (오픈 시 시간당 +${Math.round(br.baseRoyaltyPerMin * 60).toLocaleString()}G/시 & 시그니처 해금!)`
             : check.reason;
         }
         if (openBtn) {
@@ -835,7 +858,7 @@
     // 오픈된 지점: 5개 고정 슬롯 업그레이드 카드 + 완전 완공 배너 + 시그니처 바로가기
     const slotOrder = ['building', 'terrace', 'pickup', 'landmark', 'manager'];
     const completeBannerHtml = isComplete
-      ? '<div class="fr-complete-banner">👑 랜드마크 완전 완공 달성! 이 지점 분당 로열티 +35% 보너스 & 황금 테두리 적용 중!</div>'
+      ? '<div class="fr-complete-banner">👑 랜드마크 완전 완공 달성! 이 지점 기본 로열티 +10% 합연산 보너스 & 황금 테두리 적용 중!</div>'
       : '';
 
     const cardsHtml = slotOrder.map((slotId) => {
@@ -5781,7 +5804,11 @@
     let lastTrackedWeekKey = getWeeklyPickupInfo().weekKey;
     let activeTouchTick = 0;
     setInterval(() => {
-      State.tickRoyaltyVault(Date.now());
+      const vSt = State.getRoyaltyVaultStatus ? State.getRoyaltyVaultStatus(Date.now()) : null;
+      if (!vSt) State.tickRoyaltyVault(Date.now());
+      if (vSt && $('franchiseVaultFullDot')) {
+        $('franchiseVaultFullDot').classList.toggle('hidden', !vSt.isFull);
+      }
       syncTruckBar();
       if (!inTitleScreen && !document.hidden && State.touchLastActiveAt) {
         activeTouchTick += 1;

@@ -376,7 +376,7 @@
               createdAt: Number(rawUrgent.createdAt) || Date.now(),
               expiresAt: Number(rawUrgent.expiresAt) || (Date.now() + 180000),
               beanCost: Math.max(15, Math.min(45, Math.floor(Number(rawUrgent.beanCost) || 20))),
-              rewardGold: Math.max(300, Math.floor(Number(rawUrgent.rewardGold) || 800)),
+              rewardGold: Math.max(300, Math.min(12000, Math.floor(Number(rawUrgent.rewardGold) || 800))),
               rewardHearts: Math.max(2, Math.floor(Number(rawUrgent.rewardHearts) || 3)),
               isVip: Boolean(rawUrgent.isVip)
             }
@@ -404,10 +404,10 @@
               minutes: Math.max(5, Math.min(480, Math.floor(Number(rawReceipt.minutes) || 5))),
               guestCount: Math.max(1, Math.floor(Number(rawReceipt.guestCount) || 5)),
               stockConsumed: Math.max(0, Math.floor(Number(rawReceipt.stockConsumed) || 0)),
-              drinkSalesGold: Math.max(0, Math.floor(Number(rawReceipt.drinkSalesGold) || 0)),
-              brunchDeckGold: Math.max(0, Math.floor(Number(rawReceipt.brunchDeckGold) || 0)),
-              facilityRegularGold: Math.max(0, Math.floor(Number(rawReceipt.facilityRegularGold) || 0)),
-              totalGold: Math.max(10, Math.floor(Number(rawReceipt.totalGold) || 10)),
+              drinkSalesGold: Math.max(0, Math.min(70000, Math.floor(Number(rawReceipt.drinkSalesGold) || 0))),
+              brunchDeckGold: Math.max(0, Math.min(35000, Math.floor(Number(rawReceipt.brunchDeckGold) || 0))),
+              facilityRegularGold: Math.max(0, Math.min(35000, Math.floor(Number(rawReceipt.facilityRegularGold) || 0))),
+              totalGold: Math.max(10, Math.min(115000, Math.floor(Number(rawReceipt.totalGold) || 10))),
               giftBeans: Math.max(0, Math.min(10, Math.floor(Number(rawReceipt.giftBeans) || 0))),
               giftHearts: Math.max(0, Math.min(5, Math.floor(Number(rawReceipt.giftHearts) || 0)))
             }
@@ -501,6 +501,15 @@
       if (isStuckAtLv1) {
         applyRecommendedLayout(state.deckLevel, { ...bp.main });
         save();
+      }
+      // 기존 세이브(구 수식)에 과다 적립된 로열티 금고가 있으면 새 6시간 최대 보관 한도(Max Cap)로 안전하게 클램핑
+      if (state.royaltyVault) {
+        const initVaultCap = getRoyaltyVaultCap();
+        const curAccrued = Math.max(0, Number(state.royaltyVault.accruedGold) || 0);
+        if (curAccrued > initVaultCap) {
+          state.royaltyVault.accruedGold = initVaultCap;
+          save();
+        }
       }
       return state;
     } catch {
@@ -1597,26 +1606,46 @@
     };
   }
 
+  // ==================== 로열티 합연산 밸런스 & 6시간 금고 상한(Vault Cap) 상수 ====================
+  const SUPPLY_BOOST_BONUS_PCT = 0.50;      // 전 지점 원두 보급 버프: 기본 로열티 기준 +50% 합연산 (단독 시 1.5x)
+  const LANDMARK_COMPLETE_BONUS_PCT = 0.10; // 지점 5대 슬롯 완전 완공 시 기본 로열티 +10% 합연산
+  const GRAND_MASTER_ROYALTY_PCT = 0.25;    // 그랜드 마스터 달성 시 기본 로열티 +25% 합연산
+  const ROYALTY_VAULT_MAX_HOURS = 6;        // 최대 6시간 분량까지만 금고 누적 인정
+  const ROYALTY_VAULT_MIN_CAP = 30000;      // 금고 최소 보장 보관 한도 (30,000G)
+  const ROYALTY_VAULT_HARD_CAP = 200000;    // 전 지점 완공·풀버프 포함 금고 절대 상한 (200,000G)
+
   function getFranchiseMetrics(nowMs = Date.now()) {
     const sb = getSignatureBuffs();
     let openTotalCount = 0;
     let openExtraCount = 0;
-    let baseRoyaltyPerMin = 0;
+    let pureRoyaltyPerMin = 0;
+    let normalRoyaltyPerMin = 0;
+    let boostedRoyaltyPerMin = 0;
     let franchiseVibeBonus = 0;
     const openTownNames = [];
     const branchRoyaltyMap = {};
+    const branchEffectiveRoyaltyMap = {};
+
+    const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
+    const boostActive = boostUntil > nowMs;
+    const boostRemainMs = boostActive ? boostUntil - nowMs : 0;
+    const gmBonusPct = (state.claimedMasterRewards && state.claimedMasterRewards.m4_grand_master)
+      ? GRAND_MASTER_ROYALTY_PCT
+      : 0;
 
     FRANCHISE_BRANCHES.forEach((br) => {
       const bs = getBranchState(br.id);
       const isOpen = br.isHeadquarters || bs.tier >= 1;
       if (!isOpen) {
         branchRoyaltyMap[br.id] = 0;
+        branchEffectiveRoyaltyMap[br.id] = 0;
         return;
       }
       openTotalCount += 1;
       openTownNames.push(br.town);
       if (br.isHeadquarters) {
         branchRoyaltyMap[br.id] = 0;
+        branchEffectiveRoyaltyMap[br.id] = 0;
         return;
       }
       openExtraCount += 1;
@@ -1625,68 +1654,100 @@
       const pickSpec = bs.pickupLv > 0 ? FRANCHISE_SLOT_DEFS.pickup.tiers[bs.pickupLv - 1] : null;
       const landSpec = bs.landmarkLv > 0 ? FRANCHISE_SLOT_DEFS.landmark.tiers[bs.landmarkLv - 1] : null;
       const mgrSpec = FRANCHISE_SLOT_DEFS.manager.tiers[Math.max(0, Math.min(4, bs.managerLv - 1))];
+      const isComplete = isBranchCompleteLandmark(br.id);
 
-      const slotRoyaltyMult =
-        1 +
+      // 1) 지점 내 5대 슬롯 + 완전 완공 보너스 모두 순수 합연산 (풀완공 시 1.0 + 0.40 + 0.16 + 0.15 + 0.18 + 0.21 + 0.10 = 2.20x)
+      const slotAddPct =
+        (tSpec.royaltyBonusPct || 0) +
         (terSpec ? terSpec.royaltyBonusPct : 0) +
         (pickSpec ? pickSpec.royaltyBonusPct : 0) +
         (landSpec ? landSpec.royaltyBonusPct : 0) +
-        (mgrSpec ? mgrSpec.royaltyBonusPct : 0);
-      const completeMult = isBranchCompleteLandmark(br.id) ? 1.35 : 1.0;
-      const branchMult = 1 + (sb.branchRoyaltyBonusMap[br.id] || 0);
-      const globalMult = 1 + sb.globalRoyaltyBonusPct;
-      const perMin = Math.round(
-        br.baseRoyaltyPerMin * tSpec.royaltyMult * slotRoyaltyMult * completeMult * branchMult * globalMult
-      );
-      branchRoyaltyMap[br.id] = perMin;
-      baseRoyaltyPerMin += perMin;
+        (mgrSpec ? mgrSpec.royaltyBonusPct : 0) +
+        (isComplete ? LANDMARK_COMPLETE_BONUS_PCT : 0);
+      const branchPure = br.baseRoyaltyPerMin * (1 + slotAddPct);
+
+      // 2) 시그니처 연구 · 그랜드 마스터 · 원두 보급(+50%) 모두 곱연산 없이 기본 로열티 기준 합연산(+ %) 적용!
+      const branchSigPct = sb.branchRoyaltyBonusMap[br.id] || 0;
+      const normalBuffPct = branchSigPct + sb.globalRoyaltyBonusPct + gmBonusPct;
+      const boostedBuffPct = normalBuffPct + SUPPLY_BOOST_BONUS_PCT;
+
+      const brNormal = branchPure * (1 + normalBuffPct);
+      const brBoosted = branchPure * (1 + boostedBuffPct);
+      const brEffective = boostActive ? brBoosted : brNormal;
+
+      pureRoyaltyPerMin += branchPure;
+      normalRoyaltyPerMin += brNormal;
+      boostedRoyaltyPerMin += brBoosted;
+      branchRoyaltyMap[br.id] = Math.round(brNormal * 10) / 10;
+      branchEffectiveRoyaltyMap[br.id] = Math.round(brEffective * 10) / 10;
+
       franchiseVibeBonus +=
         tSpec.vibeBonus +
         (terSpec ? terSpec.vibe : 0) +
         (pickSpec ? pickSpec.vibe : 0) +
         (landSpec ? landSpec.vibe : 0) +
         (mgrSpec ? mgrSpec.vibe : 0) +
-        (completeMult > 1 ? 45 : 0);
+        (isComplete ? 45 : 0);
     });
 
-    const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
-    const boostActive = boostUntil > nowMs;
-    const boostRemainMs = boostActive ? boostUntil - nowMs : 0;
-    const boostMult = boostActive ? 2 : 1;
-    const gmRoyaltyMult = (state.claimedMasterRewards && state.claimedMasterRewards.m4_grand_master) ? 1.5 : 1.0;
-    const totalBaseRoyaltyPerMin = Math.round(baseRoyaltyPerMin * gmRoyaltyMult);
-    const effectiveRoyaltyPerMin = Math.round(totalBaseRoyaltyPerMin * boostMult);
+    const normalHourly = Math.round(normalRoyaltyPerMin * 60);
+    const boostedHourly = Math.round(boostedRoyaltyPerMin * 60);
+    const effectiveRoyaltyPerMin = boostActive ? boostedRoyaltyPerMin : normalRoyaltyPerMin;
+    const effectiveRoyaltyPerHour = boostActive ? boostedHourly : normalHourly;
+    const vaultCap = Math.min(
+      ROYALTY_VAULT_HARD_CAP,
+      Math.max(ROYALTY_VAULT_MIN_CAP, Math.round(effectiveRoyaltyPerHour * ROYALTY_VAULT_MAX_HOURS))
+    );
 
     return {
       openTotalCount,
       openExtraCount,
       openTownNames,
-      baseRoyaltyPerMin: totalBaseRoyaltyPerMin,
+      pureRoyaltyPerMin,
+      pureRoyaltyPerHour: Math.round(pureRoyaltyPerMin * 60),
+      baseRoyaltyPerMin: normalRoyaltyPerMin,
+      normalRoyaltyPerMin,
+      normalRoyaltyPerHour: normalHourly,
+      boostedRoyaltyPerMin,
+      boostedRoyaltyPerHour: boostedHourly,
       effectiveRoyaltyPerMin,
+      effectiveRoyaltyPerHour,
       branchRoyaltyMap,
+      branchEffectiveRoyaltyMap,
       franchiseVibeBonus,
       boostActive,
       boostUntil,
       boostRemainMs,
-      boostMult,
-      grandMasterRoyaltyMult: gmRoyaltyMult
+      supplyBoostBonusPct: SUPPLY_BOOST_BONUS_PCT,
+      grandMasterRoyaltyBonusPct: gmBonusPct,
+      vaultCap,
+      vaultMaxHours: ROYALTY_VAULT_MAX_HOURS
     };
+  }
+
+  function getRoyaltyVaultCap(fm = null) {
+    const m = fm || getFranchiseMetrics();
+    return m.vaultCap;
   }
 
   function tickRoyaltyVault(nowMs = Date.now()) {
     if (!state.royaltyVault || typeof state.royaltyVault !== 'object') {
       state.royaltyVault = { accruedGold: 0, lastTickAt: nowMs };
     }
+    const fm = getFranchiseMetrics(nowMs);
+    const vaultCap = fm.vaultCap;
+    const prevAccrued = Math.min(vaultCap, Math.max(0, Number(state.royaltyVault.accruedGold) || 0));
+    state.royaltyVault.accruedGold = prevAccrued;
+
     const last = Number(state.royaltyVault.lastTickAt) || nowMs;
     if (nowMs <= last) {
       state.royaltyVault.lastTickAt = nowMs;
       return Math.floor(state.royaltyVault.accruedGold || 0);
     }
 
-    const fm = getFranchiseMetrics(nowMs);
-    if (fm.baseRoyaltyPerMin > 0) {
+    if (fm.normalRoyaltyPerMin > 0 && prevAccrued < vaultCap) {
       const boostUntil = Math.max(0, Number(state.supplyBoostUntil) || 0);
-      // 부스트 만료 시점을 기준으로 2배 구간과 1배 구간을 정밀 분리 정산!
+      // 부스트 만료 시점을 기준으로 +50% 보급 구간과 일반 구간을 정밀 분리 정산!
       let boostedMs = 0;
       let normalMs = 0;
       if (boostUntil > last) {
@@ -1695,17 +1756,30 @@
       } else {
         normalMs = nowMs - last;
       }
-      const maxElapsedMs = 12 * 60 * 60 * 1000; // 최대 12시간분 금고 적립 상한
+      const maxElapsedMs = ROYALTY_VAULT_MAX_HOURS * 60 * 60 * 1000; // 최대 6시간분 적립 인정
       const totalMs = boostedMs + normalMs;
       const scale = totalMs > maxElapsedMs ? maxElapsedMs / totalMs : 1;
       const gained =
-        ((boostedMs * scale) / 60000) * (fm.baseRoyaltyPerMin * 2) +
-        ((normalMs * scale) / 60000) * fm.baseRoyaltyPerMin;
-      const capGold = Math.max(5000, fm.baseRoyaltyPerMin * 60 * 12 * 2);
-      state.royaltyVault.accruedGold = Math.min(capGold, (Number(state.royaltyVault.accruedGold) || 0) + gained);
+        ((boostedMs * scale) / 60000) * fm.boostedRoyaltyPerMin +
+        ((normalMs * scale) / 60000) * fm.normalRoyaltyPerMin;
+      state.royaltyVault.accruedGold = Math.min(vaultCap, prevAccrued + gained);
     }
     state.royaltyVault.lastTickAt = nowMs;
     return Math.floor(state.royaltyVault.accruedGold || 0);
+  }
+
+  function getRoyaltyVaultStatus(nowMs = Date.now()) {
+    const accrued = tickRoyaltyVault(nowMs);
+    const fm = getFranchiseMetrics(nowMs);
+    const cap = fm.vaultCap;
+    const isFull = fm.openExtraCount > 0 && accrued >= cap;
+    return {
+      accrued,
+      cap,
+      maxHours: ROYALTY_VAULT_MAX_HOURS,
+      isFull,
+      fillPct: cap > 0 ? Math.min(100, Math.round((accrued / cap) * 100)) : 0
+    };
   }
 
   function collectRoyaltyVault() {
@@ -1825,16 +1899,15 @@
     const wb = getWeatherBuffs();
     const sb = getSignatureBuffs();
     const fm = getFranchiseMetrics();
-    // 기본 보상 × (1 + 지점당 +25% + 델리 쇼케이스 + 진안 맑음 + 주천/상전 시그니처) + 지점 로열티 광역 시너지!
-    const mult =
-      1 +
-      fm.openExtraCount * 0.25 +
+    // 모든 보너스 합연산 적용 + 완만한 지역 시너지 (기존 수십만G 폭증 원천 차단: 420G ~ 최대 약 2,400G)
+    const addPct =
+      fm.openExtraCount * 0.12 +
       ib.truckGoldBonusPct +
       wb.truckGoldBonusPct +
       sb.truckGoldBonusPct;
-    const baseScaled = Math.round(GAME_CONFIG.truckRewardGold * mult);
-    const regionalSynergy = Math.round(fm.baseRoyaltyPerMin * 2.2 * (1 + ib.truckGoldBonusPct + sb.truckGoldBonusPct));
-    return baseScaled + regionalSynergy;
+    const baseScaled = Math.round(GAME_CONFIG.truckRewardGold * (1 + addPct));
+    const regionalSynergy = Math.round(fm.pureRoyaltyPerMin * 0.75);
+    return Math.min(3500, baseScaled + regionalSynergy);
   }
 
   function pickRandomOpenTown() {
@@ -1850,13 +1923,14 @@
   function getSupplyBoostInfo(nowMs = Date.now()) {
     const fm = getFranchiseMetrics(nowMs);
     const unlocked = fm.openTotalCount >= 2;
-    const beanCost = fm.openTotalCount * 25;
-    const instantGold = Math.round(getTruckRewardGold() * 0.75 + fm.baseRoyaltyPerMin * 8);
+    const beanCost = fm.openTotalCount * 20;
+    const instantGold = Math.min(5000, Math.round(getTruckRewardGold() * 0.8 + fm.pureRoyaltyPerMin * 2.5));
     return {
       unlocked,
       openTotalCount: fm.openTotalCount,
       beanCost,
       instantGold,
+      boostBonusPct: SUPPLY_BOOST_BONUS_PCT,
       boostActive: fm.boostActive,
       boostRemainMs: fm.boostRemainMs,
       boostUntil: fm.boostUntil
@@ -1969,7 +2043,7 @@
     const isGoldenAuraActive = Boolean(isGoldenAuraUnlocked && state.goldenAuraEnabled !== false);
     const puzzleGoldBonusPct = claimed.m2_roaster_master ? 0.15 : 0;
     const permanentVibeBonus = (claimed.m1_pioneer ? 120 : 0) + honorLv * 25;
-    const grandMasterRoyaltyBonusPct = claimed.m4_grand_master ? 0.5 : 0;
+    const grandMasterRoyaltyBonusPct = claimed.m4_grand_master ? GRAND_MASTER_ROYALTY_PCT : 0;
     // 랭킹 전송용 통합 master_tier: 0~4(기본 업적 등급) + 명예 후원 레벨 반영(4 + honorLv)
     const rankingMasterTier = honorLv > 0 ? Math.max(4, highestTier) + honorLv : highestTier;
 
@@ -2651,9 +2725,10 @@
       }
     }
 
-    // 1) 아메리카노 & 시그니처 기본 판매 (직접 플레이 단가의 ~30% 스케일)
-    const avgDrinkUnit = getMenuUnitPrice('brew_americano', false);
-    const baseDrinkPerGuest = Math.max(10, avgDrinkUnit * 0.28);
+    // 1) 아메리카노 & 시그니처 기본 판매 (레시피 무한 누적에 따른 폭증 방지 캡 적용)
+    const rawDrinkUnit = getMenuUnitPrice('brew_americano', false);
+    const cappedDrinkUnit = Math.min(260, rawDrinkUnit);
+    const baseDrinkPerGuest = Math.max(10, cappedDrinkUnit * 0.28);
     const stockBonusGold = Math.round(stockToConsume * baseDrinkPerGuest * 0.55);
     const drinkSalesGold = Math.max(40, Math.round(guestCount * baseDrinkPerGuest + stockBonusGold));
 
@@ -2667,18 +2742,28 @@
       )
     );
 
-    // 3) 내부 설비 & 단골 팁 보너스
+    // 3) 내부 설비 & 단골 팁 보너스 (정천면 단골 어르신 오프라인 보너스 포함)
     const facilityMult = (ib.drinkPriceBonusPct || 0) * 0.35 + (ib.speedReductionPct || 0) * 0.3;
     const regularTipMult = regularCount * 0.03 + Math.min(0.88, m.tipChance || 0.12) * 0.25;
+    const regularFlatBonus = Math.round((rb.offlineGoldBonus || 0) * (safeMin / 5));
     const facilityRegularGold = Math.max(
       10,
-      Math.round((drinkSalesGold + brunchDeckGold) * (0.14 + facilityMult + regularTipMult))
+      Math.round((drinkSalesGold + brunchDeckGold) * (0.14 + facilityMult + regularTipMult) + regularFlatBonus)
     );
 
-    // 합리적 상한 캡 적용 (인플레이션 & 시간 조작 방어)
-    const hardCapGold = Math.round((8500 + cafeLv * 4500 + bStage * 6500) * (safeMin / 480) + 2500);
+    // 4) 완만한 소프트캡 + 8시간 풀 누적 최대 상한 적용
+    // - 8시간 기준 기본 정산 소프트캡 75,000G 초과분 점감, 최대 115,000G 하드캡 (오픈런 +30% 성공 시에도 최대 149,500G <= 150,000G!)
+    const timeRatio = safeMin / OFFLINE_MAX_MIN;
+    const progMax8h = Math.min(115000, 18000 + cafeLv * 7500 + bStage * 9500 + Math.min(28, seats) * 450);
+    const softThreshold = Math.round(progMax8h * 0.72 * timeRatio + 1200);
+    const hardCapGold = Math.round(progMax8h * timeRatio + 1500);
     const rawTotal = drinkSalesGold + brunchDeckGold + facilityRegularGold;
-    const scale = rawTotal > hardCapGold ? hardCapGold / rawTotal : 1;
+    let adjustedTotal = rawTotal;
+    if (adjustedTotal > softThreshold) {
+      adjustedTotal = softThreshold + Math.round(Math.pow(adjustedTotal - softThreshold, 0.72) * 8);
+    }
+    adjustedTotal = Math.min(hardCapGold, adjustedTotal);
+    const scale = rawTotal > 0 && adjustedTotal < rawTotal ? adjustedTotal / rawTotal : 1;
 
     const finalDrink = Math.round((drinkSalesGold * scale) / 10) * 10;
     const finalBrunch = Math.round((brunchDeckGold * scale) / 10) * 10;
@@ -3557,6 +3642,8 @@
     canOpenFranchiseBranch,
     getSignatureBuffs,
     getFranchiseMetrics,
+    getRoyaltyVaultCap,
+    getRoyaltyVaultStatus,
     tickRoyaltyVault,
     collectRoyaltyVault,
     upgradeFranchiseBranch,

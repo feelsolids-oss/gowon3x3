@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261204u" />
+  <link rel="stylesheet" href="css/style.css?v=20261204v" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -261,6 +261,7 @@
           <button id="spaceTabFranchiseBtn" class="space-tab-btn" role="tab" aria-selected="false">
             <span>🗺️ 11개 지점</span>
             <span id="franchiseLockBadge" class="space-lock-badge">🔒 Lv.2</span>
+            <span id="franchiseVaultFullDot" class="daily-red-dot hidden" aria-hidden="true"></span>
           </button>
         </div>
 
@@ -343,13 +344,13 @@
             <div class="truck-info">
               <div class="truck-title-row">
                 <strong>🚚 커피부릉 광역 물류</strong>
-                <span id="truckSupplyBoostBadge" class="truck-boost-pill hidden">🔥 보급 2x · 30:00</span>
+                <span id="truckSupplyBoostBadge" class="truck-boost-pill hidden">🔥 보급 +50% · 30:00</span>
               </div>
               <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
             </div>
             <div class="truck-btn-group">
               <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
-              <button id="dispatchSupplyBoostBtn" class="btn-truck-supply hidden" title="보유 원두를 싣고 전 지점에 보급해 30분간 로열티 2배!">📦 특별 보급</button>
+              <button id="dispatchSupplyBoostBtn" class="btn-truck-supply hidden" title="보유 원두를 싣고 전 지점에 보급해 30분간 기본 로열티 +50% 버프!">📦 특별 보급</button>
             </div>
           </div>
 
@@ -443,13 +444,17 @@
             </div>
 
             <div id="franchiseBoostBanner" class="fv-boost-banner hidden">
-              🔥 전 지점 원두 보급 버프 가동 중 <strong id="franchiseBoostTimerTxt">30:00</strong> (로열티 2배!)
+              🔥 전 지점 원두 보급 버프 가동 중 <strong id="franchiseBoostTimerTxt">30:00</strong> (+50% 보급 버프!)
+            </div>
+
+            <div id="franchiseVaultFullBadge" class="fv-vault-full-badge hidden" role="status">
+              🏦 금고 가득 참! 정산 필요 (최대 6시간분 보관 한도 도달)
             </div>
 
             <div class="fv-vault-row">
               <div class="fv-vault-amount">
-                <span>🏦 로열티 정산 금고</span>
-                <strong id="franchiseVaultGoldTxt">🪙 0G</strong>
+                <span>🏦 로열티 정산 금고 <small class="fv-vault-cap-hint">(최대 6시간)</small></span>
+                <strong id="franchiseVaultGoldTxt">🪙 0G / 30,000G</strong>
               </div>
               <div class="fv-vault-actions">
                 <button id="collectRoyaltyBtn" class="lc-btn" type="button">💰 정산</button>
@@ -1545,18 +1550,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 13개 JS 모듈 -->
-  <script src="js/config.js?v=20261204u"></script>
+  <script src="js/config.js?v=20261204v"></script>
   <script src="js/svgAssets.js?v=20261204h"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261204u"></script>
+  <script src="js/state.js?v=20261204v"></script>
   <script src="js/ranking.js?v=20261204j"></script>
   <script src="js/puzzle.js?v=20261204s"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261204q"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261204u"></script>
+  <script src="js/main.js?v=20261204v"></script>
 </body>
 </html>
