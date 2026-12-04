@@ -4960,6 +4960,10 @@
         st.puzzleMode = 'relax';
         State.save();
         AudioFX.click();
+        if (activeTab === 'puzzle' && !inTitleScreen) {
+          Puzzle.isLocked = false;
+          Puzzle.setPaused(false);
+        }
         Puzzle.updateUI();
         showToast('🌿 여유 모드: 제한 시간 없이 편안하게 즐기세요 (기본 보상 1.0x)');
       };
@@ -4987,6 +4991,9 @@
         st.puzzleMode = 'openRun';
         State.save();
         AudioFX.click();
+        if (activeTab === 'puzzle' && !inTitleScreen) {
+          Puzzle.setPaused(false);
+        }
         Puzzle.startStage(Puzzle.board ? Puzzle.board.stageNum : st.currentStage);
         showToast('🔥 오픈런 모드: 시간 보너스 + 총 보상 1.35배!');
       };
@@ -5018,7 +5025,10 @@
           cancelText: '취소',
           okText: '확인',
           pausePuzzle: true,
-          onConfirm: () => Puzzle.startStage(target),
+          onConfirm: () => {
+            if (activeTab === 'puzzle' && !inTitleScreen) Puzzle.setPaused(false);
+            Puzzle.startStage(target);
+          },
           onCancel: () => {
             $('stageSelect').value = String(prevStage);
           }
@@ -5026,6 +5036,7 @@
         return;
       }
       AudioFX.click();
+      if (activeTab === 'puzzle' && !inTitleScreen) Puzzle.setPaused(false);
       Puzzle.startStage(target);
     });
 

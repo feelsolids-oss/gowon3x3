@@ -274,6 +274,7 @@
     dom: null,
     callbacks: null,
     board: null,
+    boardGeneration: 0,
     selected: null,
     isLocked: false,
     paused: true,
@@ -345,6 +346,7 @@
       st.currentStage = stageNum;
       State.save();
 
+      this.boardGeneration = (this.boardGeneration || 0) + 1;
       this.board = createBoard(stageNum);
       const spec = this.board.spec;
 
@@ -751,7 +753,9 @@
         });
 
         // 0.21초 동안 연결선/번개/코인 파티클 표시 후 두 타일 제거 + 얼음 해동 + 중력 밀림
+        const matchGen = this.boardGeneration;
         setTimeout(() => {
+          if (matchGen !== this.boardGeneration || !this.board) return;
           this.board.grid[r1][c1] = 0;
           this.board.grid[r][c] = 0;
           this.board.remainingTiles -= 2;
@@ -764,6 +768,7 @@
           const thawedCoords = this.thawAdjacentIce([[r1, c1], [r, c]], this.feverActive);
 
           setTimeout(() => {
+            if (matchGen !== this.boardGeneration || !this.board) return;
             if (btn1) btn1.remove();
             btn.remove();
             this.clearFxCanvas();
