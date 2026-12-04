@@ -170,16 +170,56 @@
     </svg>`,
 
     hipmangi: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <ellipse cx="32" cy="55" rx="17" ry="3.8" fill="rgba(74,49,35,0.16)"/>
-      <path d="M17 22 L22 10 L30 19 M47 22 L42 10 L34 19" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.5" stroke-linejoin="round"/>
-      <circle cx="32" cy="35" r="18.5" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.6"/>
-      <rect x="17.5" y="27" width="12.5" height="8" rx="3" fill="#222026" stroke="#111" stroke-width="1.4"/>
-      <rect x="34" y="27" width="12.5" height="8" rx="3" fill="#222026" stroke="#111" stroke-width="1.4"/>
-      <line x1="30" y1="30.5" x2="34" y2="30.5" stroke="#222026" stroke-width="3"/>
-      <path d="M20 29.5 H24 M36.5 29.5 H40.5" stroke="#FFF" stroke-width="1.6" stroke-linecap="round" opacity="0.75"/>
-      <circle cx="19" cy="40" r="3" fill="#FF7B9C" opacity="0.58"/>
-      <circle cx="45" cy="40" r="3" fill="#FF7B9C" opacity="0.58"/>
-      <path d="M26 42 Q32 47.5 38 42" fill="none" stroke="${STROKE}" stroke-width="2.5" stroke-linecap="round"/>
+      <ellipse cx="32" cy="59" rx="18" ry="3.2" fill="rgba(45,48,58,0.16)"/>
+      <path d="M23 46 H41 V58 H23 Z" fill="#FAF6EC" stroke="#22252E" stroke-width="1.8"/>
+      <path d="M32 49.2 V55.5 M32 51.5 L29.4 55.2 M32 51.5 L34.6 55.2" stroke="#C85530" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M13 58 C13.5 49 17.5 45 25 45 L28 58 Z" fill="#4B678E" stroke="#202836" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M51 58 C50.5 49 46.5 45 39 45 L36 58 Z" fill="#4B678E" stroke="#202836" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M18 52 L22 50 M46 52 L42 50" stroke="#7896BF" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M22 22 C16.8 15 15 8 18 5 C21 5 25 11 26.2 19 Z" fill="#32353D" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M21 18.8 C18.6 14 18 10 19.3 8.6 C21 9.8 22.8 13.2 23.4 17.8 Z" fill="#676A75"/>
+      <path d="M42 22 C47.2 15 49 8 46 5 C43 5 39 11 37.8 19 Z" fill="#32353D" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M43 18.8 C45.4 14 46 10 44.7 8.6 C43 9.8 41.2 13.2 40.6 17.8 Z" fill="#676A75"/>
+      <ellipse cx="32" cy="31.5" rx="15.5" ry="15" fill="#353840" stroke="#1C1E24" stroke-width="2.4"/>
+      <circle cx="32" cy="11.2" r="2.1" fill="#9C2A29" stroke="#1C1E24" stroke-width="1.4"/>
+      <path d="M20 20.8 C20 13.2 25.5 11.2 32 11.2 C38.5 11.2 44 13.2 44 20.8 Z" fill="#C43C3A" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M32 12.2 V18.8" stroke="#E86D6B" stroke-width="1.3" opacity="0.65"/>
+      <path d="M16 21.8 Q32 16.4 48 21.8 Q32 19.6 16 21.8 Z" fill="#9E2928" stroke="#1C1E24" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M30.4 20.2 H33.6 L34.3 30.2 H29.7 Z" fill="#FFFFFF"/>
+      <path d="M22.5 23.6 Q25.5 22.3 28.2 23.6 M35.8 23.6 Q38.5 22.3 41.5 23.6" fill="none" stroke="#16181D" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="25.8" cy="27.4" rx="2.7" ry="3.2" fill="#FFFFFF" stroke="#1C1E24" stroke-width="1.3"/>
+      <circle cx="26.2" cy="27.6" r="1.5" fill="#16181D"/>
+      <circle cx="25.4" cy="26.4" r="0.6" fill="#FFFFFF"/>
+      <ellipse cx="38.2" cy="27.4" rx="2.7" ry="3.2" fill="#FFFFFF" stroke="#1C1E24" stroke-width="1.3"/>
+      <circle cx="37.8" cy="27.6" r="1.5" fill="#16181D"/>
+      <circle cx="37.1" cy="26.4" r="0.6" fill="#FFFFFF"/>
+      <ellipse cx="32" cy="39" rx="13.2" ry="8.8" fill="#EFE8DA" stroke="#1C1E24" stroke-width="2.2"/>
+      <ellipse cx="27.4" cy="36.2" rx="1.7" ry="1.2" transform="rotate(-14 27.4 36.2)" fill="#282A31"/>
+      <ellipse cx="36.6" cy="36.2" rx="1.7" ry="1.2" transform="rotate(14 36.6 36.2)" fill="#282A31"/>
+      <path d="M25.4 40.5 Q32 46.8 38.6 40.5 Q32 42 25.4 40.5 Z" fill="#C95252" stroke="#1C1E24" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M27.2 41.1 Q32 42.5 36.8 41.1" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+
+    ppamangi: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
+      <ellipse cx="32" cy="59" rx="18" ry="3.2" fill="rgba(120,25,25,0.16)"/>
+      <path d="M18 44 L10 58 H54 L46 44 Z" fill="#23252C" stroke="#14151A" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M20 44 H44 L45.5 58 H18.5 Z" fill="#E32229" stroke="#591114" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="19.5" y="54" width="25" height="4" rx="1.2" fill="#FAD02C" stroke="#7A5A00" stroke-width="1.3"/>
+      <ellipse cx="32" cy="49.5" rx="6.2" ry="4.2" fill="#172342" stroke="#0C1326" stroke-width="1.2"/>
+      <path d="M29.4 47.4 V51.6 M34.6 47.4 V51.6 M29.4 49.5 H34.6" stroke="#F03238" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M21 24 C15.5 16 14 7 17.5 4.5 C21 4.5 25 11.5 26 20.5 Z" fill="#E8242B" stroke="#591114" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M18.8 9 C19.8 11 21.5 14 22.2 18" fill="none" stroke="#FF7A7F" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+      <path d="M43 24 C48.5 16 50 7 46.5 4.5 C43 4.5 39 11.5 38 20.5 Z" fill="#E8242B" stroke="#591114" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M45.2 9 C44.2 11 42.5 14 41.8 18" fill="none" stroke="#FF7A7F" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+      <path d="M25.5 19.5 L24 11 L29 14.5 L32 9.5 L35 14.5 L40 11 L38.5 19.5 Z" fill="#FFE052" stroke="#8F5D00" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="26.5" y1="17.8" x2="37.5" y2="17.8" stroke="#FFF7C4" stroke-width="1.5" stroke-linecap="round"/>
+      <ellipse cx="32" cy="30.5" rx="15" ry="13.5" fill="#E8242B" stroke="#591114" stroke-width="2.4"/>
+      <path d="M30.2 19.5 Q32 19 33.8 19.5 L33.2 29.8 Q32 30.8 30.8 29.8 Z" fill="#FFFFFF"/>
+      <path d="M22.4 28.5 Q25.2 24.4 27.9 28.5 M36.1 28.5 Q38.8 24.4 41.6 28.5" fill="none" stroke="#2B0B0C" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="32" cy="38.2" rx="14.5" ry="8.2" fill="#F02D34" stroke="#591114" stroke-width="2.3"/>
+      <path d="M23 34.4 Q32 32.4 41 34.4" fill="none" stroke="#FF7D82" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+      <ellipse cx="27.2" cy="38.2" rx="2.3" ry="1.4" transform="rotate(-12 27.2 38.2)" fill="#2B0B0C"/>
+      <ellipse cx="36.8" cy="38.2" rx="2.3" ry="1.4" transform="rotate(12 36.8 38.2)" fill="#2B0B0C"/>
     </svg>`,
 
     coffee_vroom: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -353,16 +393,23 @@
 
     if (itemId === 'golden_hipmangi') {
       return `<svg class="cb-struct-svg" viewBox="0 0 140 120" aria-hidden="true">
-        <circle cx="70" cy="56" r="48" fill="rgba(255,224,102,0.26)"/>
+        <circle cx="70" cy="56" r="48" fill="rgba(255,224,102,0.28)"/>
         ${auraRing}
-        <ellipse cx="70" cy="100" rx="40" ry="11" fill="rgba(74,49,35,0.18)"/>
-        <rect x="42" y="80" width="56" height="18" rx="6" fill="#C9A875" stroke="${STROKE}" stroke-width="2.6"/>
-        <path d="M46 38 L54 18 L66 32 M94 38 L86 18 L74 32" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.8" stroke-linejoin="round"/>
-        <circle cx="70" cy="55" r="27" fill="#FFD43B" stroke="${STROKE}" stroke-width="3"/>
-        <rect x="49" y="45" width="18" height="11" rx="4" fill="#222"/>
-        <rect x="73" y="45" width="18" height="11" rx="4" fill="#222"/>
-        <line x1="67" y1="50" x2="73" y2="50" stroke="#222" stroke-width="3.5"/>
-        <path d="M60 66 Q70 73 80 66" fill="none" stroke="${STROKE}" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="70" cy="102" rx="40" ry="10" fill="rgba(74,49,35,0.18)"/>
+        <rect x="42" y="84" width="56" height="16" rx="6" fill="#C9A875" stroke="${STROKE}" stroke-width="2.6"/>
+        <path d="M52 40 C43 28 41 16 47 12 C52 12 58 22 60 35 Z" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M88 40 C97 28 99 16 93 12 C88 12 82 22 80 35 Z" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.6" stroke-linejoin="round"/>
+        <ellipse cx="70" cy="56" rx="26" ry="25" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.8"/>
+        <path d="M50 38 C50 25 59 21 70 21 C81 21 90 25 90 38 Z" fill="#E6A100" stroke="${STROKE}" stroke-width="2.4"/>
+        <path d="M44 39 Q70 31 96 39 Q70 36 44 39 Z" fill="#C98600" stroke="${STROKE}" stroke-width="2.2"/>
+        <path d="M67 37 H73 L74 52 H66 Z" fill="#FFF9DB"/>
+        <rect x="51" y="45" width="16" height="10" rx="3.5" fill="#2B2218"/>
+        <rect x="73" y="45" width="16" height="10" rx="3.5" fill="#2B2218"/>
+        <line x1="67" y1="49" x2="73" y2="49" stroke="#2B2218" stroke-width="3"/>
+        <ellipse cx="70" cy="67" rx="20" ry="13" fill="#FFF3BF" stroke="${STROKE}" stroke-width="2.4"/>
+        <ellipse cx="63" cy="63" rx="2.4" ry="1.6" fill="${STROKE}"/>
+        <ellipse cx="77" cy="63" rx="2.4" ry="1.6" fill="${STROKE}"/>
+        <path d="M61 70 Q70 76 79 70" fill="none" stroke="${STROKE}" stroke-width="2.8" stroke-linecap="round"/>
         ${sparkles}
       </svg>`;
     }

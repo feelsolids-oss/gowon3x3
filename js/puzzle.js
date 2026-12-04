@@ -187,7 +187,14 @@
     const totalTiles = rows * cols;
     const pairCount = totalTiles / 2;
     const typeCount = Math.min(tileTypes, TILE_THEMES.length, pairCount);
-    const chosen = shuffleArray([...TILE_THEMES]).slice(0, typeCount);
+    // 진안 마스코트 힙망이 & 빠망이는 4종 이상 보드에서 항상 등장하도록 우선 포함
+    const mascotIds = ['hipmangi', 'ppamangi'];
+    const mascotThemes = TILE_THEMES.filter((t) => mascotIds.includes(t.id));
+    const otherThemes = shuffleArray(TILE_THEMES.filter((t) => !mascotIds.includes(t.id)));
+    const chosen =
+      typeCount >= mascotThemes.length + 2
+        ? shuffleArray([...mascotThemes, ...otherThemes.slice(0, typeCount - mascotThemes.length)])
+        : shuffleArray([...TILE_THEMES]).slice(0, typeCount);
 
     // 쌍 단위로 타일 객체 생성 -> 황금 타일 2쌍 & 럭키 캡슐 타일(50% 확률) & 얼음 타일(2~3쌍) 부여
     const pairs = [];
