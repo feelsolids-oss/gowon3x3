@@ -1264,6 +1264,24 @@
     return true;
   }
 
+  function removePlacedFurniture(uid) {
+    const idx = state.placedFurniture.findIndex((p) => p.uid === uid);
+    if (idx < 0) return { ok: false };
+    const pf = state.placedFurniture[idx];
+    const def = ALL_FURNITURE_MAP[pf.itemId];
+    state.placedFurniture.splice(idx, 1);
+    if (def && def.isSpecial) {
+      save();
+      return { ok: true, isSpecial: true, def, refundBeans: 0, refundGold: 0 };
+    }
+    const refundBeans = def && def.beanCost ? Math.round(def.beanCost * 0.8) : 0;
+    const refundGold = def && def.goldCost ? Math.round(def.goldCost * 0.8) : 0;
+    state.beans += refundBeans;
+    state.gold += refundGold;
+    save();
+    return { ok: true, isSpecial: false, def, refundBeans, refundGold };
+  }
+
   // ==================== Phase 1: 실내 5대 바리스타 설비 버프 & 업그레이드 ====================
   function getInteriorBuffs() {
     const eq = state.interiorEquipments || { roaster: 0, grinder: 0, machine: 0, brewing: 0, deli: 0 };
@@ -3055,31 +3073,19 @@
     return { ok: true, fp };
   }
 
-  // 특정 N×N 칸이 어느 구역에 속하는지 판별 (확장된 외곽 데크는 모두 자유 배치 광장)
+  // 데크 안쪽 배치 가능 영역 판별 (초기 구역 제한 완전 제거 -> 전체 데크 자유 배치)
   function getZoneAt(r, c) {
     const N = getGridSize();
-    if (r < 0 || r >= N || c < 0 || c >= N) return null;
-
-    for (const key of Object.keys(DECK_ZONES)) {
-      const z = DECK_ZONES[key];
-      if (r >= z.rMin && r <= z.rMax && c >= z.cMin && c <= z.cMax) {
-        return z;
-      }
-    }
-
-    // 확장된 데크(18x18~30x30) 또는 건물 이동 후 비워진 상단 데크 여백
-    if (r >= 1 && r <= N - 2 && c >= 1 && c <= N - 2) {
-      return {
-        id: 'expanded',
-        name: N > 14 ? '확장 데크 광장' : '데크 마당',
-        rMin: 1,
-        rMax: N - 2,
-        cMin: 1,
-        cMax: N - 2,
-        reqStage: 0
-      };
-    }
-    return null;
+    if (r < 1 || r > N - 2 || c < 1 || c > N - 2) return null;
+    return {
+      id: 'deck',
+      name: '야외 데크',
+      rMin: 1,
+      rMax: N - 2,
+      cMin: 1,
+      cMax: N - 2,
+      reqStage: 0
+    };
   }
 
   // 특정 칸 (r, c)를 점유하고 있는 가구/한정 구조물 찾기 (2x2 지원)
@@ -3122,6 +3128,10 @@
       }
     }
 
+    if (ignoreUid === null && !def.isSpecial && def.reqStage && state.buildingStage < def.reqStage) {
+      return { ok: false, reason: `🔒 ${def.reqStage}차 건축 후 배치할 수 있어요.` };
+    }
+
     const N = getGridSize();
     const sr = def.spanR || 1;
     const sc = def.spanC || 1;
@@ -3136,14 +3146,7 @@
         }
         const zone = getZoneAt(cr, cc);
         if (!zone) {
-          return { ok: false, reason: '데크 배치 가능 구역(계단/난간 제외)을 선택하세요.' };
-        }
-        if (state.buildingStage < zone.reqStage) {
-          return { ok: false, reason: `${zone.name}은(는) ${zone.reqStage}차 건축 후 열립니다.` };
-        }
-        if (zone.id !== 'expanded' && !def.allowedZones.includes(zone.id)) {
-          const names = def.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
-          return { ok: false, reason: `이 가구는 [${names}] 또는 확장 데크에 배치할 수 있어요.` };
+          return { ok: false, reason: '데크 안쪽(테두리 난간·계단 제외)에 배치해 주세요.' };
         }
         if (findPlacedAtCell(cr, cc, ignoreUid)) {
           return { ok: false, reason: '이미 다른 가구와 겹치는 칸입니다.' };
@@ -3492,6 +3495,7 @@
     pullGacha,
     exchangeStampForSpecial,
     recallPlacedFurniture,
+    removePlacedFurniture,
     ensureDailyMissions,
     recordMissionProgress,
     claimDailyMission,

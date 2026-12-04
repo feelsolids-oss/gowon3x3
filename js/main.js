@@ -1071,16 +1071,47 @@
     banner.classList.toggle('hidden', !Cafe.decorateMode);
     toggleBtn.textContent = Cafe.decorateMode ? '✅ 이동 완료' : '📐 건물·가구 이동';
 
+    const cycleGroup = $('decCycleGroup');
+    const nudgeGroup = $('decNudgeGroup');
+    const confirmBtn = $('decConfirmPlaceBtn');
+    const cancelBtn = $('decCancelPlaceBtn');
+    const removeBtn = $('decRemoveFurnBtn');
+
     if (Cafe.pendingBuyItemId) {
       const def = ALL_FURNITURE_MAP[Cafe.pendingBuyItemId];
-      $('decorateHintText').textContent = `${def ? def.icon : '✨'} [${def ? def.name : '아이템'}] 배치할 초록 칸을 터치하세요!`;
+      $('decorateHintText').textContent = `${def ? def.icon : '✨'} [${def ? def.name : '아이템'}] 드래그·빈칸 터치·방향키로 자리 잡고 [여기에 놓기]!`;
+      if (cycleGroup) cycleGroup.classList.add('hidden');
+      if (nudgeGroup) nudgeGroup.classList.remove('hidden');
+      if (confirmBtn) confirmBtn.classList.remove('hidden');
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      if (removeBtn) removeBtn.classList.add('hidden');
     } else if (Cafe.movingBuildingKey !== null) {
       const fp = State.getBuildingFootprint(Cafe.movingBuildingKey);
-      $('decorateHintText').textContent = `🏗️ [${fp ? fp.name : '건물'}] 옮길 초록 칸을 터치하거나 드래그하세요!`;
+      $('decorateHintText').textContent = `🎯 [🏗️ ${fp ? fp.name : '본채'}] 선택됨 — 드래그·빈칸 터치·방향키로 이동 (옆 물건은 ◀▶)`;
+      if (cycleGroup) cycleGroup.classList.remove('hidden');
+      if (nudgeGroup) nudgeGroup.classList.remove('hidden');
+      if (confirmBtn) confirmBtn.classList.add('hidden');
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (removeBtn) removeBtn.classList.add('hidden');
     } else if (Cafe.movingFurnUid !== null) {
-      $('decorateHintText').textContent = '✨ 선택한 가구를 옮길 빈 초록 칸을 터치하거나 드래그하세요!';
+      const pf = State.get().placedFurniture.find((p) => p.uid === Cafe.movingFurnUid);
+      const def = pf ? ALL_FURNITURE_MAP[pf.itemId] : null;
+      $('decorateHintText').textContent = `🎯 [${def ? `${def.icon} ${def.name}` : '가구'}] 선택됨 — 드래그·빈칸 터치·방향키로 이동!`;
+      if (cycleGroup) cycleGroup.classList.remove('hidden');
+      if (nudgeGroup) nudgeGroup.classList.remove('hidden');
+      if (confirmBtn) confirmBtn.classList.add('hidden');
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (removeBtn) {
+        removeBtn.classList.remove('hidden');
+        removeBtn.textContent = def && def.isSpecial ? '📦 보관함' : '🧹 정리';
+      }
     } else {
-      $('decorateHintText').textContent = '🟩 야외 좌석·가구 또는 본채 건물을 눌러/드래그해 자유롭게 옮기세요!';
+      $('decorateHintText').textContent = '👆 건물·가구를 직접 터치하거나 [◀ 이전 / 다음 ▶]으로 골라 옮기세요!';
+      if (cycleGroup) cycleGroup.classList.remove('hidden');
+      if (nudgeGroup) nudgeGroup.classList.add('hidden');
+      if (confirmBtn) confirmBtn.classList.add('hidden');
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (removeBtn) removeBtn.classList.add('hidden');
     }
   }
 
@@ -1153,8 +1184,6 @@
       const isDone = st.buildingStage >= b.stage;
       const isNext = st.buildingStage + 1 === b.stage;
       const canAfford = isNext && st.beans >= b.beanCost && st.gold >= b.goldCost;
-      const zonesLabel = b.unlockedZones.map((zid) => DECK_ZONES[zid].name).join(' · ');
-
       return `
         <article class="list-card ${isDone ? 'done' : isNext ? '' : 'locked'}">
           <div class="lc-top">
@@ -1162,7 +1191,7 @@
             <span class="lc-tag ${isDone ? 'ok' : ''}">${isDone ? '완공' : isNext ? '다음 건축' : '잠금'}</span>
           </div>
           <p class="lc-desc">${b.desc}</p>
-          <div class="lc-meta">분위기 +${b.interiorBonus}✨ · 기본 수용 ${b.maxSeatsBase}명 · 구역: ${zonesLabel}</div>
+          <div class="lc-meta">분위기 +${b.interiorBonus}✨ · 기본 수용 ${b.maxSeatsBase}명</div>
           ${
             isNext
               ? `<div class="lc-btn-row">
@@ -1720,7 +1749,7 @@
           switchTab('cafe');
           Cafe.startPlaceNewFurniture(sid);
           AudioFX.click();
-          showToast('🟩 데크의 원하는 초록 칸을 눌러 한정판 구조물을 배치하세요!');
+          showToast('✨ 데크 위 미리보기를 드래그하거나 [✅ 여기에 놓기]를 눌러 배치하세요!');
         });
       });
 
@@ -1747,7 +1776,7 @@
     }
 
     const curGrid = State.getGridSize();
-    $('furnitureModalDesc').textContent = `현재 데크 ${curGrid}×${curGrid} · 원하는 가구를 골라 초록 구역에 배치하세요! (땅을 넓힐수록 대형 존 해금)`;
+    $('furnitureModalDesc').textContent = `현재 데크 ${curGrid}×${curGrid} · 원하는 가구를 골라 데크 어디든 자유롭게 배치하세요! (땅을 넓힐수록 대형 존 해금)`;
     const filterDefs = [
       { id: 'all', label: '전체' },
       { id: 'seating', label: '좌석·테이블' },
@@ -1787,7 +1816,6 @@
       const ownedCount = st.placedFurniture.filter((p) => p.itemId === f.id).length;
       const reachedMax = Boolean(f.maxCount && ownedCount >= f.maxCount);
       const canAfford = unlocked && !reachedMax && st.beans >= f.beanCost && st.gold >= f.goldCost;
-      const zoneNames = f.allowedZones.map((zid) => DECK_ZONES[zid].name).join(', ');
       const sr = f.spanR || 1;
       const sc = f.spanC || 1;
       const sizeTxt = `${sr}×${sc}`;
@@ -1826,7 +1854,7 @@
           <p class="lc-desc">${f.desc}</p>
           <div class="furn-stat-row">${statPills}</div>
           ${isSmallDiminishing ? `<div class="furn-dim-note">⚠️ 동일 1×1 가구 10개 초과 배치 시, 11개째부터 분위기(✨) 효율이 50%로 감소합니다.</div>` : ''}
-          <div class="lc-desc">배치 구역: ${zoneNames} · 확장 데크${stageUnlocked ? '' : ` (🏗️ ${f.reqStage}차 건축 필요)`}</div>
+          ${!stageUnlocked ? `<div class="lc-desc">🏗️ ${f.reqStage}차 건축 후 해금</div>` : ''}
           <div class="lc-btn-row">
             <button class="lc-btn" data-place-furn="${f.id}" ${canAfford ? '' : 'disabled'}>
               ${btnLabel}
@@ -1860,7 +1888,7 @@
         switchTab('cafe');
         Cafe.startPlaceNewFurniture(fid);
         AudioFX.click();
-        showToast('🟩 데크의 초록 구역 칸을 눌러 가구를 놓아보세요!');
+        showToast('✨ 데크 위 미리보기를 드래그하거나 [✅ 여기에 놓기]를 눌러 배치하세요!');
       });
     });
   }
@@ -4922,13 +4950,13 @@
 
     $('toggleGridMoveBtn').addEventListener('click', () => {
       AudioFX.click();
-      if (Cafe.decorateMode && (Cafe.pendingBuyItemId || Cafe.movingFurnUid !== null || Cafe.movingBuildingKey)) {
+      if (Cafe.decorateMode && Cafe.pendingBuyItemId) {
         openConfirmModal({
           icon: '📦',
-          title: '진행 중인 배치를 취소할까요?',
-          message: '현재 선택 중인 가구/건물 배치를 취소하고 꾸미기 모드를 종료합니다.',
-          cancelText: '취소',
-          okText: '확인',
+          title: '신규 가구 배치를 취소할까요?',
+          message: '아직 놓지 않은 신규 가구 배치를 취소하고 꾸미기 모드를 종료합니다.',
+          cancelText: '계속 배치',
+          okText: '배치 취소',
           onConfirm: () => Cafe.setDecorateMode(false)
         });
         return;
@@ -4940,19 +4968,44 @@
     });
     $('exitDecorateBtn').addEventListener('click', () => {
       AudioFX.click();
-      if (Cafe.pendingBuyItemId || Cafe.movingFurnUid !== null || Cafe.movingBuildingKey) {
+      if (Cafe.pendingBuyItemId) {
         openConfirmModal({
           icon: '📦',
-          title: '진행 중인 배치를 취소할까요?',
-          message: '선택해 둔 가구/건물 배치가 취소되고 꾸미기 모드를 종료합니다.',
-          cancelText: '취소',
-          okText: '확인',
+          title: '신규 가구 배치를 취소할까요?',
+          message: '아직 놓지 않은 신규 가구 배치를 취소하고 꾸미기 모드를 종료합니다.',
+          cancelText: '계속 배치',
+          okText: '배치 취소',
           onConfirm: () => Cafe.setDecorateMode(false)
         });
         return;
       }
       Cafe.setDecorateMode(false);
     });
+    if ($('decPrevTargetBtn')) {
+      $('decPrevTargetBtn').addEventListener('click', () => Cafe.cycleDecorateSelection(-1));
+    }
+    if ($('decNextTargetBtn')) {
+      $('decNextTargetBtn').addEventListener('click', () => Cafe.cycleDecorateSelection(1));
+    }
+    document.querySelectorAll('[data-dec-nudge]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [dr, dc] = (btn.getAttribute('data-dec-nudge') || '0,0').split(',').map(Number);
+        Cafe.nudgeDecorateSelection(dr, dc);
+      });
+    });
+    if ($('decConfirmPlaceBtn')) {
+      $('decConfirmPlaceBtn').addEventListener('click', () => Cafe.confirmPendingPlacement());
+    }
+    if ($('decCancelPlaceBtn')) {
+      $('decCancelPlaceBtn').addEventListener('click', () => {
+        AudioFX.click();
+        Cafe.clearDecorateSelection();
+        showToast('신규 가구 배치를 취소했어요.');
+      });
+    }
+    if ($('decRemoveFurnBtn')) {
+      $('decRemoveFurnBtn').addEventListener('click', () => Cafe.removeSelectedFurniture());
+    }
     $('dispatchTruckBtn').addEventListener('click', () => Cafe.dispatchCoffeeTruck());
     if ($('dispatchSupplyBoostBtn')) {
       $('dispatchSupplyBoostBtn').addEventListener('click', () => handleDispatchSupplyBoost());

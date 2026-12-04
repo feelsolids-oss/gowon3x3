@@ -357,18 +357,25 @@ button, select, input, textarea {
 
 .decorate-banner {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: #e6faea;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  background: #e9fbed;
   border: 2.2px solid var(--espresso);
   color: #1c5429;
   border-radius: 16px;
-  padding: 8px 11px;
+  padding: 8px 10px;
   margin-bottom: 8px;
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   font-weight: 800;
   box-shadow: 0 3px 0 rgba(74, 49, 35, 0.2);
+}
+
+.decorate-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .decorate-banner-btns {
@@ -376,6 +383,69 @@ button, select, input, textarea {
   align-items: center;
   gap: 5px;
   flex-shrink: 0;
+}
+
+.decorate-quick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1.5px dashed rgba(74, 49, 35, 0.2);
+}
+
+.dec-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.dec-tool-btn {
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.8px solid var(--espresso);
+  background: #fffdf7;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.15;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1.8px 0 rgba(74, 49, 35, 0.22);
+}
+
+.dec-tool-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 0.8px 0 rgba(74, 49, 35, 0.2);
+}
+
+.dec-nudge-btn {
+  min-width: 31px;
+  padding: 4px 0;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.dec-btn-confirm {
+  background: linear-gradient(180deg, #ffe573 0%, #ffc72c 100%);
+  color: #2b1608;
+  padding: 4px 12px;
+}
+
+.dec-btn-cancel {
+  background: #fff5f5;
+  color: #9e2a2b;
+  border-color: rgba(158, 42, 43, 0.65);
+}
+
+.dec-btn-remove {
+  background: #fff4e6;
+  color: #8a4b08;
+  margin-left: auto;
 }
 
 .btn-xs-cream {
@@ -7535,7 +7605,7 @@ summary,
     padding: 8px 4px;
   }
 
-  .decorate-banner {
+  .decorate-banner-top {
     flex-wrap: wrap;
   }
 

@@ -336,12 +336,14 @@
     objectDrag: null,
     lastTouchEndAt: 0,
 
-    // 꾸미기 모드 상태 (가구 + 본채·독채 건물 자유 이동)
+    // 꾸미기 모드 상태 (가구 + 본채 건물 정밀 선택 · 실시간 미리보기 · 자석 스냅 · 순환 전환)
     decorateMode: false,
     pendingBuyItemId: null,
     movingFurnUid: null,
     movingBuildingKey: null,
     hoverCell: null,
+    previewCell: null,
+    lastPickCycle: null,
 
     // 데크 확장 물결 애니메이션 & 반짝이 파티클 & 클릭 가능한 나무 팻말 / 한정판 이름표 히트박스
     expandAnim: null,
@@ -385,9 +387,18 @@
     },
 
     getMainAnchors() {
-      const fp = this._previewOverride && this._previewOverride.mainFp
+      const baseFp = this._previewOverride && this._previewOverride.mainFp
         ? this._previewOverride.mainFp
         : State.getBuildingFootprint('main');
+      const fp =
+        !this._previewOverride &&
+        this.decorateMode &&
+        this.movingBuildingKey === 'main' &&
+        this.objectDrag &&
+        this.objectDrag.moved &&
+        this.previewCell
+          ? { ...baseFp, r: this.previewCell.r, c: this.previewCell.c }
+          : baseFp;
       const r = fp.r;
       const c = fp.c;
       return {
@@ -700,6 +711,344 @@
       this.hoverCell = r >= 0 && r < N && c >= 0 && c < N ? { r, c } : null;
     },
 
+    getActiveDecorateSelection() {
+      if (!this.decorateMode) return null;
+      if (this.pendingBuyItemId) {
+        const def = FURNITURE_MAP[this.pendingBuyItemId];
+        if (!def) return null;
+        return {
+          type: 'buy',
+          itemId: def.id,
+          name: def.name,
+          icon: def.icon || '✨',
+          spanR: def.spanR || 1,
+          spanC: def.spanC || 1,
+          isSpecial: Boolean(def.isSpecial)
+        };
+      }
+      if (this.movingBuildingKey !== null) {
+        const fp = State.getBuildingFootprint(this.movingBuildingKey);
+        if (!fp) return null;
+        return {
+          type: 'building',
+          key: fp.key,
+          name: fp.name,
+          icon: '🏗️',
+          r: fp.r,
+          c: fp.c,
+          spanR: fp.spanR,
+          spanC: fp.spanC
+        };
+      }
+      if (this.movingFurnUid !== null) {
+        const pf = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
+        if (!pf) return null;
+        const def = FURNITURE_MAP[pf.itemId] || {};
+        return {
+          type: 'furniture',
+          uid: pf.uid,
+          itemId: pf.itemId,
+          name: def.name || '가구',
+          icon: def.icon || '🪑',
+          r: pf.r,
+          c: pf.c,
+          spanR: def.spanR || 1,
+          spanC: def.spanC || 1,
+          isSpecial: Boolean(def.isSpecial)
+        };
+      }
+      return null;
+    },
+
+    canPlaceActiveAt(r, c, sel = this.getActiveDecorateSelection()) {
+      if (!sel) return { ok: false, reason: '선택된 항목이 없습니다.' };
+      if (sel.type === 'buy') return State.canPlaceFurnitureAt(sel.itemId, r, c);
+      if (sel.type === 'building') return State.canPlaceBuildingAt(sel.key, r, c);
+      return State.canPlaceFurnitureAt(sel.itemId, r, c, sel.uid);
+    },
+
+    findNearestValidSpot(targetR, targetC, maxRadius = 2, sel = this.getActiveDecorateSelection()) {
+      if (!sel) return null;
+      const N = State.getGridSize();
+      const minCoord = sel.type === 'building' ? 0 : 1;
+      const maxR = Math.max(minCoord, N - 1 - sel.spanR);
+      const maxC = Math.max(minCoord, N - 1 - sel.spanC);
+      const baseR = Math.max(minCoord, Math.min(maxR, Math.round(targetR)));
+      const baseC = Math.max(minCoord, Math.min(maxC, Math.round(targetC)));
+
+      const direct = this.canPlaceActiveAt(baseR, baseC, sel);
+      if (direct.ok) return { r: baseR, c: baseC, check: direct };
+
+      for (let rad = 1; rad <= maxRadius; rad++) {
+        const ring = [];
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad; dc <= rad; dc++) {
+            if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+            const nr = baseR + dr;
+            const nc = baseC + dc;
+            if (nr < minCoord || nr > maxR || nc < minCoord || nc > maxC) continue;
+            ring.push({ r: nr, c: nc, d2: dr * dr + dc * dc });
+          }
+        }
+        ring.sort((a, b) => a.d2 - b.d2);
+        for (const cand of ring) {
+          const chk = this.canPlaceActiveAt(cand.r, cand.c, sel);
+          if (chk.ok) return { r: cand.r, c: cand.c, check: chk };
+        }
+      }
+      return null;
+    },
+
+    // 다닥다닥 붙어 있는 가구·건물도 스프라이트 몸통 + 바닥 타일 + 앞뒤 원근 깊이로 정확히 잡아내는 후보 탐색
+    getDecorateHitCandidates(wx, wy, r, c) {
+      const st = State.get();
+      const candidates = [];
+
+      st.placedFurniture.forEach((pf) => {
+        const def = FURNITURE_MAP[pf.itemId] || {};
+        const sr = def.spanR || 1;
+        const sc = def.spanC || 1;
+        const pt = gridToIso(pf.r + sr / 2, pf.c + sc / 2);
+        const inCell = r >= pf.r && r < pf.r + sr && c >= pf.c && c < pf.c + sc;
+        const halfW = Math.max(25, (sr + sc) * 14 + 9);
+        const topH = sr >= 3 ? 94 : sr >= 2 ? 74 : 52;
+        const botH = (sr + sc) * 6 + 11;
+        const inSprite =
+          wx >= pt.x - halfW &&
+          wx <= pt.x + halfW &&
+          wy >= pt.y - topH &&
+          wy <= pt.y + botH;
+
+        if (inCell || inSprite) {
+          const cx = pt.x;
+          const cy = pt.y - topH * 0.36;
+          const distScore = Math.hypot((wx - cx) / halfW, (wy - cy) / ((topH + botH) * 0.5));
+          const depth = pf.r + pf.c + (sr + sc) * 0.5;
+          const score = distScore - (inCell ? 0.34 : 0) - depth * 0.016;
+          candidates.push({
+            kind: 'furniture',
+            uid: pf.uid,
+            name: def.name || '가구',
+            icon: def.icon || '🪑',
+            r: pf.r,
+            c: pf.c,
+            spanR: sr,
+            spanC: sc,
+            inCell,
+            depth,
+            score
+          });
+        }
+      });
+
+      const fp = State.getBuildingFootprint('main');
+      if (fp && st.buildingStage >= fp.reqStage) {
+        const ma = this.getMainAnchors();
+        const bAnchor = st.buildingStage === 1 ? ma.miniAnchor : ma.anchor;
+        const inCell = r >= fp.r && r < fp.r + fp.spanR && c >= fp.c && c < fp.c + fp.spanC;
+        const halfW = st.buildingStage === 1 ? 90 : 124;
+        const topH = st.buildingStage === 1 ? 116 : 156;
+        const botH = 38;
+        const inSprite =
+          wx >= bAnchor.x - halfW &&
+          wx <= bAnchor.x + halfW &&
+          wy >= bAnchor.y - topH &&
+          wy <= bAnchor.y + botH;
+
+        if (inCell || inSprite) {
+          const cx = bAnchor.x;
+          const cy = bAnchor.y - topH * 0.42;
+          const distScore = Math.hypot((wx - cx) / halfW, (wy - cy) / ((topH + botH) * 0.5));
+          const depth = fp.r + fp.c + (fp.spanR + fp.spanC) * 0.45;
+          const score = distScore - (inCell ? 0.26 : 0) - depth * 0.012;
+          candidates.push({
+            kind: 'building',
+            key: fp.key,
+            name: fp.name,
+            icon: '🏗️',
+            r: fp.r,
+            c: fp.c,
+            spanR: fp.spanR,
+            spanC: fp.spanC,
+            inCell,
+            depth,
+            score
+          });
+        }
+      }
+
+      candidates.sort((a, b) => a.score - b.score);
+      return candidates;
+    },
+
+    isCandidateSelected(cand) {
+      if (!cand) return false;
+      if (cand.kind === 'building') return this.movingBuildingKey === cand.key;
+      return this.movingFurnUid === cand.uid;
+    },
+
+    selectDecorateCandidate(cand, showToast = false) {
+      if (!cand) return;
+      this.decorateMode = true;
+      this.pendingBuyItemId = null;
+      this.movingBuildingKey = cand.kind === 'building' ? cand.key : null;
+      this.movingFurnUid = cand.kind === 'furniture' ? cand.uid : null;
+      this.previewCell = { r: cand.r, c: cand.c };
+      this.hoverCell = { r: cand.r, c: cand.c };
+      AudioFX.click();
+      if (showToast && this.callbacks.onToast) {
+        this.callbacks.onToast(`${cand.icon} [${cand.name}] 선택됨 — 드래그·빈칸 터치 또는 1칸 방향키로 옮기세요!`);
+      }
+      if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+    },
+
+    clearDecorateSelection() {
+      this.pendingBuyItemId = null;
+      this.movingFurnUid = null;
+      this.movingBuildingKey = null;
+      this.previewCell = null;
+      this.objectDrag = null;
+      if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+    },
+
+    // 붙어있는 물건도 버튼 하나로 순서대로 잡을 수 있는 ◀ 이전 / 다음 ▶ 순환 선택
+    cycleDecorateSelection(step = 1) {
+      if (!this.decorateMode) this.setDecorateMode(true);
+      const st = State.get();
+      const list = [];
+      const fp = State.getBuildingFootprint('main');
+      if (fp && st.buildingStage >= fp.reqStage) {
+        list.push({
+          kind: 'building',
+          key: fp.key,
+          name: fp.name,
+          icon: '🏗️',
+          r: fp.r,
+          c: fp.c,
+          spanR: fp.spanR,
+          spanC: fp.spanC
+        });
+      }
+      const sortedFurn = [...st.placedFurniture].sort((a, b) => (a.r + a.c) - (b.r + b.c) || a.c - b.c);
+      sortedFurn.forEach((pf) => {
+        const def = FURNITURE_MAP[pf.itemId] || {};
+        list.push({
+          kind: 'furniture',
+          uid: pf.uid,
+          name: def.name || '가구',
+          icon: def.icon || '🪑',
+          r: pf.r,
+          c: pf.c,
+          spanR: def.spanR || 1,
+          spanC: def.spanC || 1
+        });
+      });
+      if (list.length === 0) {
+        if (this.callbacks.onToast) this.callbacks.onToast('데크에 이동할 건물이나 가구가 아직 없어요!');
+        return;
+      }
+      const curIdx = list.findIndex((it) => this.isCandidateSelected(it));
+      const nextIdx = curIdx < 0 ? 0 : (curIdx + step + list.length) % list.length;
+      const target = list[nextIdx];
+      this.selectDecorateCandidate(target, false);
+      if (!this.overviewLocked) {
+        const pt = gridToIso(target.r + target.spanR / 2, target.c + target.spanC / 2);
+        const clamped = this.clampCamera(pt.x, pt.y - 24, this.targetZoom);
+        this.targetCamX = clamped.x;
+        this.targetCamY = clamped.y;
+      }
+    },
+
+    // 1칸 미세 방향 이동 (바로 옆 1칸이 다른 소형 가구로 막혀 있으면 최대 4칸 이내 다음 빈칸으로 스마트 점프!)
+    nudgeDecorateSelection(dr, dc) {
+      const sel = this.getActiveDecorateSelection();
+      if (!sel) {
+        this.cycleDecorateSelection(1);
+        return false;
+      }
+      const curR = sel.type === 'buy' && this.previewCell ? this.previewCell.r : sel.r;
+      const curC = sel.type === 'buy' && this.previewCell ? this.previewCell.c : sel.c;
+      const N = State.getGridSize();
+      const minCoord = sel.type === 'building' ? 0 : 1;
+      const maxR = Math.max(minCoord, N - 1 - sel.spanR);
+      const maxC = Math.max(minCoord, N - 1 - sel.spanC);
+
+      let chosen = null;
+      for (let step = 1; step <= 4; step++) {
+        const nr = curR + dr * step;
+        const nc = curC + dc * step;
+        if (nr < minCoord || nr > maxR || nc < minCoord || nc > maxC) break;
+        if (this.canPlaceActiveAt(nr, nc, sel).ok) {
+          chosen = { r: nr, c: nc };
+          break;
+        }
+      }
+      if (!chosen) {
+        const snap = this.findNearestValidSpot(curR + dr, curC + dc, 2, sel);
+        if (snap && (snap.r !== curR || snap.c !== curC)) {
+          chosen = { r: snap.r, c: snap.c };
+        }
+      }
+      if (!chosen) {
+        AudioFX.wrong();
+        if (this.callbacks.onToast) this.callbacks.onToast('그 방향으로는 빈자리가 없어요!');
+        return false;
+      }
+
+      if (sel.type === 'buy') {
+        this.previewCell = { r: chosen.r, c: chosen.c };
+        this.hoverCell = { r: chosen.r, c: chosen.c };
+        AudioFX.click();
+        if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+        return true;
+      }
+      return this.handleDecorateDrop(chosen.r, chosen.c, { keepSelection: true, silentToast: true });
+    },
+
+    confirmPendingPlacement() {
+      if (!this.pendingBuyItemId) return false;
+      const cell = this.previewCell || this.hoverCell;
+      if (!cell) {
+        const spot = this.findNearestValidSpot(Math.floor(State.getGridSize() / 2), Math.floor(State.getGridSize() / 2), 20);
+        if (!spot) return false;
+        return this.handleDecorateDrop(spot.r, spot.c);
+      }
+      return this.handleDecorateDrop(cell.r, cell.c);
+    },
+
+    removeSelectedFurniture() {
+      if (this.movingFurnUid === null) return false;
+      const pf = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
+      if (!pf) {
+        this.clearDecorateSelection();
+        return false;
+      }
+      const def = FURNITURE_MAP[pf.itemId] || {};
+      const pt = gridToIso(pf.r + (def.spanR || 1) / 2, pf.c + (def.spanC || 1) / 2);
+      const res = State.removePlacedFurniture
+        ? State.removePlacedFurniture(this.movingFurnUid)
+        : { ok: State.recallPlacedFurniture(this.movingFurnUid), isSpecial: Boolean(def.isSpecial), def, refundBeans: 0, refundGold: 0 };
+      if (!res || !res.ok) return false;
+
+      this.movingFurnUid = null;
+      this.previewCell = null;
+      this.syncGuestsToLayout();
+      AudioFX.click();
+      if (res.isSpecial) {
+        this.spawnFloat(pt.x, pt.y - 24, '📦 보관함 회수!', '#2B7A4B');
+        if (this.callbacks.onToast) this.callbacks.onToast(`📦 [${def.name}]을(를) 한정판 보관함으로 회수했어요!`);
+      } else {
+        this.spawnFloat(pt.x, pt.y - 24, `🧹 정리 (+${res.refundGold}G)`, '#8A5A2B');
+        if (this.callbacks.onToast) {
+          this.callbacks.onToast(`🧹 [${def.name}] 철거 완료! (🫘 +${res.refundBeans} · 🪙 +${res.refundGold.toLocaleString()}G 환급)`);
+        }
+      }
+      if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+      if (this.callbacks.onHudSync) this.callbacks.onHudSync();
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+      return true;
+    },
+
     onPointerDown(clientX, clientY) {
       const info = this.clientToLogical({ clientX, clientY });
       const N = State.getGridSize();
@@ -707,51 +1056,73 @@
       if (this.decorateMode) {
         this.hoverCell = info.r >= 0 && info.r < N && info.c >= 0 && info.c < N ? { r: info.r, c: info.c } : null;
 
-        // 이미 가구/건물을 들고 이동 중이거나 신규 배치 중이면 카메라 팬을 잠그고 바로 배치/드래그
-        if (this.pendingBuyItemId || this.movingFurnUid !== null || this.movingBuildingKey !== null) {
+        // 1) 신규 가구 구매/배치 미리보기 중: 드래그로 위치 조절 또는 탭으로 이동/확정
+        if (this.pendingBuyItemId) {
+          const sel = this.getActiveDecorateSelection();
+          const sr = sel ? sel.spanR : 1;
+          const sc = sel ? sel.spanC : 1;
+          const pv = this.previewCell || { r: Math.max(1, info.r), c: Math.max(1, info.c) };
+          const onPreview =
+            info.r >= pv.r - 1 &&
+            info.r <= pv.r + sr &&
+            info.c >= pv.c - 1 &&
+            info.c <= pv.c + sc;
           this.objectDrag = {
-            mode: this.pendingBuyItemId ? 'buy' : this.movingBuildingKey ? 'building' : 'furniture',
+            mode: 'buy',
             startX: clientX,
             startY: clientY,
-            startR: info.r,
-            startC: info.c,
+            grabOffsetR: onPreview ? info.r - pv.r : Math.floor(sr / 2),
+            grabOffsetC: onPreview ? info.c - pv.c : Math.floor(sc / 2),
+            tappedExactPreview:
+              info.r >= pv.r && info.r < pv.r + sr && info.c >= pv.c && info.c < pv.c + sc,
             moved: false
           };
           return;
         }
 
-        // 꾸미기 모드에서 가구 또는 본채/독채를 직접 눌러 드래그할 때도 카메라 팬 일시 잠금
-        if (info.r >= 0 && info.r < N && info.c >= 0 && info.c < N) {
-          const hitFurn = State.findPlacedAtCell(info.r, info.c);
-          if (hitFurn) {
-            this.movingFurnUid = hitFurn.uid;
-            this.objectDrag = {
-              mode: 'furniture',
-              justPicked: true,
-              startX: clientX,
-              startY: clientY,
-              startR: hitFurn.r,
-              startC: hitFurn.c,
-              moved: false
-            };
+        // 2) 기존 가구·건물 정밀 터치 탐색 (스프라이트 몸통 + 바닥 타일 + 겹침 순환 지원)
+        const candidates = this.getDecorateHitCandidates(info.x, info.y, info.r, info.c);
+        if (candidates.length > 0) {
+          const selectedInHits = candidates.find((cand) => this.isCandidateSelected(cand));
+          const activeCand = selectedInHits || candidates[0];
+          const wasAlreadySelected = Boolean(selectedInHits);
+          if (!wasAlreadySelected) {
+            this.movingBuildingKey = activeCand.kind === 'building' ? activeCand.key : null;
+            this.movingFurnUid = activeCand.kind === 'furniture' ? activeCand.uid : null;
+            this.previewCell = { r: activeCand.r, c: activeCand.c };
             if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-            return;
+          } else {
+            this.previewCell = { r: activeCand.r, c: activeCand.c };
           }
-          const hitBld = State.findBuildingAtCell(info.r, info.c);
-          if (hitBld) {
-            this.movingBuildingKey = hitBld.key;
-            this.objectDrag = {
-              mode: 'building',
-              justPicked: true,
-              startX: clientX,
-              startY: clientY,
-              startR: hitBld.r,
-              startC: hitBld.c,
-              moved: false
-            };
-            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-            return;
-          }
+          this.objectDrag = {
+            mode: activeCand.kind,
+            cand: activeCand,
+            candidates,
+            wasAlreadySelected,
+            startX: clientX,
+            startY: clientY,
+            grabOffsetR: info.r - activeCand.r,
+            grabOffsetC: info.c - activeCand.c,
+            worldX: info.x,
+            worldY: info.y,
+            moved: false
+          };
+          return;
+        }
+
+        // 3) 빈 데크를 터치한 경우: 한눈에 잠금 상태에서 선택 항목이 있으면 드래그 이동 지원, 확대 상태면 팬/탭 겸용
+        if (this.overviewLocked && (this.movingFurnUid !== null || this.movingBuildingKey !== null)) {
+          const sel = this.getActiveDecorateSelection();
+          this.objectDrag = {
+            mode: sel ? sel.type : 'furniture',
+            emptyDeckDrag: true,
+            startX: clientX,
+            startY: clientY,
+            grabOffsetR: sel ? Math.floor(sel.spanR / 2) : 0,
+            grabOffsetC: sel ? Math.floor(sel.spanC / 2) : 0,
+            moved: false
+          };
+          return;
         }
       }
 
@@ -769,8 +1140,27 @@
     onPointerMove(clientX, clientY) {
       if (this.objectDrag) {
         const dist = Math.hypot(clientX - this.objectDrag.startX, clientY - this.objectDrag.startY);
-        if (dist > 14) this.objectDrag.moved = true;
-        this.updateHoverFromClient(clientX, clientY);
+        if (dist > 10) this.objectDrag.moved = true;
+        const info = this.clientToLogical({ clientX, clientY });
+        const N = State.getGridSize();
+        const sel = this.getActiveDecorateSelection();
+        if (sel) {
+          const minCoord = sel.type === 'building' ? 0 : 1;
+          const maxR = Math.max(minCoord, N - 1 - sel.spanR);
+          const maxC = Math.max(minCoord, N - 1 - sel.spanC);
+          let nextR = Math.max(minCoord, Math.min(maxR, info.r - (this.objectDrag.grabOffsetR || 0)));
+          let nextC = Math.max(minCoord, Math.min(maxC, info.c - (this.objectDrag.grabOffsetC || 0)));
+          // 드래그 중 살짝 막힌 경계를 지날 때 반경 1칸 내 빈칸이 있으면 부드럽게 자석 스냅!
+          const snap = this.findNearestValidSpot(nextR, nextC, 1, sel);
+          if (snap) {
+            nextR = snap.r;
+            nextC = snap.c;
+          }
+          this.previewCell = { r: nextR, c: nextC };
+          this.hoverCell = { r: nextR, c: nextC };
+        } else {
+          this.updateHoverFromClient(clientX, clientY);
+        }
         return;
       }
 
@@ -801,25 +1191,87 @@
         const drag = this.objectDrag;
         this.objectDrag = null;
         const info = this.clientToLogical({ clientX, clientY });
+        const sel = this.getActiveDecorateSelection();
 
-        // 드래그로 새 칸까지 직접 옮긴 경우 즉시 배치 확정!
+        // (A) 드래그로 새 칸까지 끌어다 놓은 경우
         if (drag.moved) {
-          this.handleDecorateDrop(info.r, info.c);
-        } else if (drag.justPicked) {
-          // 짧게 탭해 선택한 경우: 선택 상태 유지 + 안내 토스트
-          AudioFX.click();
-          if (this.movingBuildingKey) {
-            const fp = State.getBuildingFootprint(this.movingBuildingKey);
-            this.callbacks.onToast(`🏗️ [${fp.name}] 선택됨 — 옮길 데크 칸을 터치하거나 드래그하세요!`);
-          } else if (this.movingFurnUid !== null) {
-            const target = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
-            const def = target && FURNITURE_MAP[target.itemId];
-            if (def) this.callbacks.onToast(`${def.name} 선택됨 — 연두색 마름모 칸을 터치하거나 드래그하세요!`);
+          const targetCell = this.previewCell || {
+            r: info.r - (drag.grabOffsetR || 0),
+            c: info.c - (drag.grabOffsetC || 0)
+          };
+          if (drag.mode === 'buy') {
+            const snap = this.findNearestValidSpot(targetCell.r, targetCell.c, 2, sel);
+            if (snap) {
+              this.previewCell = { r: snap.r, c: snap.c };
+              this.hoverCell = { r: snap.r, c: snap.c };
+            }
+            AudioFX.click();
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+            return;
           }
-          if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-        } else {
-          // 이미 들고 있던 상태에서 목적지 칸을 짧게 탭 -> 배치 확정
-          this.handleDecorateDrop(info.r, info.c);
+          const snap = this.findNearestValidSpot(targetCell.r, targetCell.c, 2, sel);
+          if (snap) {
+            this.handleDecorateDrop(snap.r, snap.c, { keepSelection: true });
+          } else {
+            if (sel) this.previewCell = { r: sel.r, c: sel.c };
+            AudioFX.wrong();
+            if (this.callbacks.onToast) this.callbacks.onToast('그 자리 주변에는 놓을 빈 공간이 없어요!');
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+          }
+          return;
+        }
+
+        // (B) 신규 구매 미리보기 상태에서 짧게 탭한 경우
+        if (drag.mode === 'buy') {
+          if (drag.tappedExactPreview && this.previewCell) {
+            this.handleDecorateDrop(this.previewCell.r, this.previewCell.c);
+            return;
+          }
+          const centeredR = info.r - Math.floor((sel ? sel.spanR : 1) / 2);
+          const centeredC = info.c - Math.floor((sel ? sel.spanC : 1) / 2);
+          const snap = this.findNearestValidSpot(centeredR, centeredC, 2, sel);
+          if (snap) {
+            this.previewCell = { r: snap.r, c: snap.c };
+            this.hoverCell = { r: snap.r, c: snap.c };
+            AudioFX.click();
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+          } else {
+            AudioFX.wrong();
+            if (this.callbacks.onToast) this.callbacks.onToast('빈 데크 자리를 터치해 주세요!');
+          }
+          return;
+        }
+
+        // (C) 빈 데크를 짧게 탭한 경우 -> 선택된 가구·건물을 해당 지점으로 즉시 이동!
+        if (drag.emptyDeckDrag && sel) {
+          const centeredR = info.r - Math.floor(sel.spanR / 2);
+          const centeredC = info.c - Math.floor(sel.spanC / 2);
+          const snap = this.findNearestValidSpot(centeredR, centeredC, 2, sel);
+          if (snap) {
+            this.handleDecorateDrop(snap.r, snap.c, { keepSelection: true });
+          } else {
+            AudioFX.wrong();
+            if (this.callbacks.onToast) this.callbacks.onToast('다른 가구·건물과 겹치지 않는 빈 곳을 눌러주세요!');
+          }
+          return;
+        }
+
+        // (D) 가구·건물 위를 짧게 탭한 경우 -> 1순위로 찍힌 물건으로 즉시 선택 전환, 이미 선택된 겹침 지점이면 다음 후보로 순환!
+        if (drag.candidates && drag.candidates.length > 0) {
+          const topCand = drag.candidates[0];
+          if (!this.isCandidateSelected(topCand)) {
+            this.selectDecorateCandidate(topCand, true);
+            this.lastPickCycle = { x: drag.worldX, y: drag.worldY, idx: 0, ts: performance.now() };
+          } else if (drag.wasAlreadySelected && drag.candidates.length > 1) {
+            const curIdx = drag.candidates.findIndex((cnd) => this.isCandidateSelected(cnd));
+            const nextCand = drag.candidates[(curIdx + 1) % drag.candidates.length];
+            this.selectDecorateCandidate(nextCand, true);
+            this.lastPickCycle = { x: drag.worldX, y: drag.worldY, idx: (curIdx + 1) % drag.candidates.length, ts: performance.now() };
+          } else {
+            AudioFX.click();
+            if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+          }
+          return;
         }
         return;
       }
@@ -856,6 +1308,8 @@
         this.pendingBuyItemId = null;
         this.movingFurnUid = null;
         this.movingBuildingKey = null;
+        this.previewCell = null;
+        this.hoverCell = null;
         this.objectDrag = null;
       }
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
@@ -866,8 +1320,17 @@
       this.decorateMode = true;
       this.movingFurnUid = null;
       this.movingBuildingKey = null;
+      this.objectDrag = null;
       this.syncOverviewLockUi();
       this.pendingBuyItemId = itemId;
+      const N = State.getGridSize();
+      const ma = this.getMainAnchors();
+      const prefR = Math.min(N - 3, Math.max(2, (ma && ma.fp ? ma.fp.r + ma.fp.spanR + 1 : Math.floor(N * 0.52))));
+      const prefC = Math.floor(N * 0.45);
+      const sel = this.getActiveDecorateSelection();
+      const spot = sel ? this.findNearestValidSpot(prefR, prefC, N, sel) : null;
+      this.previewCell = spot ? { r: spot.r, c: spot.c } : { r: Math.max(1, prefR), c: Math.max(1, prefC) };
+      this.hoverCell = { ...this.previewCell };
       if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
     },
 
@@ -1097,13 +1560,36 @@
         return;
       }
 
+      const sel = this.getActiveDecorateSelection();
+      if (sel) {
+        const centeredR = r - Math.floor(sel.spanR / 2);
+        const centeredC = c - Math.floor(sel.spanC / 2);
+        const snap = this.findNearestValidSpot(centeredR, centeredC, 2, sel);
+        if (snap) {
+          if (sel.type === 'buy') {
+            if (this.previewCell && this.previewCell.r === snap.r && this.previewCell.c === snap.c) {
+              this.handleDecorateDrop(snap.r, snap.c);
+            } else {
+              this.previewCell = { r: snap.r, c: snap.c };
+              this.hoverCell = { r: snap.r, c: snap.c };
+              AudioFX.click();
+              if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+            }
+          } else {
+            this.handleDecorateDrop(snap.r, snap.c, { keepSelection: true });
+          }
+          return;
+        }
+      }
       this.handleDecorateDrop(r, c);
     },
 
-    handleDecorateDrop(r, c) {
+    handleDecorateDrop(r, c, opts = {}) {
+      const keepSelection = Boolean(opts.keepSelection);
+      const silentToast = Boolean(opts.silentToast);
       const st = State.get();
       const N = State.getGridSize();
-      if (r < 0 || r >= N || c < 0 || c >= N) return;
+      if (r < 0 || r >= N || c < 0 || c >= N) return false;
 
       // 1) 신규 가구 구매 & 배치 또는 한정판 보관함에서 무료 배치
       if (this.pendingBuyItemId) {
@@ -1112,18 +1598,19 @@
         if (!check.ok) {
           AudioFX.wrong();
           this.callbacks.onToast(check.reason);
-          return;
+          return false;
         }
         if (!def.isSpecial) {
           if (st.beans < def.beanCost || st.gold < def.goldCost) {
             AudioFX.wrong();
             this.callbacks.onToast('원두 또는 골드가 부족해요!');
-            return;
+            return false;
           }
           st.beans -= def.beanCost;
           st.gold -= def.goldCost;
         }
-        st.placedFurniture.push({ uid: st.nextFurnUid++, itemId: def.id, r, c });
+        const newUid = st.nextFurnUid++;
+        st.placedFurniture.push({ uid: newUid, itemId: def.id, r, c });
         State.save();
         AudioFX.coin();
         const sr = def.spanR || 1;
@@ -1134,49 +1621,68 @@
         const scoreShow = Math.round((def.interiorScore || 0) * mult);
         this.spawnFloat(pt.x, pt.y - 24, `${def.icon} ${owned ? `★${owned.stars} ` : ''}+${scoreShow}✨`, def.isLimited ? '#C98500' : '#3B7D4E');
         this.pendingBuyItemId = null;
-        this.callbacks.onToast(`${def.name}을(를) [${check.zone.name}]에 배치했어요!`);
+        this.movingFurnUid = newUid;
+        this.previewCell = { r, c };
+        this.callbacks.onToast(`✅ ${def.name} 배치를 완료했어요! (방향키나 드래그로 미세 조정 가능)`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
         if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
-        return;
+        return true;
       }
 
-      // 2) 본채·독채 건물 위치 이동 확정 (스태프 & 손님 동선 자동 동기화)
+      // 2) 본채 건물 위치 이동 확정 (스태프 & 손님 동선 자동 동기화)
       if (this.movingBuildingKey !== null) {
         const key = this.movingBuildingKey;
         const fp = State.getBuildingFootprint(key);
         if (!fp) {
           this.movingBuildingKey = null;
-          return;
+          this.previewCell = null;
+          return false;
         }
         if (fp.r === r && fp.c === c) {
-          this.movingBuildingKey = null;
+          if (!keepSelection) {
+            this.movingBuildingKey = null;
+            this.previewCell = null;
+          }
           AudioFX.click();
           if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-          return;
+          return true;
         }
         const check = State.canPlaceBuildingAt(key, r, c);
         if (!check.ok) {
           AudioFX.wrong();
           this.callbacks.onToast(check.reason);
-          return;
+          return false;
         }
         st.buildingPositions[key] = { r, c };
         State.save();
-        AudioFX.buildFanfare();
-        this.movingBuildingKey = null;
+        if (silentToast) {
+          AudioFX.click();
+        } else {
+          AudioFX.buildFanfare();
+        }
+        if (!keepSelection) {
+          this.movingBuildingKey = null;
+          this.previewCell = null;
+        } else {
+          this.previewCell = { r, c };
+          this.hoverCell = { r, c };
+        }
         const centerPt = gridToIso(r + fp.spanR / 2, c + fp.spanC / 2);
-        this.triggerBuildBounce(centerPt);
-        this.spawnFloat(centerPt.x, centerPt.y - 36, `🏗️ ${fp.name} 이동 완료!`, '#3B7D4E');
-        // 기존 손님들의 주문 목표 열도 새 본채 위치 기준으로 부드럽게 재조정
+        if (!silentToast) {
+          this.triggerBuildBounce(centerPt);
+          this.spawnFloat(centerPt.x, centerPt.y - 36, `🏗️ ${fp.name} 이동!`, '#3B7D4E');
+        }
         if (key === 'main') {
           const ma = this.getMainAnchors();
           this.guests.forEach((g) => {
             g.orderC = ma.orderCMin + Math.random() * (ma.orderCMax - ma.orderCMin);
           });
         }
-        this.callbacks.onToast(`🏗️ [${fp.name}] 위치를 새 데크 칸으로 옮겼어요! (직원·손님 동선 자동 반영)`);
+        if (!silentToast) {
+          this.callbacks.onToast(`🏗️ [${fp.name}] 위치를 옮겼어요!`);
+        }
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-        return;
+        return true;
       }
 
       // 3) 기존 가구 이동 확정
@@ -1184,48 +1690,66 @@
         const target = st.placedFurniture.find((p) => p.uid === this.movingFurnUid);
         if (!target) {
           this.movingFurnUid = null;
-          return;
+          this.previewCell = null;
+          return false;
         }
         if (target.r === r && target.c === c) {
-          this.movingFurnUid = null;
+          if (!keepSelection) {
+            this.movingFurnUid = null;
+            this.previewCell = null;
+          }
           AudioFX.click();
           if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-          return;
+          return true;
         }
         const check = State.canPlaceFurnitureAt(target.itemId, r, c, target.uid);
         if (!check.ok) {
           AudioFX.wrong();
           this.callbacks.onToast(check.reason);
-          return;
+          return false;
         }
         target.r = r;
         target.c = c;
         State.save();
+        this.syncGuestsToLayout();
         AudioFX.click();
-        this.movingFurnUid = null;
-        this.callbacks.onToast('가구를 새 위치로 이동했어요!');
+        if (!keepSelection) {
+          this.movingFurnUid = null;
+          this.previewCell = null;
+        } else {
+          this.previewCell = { r, c };
+          this.hoverCell = { r, c };
+        }
+        if (!silentToast) {
+          const def = FURNITURE_MAP[target.itemId];
+          this.callbacks.onToast(`✨ ${def ? def.name : '가구'} 위치를 옮겼어요!`);
+        }
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-        return;
+        return true;
       }
 
       // 4) 기존 가구 또는 건물 선택
       const hitFurn = State.findPlacedAtCell(r, c);
       if (hitFurn) {
         this.movingFurnUid = hitFurn.uid;
+        this.previewCell = { r: hitFurn.r, c: hitFurn.c };
         AudioFX.click();
         const def = FURNITURE_MAP[hitFurn.itemId];
-        this.callbacks.onToast(`${def.name} 선택됨 — 연두색 마름모 칸을 눌러 이동하세요!`);
+        this.callbacks.onToast(`${def.name} 선택됨 — 드래그·빈칸 터치·방향키로 이동하세요!`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
-        return;
+        return true;
       }
 
       const hitBld = State.findBuildingAtCell(r, c);
       if (hitBld) {
         this.movingBuildingKey = hitBld.key;
+        this.previewCell = { r: hitBld.r, c: hitBld.c };
         AudioFX.click();
-        this.callbacks.onToast(`🏗️ [${hitBld.name}] 선택됨 — 옮길 데크 칸을 눌러 이동하세요!`);
+        this.callbacks.onToast(`🏗️ [${hitBld.name}] 선택됨 — 드래그·빈칸 터치·방향키로 이동하세요!`);
         if (this.callbacks.onDecorateChange) this.callbacks.onDecorateChange();
+        return true;
       }
+      return false;
     },
 
     spawnFloat(x, y, text, color = '#945016') {
@@ -2037,18 +2561,54 @@
         queue.push({ depth: (N - 2.2) + (N - 2.4), sub: 2, draw: () => this.drawMiniFlowerPot(ctx, N - 2.2, N - 2.4, '#F59B6E') });
       }
 
-      // (E) 플레이어가 배치한 N×N 가구·설비 (실제 시각 중심 깊이 기준 정렬, 바닥 러그는 손님 아래로 정렬)
+      // (E) 플레이어가 배치한 N×N 가구·설비 (드래그 이동 시 손가락 위치에 실시간 반영 + 신규 구매 미리보기 지원)
       st.placedFurniture.forEach((pf) => {
         const def = FURNITURE_MAP[pf.itemId];
         const sr = (def && def.spanR) || 1;
         const sc = (def && def.spanC) || 1;
         const isFlat = Boolean(def && def.isFloorFlat);
+        const isDraggingThis =
+          Boolean(this.decorateMode && this.movingFurnUid === pf.uid && this.objectDrag && this.objectDrag.moved && this.previewCell);
+        const drawPf = isDraggingThis ? { ...pf, r: this.previewCell.r, c: this.previewCell.c } : pf;
         queue.push({
-          depth: isFlat ? pf.r + pf.c - 0.5 : pf.r + pf.c + (sr + sc) * 0.5,
+          depth: isFlat ? drawPf.r + drawPf.c - 0.5 : drawPf.r + drawPf.c + (sr + sc) * 0.5,
           sub: isFlat ? 0 : 3,
-          draw: () => this.drawIsoFurniture(ctx, pf, ts)
+          draw: () => {
+            if (isDraggingThis) {
+              ctx.save();
+              ctx.globalAlpha = 0.92;
+              this.drawIsoFurniture(ctx, drawPf, ts);
+              ctx.restore();
+            } else {
+              this.drawIsoFurniture(ctx, drawPf, ts);
+            }
+          }
         });
       });
+
+      // (E-2) 신규 가구 배치 미리보기 (상점에서 고르자마자 데크 위에서 실제 모습을 보고 드래그·미세조정 가능!)
+      if (this.decorateMode && this.pendingBuyItemId && this.previewCell) {
+        const buyDef = FURNITURE_MAP[this.pendingBuyItemId];
+        if (buyDef) {
+          const bSr = buyDef.spanR || 1;
+          const bSc = buyDef.spanC || 1;
+          const pvR = this.previewCell.r;
+          const pvC = this.previewCell.c;
+          const isFlat = Boolean(buyDef.isFloorFlat);
+          const floatBob = Math.sin(ts * 0.005) * 3;
+          queue.push({
+            depth: isFlat ? pvR + pvC - 0.45 : pvR + pvC + (bSr + bSc) * 0.5 + 0.05,
+            sub: 4,
+            draw: () => {
+              ctx.save();
+              ctx.globalAlpha = 0.88;
+              ctx.translate(0, -4 + floatBob);
+              this.drawIsoFurniture(ctx, { uid: -999, itemId: buyDef.id, r: pvR, c: pvC }, ts);
+              ctx.restore();
+            }
+          });
+        }
+      }
 
       // (F) 이동/착석 중인 2등신 치비 손님들 (착석 시 해당 가구 기준 앞/뒤 의자 레이어 정밀 보장)
       this.guests.forEach((g) => {
@@ -2842,44 +3402,41 @@
     },
 
     drawIsoDecorateOverlay(ctx, bStage, N) {
-      // 확장된 구역 전체 연한 초록 바탕 표시 (18x18 이상)
-      if (N > 14) {
-        traceDiamond(ctx, 1, 1, N - 2, N - 2);
-        ctx.fillStyle = 'rgba(139, 224, 152, 0.14)';
-        ctx.fill();
-      }
+      // 1) 초기 초록 구역(좌측 테라스존·중앙 마당 등) 완전 제거 -> 전체 우드 데크 자유 배치 격자만 깔끔하게 표시
+      ctx.save();
+      traceDiamond(ctx, 1, 1, N - 2, N - 2);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = 'rgba(110, 74, 42, 0.42)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
 
-      // 기본 14×14 구역별 반투명 가이드
-      Object.values(DECK_ZONES).forEach((z) => {
-        const unlocked = bStage >= z.reqStage;
-        const sr = z.rMax - z.rMin + 1;
-        const sc = z.cMax - z.cMin + 1;
-        traceDiamond(ctx, z.rMin, z.cMin, sr, sc);
-        ctx.fillStyle = unlocked ? 'rgba(139, 224, 152, 0.2)' : 'rgba(90, 74, 68, 0.24)';
-        ctx.fill();
-        ctx.strokeStyle = unlocked ? 'rgba(65, 148, 82, 0.6)' : 'rgba(90, 74, 68, 0.45)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        const mid = gridToIso((z.rMin + z.rMax + 1) / 2, (z.cMin + z.cMax + 1) / 2);
-        ctx.fillStyle = unlocked ? '#24592F' : '#FFFDF7';
-        ctx.font = '800 10.5px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(unlocked ? z.name : `🔒 ${z.name}`, mid.x, mid.y + 4);
-        ctx.textAlign = 'left';
-      });
-
-      // 반투명 흰색 N×N 마름모 가이드 선
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.lineWidth = 0.85;
+      // 반투명 아이보리 N×N 마름모 격자 가이드 선 (배치 가능 안쪽 데크 1..N-1 중심)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 0.8;
       for (let i = 1; i < N; i++) {
-        const a = gridToIso(i, 0);
-        const b = gridToIso(i, N);
+        const a = gridToIso(i, 1);
+        const b = gridToIso(i, N - 1);
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        const c = gridToIso(0, i);
-        const d = gridToIso(N, i);
+        const c = gridToIso(1, i);
+        const d = gridToIso(N - 1, i);
         ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
       }
+
+      // 2) 붙어 있는 가구·건물의 바닥 경계가 한눈에 구분되도록 모든 배치 물건 바닥 테두리 표시
+      const st = State.get();
+      st.placedFurniture.forEach((pf) => {
+        const def = FURNITURE_MAP[pf.itemId];
+        const sr = (def && def.spanR) || 1;
+        const sc = (def && def.spanC) || 1;
+        const isSelected = this.movingFurnUid === pf.uid;
+        traceDiamond(ctx, pf.r, pf.c, sr, sc);
+        ctx.fillStyle = isSelected ? 'rgba(255, 212, 59, 0.48)' : 'rgba(255, 250, 235, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#D97706' : 'rgba(92, 61, 40, 0.48)';
+        ctx.lineWidth = isSelected ? 2.8 : 1.25;
+        ctx.stroke();
+      });
 
       // 이동 가능한 완공 본채 건물 테두리 가이드 표시
       ['main'].forEach((key) => {
@@ -2887,52 +3444,41 @@
         if (!fp || bStage < fp.reqStage) return;
         const isSelected = this.movingBuildingKey === key;
         traceDiamond(ctx, fp.r, fp.c, fp.spanR, fp.spanC);
-        ctx.fillStyle = isSelected ? 'rgba(255, 212, 59, 0.42)' : 'rgba(255, 232, 130, 0.16)';
+        ctx.fillStyle = isSelected ? 'rgba(255, 212, 59, 0.45)' : 'rgba(255, 232, 130, 0.18)';
         ctx.fill();
         ctx.save();
         if (!isSelected) ctx.setLineDash([5, 4]);
-        ctx.strokeStyle = isSelected ? '#D98600' : 'rgba(181, 120, 16, 0.72)';
-        ctx.lineWidth = isSelected ? 2.8 : 1.6;
+        ctx.strokeStyle = isSelected ? '#D97706' : 'rgba(160, 102, 18, 0.68)';
+        ctx.lineWidth = isSelected ? 3.0 : 1.6;
         ctx.stroke();
         ctx.restore();
       });
 
-      // 마우스/터치 호버 마름모 하이라이트 (가구 1x1·2x2 및 건물 footprint 자동 반영)
-      if (this.hoverCell) {
-        const { r, c } = this.hoverCell;
+      // 3) 현재 이동/신규 배치 후보 칸(previewCell 또는 hoverCell) 마름모 하이라이트
+      const activeCell =
+        (this.pendingBuyItemId || (this.objectDrag && this.objectDrag.moved)) && this.previewCell
+          ? this.previewCell
+          : this.hoverCell;
+      if (activeCell) {
+        const { r, c } = activeCell;
         let valid = true;
         let spanR = 1;
         let spanC = 1;
-        if (this.pendingBuyItemId) {
-          const def = FURNITURE_MAP[this.pendingBuyItemId];
-          spanR = (def && def.spanR) || 1;
-          spanC = (def && def.spanC) || 1;
-          valid = State.canPlaceFurnitureAt(this.pendingBuyItemId, r, c).ok;
-        } else if (this.movingBuildingKey !== null) {
-          const fp = State.getBuildingFootprint(this.movingBuildingKey);
-          if (fp) {
-            spanR = fp.spanR;
-            spanC = fp.spanC;
-            valid = State.canPlaceBuildingAt(this.movingBuildingKey, r, c).ok;
-          }
-        } else if (this.movingFurnUid !== null) {
-          const item = State.get().placedFurniture.find((p) => p.uid === this.movingFurnUid);
-          if (item) {
-            const def = FURNITURE_MAP[item.itemId];
-            spanR = (def && def.spanR) || 1;
-            spanC = (def && def.spanC) || 1;
-            valid = State.canPlaceFurnitureAt(item.itemId, r, c, item.uid).ok;
-          }
+        const sel = this.getActiveDecorateSelection();
+        if (sel) {
+          spanR = sel.spanR;
+          spanC = sel.spanC;
+          valid = this.canPlaceActiveAt(r, c, sel).ok;
         } else {
           const z = State.getZoneAt(r, c);
-          valid = Boolean(z && bStage >= z.reqStage);
+          valid = Boolean(z);
         }
 
         traceDiamond(ctx, r, c, spanR, spanC);
-        ctx.fillStyle = valid ? 'rgba(126, 224, 138, 0.62)' : 'rgba(247, 138, 162, 0.62)';
+        ctx.fillStyle = valid ? 'rgba(105, 219, 124, 0.58)' : 'rgba(255, 135, 162, 0.58)';
         ctx.fill();
-        ctx.strokeStyle = valid ? '#2F8A44' : '#C93A5C';
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = valid ? '#2B8A3E' : '#C92A2A';
+        ctx.lineWidth = 2.6;
         ctx.stroke();
       }
     },

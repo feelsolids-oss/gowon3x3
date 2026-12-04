@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261204m" />
+  <link rel="stylesheet" href="css/style.css?v=20261204n" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -292,12 +292,29 @@
             <span class="cht-txt">이웃들에게 받은 응원 하트입니다! 하트가 쌓일수록 베스트 카페 랭킹 점수와 손님 방문 활기가 올라갑니다.</span>
           </div>
 
-          <!-- 꾸미기(그리드 배치) 모드 안내 배너 -->
+          <!-- 꾸미기(그리드 배치) 모드 안내 & 정밀 선택/1칸 이동 컨트롤 바 -->
           <div id="decorateBanner" class="decorate-banner hidden">
-            <span id="decorateHintText">🟩 야외 좌석·가구 또는 본채 건물을 눌러/드래그해 원하는 칸으로 옮기세요!</span>
-            <div class="decorate-banner-btns">
-              <button id="autoArrangeBtn" class="btn-xs-cream" title="현재 데크 크기에 맞춰 건물 자동 정렬">✨ 자동 정렬</button>
-              <button id="exitDecorateBtn" class="btn-xs-dark">완료</button>
+            <div class="decorate-banner-top">
+              <span id="decorateHintText">👆 건물·가구를 직접 터치하거나 [◀ 이전 / 다음 ▶]으로 골라 옮기세요!</span>
+              <div class="decorate-banner-btns">
+                <button id="autoArrangeBtn" class="btn-xs-cream" type="button" title="현재 데크 크기에 맞춰 건물·가구 자동 정렬">✨ 자동 정렬</button>
+                <button id="exitDecorateBtn" class="btn-xs-dark" type="button">완료</button>
+              </div>
+            </div>
+            <div id="decorateQuickTools" class="decorate-quick-tools">
+              <div id="decCycleGroup" class="dec-tool-group">
+                <button id="decPrevTargetBtn" class="dec-tool-btn" type="button" title="붙어있는 이전 건물·가구 선택">◀ 이전</button>
+                <button id="decNextTargetBtn" class="dec-tool-btn" type="button" title="붙어있는 다음 건물·가구 선택">다음 ▶</button>
+              </div>
+              <div id="decNudgeGroup" class="dec-tool-group" aria-label="1칸 미세 이동">
+                <button class="dec-tool-btn dec-nudge-btn" type="button" data-dec-nudge="0,-1" aria-label="왼쪽 위로 1칸">↖</button>
+                <button class="dec-tool-btn dec-nudge-btn" type="button" data-dec-nudge="-1,0" aria-label="오른쪽 위로 1칸">↗</button>
+                <button class="dec-tool-btn dec-nudge-btn" type="button" data-dec-nudge="1,0" aria-label="왼쪽 아래로 1칸">↙</button>
+                <button class="dec-tool-btn dec-nudge-btn" type="button" data-dec-nudge="0,1" aria-label="오른쪽 아래로 1칸">↘</button>
+              </div>
+              <button id="decConfirmPlaceBtn" class="dec-tool-btn dec-btn-confirm hidden" type="button">✅ 여기에 놓기</button>
+              <button id="decCancelPlaceBtn" class="dec-tool-btn dec-btn-cancel hidden" type="button">✕ 취소</button>
+              <button id="decRemoveFurnBtn" class="dec-tool-btn dec-btn-remove hidden" type="button">🧹 정리</button>
             </div>
           </div>
 
@@ -1510,13 +1527,13 @@
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261203zr"></script>
-  <script src="js/state.js?v=20261203zr"></script>
+  <script src="js/state.js?v=20261204n"></script>
   <script src="js/ranking.js?v=20261204j"></script>
   <script src="js/puzzle.js?v=20261204i"></script>
   <script src="js/landmarks.js?v=20261203x"></script>
-  <script src="js/cafe.js?v=20261204k"></script>
+  <script src="js/cafe.js?v=20261204n"></script>
   <script src="js/interior.js?v=20261203u"></script>
   <script src="js/franchise.js?v=20261203zc"></script>
-  <script src="js/main.js?v=20261204m"></script>
+  <script src="js/main.js?v=20261204n"></script>
 </body>
 </html>
