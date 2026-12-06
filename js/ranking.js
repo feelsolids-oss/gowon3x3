@@ -1515,15 +1515,19 @@
       }
     },
 
-    // 3개 리더보드 실시간 조회 (로그인·게스트 모두 조회 가능, 확장 컬럼 미존재 시 자동 기본 컬럼 재시도)
-    async loadBoards() {
+    // 3개 리더보드 실시간 조회 (이번 주 / 지난주 결과 토글 지원 + 월요일 초기화 직후 베스트 카페 상시 유지 + 0점 1위 오표시 차단)
+    async loadBoards(options = {}) {
       const pickup = getWeeklyPickupInfo();
-      const weekKey = pickup.weekKey || getKstWeekKey();
+      const currentWeekKey = pickup.weekKey || getKstWeekKey();
       const weekIndex = pickup.weekIndex;
+      const prevWeekKey = getKstWeekKey(Date.UTC(2023, 11, 31, 15, 0, 0) + (weekIndex - 1) * 604800000 + 1000);
+      const season = options && options.season === 'prev' ? 'prev' : 'current';
+      const weekKey = season === 'prev' ? prevWeekKey : currentWeekKey;
       const client = getSupabaseClient();
 
       if (!client) {
-        return buildOfflineFallback(weekKey, weekIndex);
+        const fb = buildOfflineFallback(weekKey, season === 'prev' ? weekIndex - 1 : weekIndex);
+        return { ...fb, season, currentWeekKey, prevWeekKey };
       }
 
       const sess = loadSession();
@@ -1547,21 +1551,24 @@
               .limit(1000);
 
         const queries = [
+          // 1) 주간 개인전: 0점 미플레이 행이 1위로 오표시되지 않도록 weekly_score > 0 도전자만 집계
           client
             .from('gowon_rankings')
             .select(selectCols)
             .eq('week_key', weekKey)
+            .gt('weekly_score', 0)
             .order('weekly_score', { ascending: false })
             .order('max_stage', { ascending: false })
             .limit(50),
+          // 2) 11개 읍·면전
           townQuery,
+          // 3) 베스트 카페: 매장 분위기·데크는 주간 초기화 대상이 아니므로 월요일 00시 직후에도 이웃 카페가 증발하지 않도록 전체 최신 행에서 중복 제거 후 TOP 30 노출
           client
             .from('gowon_rankings')
             .select(selectCols)
-            .eq('week_key', weekKey)
             .order('cafe_vibe', { ascending: false })
             .order('likes_count', { ascending: false })
-            .limit(30)
+            .limit(120)
         ];
 
         if (sess) {
@@ -1614,19 +1621,47 @@
         });
 
         const individual = (indivRes.data || []).map(normalizeRow);
-        const cafes = (cafeRes.data || []).map(normalizeRow);
+
+        // 베스트 카페: player_id 기준 중복 제거 (이번 주 행이 있으면 우선하되, 카페 분위기·스냅샷 최신치 보존)
+        const cafeByPlayer = new Map();
+        (cafeRes.data || []).forEach((raw) => {
+          const row = normalizeRow(raw);
+          if (!row.player_id) return;
+          const prev = cafeByPlayer.get(row.player_id);
+          if (!prev) {
+            cafeByPlayer.set(row.player_id, row);
+            return;
+          }
+          const rowIsCurrent = row.week_key === currentWeekKey;
+          const prevIsCurrent = prev.week_key === currentWeekKey;
+          if (rowIsCurrent && !prevIsCurrent) {
+            // 이번 주 행을 기본으로 쓰되, 스냅샷이 비어 있으면 이전 스냅샷 보존
+            if (!row.deck_snapshot && prev.deck_snapshot) row.deck_snapshot = prev.deck_snapshot;
+            if (prev.cafe_vibe > row.cafe_vibe) row.cafe_vibe = prev.cafe_vibe;
+            cafeByPlayer.set(row.player_id, row);
+          } else if (!prevIsCurrent && row.cafe_vibe > prev.cafe_vibe) {
+            cafeByPlayer.set(row.player_id, row);
+          }
+        });
+        const cafes = Array.from(cafeByPlayer.values())
+          .sort((a, b) => (b.cafe_vibe !== a.cafe_vibe ? b.cafe_vibe - a.cafe_vibe : b.likes_count - a.likes_count))
+          .slice(0, 30);
+
         const myRow =
           sess && myRes && myRes.data
             ? normalizeRow(myRes.data)
-            : { ...myPayload, likes_count: 0, isMe: Boolean(sess) };
+            : season === 'prev'
+              ? { ...myPayload, week_key: prevWeekKey, weekly_score: 0, likes_count: 0, isMe: Boolean(sess) }
+              : { ...myPayload, likes_count: 0, isMe: Boolean(sess) };
 
         let receivedNewLikes = 0;
-        if (sess && myRow && myRow.likes_count > 0 && State.syncReceivedNeighborLikes) {
-          receivedNewLikes = State.syncReceivedNeighborLikes(weekKey, myRow.likes_count);
+        if (season === 'current' && sess && myRow && myRow.likes_count > 0 && State.syncReceivedNeighborLikes) {
+          receivedNewLikes = State.syncReceivedNeighborLikes(currentWeekKey, myRow.likes_count);
         }
 
+        // 0점 미플레이 상태에서는 순위(1위 등)를 부여하지 않음
         let myIndivRank = null;
-        if (sess) {
+        if (sess && (Number(myRow.weekly_score) || 0) > 0) {
           const foundIdx = individual.findIndex((x) => x.isMe);
           if (foundIdx >= 0) {
             myIndivRank = foundIdx + 1;
@@ -1652,23 +1687,62 @@
           ? computeTownStandingsFromRows(townRes.data || [], myTown)
           : normalizeAndSortTownStandings(townRes.data || [], myTown);
 
+        // 월요일 새 시즌 직후 이번 주 참여자가 아직 없을 때 지난주 우승 요약 함께 제공
+        let prevChampion = null;
+        let prevTopTown = null;
+        if (season === 'current' && individual.length === 0) {
+          try {
+            const prevRes = await withTimeout(
+              client
+                .from('gowon_rankings')
+                .select('player_id, nickname, town, weekly_score, max_stage, updated_at')
+                .eq('week_key', prevWeekKey)
+                .gt('weekly_score', 0)
+                .order('weekly_score', { ascending: false })
+                .order('max_stage', { ascending: false })
+                .limit(200)
+            );
+            if (!prevRes.error && Array.isArray(prevRes.data) && prevRes.data.length > 0) {
+              const p0 = prevRes.data[0];
+              prevChampion = {
+                nickname: p0.nickname || '익명 바리스타',
+                town: JINAN_REGIONS.includes(p0.town) ? p0.town : '진안읍',
+                weekly_score: Number(p0.weekly_score) || 0,
+                totalPlayers: prevRes.data.length
+              };
+              const prevTowns = computeTownStandingsFromRows(prevRes.data, myTown);
+              if (prevTowns[0] && (prevTowns[0].avg_score || 0) > 0) {
+                prevTopTown = prevTowns[0];
+              }
+            }
+          } catch {
+            // ignore optional summary error
+          }
+        }
+
         return {
           isOnline: true,
           isLoggedIn: Boolean(sess),
+          season,
           weekKey,
+          currentWeekKey,
+          prevWeekKey,
           weekIndex,
           countdownText: getWeeklyPickupInfo().countdownText,
           individual,
           towns,
           cafes,
-          showcases: getNpcShowcaseCafes(weekKey),
+          showcases: getNpcShowcaseCafes(currentWeekKey),
           myRow,
           myIndivRank,
-          receivedNewLikes
+          receivedNewLikes,
+          prevChampion,
+          prevTopTown
         };
       } catch (err) {
         console.warn('[Ranking] Falling back to offline practice league:', err && err.message);
-        return buildOfflineFallback(weekKey, weekIndex);
+        const fb = buildOfflineFallback(weekKey, season === 'prev' ? weekIndex - 1 : weekIndex);
+        return { ...fb, season, currentWeekKey, prevWeekKey };
       }
     },
 

@@ -60,6 +60,7 @@
   let furnitureShopFilter = 'all'; // 'all' | 'seating' | 'zone' | 'landscape' | 'signature'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
   let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
+  let rankingSeasonView = 'current'; // 'current' | 'prev'
   let accountModalTab = 'register'; // 'register' | 'login'
   let pendingCloudLogin = null;
   let cachedRankingData = null;
@@ -3888,6 +3889,9 @@
       if (top && topAvg > 0 && (top.participant_count || 0) > 0) {
         tickerTxt.innerHTML =
           `이번 주 1등 읍·면: <strong>${escapeHtml(top.town)}</strong> (평균 ${topAvg.toLocaleString()}점 · 에이스 ${escapeHtml(top.ace_nickname)})`;
+      } else if (data.prevTopTown && (data.prevTopTown.avg_score || 0) > 0) {
+        tickerTxt.innerHTML =
+          `👑 지난주 우승: <strong>${escapeHtml(data.prevTopTown.town)}</strong> (평균 ${Number(data.prevTopTown.avg_score).toLocaleString()}점) · 새 주간 리그 오픈!`;
       } else {
         tickerTxt.textContent = '이번 주 1등 읍·면 대기 중 · 첫 대표 바리스타에 도전하세요!';
       }
@@ -4263,23 +4267,84 @@
     const footerEl = $('rankingMyFooter');
     if (!el) return;
 
+    const isPrevSeason = data.season === 'prev';
+    const curWk = data.currentWeekKey || data.weekKey;
+    const prevWk = data.prevWeekKey || '';
+
     const modeBadge = $('rankingModeLabel');
     if (modeBadge) {
       modeBadge.textContent = data.isOnline
-        ? `🟢 진안군 실시간 리그 (${data.weekKey})`
+        ? isPrevSeason && rankingModalTab !== 'cafe'
+          ? `👑 지난주 최종 기록 (${data.weekKey})`
+          : `🟢 진안군 실시간 리그 (${curWk})`
         : '오프라인 연습 리그 (연동 대기)';
       modeBadge.classList.toggle('is-online', Boolean(data.isOnline));
       modeBadge.classList.toggle('is-offline', !data.isOnline);
     }
     syncRankingCountdownNow();
 
+    const buildSeasonSwitchHtml = () => {
+      if (!prevWk) return '';
+      return `
+        <div class="rank-season-switch" role="group" aria-label="주간 랭킹 시즌 선택">
+          <button type="button" class="rank-season-btn ${!isPrevSeason ? 'active' : ''}" data-rank-season="current">
+            🔥 이번 주 실시간 (${escapeHtml(curWk)})
+          </button>
+          <button type="button" class="rank-season-btn ${isPrevSeason ? 'active' : ''}" data-rank-season="prev">
+            👑 지난주 결과 (${escapeHtml(prevWk)})
+          </button>
+        </div>`;
+    };
+
+    const bindSeasonSwitchEvents = () => {
+      el.querySelectorAll('[data-rank-season]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const nextSeason = btn.getAttribute('data-rank-season') === 'prev' ? 'prev' : 'current';
+          if (nextSeason === rankingSeasonView && data.season === nextSeason) return;
+          AudioFX.click();
+          rankingSeasonView = nextSeason;
+          el.innerHTML = '<article class="list-card"><p class="lc-desc">순위 기록을 불러오는 중...</p></article>';
+          await refreshRankingBoards(false);
+        });
+      });
+    };
+
     if (rankingModalTab === 'indiv') {
-      $('rankingTabDesc').textContent = '매주 월요일 00시(KST) 초기화! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다. [🏡 구경하기]로 이웃 매장도 방문해 보세요!';
+      $('rankingTabDesc').textContent = isPrevSeason
+        ? `👑 지난주(${data.weekKey}) 진안고원 사천성 최종 누적 점수 TOP 50 명예 기록입니다!`
+        : '매주 월요일 00시(KST) 새 시즌 시작! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다.';
+      const seasonBarHtml = buildSeasonSwitchHtml();
+
       if (!data.individual || data.individual.length === 0) {
-        el.innerHTML =
-          '<article class="list-card"><p class="lc-desc">아직 이번 주 첫 번째 도전자가 없어요! 아이디를 만들고 사천성 1판을 클리어해 1등의 주인공이 되어보세요 🏆</p></article>';
+        const prevChampLine = data.prevChampion && !isPrevSeason
+          ? `<div class="rank-prev-champ-pill">👑 지난주(${escapeHtml(prevWk)}) 개인 1위: <strong>[${escapeHtml(data.prevChampion.town)}] ${escapeHtml(data.prevChampion.nickname)}</strong> (${data.prevChampion.weekly_score.toLocaleString()}점 · 총 ${data.prevChampion.totalPlayers}명 참여)</div>`
+          : '';
+        el.innerHTML = `
+          ${seasonBarHtml}
+          <article class="list-card rank-new-week-card">
+            <div class="lc-top">
+              <span class="lc-title">${isPrevSeason ? '📋 지난주 기록 없음' : `🌅 새 주간 시즌(${escapeHtml(curWk)}) 시작!`}</span>
+              ${!isPrevSeason ? '<span class="lc-tag ok">월요일 00시 초기화</span>' : ''}
+            </div>
+            <p class="lc-desc">
+              ${
+                isPrevSeason
+                  ? '지난주 집계된 사천성 점수 기록이 없습니다.'
+                  : '월요일 00시 정각에 새로운 주간 랭킹이 열렸어요! <strong>사천성 퍼즐을 1판 클리어</strong>하면 이번 주 첫 1위로 바로 등록됩니다 🏆'
+              }
+            </p>
+            ${prevChampLine}
+            ${
+              !isPrevSeason && prevWk
+                ? `<div class="lc-btn-row" style="margin-top:8px;">
+                     <button type="button" class="lc-btn alt" data-rank-season="prev">👑 지난주(${escapeHtml(prevWk)}) 최종 순위 보기</button>
+                   </div>`
+                : ''
+            }
+          </article>`;
+        bindSeasonSwitchEvents();
       } else {
-        el.innerHTML = data.individual
+        const rowsHtml = data.individual
           .map(
             (row, idx) => `
               <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
@@ -4294,6 +4359,9 @@
               </article>`
           )
           .join('');
+
+        el.innerHTML = `${seasonBarHtml}${rowsHtml}`;
+        bindSeasonSwitchEvents();
 
         el.querySelectorAll('[data-visit-list="indiv"]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -4310,10 +4378,13 @@
       // 목록 하단 고정 바: 로그인 시 내 순위/점수, 게스트 시 아이디 만들기 유도
       if (footerEl) {
         if (Account && Account.isLoggedIn() && data.myRow) {
-          const rankTxt = data.myIndivRank ? `내 현재 순위 ${data.myIndivRank}위` : '순위 집계 중';
+          const myScore = Number(data.myRow.weekly_score) || 0;
+          const rankTxt = isPrevSeason
+            ? (data.myIndivRank ? `지난주 최종 ${data.myIndivRank}위` : '지난주 미참여')
+            : (myScore > 0 && data.myIndivRank ? `내 현재 순위 ${data.myIndivRank}위` : '이번 주 첫 퍼즐 도전 대기');
           footerEl.innerHTML = `
             <span>🏅 ${rankTxt} · [${escapeHtml(data.myRow.town)}] ${escapeHtml(data.myRow.nickname)}</span>
-            <strong>${data.myRow.weekly_score.toLocaleString()}점</strong>
+            <strong>${myScore.toLocaleString()}점</strong>
           `;
         } else {
           footerEl.innerHTML = `
@@ -4331,9 +4402,11 @@
         footerEl.classList.remove('hidden');
       }
     } else if (rankingModalTab === 'region') {
-      $('rankingTabDesc').textContent =
-        '🏘️ 각 읍·면 상위 3명의 평균 점수로 공정하게 겨룹니다! (3명 미만 시 빈자리는 0점 계산 · 매주 월요일 00시 초기화)';
+      $('rankingTabDesc').textContent = isPrevSeason
+        ? `👑 지난주(${data.weekKey}) 진안군 11개 읍·면 상위 3인 평균 최종 순위입니다!`
+        : '🏘️ 각 읍·면 상위 3명의 평균 점수로 공정하게 겨룹니다! (3명 미만 시 빈자리는 0점 계산 · 매주 월요일 00시 초기화)';
       if (footerEl) footerEl.classList.add('hidden');
+      const seasonBarHtml = buildSeasonSwitchHtml();
 
       const towns = Array.isArray(data.towns) ? data.towns : [];
       const myTownRow = towns.find((t) => t.hasMe) || null;
@@ -4410,7 +4483,8 @@
         })
         .join('');
 
-      el.innerHTML = `${inviteBannerHtml}${cardsHtml}`;
+      el.innerHTML = `${seasonBarHtml}${ !isPrevSeason ? inviteBannerHtml : '' }${cardsHtml}`;
+      bindSeasonSwitchEvents();
 
       el.querySelectorAll('[data-open-town-invite]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -4733,8 +4807,10 @@
     if (Account && Account.isLoggedIn()) {
       await Ranking.syncMyScore({ force: forceSync });
     }
-    cachedRankingData = await Ranking.loadBoards();
-    applyTitleTickerFromRankingData(cachedRankingData);
+    cachedRankingData = await Ranking.loadBoards({ season: rankingSeasonView });
+    if (rankingSeasonView === 'current') {
+      applyTitleTickerFromRankingData(cachedRankingData);
+    }
     if (cachedRankingData && cachedRankingData.receivedNewLikes > 0) {
       syncUI();
       showToast(`💗 이웃 바리스타들에게 응원 하트 ♥ +${cachedRankingData.receivedNewLikes}개를 받았어요!`);

@@ -9821,3 +9821,52 @@ summary,
     padding: 12px 10px;
   }
 }
+
+/* ==================== 주간 랭킹 시즌 스위치 (이번 주 실시간 <-> 지난주 결과) ==================== */
+.rank-season-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.rank-season-btn {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.8px solid rgba(74, 49, 35, 0.35);
+  background: #fffdf7;
+  color: var(--espresso-soft);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank-season-btn.active {
+  background: linear-gradient(180deg, #ffe46b 0%, var(--yellow) 100%);
+  border-color: var(--espresso);
+  color: var(--espresso);
+  font-weight: 900;
+  box-shadow: 0 2px 0 var(--espresso);
+}
+
+.rank-new-week-card {
+  background: linear-gradient(135deg, #fffdf6 0%, #fff4cc 100%);
+  border-color: #d98a00;
+}
+
+.rank-prev-champ-pill {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(217, 138, 0, 0.42);
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--espresso);
+  line-height: 1.38;
+}
