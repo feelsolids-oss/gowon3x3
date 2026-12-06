@@ -1739,6 +1739,7 @@
   };
 
   AccountService.getSupabaseClient = getSupabaseClient;
+  AccountService.getSessionUser = AccountService.getSession;
   global.CBAccount = AccountService;
   global.CBRanking = RankingService;
 })(window);

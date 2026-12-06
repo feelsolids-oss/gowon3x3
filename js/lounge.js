@@ -202,7 +202,17 @@
 
       if (global.CBAccount && typeof global.CBAccount.onChange === 'function') {
         global.CBAccount.onChange(() => {
+          const me = this.getSenderIdentity();
+          this.messages.forEach((m) => {
+            if (m.isSelf) {
+              m.senderId = me.senderId;
+              m.badge = me.badge;
+              m.nickname = me.nickname;
+            }
+          });
           this.syncIdentityHintUI();
+          this.renderTicker();
+          this.renderModalMessages();
           this.trackPresence();
         });
       }
@@ -212,17 +222,20 @@
 
     getSenderIdentity() {
       const st = State && State.get ? State.get() : {};
-      const playerId = (State && State.getPlayerId && State.getPlayerId()) || st.playerId || this.guestTag;
-      const sessionUser =
-        global.CBAccount && typeof global.CBAccount.getSessionUser === 'function'
-          ? global.CBAccount.getSessionUser()
-          : null;
+      const playerId = (State && State.getPlayerId && State.getPlayerId()) || st.player_id || st.playerId || this.guestTag;
+      const sess =
+        global.CBAccount && typeof global.CBAccount.getSession === 'function'
+          ? global.CBAccount.getSession()
+          : global.CBAccount && typeof global.CBAccount.getSessionUser === 'function'
+            ? global.CBAccount.getSessionUser()
+            : null;
 
-      if (sessionUser && sessionUser.nickname) {
+      if (sess && (sess.nickname || sess.user_id)) {
+        const profTown = st.profile && (st.profile.town || st.profile.region);
         return {
-          senderId: String(sessionUser.userId || playerId),
-          badge: String(sessionUser.town || st.town || '진안읍'),
-          nickname: String(sessionUser.nickname).trim().slice(0, 10),
+          senderId: String(sess.user_id || sess.userId || playerId),
+          badge: String(sess.town || profTown || st.town || '진안읍'),
+          nickname: String(sess.nickname || sess.user_id).trim().slice(0, 12),
           isGuest: false
         };
       }
