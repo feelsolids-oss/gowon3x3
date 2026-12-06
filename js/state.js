@@ -39,6 +39,9 @@
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
+    SECOND_FLOOR_MASTER_VIBE_BONUS,
+    SECOND_FLOOR_ITEMS,
+    SECOND_FLOOR_ITEM_MAP,
     FRANCHISE_TIERS,
     FRANCHISE_SLOT_DEFS,
     FRANCHISE_BRANCHES,
@@ -85,7 +88,7 @@
       beans: GAME_CONFIG.startingBeans,
       gold: GAME_CONFIG.startingGold,
       hearts: 0,
-      buildingStage: 0, // 0 ~ 4
+      buildingStage: 0, // 0 ~ 6 (7단계 건축)
       // 데크 부지 확장 단계 (1 ~ 5: 14x14 ~ 30x30)
       deckLevel: 1,
       // 본점 외부 데크 테두리 등불·알전구 조명 ON/OFF 상태 (기본 켜짐)
@@ -160,6 +163,15 @@
         brewing: 0,
         deli: 0
       },
+      // 본점 [🏠 내부 바] 2층 테라스 라운지 5종 꾸미기·설비 슬롯 (Lv.0 -> Lv.1~3, 총 15레벨 · 건축 7단계 해금)
+      secondFloorItems: {
+        panorama_bar: 0,
+        brunch_sofa: 0,
+        siphon_lab: 0,
+        rooftop_firepit: 0,
+        tube_audio_neon: 0
+      },
+      secondFloorSeenUnlock: false,
       // Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점(5대 고정 슬롯) & 로컬 시그니처 마스터리 (★0~★10)
       franchises: Object.fromEntries(
         FRANCHISE_BRANCHES.map((b) => [
@@ -311,6 +323,20 @@
         brewing: clampEqLv(pie.brewing),
         deli: clampEqLv(pie.deli)
       };
+      const psf = (parsed.secondFloorItems && typeof parsed.secondFloorItems === 'object')
+        ? parsed.secondFloorItems
+        : {};
+      const clampSfLv = (v) => Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
+      const mergedSecondFloorItems = {
+        panorama_bar: clampSfLv(psf.panorama_bar),
+        brunch_sofa: clampSfLv(psf.brunch_sofa),
+        siphon_lab: clampSfLv(psf.siphon_lab),
+        rooftop_firepit: clampSfLv(psf.rooftop_firepit),
+        tube_audio_neon: clampSfLv(psf.tube_audio_neon)
+      };
+      const mergedSecondFloorSeenUnlock = Boolean(parsed.secondFloorSeenUnlock);
+      const maxBuildStageIdx = Math.max(4, (BUILDING_STAGES && BUILDING_STAGES.length ? BUILDING_STAGES.length - 1 : 6));
+      const mergedBuildingStage = Math.max(0, Math.min(maxBuildStageIdx, Math.floor(Number(parsed.buildingStage) || 0)));
       const rawFr =
         parsed.franchises && typeof parsed.franchises === 'object' && !Array.isArray(parsed.franchises)
           ? parsed.franchises
@@ -387,9 +413,10 @@
               createdAt: Number(rawUrgent.createdAt) || Date.now(),
               expiresAt: Number(rawUrgent.expiresAt) || (Date.now() + 180000),
               beanCost: Math.max(15, Math.min(45, Math.floor(Number(rawUrgent.beanCost) || 20))),
-              rewardGold: Math.max(300, Math.min(12000, Math.floor(Number(rawUrgent.rewardGold) || 800))),
+              rewardGold: Math.max(300, Math.min(18000, Math.floor(Number(rawUrgent.rewardGold) || 800))),
               rewardHearts: Math.max(2, Math.floor(Number(rawUrgent.rewardHearts) || 3)),
-              isVip: Boolean(rawUrgent.isVip)
+              isVip: Boolean(rawUrgent.isVip),
+              appliedStage6Bonus: Boolean(rawUrgent.appliedStage6Bonus)
             }
           : null;
       const maxUrgentCd = (URGENT_CATERING_CONFIG && URGENT_CATERING_CONFIG.maxCooldownMs) || 6 * 60 * 1000;
@@ -453,6 +480,7 @@
         ...def,
         ...parsed,
         player_id: savedPlayerId,
+        buildingStage: mergedBuildingStage,
         deckLevel: migratedDeckLv,
         buildingPositions: {
           main: sanitizePos(pPos.main, def.buildingPositions.main)
@@ -462,6 +490,8 @@
         profile: mergedProfile,
         weeklyRecord: mergedWeekly,
         interiorEquipments: mergedInteriorEquipments,
+        secondFloorItems: mergedSecondFloorItems,
+        secondFloorSeenUnlock: mergedSecondFloorSeenUnlock,
         franchises: mergedFranchises,
         royaltyVault: mergedVault,
         supplyBoostUntil: mergedSupplyBoostUntil,
@@ -1224,11 +1254,21 @@
     const bStage = Number(dataObj.buildingStage ?? 0);
     const deckLv = Number(dataObj.deckLevel ?? 1);
     const highest = Number(dataObj.highestStage ?? 1);
+    const maxBStage = Math.max(4, (BUILDING_STAGES && BUILDING_STAGES.length ? BUILDING_STAGES.length - 1 : 6));
     if (!Number.isFinite(gold) || gold < 0 || gold > 9999999999) return false;
     if (!Number.isFinite(beans) || beans < 0 || beans > 99999999) return false;
-    if (!Number.isFinite(bStage) || bStage < 0 || bStage > 4) return false;
+    if (!Number.isFinite(bStage) || bStage < 0 || bStage > maxBStage) return false;
     if (!Number.isFinite(deckLv) || deckLv < 1 || deckLv > 5) return false;
     if (!Number.isFinite(highest) || highest < 1 || highest > 9999) return false;
+    if (typeof dataObj.secondFloorItems !== 'undefined') {
+      if (!dataObj.secondFloorItems || typeof dataObj.secondFloorItems !== 'object' || Array.isArray(dataObj.secondFloorItems)) {
+        return false;
+      }
+      for (const k of Object.keys(dataObj.secondFloorItems)) {
+        const v = Number(dataObj.secondFloorItems[k]);
+        if (!Number.isFinite(v) || v < 0 || v > 3) return false;
+      }
+    }
     if (typeof dataObj.beanMarketCount !== 'undefined') {
       const bmc = Number(dataObj.beanMarketCount);
       if (!Number.isFinite(bmc) || bmc < 0 || bmc > 999999) return false;
@@ -1572,6 +1612,124 @@
       newLevel: curLv + 1,
       tierSpec: nextSpec,
       justMasteredAll: buffs.isMasterFlagship
+    };
+  }
+
+  // ==================== 본점 [🏠 내부 바] 2층 테라스 라운지 5종 버프 & 업그레이드 ====================
+  function getSecondFloorBuffs() {
+    const raw = state.secondFloorItems || {};
+    const unlocked = (Number(state.buildingStage) || 0) >= 6;
+    const levels = {};
+    let totalLevel = 0;
+    let vibeBonus = 0;
+    let menuPriceBonusPct = 0;
+    let tipBonus = 0;
+    let puzzleBeanBonusPct = 0;
+    let puzzleBeanFlat = 0;
+    let extraSeats = 0;
+    let truckGoldBonusPct = 0;
+
+    (SECOND_FLOOR_ITEMS || []).forEach((def) => {
+      const lv = Math.max(0, Math.min(3, Math.floor(Number(raw[def.id]) || 0)));
+      levels[def.id] = lv;
+      totalLevel += lv;
+      if (unlocked && lv > 0) {
+        const spec = def.levels[lv - 1];
+        if (spec) {
+          vibeBonus += spec.vibe || 0;
+          menuPriceBonusPct += spec.menuPricePct || 0;
+          tipBonus += spec.tipBonus || 0;
+          puzzleBeanBonusPct += spec.puzzleBeanPct || 0;
+          puzzleBeanFlat += spec.puzzleBeanFlat || 0;
+          extraSeats += spec.extraSeats || 0;
+          truckGoldBonusPct += spec.truckBonusPct || 0;
+        }
+      }
+    });
+
+    const maxTotalLevel = (SECOND_FLOOR_ITEMS ? SECOND_FLOOR_ITEMS.length : 5) * 3;
+    const isMaster = unlocked && totalLevel >= maxTotalLevel;
+    if (isMaster) {
+      vibeBonus += SECOND_FLOOR_MASTER_VIBE_BONUS || 100;
+    }
+
+    return {
+      unlocked,
+      levels,
+      totalLevel,
+      maxTotalLevel,
+      isMaster,
+      masterBonusVibe: isMaster ? (SECOND_FLOOR_MASTER_VIBE_BONUS || 100) : 0,
+      showNewBadge: Boolean(unlocked && !state.secondFloorSeenUnlock && totalLevel === 0),
+      vibeBonus,
+      menuPriceBonusPct,
+      tipBonus,
+      puzzleBeanBonusPct,
+      puzzleBeanFlat,
+      extraSeats,
+      truckGoldBonusPct
+    };
+  }
+
+  function markSecondFloorSeen() {
+    if (!state.secondFloorSeenUnlock && (Number(state.buildingStage) || 0) >= 6) {
+      state.secondFloorSeenUnlock = true;
+      save();
+    }
+  }
+
+  function upgradeSecondFloorItem(itemId) {
+    const def = SECOND_FLOOR_ITEM_MAP && SECOND_FLOOR_ITEM_MAP[itemId];
+    if (!def) return { ok: false, reason: '존재하지 않는 2층 인테리어 항목입니다.' };
+    if ((Number(state.buildingStage) || 0) < 6) {
+      return {
+        ok: false,
+        locked: true,
+        reason: '🏗️ 본점 데크 건축 7단계(2층 테라스 컨테이너) 완공 시 2층 공간 꾸미기가 열립니다!'
+      };
+    }
+    if (!state.secondFloorItems || typeof state.secondFloorItems !== 'object') {
+      state.secondFloorItems = {
+        panorama_bar: 0,
+        brunch_sofa: 0,
+        siphon_lab: 0,
+        rooftop_firepit: 0,
+        tube_audio_neon: 0
+      };
+    }
+    const curLv = Math.max(0, Math.min(3, Math.floor(Number(state.secondFloorItems[itemId]) || 0)));
+    if (curLv >= 3) {
+      return { ok: false, reason: '이미 Lv.3 최고 등급으로 완성된 공간이에요!' };
+    }
+
+    const prevBuffs = getSecondFloorBuffs();
+    const nextSpec = def.levels[curLv];
+    const lackGold = state.gold < (nextSpec.goldCost || 0);
+    const lackBeans = state.beans < (nextSpec.beanCost || 0);
+    if (lackGold || lackBeans) {
+      const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
+      const reason =
+        missing === 'both'
+          ? `골드(${nextSpec.goldCost.toLocaleString()}G)와 원두(${nextSpec.beanCost}개)가 부족해요!`
+          : lackBeans
+            ? `원두가 ${nextSpec.beanCost - Math.floor(state.beans)}개 부족해요! 사천성 퍼즐이나 도매상에서 원두를 준비해 보세요!`
+            : `골드가 ${(nextSpec.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+      return { ok: false, missing, reason, nextSpec };
+    }
+
+    state.gold -= nextSpec.goldCost || 0;
+    state.beans -= nextSpec.beanCost || 0;
+    state.secondFloorItems[itemId] = curLv + 1;
+    state.secondFloorSeenUnlock = true;
+    save();
+
+    const afterBuffs = getSecondFloorBuffs();
+    return {
+      ok: true,
+      item: def,
+      newLevel: curLv + 1,
+      tierSpec: nextSpec,
+      justMasteredAll: !prevBuffs.isMaster && afterBuffs.isMaster
     };
   }
 
@@ -2020,19 +2178,23 @@
   }
 
   function getTruckRewardGold() {
+    const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
+    const sf = getSecondFloorBuffs();
     const wb = getWeatherBuffs();
     const sb = getSignatureBuffs();
     const fm = getFranchiseMetrics();
-    // 모든 보너스 합연산 적용 + 완만한 지역 시너지 (기존 수십만G 폭증 원천 차단: 420G ~ 최대 약 2,400G)
+    // 모든 보너스 순수 합연산 적용 + 완만한 지역 시너지 (곱연산 폭증 차단, 6·7단계 및 2층 물류 보너스 반영)
     const addPct =
       fm.openExtraCount * 0.12 +
+      (bStage.truckRewardBonusPct || 0) +
       ib.truckGoldBonusPct +
+      sf.truckGoldBonusPct +
       wb.truckGoldBonusPct +
       sb.truckGoldBonusPct;
     const baseScaled = Math.round(GAME_CONFIG.truckRewardGold * (1 + addPct));
     const regionalSynergy = Math.round(fm.pureRoyaltyPerMin * 0.75);
-    return Math.min(3500, baseScaled + regionalSynergy);
+    return Math.min(5200, baseScaled + regionalSynergy);
   }
 
   function pickRandomOpenTown() {
@@ -2621,11 +2783,13 @@
     }
 
     const m = getMetrics();
+    const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
+    const urgentAddPct = bStage.urgentCateringBonusPct || 0;
     const cafeLv = (m.cafeLevel && m.cafeLevel.level) || 1;
     const stg = Math.max(1, Number(state.highestStage) || 1);
     const truckBase = typeof getTruckRewardGold === 'function' ? getTruckRewardGold() : (GAME_CONFIG.truckRewardGold || 420);
     const lvAnchor = Math.max(truckBase, 420 + cafeLv * 240 + Math.min(20, stg) * 65);
-    const rewardGold = Math.round((lvAnchor * (tpl.goldMult || 1.75)) / 10) * 10;
+    const rewardGold = Math.min(18000, Math.round((lvAnchor * (tpl.goldMult || 1.75) * (1 + urgentAddPct)) / 10) * 10);
 
     // 보유 원두로 즉시 납품 시 필요한 원두 (15 ~ 45개 범위 내 자연 스케일링)
     const rawBeans = 15 + Math.floor(cafeLv * 2.2) + Math.floor(Math.min(15, stg) * 0.8) + (tpl.isVip ? 8 : 0);
@@ -2641,7 +2805,8 @@
       beanCost,
       rewardGold,
       rewardHearts: tpl.hearts || 3,
-      isVip: Boolean(tpl.isVip)
+      isVip: Boolean(tpl.isVip),
+      appliedStage6Bonus: urgentAddPct > 0
     };
     state.urgentOrder = order;
     save();
@@ -2653,9 +2818,15 @@
     if (!uo) return null;
     const tpl = URGENT_CATERING_MAP && URGENT_CATERING_MAP[uo.templateId];
     if (!tpl) return null;
+    const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
+    const urgentAddPct = bStage.urgentCateringBonusPct || 0;
+    const effectiveRewardGold =
+      !uo.appliedStage6Bonus && urgentAddPct > 0
+        ? Math.min(18000, Math.round((uo.rewardGold * (1 + urgentAddPct)) / 10) * 10)
+        : uo.rewardGold;
     const remainMs = uo.status === 'pending' ? Math.max(0, uo.expiresAt - now) : 0;
     return {
-      order: uo,
+      order: { ...uo, rewardGold: effectiveRewardGold },
       template: tpl,
       remainMs,
       remainSec: Math.ceil(remainMs / 1000)
@@ -3052,6 +3223,7 @@
   function getMetrics() {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
+    const sf = getSecondFloorBuffs();
     const wb = getWeatherBuffs();
     const sb = getSignatureBuffs();
     const fm = getFranchiseMetrics();
@@ -3062,6 +3234,7 @@
     let interiorScore =
       bStage.interiorBonus +
       ib.vibeBonus +
+      sf.vibeBonus +
       (wb.vibeBonus || 0) +
       sb.vibeBonus +
       fm.franchiseVibeBonus +
@@ -3069,8 +3242,8 @@
       ds.vibeBonus +
       rb.vibeBonus +
       cm.vibeBonus;
-    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus;
-    let extraSeats = 0;
+    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus + sf.tipBonus;
+    let extraSeats = sf.extraSeats || 0;
     let salesBonus = 0;
     let spawnSpeedBonusMs = 0;
     let idleGoldBonus = rb.idleGoldBonus || 0;
@@ -3140,6 +3313,14 @@
       interiorBuffs: {
         ...ib,
         brunchSetChance: Math.min(0.85, ib.brunchSetChance + sb.brunchSetChanceBonus)
+      },
+      secondFloorBuffs: sf,
+      hqBuildBuffs: {
+        truckCount: bStage.truckCount || 0,
+        truckRewardBonusPct: bStage.truckRewardBonusPct || 0,
+        hqMenuPriceBonusPct: bStage.hqMenuPriceBonusPct || 0,
+        urgentCateringBonusPct: bStage.urgentCateringBonusPct || 0,
+        unlockSecondFloor: Boolean(bStage.unlockSecondFloor)
       },
       weatherBuffs: wb,
       signatureBuffs: sb,
@@ -3504,10 +3685,12 @@
     const sigDrinkPct = m.signatureBuffs ? m.signatureBuffs.drinkPriceBonusPct : 0;
     const deckSynergyDrinkPct = m.deckSynergy ? m.deckSynergy.drinkPriceBonusPct : 0;
     const regularDrinkPct = m.regularBuffs ? m.regularBuffs.drinkPricePct : 0;
-    const machineMult = DRINK_MENU_IDS.has(def.id)
-      ? (1 + interiorDrinkPct + weatherDrinkPct + sigDrinkPct + deckSynergyDrinkPct + regularDrinkPct)
-      : 1;
-    const recipeScaled = Math.round(def.basePrice * machineMult * (1 + (st.level - 1) * 0.25));
+    const hqBuildMenuPct = m.hqBuildBuffs ? m.hqBuildBuffs.hqMenuPriceBonusPct : 0;
+    const sfMenuPct = m.secondFloorBuffs ? m.secondFloorBuffs.menuPriceBonusPct : 0;
+    const menuAddPct = DRINK_MENU_IDS.has(def.id)
+      ? interiorDrinkPct + weatherDrinkPct + sigDrinkPct + deckSynergyDrinkPct + regularDrinkPct + hqBuildMenuPct + sfMenuPct
+      : hqBuildMenuPct + sfMenuPct;
+    const recipeScaled = Math.round(def.basePrice * (1 + menuAddPct) * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
   }
@@ -3804,6 +3987,9 @@
     toggleGoldenAura,
     donateHonorCharity,
     upgradeInteriorEquipment,
+    getSecondFloorBuffs,
+    markSecondFloorSeen,
+    upgradeSecondFloorItem,
     getTruckRewardGold,
     getDeckSpec,
     getNextDeckSpec,

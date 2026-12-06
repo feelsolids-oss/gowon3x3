@@ -304,7 +304,7 @@
     { stage: 10, name: 'BREWCOFFEE Lab 졸업전',      cols: 6, rows: 6, tileTypes: 10, timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.6  }
   ];
 
-  // 5단계 건축 로드맵 (Stage 0 -> Stage 4)
+  // 7단계 건축 로드맵 (Stage 0 -> Stage 6: 단층 기초 데크 ~ 푸드트럭 3대 편대 & 2층 루프탑 테라스 컨테이너 플래그십)
   const BUILDING_STAGES = [
     {
       stage: 0,
@@ -313,7 +313,13 @@
       beanCost: 0,
       goldCost: 0,
       interiorBonus: 10,
+      stepVibeGain: 10,
       maxSeatsBase: 1,
+      truckCount: 0,
+      truckRewardBonusPct: 0,
+      hqMenuPriceBonusPct: 0,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
       unlockedZones: ['plaza'],
       desc: '전면 중앙 계단과 14m×14m 우드 데크, 소박한 임시 핸드드립 가판대로 첫 손님을 맞이합니다.'
     },
@@ -324,7 +330,13 @@
       beanCost: 50,
       goldCost: 250,
       interiorBonus: 40,
+      stepVibeGain: 30,
       maxSeatsBase: 2,
+      truckCount: 0,
+      truckRewardBonusPct: 0,
+      hqMenuPriceBonusPct: 0,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
       unlockedZones: ['plaza', 'counter'],
       desc: '데크 후면에 아담한 미니 컨테이너 부스가 쿵! 내려앉으며 테이크아웃 창구와 카운터존이 열립니다.'
     },
@@ -335,9 +347,15 @@
       beanCost: 180,
       goldCost: 1100,
       interiorBonus: 110,
+      stepVibeGain: 70,
       maxSeatsBase: 4,
+      truckCount: 0,
+      truckRewardBonusPct: 0,
+      hqMenuPriceBonusPct: 0,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
       unlockedZones: ['plaza', 'counter', 'terrace'],
-      desc: '노란 외벽·블랙 통유리·BREWCOFFEE Lab 간판 메인동 완공! 좌측 노란 파라솔 테라스 구역이 열립니다.'
+      desc: '노란 외벽·블랙 통유리·BREWCOFFEE Lab 간판 메인동 완공! 좌측 노란 파라솔 테라스와 [🏠 내부 바]가 열립니다.'
     },
     {
       stage: 3,
@@ -346,20 +364,68 @@
       beanCost: 340,
       goldCost: 2600,
       interiorBonus: 220,
+      stepVibeGain: 110,
       maxSeatsBase: 6,
+      truckCount: 0,
+      truckRewardBonusPct: 0,
+      hqMenuPriceBonusPct: 0,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '사모님 바리스타가 본채에 합류해 브런치·수제청을 직접 서빙! 우측 야외 가든존까지 전면 개방되어 야외 좌석을 마음껏 꾸밀 수 있어요.'
+      desc: '사모님 바리스타가 본채에 합류해 브런치·수제청을 직접 서빙! 우측 야외 가든존까지 전면 개방됩니다.'
     },
     {
       stage: 4,
-      name: '최종 완공 — 진안 야외 플래그십 가든 & 커피부릉',
+      name: '4차 완공 — 진안 야외 플래그십 가든 & 커피부릉 1호차',
       shortName: '야외 플래그십',
       beanCost: 560,
       goldCost: 5200,
       interiorBonus: 400,
+      stepVibeGain: 180,
       maxSeatsBase: 9,
+      truckCount: 1,
+      truckRewardBonusPct: 0,
+      hqMenuPriceBonusPct: 0,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
       unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
-      desc: '탁 트인 야외 데크 전체를 비추는 감성 스트링 라이트, 힙망이 포토존, 그리고 진안군 케이터링 트럭 [커피부릉]이 해금됩니다!'
+      desc: '야외 데크 전체를 비추는 감성 스트링 라이트, 힙망이 포토존, 그리고 진안군 케이터링 트럭 [커피부릉 1호차]가 해금됩니다!'
+    },
+    {
+      stage: 5,
+      name: '6단계 증축 — 커피부릉 듀얼 스테이션 (푸드트럭 2대)',
+      shortName: '듀얼 커피부릉',
+      beanCost: 0,
+      goldCost: 1500000,
+      interiorBonus: 480,
+      stepVibeGain: 80,
+      maxSeatsBase: 11,
+      truckCount: 2,
+      truckRewardBonusPct: 0.35,
+      hqMenuPriceBonusPct: 0.15,
+      urgentCateringBonusPct: 0,
+      unlockSecondFloor: false,
+      buffSummary: '푸드트럭 2대 편성 · 분위기 +80✨ · 물류 출동 +35% · 본점 음료/브런치 단가 +15%',
+      unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
+      desc: '그린 어닝·샌드위치 사인의 [2호 브루레이어스 서포트카]가 추가 배치되어 광역 물류 보상(+35%)과 본점 메뉴 단가(+15%)가 상승합니다!'
+    },
+    {
+      stage: 6,
+      name: '7단계 최종 증축 — 2층 테라스 컨테이너 플래그십 & 트리오 허브',
+      shortName: '2층 루프탑 플래그십',
+      beanCost: 0,
+      goldCost: 3500000,
+      interiorBonus: 660,
+      stepVibeGain: 180,
+      maxSeatsBase: 14,
+      truckCount: 3,
+      truckRewardBonusPct: 0.80,
+      hqMenuPriceBonusPct: 0.15,
+      urgentCateringBonusPct: 0.25,
+      unlockSecondFloor: true,
+      buffSummary: '2층 루프탑 컨테이너 & 트럭 3대 완성 · 분위기 +180✨ · 물류 추가 +45%(누적 +80%) · 긴급 케이터링 +25% · [🏠 내부 바 2층 라운지] 해금!',
+      unlockedZones: ['plaza', 'counter', 'terrace', 'hall'],
+      desc: '본채가 외부 철제 계단과 마이산 뷰 우드 루프탑 테라스를 갖춘 복층(2층) 컨테이너 플래그십으로 대변신! [3호 스페셜티 플래그십 커피차] 합류 및 [🏠 내부 바 → 🌤️ 2층 테라스 라운지] 공간이 해금됩니다!'
     }
   ];
 
@@ -1675,6 +1741,84 @@
 
   const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
 
+  // ==================== 본점 [🏠 내부 바] 2층 테라스 라운지 5종 꾸미기·설비 슬롯 (Lv.0 -> Lv.1~3, 총 15레벨) ====================
+  // 본점 데크 건축 7단계(stage >= 6) 완공 시 해금 · 모든 수익 보너스는 합연산 적용 · 11개 지점 시간당 로열티와 완전 분리!
+  const SECOND_FLOOR_MASTER_VIBE_BONUS = 100;
+  const SECOND_FLOOR_ITEMS = [
+    {
+      id: 'panorama_bar',
+      name: '마이산 파노라마 폴딩도어 & 통창 바 테이블',
+      shortName: '파노라마 통창 바',
+      zoneName: '창가 스카이뷰 존',
+      icon: '🪟',
+      effectUnit: '분위기 · 본점 단가',
+      levels: [
+        { lv: 1, title: '개방형 우드 창가 바석',       goldCost: 350000,  beanCost: 0,  vibe: 35,  menuPricePct: 0.08, label: '분위기 +35✨ · 본점 단가 +8%' },
+        { lv: 2, title: '마이산 뷰 통유리 폴딩도어',    goldCost: 750000,  beanCost: 40, vibe: 80,  menuPricePct: 0.18, label: '분위기 +80✨ · 본점 단가 +18%' },
+        { lv: 3, title: '황금빛 루프탑 스카이 바',      goldCost: 1400000, beanCost: 90, vibe: 150, menuPricePct: 0.30, label: '분위기 +150✨ · 본점 단가 +30%' }
+      ],
+      desc: '진안 마이산 능선이 한눈에 펼쳐지는 폴딩도어와 창가 바 좌석으로 본점 음료·브런치 단가를 높입니다.'
+    },
+    {
+      id: 'brunch_sofa',
+      name: '브루레이어스 2층 브런치 소파 & 플랜테리어 존',
+      shortName: '브런치 가든 소파존',
+      zoneName: '실내 가든 라운지',
+      icon: '🛋️',
+      effectUnit: '분위기 · 단가 · 단골 팁',
+      levels: [
+        { lv: 1, title: '원목 2인 브런치 테이블',       goldCost: 380000,  beanCost: 0,   vibe: 40,  menuPricePct: 0.07, tipBonus: 0.03, label: '분위기 +40✨ · 단가 +7% · 팁 +3%' },
+        { lv: 2, title: '감성 패브릭 라운지 소파',      goldCost: 800000,  beanCost: 45,  vibe: 90,  menuPricePct: 0.15, tipBonus: 0.06, label: '분위기 +90✨ · 단가 +15% · 팁 +6%' },
+        { lv: 3, title: '고원 온실 가든 소파존',        goldCost: 1500000, beanCost: 100, vibe: 165, menuPricePct: 0.25, tipBonus: 0.10, label: '분위기 +165✨ · 단가 +25% · 팁 +10%' }
+      ],
+      desc: '초록 식물이 가득한 2층 온실 소파 라운지로 본점 메뉴 단가와 손님 팁 확률을 함께 끌어올립니다.'
+    },
+    {
+      id: 'siphon_lab',
+      name: '스페셜티 사이폰 & 콜드브루 타워 연구대',
+      shortName: '사이폰 & 더치 연구대',
+      zoneName: '2층 브루잉 연구소',
+      icon: '⚗️',
+      effectUnit: '분위기 · 퍼즐 원두',
+      levels: [
+        { lv: 1, title: '우드 핸드드립 스탠드',         goldCost: 420000,  beanCost: 0,   vibe: 35,  puzzleBeanPct: 0.06, label: '분위기 +35✨ · 사천성 원두 +6%' },
+        { lv: 2, title: '더치 워터드립 유리 타워',      goldCost: 880000,  beanCost: 55,  vibe: 80,  puzzleBeanPct: 0.13, label: '분위기 +80✨ · 사천성 원두 +13%' },
+        { lv: 3, title: '골드 사이폰 브루잉 바',        goldCost: 1650000, beanCost: 120, vibe: 150, puzzleBeanPct: 0.22, label: '분위기 +150✨ · 사천성 원두 +22%' }
+      ],
+      desc: '방울방울 추출되는 콜드브루 타워와 사이폰 램프 연구대로 사천성 클리어 원두 효율을 강화합니다.'
+    },
+    {
+      id: 'rooftop_firepit',
+      name: '루프탑 테라스 불멍 파이어핏 & 파라솔 좌석',
+      shortName: '루프탑 불멍 & 파라솔',
+      zoneName: '야외 루프탑 데크',
+      icon: '🔥',
+      effectUnit: '분위기 · 수용 좌석 · 팁',
+      levels: [
+        { lv: 1, title: '우드 캠핑 체어 세트',          goldCost: 400000,  beanCost: 0,   vibe: 45,  extraSeats: 2, tipBonus: 0.03, label: '분위기 +45✨ · 좌석 +2명 · 팁 +3%' },
+        { lv: 2, title: '화이트 대형 파라솔 데크',      goldCost: 850000,  beanCost: 50,  vibe: 100, extraSeats: 4, tipBonus: 0.06, label: '분위기 +100✨ · 좌석 +4명 · 팁 +6%' },
+        { lv: 3, title: '감성 불멍 화로 & 랜턴 라운지', goldCost: 1600000, beanCost: 110, vibe: 185, extraSeats: 6, tipBonus: 0.10, label: '분위기 +185✨ · 좌석 +6명 · 팁 +10%' }
+      ],
+      desc: '야외 루프탑 테라스에 파라솔과 따뜻한 불멍 파이어핏을 놓아 수용 인원과 팁 만족도를 높입니다.'
+    },
+    {
+      id: 'tube_audio_neon',
+      name: '빈티지 진공관 오디오 & 네온 포토존',
+      shortName: '진공관 오디오 & 네온',
+      zoneName: '루프탑 사운드 & 포토월',
+      icon: '🎶',
+      effectUnit: '분위기 · 물류 · 추가 원두',
+      levels: [
+        { lv: 1, title: '원목 미니 스피커',                      goldCost: 450000,  beanCost: 0,   vibe: 50,  truckBonusPct: 0.10, puzzleBeanFlat: 2, label: '분위기 +50✨ · 물류 +10% · 퍼즐 원두 +2개' },
+        { lv: 2, title: 'LP 턴테이블 사운드 부스',               goldCost: 920000,  beanCost: 60,  vibe: 110, truckBonusPct: 0.20, puzzleBeanFlat: 5, label: '분위기 +110✨ · 물류 +20% · 퍼즐 원두 +5개' },
+        { lv: 3, title: '커피브루 시그니처 네온 & 진공관 사운드 월', goldCost: 1800000, beanCost: 130, vibe: 200, truckBonusPct: 0.35, puzzleBeanFlat: 8, label: '분위기 +200✨ · 물류 +35% · 퍼즐 원두 +8개' }
+      ],
+      desc: '따뜻한 진공관 선율과 네온 포토월로 물류 출동 보너스와 사천성 판당 추가 원두를 제공합니다.'
+    }
+  ];
+
+  const SECOND_FLOOR_ITEM_MAP = Object.fromEntries(SECOND_FLOOR_ITEMS.map((e) => [e.id, e]));
+
   // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 5대 고정 슬롯 & 시그니처 마스터리 ====================
   // 지점 본채 3단계 진화 (합연산 보너스: Lv.1 +0% -> Lv.2 +20% -> Lv.3 +45%)
   const FRANCHISE_TIERS = [
@@ -2399,6 +2543,9 @@
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
+    SECOND_FLOOR_MASTER_VIBE_BONUS,
+    SECOND_FLOOR_ITEMS,
+    SECOND_FLOOR_ITEM_MAP,
     FRANCHISE_TIERS,
     FRANCHISE_SLOT_DEFS,
     FRANCHISE_THEMES,

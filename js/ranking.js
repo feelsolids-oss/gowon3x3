@@ -732,8 +732,9 @@
     const st = State.get();
     const m = State.getMetrics();
     const size = getNormalizedDeckSize(State.getGridSize ? State.getGridSize() : 14);
-    const buildLv = Math.max(0, Math.min(4, Math.floor(Number(st.buildingStage) || 0)));
+    const buildLv = Math.max(0, Math.min(6, Math.floor(Number(st.buildingStage) || 0)));
     const ms = State.getMasterStatus ? State.getMasterStatus() : null;
+    const sf = State.getSecondFloorBuffs ? State.getSecondFloorBuffs() : null;
     const mainFp = State.getBuildingFootprint ? State.getBuildingFootprint('main') : { r: 1, c: Math.floor((size - 6) / 2) };
 
     const items = [];
@@ -767,6 +768,7 @@
         c: Math.max(0, Math.min(size - 6, Math.floor(Number(mainFp.c) || Math.floor((size - 6) / 2))))
       },
       goldenAura: Boolean(ms && ms.isGoldenAuraActive),
+      secondFloorMastered: Boolean(sf && sf.isMaster),
       items,
       signatureMenu: State.getRepresentativeSignatureMenu ? State.getRepresentativeSignatureMenu() : '☕ 진안 아메리카노',
       vibe: Math.max(10, Math.round(m.interiorScore || 10)),
@@ -838,7 +840,7 @@
 
   function synthesizeFallbackDeckSnapshot(row) {
     const size = getNormalizedDeckSize(row && row.deck_size);
-    const buildLv = Math.max(0, Math.min(4, Math.floor(Number(row && row.build_level) || 1)));
+    const buildLv = Math.max(0, Math.min(6, Math.floor(Number(row && row.build_level) || 1)));
     const vibe = Math.max(10, Math.round(Number(row && row.cafe_vibe) || 120));
     const masterTier = Math.max(0, Math.floor(Number(row && row.master_tier) || 0));
     const mainPos = { r: 1, c: Math.max(1, Math.floor((size - 6) / 2)) };
@@ -925,7 +927,7 @@
     const raw = row.deck_snapshot;
     if (raw && typeof raw === 'object' && Array.isArray(raw.items) && raw.items.length > 0) {
       const size = getNormalizedDeckSize(raw.size || row.deck_size);
-      const buildLv = Math.max(0, Math.min(4, Math.floor(Number(raw.buildLv ?? row.build_level) || 0)));
+      const buildLv = Math.max(0, Math.min(6, Math.floor(Number(raw.buildLv ?? row.build_level) || 0)));
       const defMainC = Math.max(0, Math.floor((size - 6) / 2));
       const mainR = raw.mainPos && Number.isFinite(Number(raw.mainPos.r)) ? Number(raw.mainPos.r) : 1;
       const mainC = raw.mainPos && Number.isFinite(Number(raw.mainPos.c)) ? Number(raw.mainPos.c) : defMainC;
@@ -953,6 +955,7 @@
         buildLv,
         mainPos,
         goldenAura: Boolean(raw.goldenAura) || Number(row.master_tier || 0) >= 3,
+        secondFloorMastered: Boolean(raw.secondFloorMastered),
         items,
         signatureMenu: String(raw.signatureMenu || '☕ 진안 아메리카노').slice(0, 24),
         vibe: Math.max(10, Math.round(Number(raw.vibe || row.cafe_vibe) || 10)),
@@ -973,11 +976,12 @@
         player_id: 'npc_showcase_maryeong',
         nickname: '마이산탑사뷰맛집',
         town: '마령면',
-        subtitle: '마이산 돌탑 분수대와 캠핑·퍼걸러가 어우러진 26×26 플래그십 정원',
+        subtitle: '2층 루프탑 테라스 컨테이너 & 커피부릉 3대 편대를 갖춘 26×26 플래그십 정원',
         weekly_score: 48200,
         max_stage: 24,
-        cafe_vibe: 1480,
-        build_level: 4,
+        cafe_vibe: 2380,
+        build_level: 6,
+        secondFloorMastered: true,
         deck_size: 26,
         branch_count: 11,
         equip_total_lv: 25,
@@ -1010,11 +1014,11 @@
         player_id: 'npc_showcase_yongdam',
         nickname: '호수캠핑로스터리',
         town: '용담면',
-        subtitle: '용담호 물안개와 불멍 모닥불 캠핑 감성을 담은 22×22 호반 로스터리',
+        subtitle: '용담호 물안개와 불멍 모닥불·듀얼 커피부릉을 담은 22×22 호반 로스터리',
         weekly_score: 36500,
         max_stage: 19,
-        cafe_vibe: 1120,
-        build_level: 4,
+        cafe_vibe: 1240,
+        build_level: 5,
         deck_size: 22,
         branch_count: 8,
         equip_total_lv: 20,
@@ -1096,6 +1100,7 @@
           buildLv: s.build_level,
           mainPos,
           goldenAura: s.goldenAura,
+          secondFloorMastered: Boolean(s.secondFloorMastered),
           items: placed,
           signatureMenu: s.signatureMenu,
           vibe: s.cafe_vibe,
@@ -1402,7 +1407,7 @@
 
     const allowedSizes = [14, 18, 22, 26, 30];
     const safeDeckSize = allowedSizes.includes(Number(rawPayload.deck_size)) ? Number(rawPayload.deck_size) : 14;
-    const safeBuildLv = Math.max(0, Math.min(4, Math.floor(Number(rawPayload.build_level) || 0)));
+    const safeBuildLv = Math.max(0, Math.min(6, Math.floor(Number(rawPayload.build_level) || 0)));
     const safeVibe = Math.max(10, Math.min(200000, Math.round(Number(rawPayload.cafe_vibe) || 10)));
     const safeBranchCount = Math.max(1, Math.min(11, Math.floor(Number(rawPayload.branch_count) || 1)));
     const safeEquipLv = Math.max(0, Math.min(25, Math.floor(Number(rawPayload.equip_total_lv) || 0)));

@@ -364,7 +364,9 @@
       this.shufflesLeft = isTutorialStage ? (GAME_CONFIG.tutorialShuffles || 3) : GAME_CONFIG.initialShuffles;
       this.lastMatchAt = Date.now();
       this.hintNudged = false;
+      this.activeHint = null;
       if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
+      if (this.dom && this.dom.tileGrid) this.dom.tileGrid.classList.remove('has-hint-dim');
       this.selected = null;
       this.isLocked = false;
       this.combo = 0;
@@ -535,15 +537,107 @@
           gridEl.appendChild(cell);
         }
       }
-      requestAnimationFrame(() => this.resizeFxCanvas());
+      requestAnimationFrame(() => {
+        this.resizeFxCanvas();
+        if (this.activeHint) {
+          this.applyActiveHintDom(false, false);
+        }
+      });
     },
 
     getTileBtn(r, c) {
       return this.dom.tileGrid.querySelector(`.tile-btn[data-r="${r}"][data-c="${c}"]`);
     },
 
+    releaseHintDim() {
+      if (this.dom && this.dom.tileGrid) {
+        this.dom.tileGrid.classList.remove('has-hint-dim');
+      }
+    },
+
     clearHints() {
-      this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => b.classList.remove('hinted'));
+      this.activeHint = null;
+      this.releaseHintDim();
+      if (!this.dom || !this.dom.tileGrid) return;
+      this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => {
+        b.classList.remove('hinted', 'is-auto-hint', 'hint-re-shake');
+        const hb = b.querySelector('.tile-hint-badge');
+        if (hb) hb.remove();
+      });
+    },
+
+    // 현재 activeHint 타일 2장이 아직 보드 위에 살아 있고 연결 가능한지 재확인 (중력 이동 시 새 좌표까지 추적!)
+    isActiveHintStillValid() {
+      if (!this.board || !this.activeHint) return false;
+      const { tileA, tileB } = this.activeHint;
+      let posA = null;
+      let posB = null;
+      for (let r = 1; r <= this.board.rows; r++) {
+        for (let c = 1; c <= this.board.cols; c++) {
+          const cell = this.board.grid[r][c];
+          if (!cell) continue;
+          if (cell === tileA) posA = [r, c];
+          else if (cell === tileB) posB = [r, c];
+        }
+      }
+      if (!posA || !posB) {
+        this.clearHints();
+        return false;
+      }
+      const cA = this.board.grid[posA[0]][posA[1]];
+      const cB = this.board.grid[posB[0]][posB[1]];
+      if (!cA || !cB || cA.isFrozen || cB.isFrozen || cA.id !== cB.id) {
+        this.clearHints();
+        return false;
+      }
+      const isFeverNow = this.feverActive && Date.now() < this.feverUntil;
+      const path = isFeverNow
+        ? [posA, posB]
+        : findPath(this.board.grid, posA[0], posA[1], posB[0], posB[1]);
+      if (!path) {
+        this.clearHints();
+        return false;
+      }
+      this.activeHint.a = posA;
+      this.activeHint.b = posB;
+      this.activeHint.path = path;
+      return true;
+    },
+
+    applyActiveHintDom(withDim = false, withShake = false) {
+      if (!this.dom || !this.dom.tileGrid) return;
+      this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => {
+        b.classList.remove('hinted', 'is-auto-hint', 'hint-re-shake');
+        const hb = b.querySelector('.tile-hint-badge');
+        if (hb) hb.remove();
+      });
+
+      if (!this.isActiveHintStillValid()) {
+        this.releaseHintDim();
+        return;
+      }
+
+      const { a, b, isManual } = this.activeHint;
+      [a, b].forEach(([rr, cc]) => {
+        const btn = this.getTileBtn(rr, cc);
+        if (!btn) return;
+        btn.classList.add('hinted');
+        btn.classList.toggle('is-auto-hint', !isManual);
+        if (!btn.querySelector('.tile-hint-badge')) {
+          const badge = document.createElement('span');
+          badge.className = 'tile-hint-badge';
+          badge.setAttribute('aria-hidden', 'true');
+          badge.textContent = '💡';
+          btn.appendChild(badge);
+        }
+        if (withShake) {
+          btn.classList.remove('hint-re-shake');
+          void btn.offsetWidth;
+          btn.classList.add('hint-re-shake');
+        }
+      });
+
+      this.dom.tileGrid.classList.toggle('has-hint-dim', Boolean(withDim && isManual));
     },
 
     // 얼음 해동 처리 (인접 4방향, 피버 중에는 대각선 포함 8방향 해동!)
@@ -646,7 +740,8 @@
       if (btn && btn.dataset.matched === '1') return;
       const clickedTile = this.board.grid[r][c];
       if (!clickedTile) return;
-      this.clearHints();
+      // 타일 터치 시 주변 디밍은 즉시 부드럽게 해제하되, 힌트 타일 2장의 발광 테두리·배지는 제거될 때까지 유지!
+      this.releaseHintDim();
 
       // 얼음에 갇힌 타일은 직접 선택 불가
       if (clickedTile.isFrozen) {
@@ -691,12 +786,23 @@
         const isGravity = gType === 'gravity_down' || gType === 'gravity_left';
 
         // 논리 보드 즉시 반영 -> 일반 보드에서는 0ms 연속 터치(연타) 완전 허용!
+        const matchedHintTile =
+          this.activeHint &&
+          (this.activeHint.tileA === tile1 ||
+            this.activeHint.tileB === tile1 ||
+            this.activeHint.tileA === clickedTile ||
+            this.activeHint.tileB === clickedTile);
         this.board.grid[r1][c1] = 0;
         this.board.grid[r][c] = 0;
         this.board.remainingTiles -= 2;
         this.selected = null;
         this.lastMatchAt = Date.now();
         this.hintNudged = false;
+        if (matchedHintTile) {
+          this.clearHints();
+        } else if (this.activeHint) {
+          this.applyActiveHintDom(false, false);
+        }
         if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
 
         if (btn1) {
@@ -830,6 +936,7 @@
 
             // 유효 연결 쌍 재검사 (교착 시 셔플 차감 없이 무료 자동 셔플)
             if (!findValidPair(this.board.grid, this.feverActive)) {
+              this.clearHints();
               AudioFX.shuffle();
               ensurePlayableShuffle(this.board.grid);
               this.renderBoard();
@@ -1047,8 +1154,106 @@
       this.fxRaf = requestAnimationFrame(frame);
     },
 
+    // 수동 💡 힌트 클릭 시 두 타일을 잇는 반투명 발광 점선 경로 미리보기 (1.85초간 부드럽게 표시)
+    drawHintPathFx(coords) {
+      if (!Array.isArray(coords) || coords.length < 2) return;
+      this.resizeFxCanvas();
+      const canvas = this.dom.fxCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const pts = coords.map(([r, c]) => this.gridCoordToFxPoint(r, c));
+      const stageW = pts[0] ? pts[0].stageW : canvas.width;
+      const stageH = pts[0] ? pts[0].stageH : canvas.height;
+
+      this.fxGeneration = (this.fxGeneration || 0) + 1;
+      const myFxGen = this.fxGeneration;
+      const start = performance.now();
+      const duration = 1850;
+
+      const frame = (now) => {
+        if (myFxGen !== this.fxGeneration || !this.board || this.paused) return;
+        const elapsed = now - start;
+        const t = Math.min(1, elapsed / duration);
+        const fadeIn = Math.min(1, elapsed / 140);
+        const fadeOut = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+        const alpha = fadeIn * fadeOut;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, stageW, stageH);
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const dashOffset = -(elapsed * 0.042);
+
+        // 1) 네온 시안 외곽 발광 점선
+        ctx.shadowColor = `rgba(0, 229, 255, ${(0.95 * alpha).toFixed(3)})`;
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = `rgba(0, 229, 255, ${(0.88 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 6.5;
+        ctx.setLineDash([9, 7]);
+        ctx.lineDashOffset = dashOffset;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+
+        // 2) 골드·화이트 중심 코어 점선
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(255, 228, 115, ${(0.96 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([9, 7]);
+        ctx.lineDashOffset = dashOffset;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 3) 꺾임 코너 포인트 & 양 끝 타일 타겟 링
+        pts.forEach((p, idx) => {
+          const isEnd = idx === 0 || idx === pts.length - 1;
+          if (isEnd) {
+            const pulseR = 9 + Math.sin(elapsed * 0.012) * 2.5;
+            ctx.strokeStyle = `rgba(0, 229, 255, ${(0.85 * alpha).toFixed(3)})`;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pulseR, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = `rgba(255, 213, 79, ${(0.92 * alpha).toFixed(3)})`;
+            ctx.strokeStyle = `rgba(0, 184, 212, ${(0.9 * alpha).toFixed(3)})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        });
+
+        ctx.restore();
+        if (t < 1) {
+          this.fxRaf = requestAnimationFrame(frame);
+        } else if (myFxGen === this.fxGeneration) {
+          this.clearFxCanvas();
+        }
+      };
+
+      if (this.fxRaf) cancelAnimationFrame(this.fxRaf);
+      this.fxRaf = requestAnimationFrame(frame);
+    },
+
     useHint() {
       if (!this.board || this.paused || this.isLocked || this.board.remainingTiles <= 0) return;
+
+      // 중복 클릭 시 횟수 낭비 방지 가드: 이미 보드에 유효한 힌트 쌍이 강조 중이면 차감 없이 재흔들림 & 점선 재표시!
+      if (this.isActiveHintStillValid()) {
+        this.activeHint.isManual = true;
+        this.applyActiveHintDom(true, true);
+        this.drawHintPathFx(this.activeHint.path);
+        AudioFX.click();
+        if (this.callbacks && this.callbacks.onToast) {
+          this.callbacks.onToast('💡 반짝이는 두 타일을 차례대로 눌러 연결해 보세요!');
+        }
+        return;
+      }
+
       const st = State.get();
       if (this.hintsLeft <= 0) {
         if (st.gachaState && st.gachaState.hintTickets > 0) {
@@ -1070,15 +1275,23 @@
 
       const pair = findValidPair(this.board.grid, this.feverActive);
       if (!pair) {
+        this.clearHints();
         ensurePlayableShuffle(this.board.grid);
         this.renderBoard();
         this.callbacks.onToast('🔀 연결할 수 있는 패가 없어 자동으로 섞습니다!');
       } else {
-        this.clearHints();
-        const b1 = this.getTileBtn(pair.a[0], pair.a[1]);
-        const b2 = this.getTileBtn(pair.b[0], pair.b[1]);
-        if (b1) b1.classList.add('hinted');
-        if (b2) b2.classList.add('hinted');
+        const [r1, c1] = pair.a;
+        const [r2, c2] = pair.b;
+        this.activeHint = {
+          tileA: this.board.grid[r1][c1],
+          tileB: this.board.grid[r2][c2],
+          a: pair.a,
+          b: pair.b,
+          path: pair.path,
+          isManual: true
+        };
+        this.applyActiveHintDom(true, false);
+        this.drawHintPathFx(pair.path);
         AudioFX.click();
       }
       this.lastMatchAt = Date.now();
@@ -1131,6 +1344,7 @@
           this.comboExpiresAt = 0;
           this.syncFeverVisual();
           if (!findValidPair(this.board.grid, false)) {
+            this.clearHints();
             AudioFX.shuffle();
             ensurePlayableShuffle(this.board.grid);
             this.renderBoard();
@@ -1153,8 +1367,25 @@
         this.dom.comboBarFill.style.width = '0%';
       }
 
+      // Stage 1~5 초보자 배려: 7초간 매칭이 없으면 무료 자동 힌트 테두리·배지 표시 (화면 디밍은 수동 클릭 시에만 작동!)
+      const idleMs = now - (this.lastMatchAt || now);
+      if (this.board.stageNum <= 5 && !this.selected && !this.activeHint && idleMs >= 7000) {
+        const autoPair = findValidPair(this.board.grid, this.feverActive);
+        if (autoPair) {
+          this.activeHint = {
+            tileA: this.board.grid[autoPair.a[0]][autoPair.a[1]],
+            tileB: this.board.grid[autoPair.b[0]][autoPair.b[1]],
+            a: autoPair.a,
+            b: autoPair.b,
+            path: autoPair.path,
+            isManual: false
+          };
+          this.applyActiveHintDom(false, false);
+        }
+      }
+
       // Stage 1~10 튜토리얼: 12초 이상 고민 중이면 힌트 버튼 은은하게 반짝여 안내
-      if (!this.board.spec.isEndless && !this.hintNudged && this.hintsLeft > 0 && now - (this.lastMatchAt || now) >= 12000) {
+      if (!this.board.spec.isEndless && !this.hintNudged && this.hintsLeft > 0 && idleMs >= 12000) {
         this.hintNudged = true;
         if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.add('is-nudge');
       }
@@ -1259,7 +1490,8 @@
 
       const rawBeans = baseBeans + timeBeans;
       const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { puzzleBeanBonusPct: 0 };
-      const roasterBonusPct = ib.puzzleBeanBonusPct || 0;
+      const sf = State.getSecondFloorBuffs ? State.getSecondFloorBuffs() : { puzzleBeanBonusPct: 0, puzzleBeanFlat: 0 };
+      const roasterBonusPct = (ib.puzzleBeanBonusPct || 0) + (sf.puzzleBeanBonusPct || 0);
       const roasterBonusBeans = roasterBonusPct > 0 ? Math.round(rawBeans * roasterBonusPct) : 0;
       const wb = (global.CBWeather && typeof global.CBWeather.getRealBuffs === 'function')
         ? global.CBWeather.getRealBuffs()
@@ -1270,7 +1502,7 @@
       const sigBeanBonusPct = sb.puzzleBeanBonusPct || 0;
       const sigBonusBeans = sigBeanBonusPct > 0 ? Math.round(rawBeans * sigBeanBonusPct) : 0;
       const rb = State.getRegularGuestBuffs ? State.getRegularGuestBuffs() : { puzzleBeanFlat: 0 };
-      const regularFlatBeans = rb.puzzleBeanFlat || 0;
+      const regularFlatBeans = (rb.puzzleBeanFlat || 0) + (sf.puzzleBeanFlat || 0);
       const totalBeans = rawBeans + roasterBonusBeans + weatherBonusBeans + sigBonusBeans + regularFlatBeans;
       const totalGold = baseGold + timeGold + comboGold;
 

@@ -416,9 +416,28 @@
       };
     },
 
-    getTruckBasePos() {
-      const N = State.getGridSize();
+    getTruckBasePos(N = State.getGridSize()) {
       return gridToIso(N * 0.54, N + 1.85);
+    },
+
+    // 단계별 커피부릉 편대 배치 슬롯 (4단계=1대, 5단계=2대, 6단계=3대 · 뒤쪽 ↗ -> 앞쪽 ↙ 원근 순서)
+    getTruckConvoySlots(bStage, N = State.getGridSize()) {
+      const count = bStage >= 6 ? 3 : bStage === 5 ? 2 : bStage >= 4 ? 1 : 0;
+      if (count <= 0) return [];
+      if (count === 1) {
+        return [{ variant: 1, pos: gridToIso(N * 0.54, N + 1.85), w: 120, isLead: true }];
+      }
+      if (count === 2) {
+        return [
+          { variant: 2, pos: gridToIso(N * 0.34, N + 1.90), w: 108, isLead: false },
+          { variant: 1, pos: gridToIso(N * 0.68, N + 1.90), w: 112, isLead: true }
+        ];
+      }
+      return [
+        { variant: 3, pos: gridToIso(N * 0.22, N + 1.92), w: 102, isLead: false },
+        { variant: 2, pos: gridToIso(N * 0.51, N + 1.92), w: 104, isLead: false },
+        { variant: 1, pos: gridToIso(N * 0.80, N + 1.92), w: 106, isLead: true }
+      ];
     },
 
     // ==================== 카메라 제어 (줌 / 팬 / 바운더리 클램핑) ====================
@@ -438,9 +457,9 @@
       const maxZ = GAME_CONFIG.cameraMaxZoom || 1.45;
       const z = Math.max(minZ, Math.min(maxZ, zoom));
       const N = State.getGridSize();
-      const maxPanX = N * (TILE_W / 2) * 0.68 + 80;
-      const minY = ORIGIN_Y - 55;
-      const maxY = ORIGIN_Y + N * TILE_H + 65;
+      const maxPanX = N * (TILE_W / 2) * 0.68 + 85;
+      const minY = ORIGIN_Y - 98;
+      const maxY = ORIGIN_Y + N * TILE_H + 75;
       return {
         x: Math.max(CENTER_X - maxPanX, Math.min(CENTER_X + maxPanX, x)),
         y: Math.max(minY, Math.min(maxY, y)),
@@ -846,8 +865,8 @@
         const ma = this.getMainAnchors();
         const bAnchor = st.buildingStage === 1 ? ma.miniAnchor : ma.anchor;
         const inCell = r >= fp.r && r < fp.r + fp.spanR && c >= fp.c && c < fp.c + fp.spanC;
-        const halfW = st.buildingStage === 1 ? 90 : 124;
-        const topH = st.buildingStage === 1 ? 116 : 156;
+        const halfW = st.buildingStage === 1 ? 90 : 128;
+        const topH = st.buildingStage >= 6 ? 222 : st.buildingStage === 1 ? 116 : 156;
         const botH = 38;
         const inSprite =
           wx >= bAnchor.x - halfW &&
@@ -1526,10 +1545,13 @@
         }
       }
 
-      // 2) Stage 4 커피부릉 트럭 & [🚚 커피부릉 출동!] 말풍선 클릭 판정 (월드 좌표 기준)
+      // 2) Stage 4~6 커피부릉 트럭 편대(1~3대) & [🚚 커피부릉 출동!] 말풍선 클릭 판정 (월드 좌표 기준)
       if (!this.decorateMode && st.buildingStage >= 4) {
-        const tb = this.getTruckBasePos();
-        if (x > tb.x - 90 && x < tb.x + 95 && y > tb.y - 105 && y < tb.y + 85) {
+        const slots = this.getTruckConvoySlots(st.buildingStage, State.getGridSize());
+        const hitSlot = slots.find(
+          (sl) => x > sl.pos.x - 86 && x < sl.pos.x + 90 && y > sl.pos.y - 102 && y < sl.pos.y + 78
+        );
+        if (hitSlot) {
           this.dispatchCoffeeTruck();
           return;
         }
@@ -2983,7 +3005,7 @@
       // ❄️ 함박눈: 컨테이너 본채 상단 지붕에 소복이 쌓인 흰 눈 덮개(Snow-cap)
       if (vs.weather === 'SNOW') {
         ctx.save();
-        const roofH = bStage >= 2 ? 92 : bStage === 1 ? 68 : 74;
+        const roofH = bStage >= 6 ? 158 : bStage >= 2 ? 92 : bStage === 1 ? 68 : 74;
         const topC = gridToIso(fp.r + fp.spanR * 0.42, fp.c + fp.spanC * 0.52);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
         ctx.strokeStyle = 'rgba(186, 214, 242, 0.9)';
@@ -3018,22 +3040,24 @@
         ctx.arc(winPt.x, winPt.y - 26, glowR, 0, Math.PI * 2);
         ctx.fill();
 
-        // 야간 Stage 4 커피부릉 트럭 전방(↙) 황금 헤드라이트 빔 점등!
+        // 야간 Stage 4+ 커피부릉 트럭 편대 전방(↙) 황금 헤드라이트 빔 점등!
         if (vs.timePhase === 'night' && bStage >= 4 && this.truckAnimPhase !== 'away') {
-          const base = this.getTruckBasePos();
-          const tx = base.x - this.truckOffset - 36;
-          const ty = base.y + this.truckOffset * 0.5 + this.truckRumble + 8;
-          const beam = ctx.createLinearGradient(tx, ty, tx - 92, ty + 46);
-          beam.addColorStop(0, `rgba(255, 242, 160, ${0.62 * pulse})`);
-          beam.addColorStop(1, 'rgba(255, 242, 160, 0)');
-          ctx.fillStyle = beam;
-          ctx.beginPath();
-          ctx.moveTo(tx, ty - 6);
-          ctx.lineTo(tx - 96, ty + 28);
-          ctx.lineTo(tx - 78, ty + 58);
-          ctx.lineTo(tx + 8, ty + 8);
-          ctx.closePath();
-          ctx.fill();
+          const slots = this.getTruckConvoySlots(bStage, N);
+          slots.forEach((sl) => {
+            const tx = sl.pos.x - this.truckOffset - 34;
+            const ty = sl.pos.y + this.truckOffset * 0.5 + this.truckRumble + 8;
+            const beam = ctx.createLinearGradient(tx, ty, tx - 86, ty + 44);
+            beam.addColorStop(0, `rgba(255, 242, 160, ${0.58 * pulse})`);
+            beam.addColorStop(1, 'rgba(255, 242, 160, 0)');
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty - 6);
+            ctx.lineTo(tx - 90, ty + 26);
+            ctx.lineTo(tx - 72, ty + 54);
+            ctx.lineTo(tx + 8, ty + 8);
+            ctx.closePath();
+            ctx.fill();
+          });
         }
         ctx.restore();
       }
@@ -3043,7 +3067,7 @@
       if (ms && ms.isGoldenAuraActive) {
         const fp = State.getBuildingFootprint('main');
         const centerPt = gridToIso(fp.r + fp.spanR * 0.5, fp.c + fp.spanC * 0.5);
-        const auraY = centerPt.y - (bStage >= 2 ? 96 : 62);
+        const auraY = centerPt.y - (bStage >= 6 ? 156 : bStage >= 2 ? 96 : 62);
         const pulse = 0.78 + 0.22 * Math.sin(ts * 0.004);
 
         ctx.save();
@@ -3806,7 +3830,12 @@
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      // 하이브리드 1순위: Stage 1 미니 컨테이너 PNG / Stage 2+ 옐로우 메인 컨테이너 PNG
+      const isLit = this.isDeckLightsOn();
+      const sfMastered = this._previewOverride
+        ? Boolean(this._previewOverride.secondFloorMastered)
+        : Boolean(State.getSecondFloorBuffs && State.getSecondFloorBuffs().isMaster);
+
+      // 하이브리드 1순위: Stage 1 미니 컨테이너 PNG / Stage 2+ 옐로우 메인 컨테이너 PNG (+ Stage 6 복층 루프탑 확장!)
       if (bStage === 1) {
         const miniSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage1Mini);
         if (miniSprite) {
@@ -3822,6 +3851,9 @@
           const w = 252;
           const h = Math.round((yellowSprite.height / yellowSprite.width) * w);
           ctx.drawImage(yellowSprite, Math.round(anchor.x - w * 0.48), Math.round(anchor.y - h * 0.80), w, h);
+          if (bStage >= 6) {
+            this.drawSecondFloorRooftopExtension(ctx, anchor, ts, sfMastered, isLit);
+          }
           ctx.restore();
           return;
         }
@@ -3978,6 +4010,406 @@
 
         // 상단 입체 크림 간판 ('커피브루')
         this.drawRooftopSignboard(ctx, r + sr - 0.25, c + 0.75, c + sc - 0.75, H, 28, '커피브루', 15);
+        if (bStage >= 6) {
+          this.drawSecondFloorRooftopExtension(ctx, anchor, ts, sfMastered, isLit);
+        }
+      }
+
+      ctx.restore();
+    },
+
+    // 7단계(stage >= 6) 본채 복층 변신: 2층 옐로우&블랙 컨테이너 라운지 + 우드 루프탑 테라스(유리/철제 난간·파라솔·알전구·손님) + 외부 철제 계단
+    drawSecondFloorRooftopExtension(ctx, anchor, ts, isMastered = false, isLit = true) {
+      const ax = anchor.x;
+      const ay = anchor.y;
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // 1층 지붕 평면 2:1 아이소메트릭 보간 헬퍼:
+      // u: 0(좌상 앞모서리) -> 1(우하 앞모서리), v: 0(앞 처마 뒤쪽) -> 1(뒷면 끝)
+      const roofPt = (u, v, hUp = 0) => {
+        const x = ax - 54 + u * 96 + v * 46;
+        const y = ay - 98 + u * 48 - v * 23 - hUp;
+        return { x, y };
+      };
+
+      // --- [1] 우측 절반(u = 0.52..1.02) 개방형 2층 우드 루프탑 테라스 바닥 데크 ---
+      const td00 = roofPt(0.50, 0.02, 2);
+      const td10 = roofPt(1.02, 0.02, 2);
+      const td11 = roofPt(1.02, 0.98, 2);
+      const td01 = roofPt(0.50, 0.98, 2);
+
+      ctx.fillStyle = '#DCA165';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(td00.x, td00.y);
+      ctx.lineTo(td10.x, td10.y);
+      ctx.lineTo(td11.x, td11.y);
+      ctx.lineTo(td01.x, td01.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 우드 테라스 결 플랭크 라인
+      ctx.strokeStyle = 'rgba(110, 65, 32, 0.34)';
+      ctx.lineWidth = 1.1;
+      for (let s = 0.60; s < 0.98; s += 0.11) {
+        const pA = roofPt(s, 0.05, 2);
+        const pB = roofPt(s, 0.95, 2);
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.stroke();
+      }
+
+      // --- [2] 우측 외벽을 따라 내려오는 외부 매트블랙 철제 계단 ---
+      const stTopA = roofPt(1.01, 0.42, 2);
+      const stTopB = roofPt(1.01, 0.64, 2);
+      const stBotA = { x: stTopA.x + 22, y: stTopA.y + 48 };
+      const stBotB = { x: stTopB.x + 22, y: stTopB.y + 48 };
+
+      // 철제 스트링어 프레임
+      ctx.fillStyle = '#33363E';
+      ctx.strokeStyle = '#1F2127';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(stTopA.x, stTopA.y);
+      ctx.lineTo(stTopB.x, stTopB.y);
+      ctx.lineTo(stBotB.x, stBotB.y);
+      ctx.lineTo(stBotA.x, stBotA.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 계단 디딤판 6단 (우드+철제)
+      for (let i = 1; i <= 6; i++) {
+        const f = i / 7;
+        const lx = stTopA.x + (stBotA.x - stTopA.x) * f;
+        const ly = stTopA.y + (stBotA.y - stTopA.y) * f;
+        const rx = stTopB.x + (stBotB.x - stTopB.x) * f;
+        const ry = stTopB.y + (stBotB.y - stTopB.y) * f;
+        ctx.strokeStyle = '#E0A96D';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(lx + 1, ly);
+        ctx.lineTo(rx - 1, ry);
+        ctx.stroke();
+      }
+
+      // 외부 계단 안전 난간 핸드레일
+      ctx.strokeStyle = '#262930';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(stTopA.x, stTopA.y - 12);
+      ctx.lineTo(stBotA.x, stBotA.y - 12);
+      ctx.moveTo(stTopA.x, stTopA.y);
+      ctx.lineTo(stTopA.x, stTopA.y - 12);
+      ctx.moveTo((stTopA.x + stBotA.x) * 0.5, (stTopA.y + stBotA.y) * 0.5);
+      ctx.lineTo((stTopA.x + stBotA.x) * 0.5, (stTopA.y + stBotA.y) * 0.5 - 12);
+      ctx.moveTo(stBotA.x, stBotA.y);
+      ctx.lineTo(stBotA.x, stBotA.y - 12);
+      ctx.stroke();
+
+      // --- [3] 좌측 절반(u = 0.00..0.54) 2층 시그니처 옐로우 & 매트블랙 복층 컨테이너 동 ---
+      const H2 = 46;
+      const bFL = roofPt(0.00, 0.04, 2);
+      const bFR = roofPt(0.54, 0.04, 2);
+      const bBR = roofPt(0.54, 0.96, 2);
+      const bBL = roofPt(0.00, 0.96, 2);
+      const tFL = roofPt(0.00, 0.04, 2 + H2);
+      const tFR = roofPt(0.54, 0.04, 2 + H2);
+      const tBR = roofPt(0.54, 0.96, 2 + H2);
+      const tBL = roofPt(0.00, 0.96, 2 + H2);
+
+      // 2층 우하 옆면 (테라스 쪽 폴딩도어 출입면 — 차콜 블랙 & 통유리)
+      ctx.fillStyle = '#2F323B';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bFR.x, bFR.y);
+      ctx.lineTo(bBR.x, bBR.y);
+      ctx.lineTo(tBR.x, tBR.y);
+      ctx.lineTo(tFR.x, tFR.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 테라스 방향 통유리 출입창 (안쪽 따뜻한 라운지 불빛)
+      const sdA = roofPt(0.54, 0.18, 5);
+      const sdB = roofPt(0.54, 0.82, 5);
+      const sdAT = roofPt(0.54, 0.18, H2 - 5);
+      const sdBT = roofPt(0.54, 0.82, H2 - 5);
+      ctx.fillStyle = '#FFECC2';
+      ctx.beginPath();
+      ctx.moveTo(sdA.x, sdA.y);
+      ctx.lineTo(sdB.x, sdB.y);
+      ctx.lineTo(sdBT.x, sdBT.y);
+      ctx.lineTo(sdAT.x, sdAT.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#23262E';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 2층 좌하 정면 (시그니처 옐로우 프레임 + 블랙 파노라마 폴딩 통창)
+      ctx.fillStyle = '#FFD23F';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bFL.x, bFL.y);
+      ctx.lineTo(bFR.x, bFR.y);
+      ctx.lineTo(tFR.x, tFR.y);
+      ctx.lineTo(tFL.x, tFL.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 정면 파노라마 폴딩도어 통창 프레임
+      const fwA = roofPt(0.06, 0.04, 8);
+      const fwB = roofPt(0.48, 0.04, 8);
+      const fwAT = roofPt(0.06, 0.04, H2 - 6);
+      const fwBT = roofPt(0.48, 0.04, H2 - 6);
+      ctx.fillStyle = '#2A2D35';
+      ctx.beginPath();
+      ctx.moveTo(fwA.x, fwA.y);
+      ctx.lineTo(fwB.x, fwB.y);
+      ctx.lineTo(fwBT.x, fwBT.y);
+      ctx.lineTo(fwAT.x, fwAT.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 통창 내부 따뜻한 황금빛 라운지 & 골드 사이폰·펜던트 실루엣
+      ctx.fillStyle = '#FFF3CF';
+      ctx.beginPath();
+      ctx.moveTo(fwA.x + 2.5, fwA.y - 2);
+      ctx.lineTo(fwB.x - 2.5, fwB.y - 2);
+      ctx.lineTo(fwBT.x - 2.5, fwBT.y + 2.5);
+      ctx.lineTo(fwAT.x + 2.5, fwAT.y + 2.5);
+      ctx.closePath();
+      ctx.fill();
+
+      // 폴딩도어 3분할 세로 창살
+      ctx.strokeStyle = '#2A2D35';
+      ctx.lineWidth = 1.7;
+      [0.20, 0.34].forEach((uMid) => {
+        const mBot = roofPt(uMid, 0.04, 8);
+        const mTop = roofPt(uMid, 0.04, H2 - 6);
+        ctx.beginPath();
+        ctx.moveTo(mBot.x, mBot.y);
+        ctx.lineTo(mTop.x, mTop.y);
+        ctx.stroke();
+      });
+
+      // 2층 지붕 윗면 (옐로우 컨테이너 골강판 지붕)
+      ctx.fillStyle = '#FFE474';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(tFL.x, tFL.y);
+      ctx.lineTo(tFR.x, tFR.y);
+      ctx.lineTo(tBR.x, tBR.y);
+      ctx.lineTo(tBL.x, tBL.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(181, 125, 16, 0.36)';
+      ctx.lineWidth = 1.3;
+      for (let uRib = 0.09; uRib < 0.50; uRib += 0.10) {
+        const r1 = roofPt(uRib, 0.14, 2 + H2);
+        const r2 = roofPt(uRib, 0.88, 2 + H2);
+        ctx.beginPath();
+        ctx.moveTo(r1.x, r1.y);
+        ctx.lineTo(r2.x, r2.y);
+        ctx.stroke();
+      }
+
+      // 2층 옥상 마이산 뷰 루프탑 사인보드 ('☕ ROOFTOP 2F')
+      const sb1 = roofPt(0.04, 0.10, 2 + H2);
+      const sb2 = roofPt(0.50, 0.10, 2 + H2);
+      const signH = 16;
+      ctx.fillStyle = '#2D3038';
+      ctx.strokeStyle = '#FFD43B';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(sb1.x, sb1.y - signH);
+      ctx.lineTo(sb2.x, sb2.y - signH);
+      ctx.lineTo(sb2.x, sb2.y);
+      ctx.lineTo(sb1.x, sb1.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const signAng = Math.atan2(sb2.y - sb1.y, sb2.x - sb1.x);
+      ctx.save();
+      ctx.translate((sb1.x + sb2.x) * 0.5, (sb1.y + sb2.y) * 0.5 - signH * 0.5 + 0.5);
+      ctx.rotate(signAng);
+      ctx.fillStyle = '#FFE57F';
+      ctx.font = '900 8px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('☕ 마이산 루프탑 2F', 0, 0);
+      ctx.restore();
+
+      // --- [4] 2층 루프탑 테라스 위 파라솔 테이블 & 휴식 손님 연출 ---
+      const seatPt = roofPt(0.76, 0.52, 2);
+      // 원형 우드 테이블
+      ctx.fillStyle = '#8C5830';
+      ctx.fillRect(seatPt.x - 1.5, seatPt.y - 10, 3, 9);
+      ctx.fillStyle = '#FFF5DC';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(seatPt.x, seatPt.y - 10, 10, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 루프탑 치비 손님 (마이산 풍경 감상하며 커피 한 잔)
+      const guestBob = Math.sin(ts * 0.0038) * 1.0;
+      const gx = seatPt.x - 10;
+      const gy = seatPt.y - 6 + guestBob;
+      ctx.fillStyle = '#F699A8';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(gx - 4.5, gy - 11, 9, 10, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE2C8';
+      ctx.beginPath();
+      ctx.arc(gx, gy - 16, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#5A3B2C';
+      ctx.beginPath();
+      ctx.arc(gx, gy - 17.5, 5.6, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // 크림·옐로우 루프탑 파라솔
+      ctx.strokeStyle = '#5C3D24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(seatPt.x + 2, seatPt.y - 10);
+      ctx.lineTo(seatPt.x + 2, seatPt.y - 33);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFF8E1';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(seatPt.x + 2, seatPt.y - 38);
+      ctx.quadraticCurveTo(seatPt.x + 19, seatPt.y - 33, seatPt.x + 20, seatPt.y - 25);
+      ctx.quadraticCurveTo(seatPt.x + 2, seatPt.y - 22, seatPt.x - 16, seatPt.y - 25);
+      ctx.quadraticCurveTo(seatPt.x - 15, seatPt.y - 33, seatPt.x + 2, seatPt.y - 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFD43B';
+      ctx.beginPath();
+      ctx.arc(seatPt.x + 2, seatPt.y - 38, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // --- [5] 2층 테라스 유리 & 매트블랙 철제 안전 난간 (전면 + 우측면) ---
+      const railH = 14;
+      const rP0 = roofPt(0.54, 0.04, 2);
+      const rP1 = roofPt(1.01, 0.04, 2);
+      const rP2 = roofPt(1.01, 0.38, 2);
+      const rP3 = roofPt(1.01, 0.96, 2);
+
+      // 강화유리 패널 (전면 & 우측면)
+      ctx.fillStyle = isMastered ? 'rgba(255, 244, 190, 0.42)' : 'rgba(202, 239, 250, 0.44)';
+      ctx.beginPath();
+      ctx.moveTo(rP0.x, rP0.y);
+      ctx.lineTo(rP1.x, rP1.y);
+      ctx.lineTo(rP1.x, rP1.y - railH);
+      ctx.lineTo(rP0.x, rP0.y - railH);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(rP1.x, rP1.y);
+      ctx.lineTo(rP2.x, rP2.y);
+      ctx.lineTo(rP2.x, rP2.y - railH);
+      ctx.lineTo(rP1.x, rP1.y - railH);
+      ctx.closePath();
+      ctx.fill();
+
+      // 상단 난간 바 & 철제 기둥
+      ctx.strokeStyle = isMastered ? '#D98A00' : '#2C2F37';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(rP0.x, rP0.y - railH);
+      ctx.lineTo(rP1.x, rP1.y - railH);
+      ctx.lineTo(rP2.x, rP2.y - railH);
+      ctx.moveTo(roofPt(1.01, 0.66, 2).x, roofPt(1.01, 0.66, 2).y - railH);
+      ctx.lineTo(rP3.x, rP3.y - railH);
+      ctx.stroke();
+
+      [rP0, roofPt(0.77, 0.04, 2), rP1, rP2, rP3].forEach((pt) => {
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x, pt.y - railH - 2);
+        ctx.stroke();
+      });
+
+      // --- [6] 2층 처마 ↔ 테라스 난간 기둥을 잇는 따뜻한 스트링 알전구 ---
+      const slStart = roofPt(0.54, 0.08, H2 - 2);
+      const slEnd = { x: rP1.x, y: rP1.y - railH - 12 };
+      ctx.strokeStyle = '#3B281B';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(slStart.x, slStart.y);
+      ctx.quadraticCurveTo((slStart.x + slEnd.x) * 0.5, (slStart.y + slEnd.y) * 0.5 + 9, slEnd.x, slEnd.y);
+      ctx.stroke();
+      // 코너 폴대
+      ctx.beginPath();
+      ctx.moveTo(rP1.x, rP1.y - railH);
+      ctx.lineTo(slEnd.x, slEnd.y);
+      ctx.stroke();
+
+      for (let b = 1; b <= 5; b++) {
+        const bt = b / 6;
+        const mx = (slStart.x + slEnd.x) * 0.5;
+        const my = (slStart.y + slEnd.y) * 0.5 + 9;
+        const bx = (1 - bt) * (1 - bt) * slStart.x + 2 * (1 - bt) * bt * mx + bt * bt * slEnd.x;
+        const by = (1 - bt) * (1 - bt) * slStart.y + 2 * (1 - bt) * bt * my + bt * bt * slEnd.y + 2;
+        if (isLit) {
+          const glowA = 0.55 + 0.35 * Math.sin(ts * 0.005 + b);
+          ctx.fillStyle = `rgba(255, 232, 132, ${glowA.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(bx, by, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = isLit ? '#FFF9DB' : '#D9D2C5';
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // --- [7] 👑 2층 루프탑 15레벨 마스터 완공 시 테라스 난간 은은한 황금 반짝임 연출! ---
+      if (isMastered) {
+        for (let k = 0; k < 5; k++) {
+          const uPos = 0.58 + k * 0.105;
+          const baseP = roofPt(uPos, 0.04, 2 + railH);
+          const ph = ((ts * 0.0012 + k * 0.21) % 1);
+          const alpha = Math.sin(ph * Math.PI);
+          const sy = baseP.y - ph * 10;
+          const sz = 2.6 + alpha * 2.2;
+          ctx.fillStyle = `rgba(255, 226, 92, ${(0.88 * alpha).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(baseP.x, sy - sz);
+          ctx.lineTo(baseP.x + sz * 0.35, sy - sz * 0.35);
+          ctx.lineTo(baseP.x + sz, sy);
+          ctx.lineTo(baseP.x + sz * 0.35, sy + sz * 0.35);
+          ctx.lineTo(baseP.x, sy + sz);
+          ctx.lineTo(baseP.x - sz * 0.35, sy + sz * 0.35);
+          ctx.lineTo(baseP.x - sz, sy);
+          ctx.lineTo(baseP.x - sz * 0.35, sy - sz * 0.35);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
 
       ctx.restore();
@@ -6603,59 +7035,31 @@
       drawStrand(pMainRight.x, pMainRight.y - 76, rightCornerTop.x, rightCornerTop.y - 38, 18, 2.1);
     },
 
-    // Stage 4 우측 도로 조금 뒤쪽에 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 트럭 (동적 데크 좌표 연동)
-    drawCoffeeVroomTruck(ctx, ts) {
-      const st = State.get();
-      const base = this.getTruckBasePos();
-      const baseX = base.x;
-      const baseY = base.y;
-
-      // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선 표시
-      if (this.truckAnimPhase === 'away') {
-        const left = Math.max(0, Math.ceil((st.truckReadyAt - Date.now()) / 1000));
-        ctx.save();
-        ctx.fillStyle = '#FFFDF7';
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(baseX - 84, baseY - 22, 168, 26, 13);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = OUTLINE;
-        ctx.font = '800 11px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`🚚 케이터링 중 (${left}초 후 귀환)`, baseX, baseY - 5);
-        ctx.restore();
-        return;
-      }
-
-      // 트럭 앞유리가 바라보는 정면 방향(↙, 2:1 아이소메트릭 도로 각도: dx=-1, dy=+0.5)으로 전진!
-      const dx = -this.truckOffset;
-      const dy = this.truckOffset * 0.5;
-      const tx = baseX + dx;
-      const ty = baseY + dy + this.truckRumble;
+    // 개별 커피부릉 트럭 외형 렌더러:
+    // variant 1 = 1호차 (클래식 크림·옐로우 커피부릉)
+    // variant 2 = 2호차 (그린 어닝 · 샌드위치 브런치 사인 서포트카)
+    // variant 3 = 3호차 (골드 루프랙 · 스페셜티 플래그십 커피차)
+    drawSingleTruckVariant(ctx, variant, w, ts, isDeparting = false) {
       const truckImg = SpriteLoader.get(ASSET_PATHS.truck);
+      const scale = w / 120;
 
-      ctx.save();
-      ctx.translate(tx, ty);
-
-      // 출발 시 트럭 뒤쪽(우상단 배기구)에서 부릉부릉 구름 효과
-      if (this.truckAnimPhase === 'departing') {
+      if (isDeparting) {
         const puff = (ts % 360) / 360;
         ctx.fillStyle = `rgba(255, 250, 236, ${0.88 - puff * 0.82})`;
         ctx.beginPath();
-        ctx.arc(46 + puff * 28, -10 - puff * 14, 7 + puff * 6, 0, Math.PI * 2);
+        ctx.arc((44 + puff * 26) * scale, (-10 - puff * 14) * scale, (6.5 + puff * 5.5) * scale, 0, Math.PI * 2);
         ctx.fill();
       }
 
       if (truckImg) {
-        const w = 122;
         const h = Math.round((truckImg.height / truckImg.width) * w);
         ctx.drawImage(truckImg, Math.round(-w * 0.5), Math.round(-h * 0.68), w, h);
       } else {
+        ctx.save();
+        ctx.scale(scale, scale);
         ctx.fillStyle = 'rgba(74,49,35,0.22)';
         ctx.beginPath(); ctx.ellipse(0, 14, 42, 13, -0.25, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#FFD43B';
+        ctx.fillStyle = variant === 3 ? '#32353D' : variant === 2 ? '#E8F7EC' : '#FFD43B';
         ctx.strokeStyle = OUTLINE;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.roundRect(-36, -24, 52, 32, 7); ctx.fill(); ctx.stroke();
@@ -6666,36 +7070,185 @@
         ctx.fillStyle = '#25262B';
         ctx.beginPath(); ctx.arc(-20, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.arc(22, 10, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = OUTLINE;
-        ctx.font = '900 10px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('☕ 커피부릉', -10, -4);
+        ctx.restore();
       }
 
-      // 주차 대기 상태일 때 트럭 위 [🚚 커피부릉 출동!] 말풍선 버튼 표시
-      if (this.truckAnimPhase === 'parked' && !st.truckDispatched) {
-        const bob = Math.sin(ts * 0.006) * 2.5;
-        ctx.translate(0, -76 + bob);
-        ctx.fillStyle = '#FFD43B';
+      // 2호차 커스텀 포인트: 포레스트 그린 줄무늬 어닝 + 루프탑 샌드위치·브런치 사인보드 + 그린 범퍼 포인트
+      if (variant === 2) {
+        ctx.save();
+        ctx.scale(scale, scale);
+        // 측면 그린&크림 어닝 오버레이
+        ctx.fillStyle = '#2F855A';
         ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(8, -24);
+        ctx.lineTo(44, -42);
+        ctx.lineTo(52, -33);
+        ctx.lineTo(16, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 어닝 위 크림 스트라이프 2줄
+        ctx.fillStyle = '#FFFDF5';
+        [0.25, 0.65].forEach((f) => {
+          const sx = 8 + 36 * f;
+          const sy = -24 - 18 * f;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + 7, sy - 3.5);
+          ctx.lineTo(sx + 15, sy + 5.5);
+          ctx.lineTo(sx + 8, sy + 9);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 하단 세이지 그린 포인트 바
+        ctx.strokeStyle = '#2F855A';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(8, 7);
+        ctx.lineTo(43, -10);
+        ctx.stroke();
+
+        // 루프탑 샌드위치 사인 보드
+        ctx.fillStyle = '#E6FCF0';
+        ctx.strokeStyle = '#1E5638';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(-14, -67, 46, 18, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#1B4332';
+        ctx.font = '900 8.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🥪 2호 브런치', 9, -58);
+        ctx.restore();
+      } else if (variant === 3) {
+        // 3호차 커스텀 포인트: 골드 루프랙 & 오크통 + 차콜·골드 어닝 + 👑 스페셜티 플래그십 사인
+        ctx.save();
+        ctx.scale(scale, scale);
+        // 차콜&골드 프리미엄 어닝 오버레이
+        ctx.fillStyle = '#2B2E36';
+        ctx.strokeStyle = '#D99B16';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(8, -24);
+        ctx.lineTo(44, -42);
+        ctx.lineTo(52, -33);
+        ctx.lineTo(16, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 골드 루프랙 레일
+        ctx.strokeStyle = '#F5B82E';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(-64, -14, 128, 26, 13);
-        ctx.fill();
-        ctx.stroke();
-        // 꼬리
-        ctx.beginPath();
-        ctx.moveTo(-5, 12); ctx.lineTo(0, 18); ctx.lineTo(5, 12);
-        ctx.fillStyle = '#FFD43B';
-        ctx.fill();
+        ctx.moveTo(-16, -46);
+        ctx.lineTo(22, -64);
+        ctx.lineTo(36, -56);
+        ctx.lineTo(-2, -38);
+        ctx.closePath();
         ctx.stroke();
 
-        ctx.fillStyle = OUTLINE;
-        ctx.font = '900 11.5px "Noto Sans KR", sans-serif';
+        // 루프탑 황금 스페셜티 사인보드
+        ctx.fillStyle = '#2B2118';
+        ctx.strokeStyle = '#FFD43B';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-17, -70, 54, 19, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFE57F';
+        ctx.font = '900 8.5px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('🚚 커피부릉 출동!', 0, 3);
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👑 3호 스페셜티', 10, -60.5);
+
+        // 은은한 골드 별빛 포인트
+        const spAlpha = 0.55 + 0.4 * Math.sin(ts * 0.006);
+        ctx.fillStyle = `rgba(255, 226, 92, ${spAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(-21, -62, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.restore();
+    },
+
+    // Stage 4~6 우측 도로변 주차 -> 앞방향(↙)으로 출발·귀환하는 '커피부릉' 1~3대 편대 렌더링
+    drawCoffeeVroomTruck(ctx, ts, previewOpts = null) {
+      const isPreview = Boolean(previewOpts);
+      const st = isPreview ? null : State.get();
+      const bStage = isPreview ? previewOpts.bStage : st.buildingStage;
+      const N = isPreview ? previewOpts.N : State.getGridSize();
+      const slots = this.getTruckConvoySlots(bStage, N);
+      if (!slots.length) return;
+
+      const leadBase = slots[slots.length - 1].pos;
+
+      // 출동 중(화면 밖)일 때는 도로 위에 귀환 카운트다운 말풍선 표시
+      if (!isPreview && this.truckAnimPhase === 'away') {
+        const left = Math.max(0, Math.ceil((st.truckReadyAt - Date.now()) / 1000));
+        const fleetLabel = slots.length >= 2 ? `커피부릉 ${slots.length}대 편대 출동 중` : '케이터링 중';
+        ctx.save();
+        ctx.fillStyle = '#FFFDF7';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(leadBase.x - 98, leadBase.y - 24, 196, 26, 13);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = OUTLINE;
+        ctx.font = '800 10.5px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🚚 ${fleetLabel} (${left}초 후 귀환)`, leadBase.x, leadBase.y - 7);
+        ctx.restore();
+        return;
+      }
+
+      const offset = isPreview ? 0 : this.truckOffset;
+      const rumble = isPreview ? 0 : this.truckRumble;
+      const dx = -offset;
+      const dy = offset * 0.5;
+      const isDeparting = !isPreview && this.truckAnimPhase === 'departing';
+
+      // 뒤쪽 슬롯(3호 -> 2호 -> 1호)부터 순서대로 그려 겹침/잘림 없이 원근 정렬!
+      slots.forEach((sl) => {
+        const tx = sl.pos.x + dx;
+        const ty = sl.pos.y + dy + rumble;
+        ctx.save();
+        ctx.translate(tx, ty);
+        this.drawSingleTruckVariant(ctx, sl.variant, sl.w, ts, isDeparting);
+
+        // 선두(1호차) 위에만 [🚚 커피부릉 출동!] 말풍선 버튼 표시 (시야 깔끔 유지)
+        if (!isPreview && sl.isLead && this.truckAnimPhase === 'parked' && !st.truckDispatched) {
+          const bob = Math.sin(ts * 0.006) * 2.5;
+          const ctaTxt = slots.length >= 2 ? `🚚 커피부릉 ${slots.length}대 출동!` : '🚚 커피부릉 출동!';
+          const pillW = slots.length >= 2 ? 142 : 128;
+          ctx.translate(0, -76 + bob);
+          ctx.fillStyle = '#FFD43B';
+          ctx.strokeStyle = OUTLINE;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(-pillW / 2, -14, pillW, 26, 13);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-5, 12); ctx.lineTo(0, 18); ctx.lineTo(5, 12);
+          ctx.fillStyle = '#FFD43B';
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = OUTLINE;
+          ctx.font = '900 11px "Noto Sans KR", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ctaTxt, 0, 3);
+        }
+        ctx.restore();
+      });
     },
 
     drawPhotoFlashes(ctx) {
@@ -7082,7 +7635,7 @@
       if (!canvasEl || !snapshot) return;
 
       const N = Math.max(14, Math.min(30, Number(snapshot.size) || 14));
-      const buildLv = Math.max(0, Math.min(4, Number(snapshot.buildLv) || 0));
+      const buildLv = Math.max(0, Math.min(6, Number(snapshot.buildLv) || 0));
       const defMainC = Math.max(0, Math.floor((N - 6) / 2));
       const rawMainR = snapshot.mainPos && Number.isFinite(Number(snapshot.mainPos.r)) ? Number(snapshot.mainPos.r) : 1;
       const rawMainC = snapshot.mainPos && Number.isFinite(Number(snapshot.mainPos.c)) ? Number(snapshot.mainPos.c) : defMainC;
@@ -7186,6 +7739,7 @@
         snapshot,
         town: meta.town || '진안읍',
         goldenAura: Boolean(snapshot.goldenAura),
+        secondFloorMastered: Boolean(snapshot.secondFloorMastered),
         N,
         buildLv,
         mainFp,
@@ -7311,7 +7865,8 @@
       this._previewOverride = {
         N: np.N,
         town: np.town,
-        mainFp: np.mainFp
+        mainFp: np.mainFp,
+        secondFloorMastered: Boolean(np.secondFloorMastered)
       };
 
       try {
@@ -7434,10 +7989,15 @@
           this.drawStringLights(ctx, ts, true);
         }
 
+        // 이웃 매장 커피부릉 트럭 편대(1~3대) 읽기 전용 표시
+        if (bStage >= 4) {
+          this.drawCoffeeVroomTruck(ctx, ts, { bStage, N });
+        }
+
         // 황금 플래그십 오라 (보유 유저 시 본채 위 황금 후광 & 별빛)
         if (np.goldenAura) {
           const centerPt = gridToIso(np.mainFp.r + np.mainFp.spanR * 0.5, np.mainFp.c + np.mainFp.spanC * 0.5);
-          const auraY = centerPt.y - (bStage >= 2 ? 96 : 62);
+          const auraY = centerPt.y - (bStage >= 6 ? 156 : bStage >= 2 ? 96 : 62);
           const pulse = 0.78 + 0.22 * Math.sin(ts * 0.004);
           ctx.save();
           const halo = ctx.createRadialGradient(centerPt.x, auraY, 8, centerPt.x, auraY, 108);
