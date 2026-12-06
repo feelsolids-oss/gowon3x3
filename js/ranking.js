@@ -1738,6 +1738,7 @@
     }
   };
 
+  AccountService.getSupabaseClient = getSupabaseClient;
   global.CBAccount = AccountService;
   global.CBRanking = RankingService;
 })(window);

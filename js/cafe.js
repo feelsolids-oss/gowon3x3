@@ -1471,28 +1471,47 @@
     dispatchCoffeeTruck() {
       const st = State.get();
       if (st.buildingStage < 4) {
-        this.callbacks.onToast('최종 완공(4차 플래그십) 시 커피부릉 케이터링이 열립니다!');
+        if (this.callbacks.onOpenTruckModal) {
+          this.callbacks.onOpenTruckModal();
+        } else {
+          this.callbacks.onToast('최종 완공(4차 플래그십) 시 커피부릉 케이터링이 열립니다!');
+        }
         return false;
       }
       const now = Date.now();
       if (st.truckDispatched && now < st.truckReadyAt) {
-        const left = Math.ceil((st.truckReadyAt - now) / 1000);
-        this.callbacks.onToast(`🚚 커피부릉이 진안군 케이터링 중이에요! (${left}초 후 귀환)`);
+        if (this.callbacks.onOpenTruckModal) {
+          this.callbacks.onOpenTruckModal();
+        } else {
+          const left = Math.ceil((st.truckReadyAt - now) / 1000);
+          this.callbacks.onToast(`🚚 커피부릉이 진안군 케이터링 중이에요! (${left}초 후 귀환)`);
+        }
         return false;
       }
 
       const targetTown = State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍';
+      const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
+      const rewardBeans = GAME_CONFIG.truckRewardBeans || 0;
+
+      // 클릭 즉시 출동 보상 정산 지급 + 쿨타임 진입!
+      st.gold += rewardGold;
+      st.beans += rewardBeans;
       st.truckDispatched = true;
+      st.truckPreSettled = true;
       st.truckTargetTown = targetTown;
       st.truckReadyAt = now + GAME_CONFIG.truckCooldownSec * 1000;
       State.save();
 
       this.truckAnimPhase = 'departing';
       this.truckAnimStart = performance.now();
-      AudioFX.shuffle();
+      AudioFX.stageClear();
       const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 10, base.y - 34, `🚚 ${targetTown} 케이터링 출동!`, '#D97214');
-      this.callbacks.onToast(`🚚 커피부릉이 [${targetTown}] 마을 축제로 출발했어요! (${GAME_CONFIG.truckCooldownSec}초 후 귀환)`);
+      this.spawnFloat(base.x - 10, base.y - 36, `🚚 행사출발! +${rewardGold.toLocaleString()}G`, '#D96A14');
+      const beanSuffix = rewardBeans > 0 ? ` · 🫘+${rewardBeans}` : '';
+      this.callbacks.onToast(`🚚 커피부릉 진안군(${targetTown}) 행사 출동 완료! (+${rewardGold.toLocaleString()}G${beanSuffix})`);
+      if (this.callbacks.onTruckInstantReward) {
+        this.callbacks.onTruckInstantReward(rewardBeans, rewardGold);
+      }
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
       return true;
     },
@@ -1500,25 +1519,104 @@
     completeTruckReturn(ts) {
       const st = State.get();
       const targetTown = st.truckTargetTown || (State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍');
-      const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
+      const wasPreSettled = Boolean(st.truckPreSettled);
       st.truckDispatched = false;
+      st.truckPreSettled = false;
       st.truckReadyAt = 0;
-      st.gold += rewardGold;
-      st.beans += GAME_CONFIG.truckRewardBeans;
+
+      if (!wasPreSettled) {
+        // 구버전 출동 중 세이브 하위 호환: 미정산 출동 건만 귀환 시 1회 지급
+        const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
+        st.gold += rewardGold;
+        st.beans += GAME_CONFIG.truckRewardBeans;
+      }
       State.save();
 
       this.truckAnimPhase = 'returning';
       this.truckAnimStart = ts;
-      AudioFX.stageClear();
+      AudioFX.coin();
       const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 12, base.y - 38, `🎉 ${targetTown} 완료! +${rewardGold.toLocaleString()}G`, '#D96A14');
-      this.callbacks.onToast(`🚚 커피부릉이 [${targetTown}] 마을 축제 케이터링을 다녀왔습니다! (+${rewardGold.toLocaleString()}G · 원두 +${GAME_CONFIG.truckRewardBeans})`);
+      this.spawnFloat(base.x - 12, base.y - 38, `🚚 ${targetTown} 귀환 · 재출동 준비!`, '#2B8A3E');
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+    },
+
+    // 실시간 라운지 채팅 수신/발신 시 데크 손님(또는 본채 카운터) 머리 위 6초 말풍선 표시
+    showLiveLoungeBubble(badgeLabel, nickname, messageText, isNpc = false) {
+      const st = State.get();
+      if (st.chatBubbleEnabled === false) return;
+      const cleanMsg = String(messageText || '').trim();
+      if (!cleanMsg) return;
+      const prefix = badgeLabel ? `[${badgeLabel}] ${nickname}: ` : `${nickname}: `;
+      const fullTxt = `${prefix}${cleanMsg}`;
+      const nowTs = performance.now();
+
+      const candidates = this.guests.filter(
+        (gg) => !gg.giftBadge && gg.state !== 'entering_stairs' && gg.state !== 'exiting_stairs'
+      );
+      const pool = candidates.length > 0 ? candidates : this.guests;
+      if (pool.length > 0) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        picked.chatBubble = {
+          text: fullTxt,
+          startTs: nowTs,
+          durationMs: 6000,
+          isLiveChat: true,
+          isNpc: Boolean(isNpc)
+        };
+        this.liveCounterBubble = null;
+      } else {
+        this.liveCounterBubble = {
+          text: fullTxt,
+          startTs: nowTs,
+          durationMs: 6000,
+          isNpc: Boolean(isNpc)
+        };
+      }
+    },
+
+    claimSurpriseSpotTap() {
+      if (!State.claimSurpriseBeanSpot) return false;
+      const spotPos = this.surpriseSpotCenter || { x: 0, y: 0 };
+      const res = State.claimSurpriseBeanSpot(Date.now());
+      if (!res || !res.ok) return false;
+
+      this.surpriseSpotWorldRect = null;
+      AudioFX.stageClear();
+      this.spawnFloat(spotPos.x, spotPos.y - 26, `🫘 원두 +${res.beansAdded}개!`, '#2B8A3E');
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12;
+        this.expandSparks.push({
+          x: spotPos.x + Math.cos(ang) * 8,
+          y: spotPos.y - 12 + Math.sin(ang) * 6,
+          vx: Math.cos(ang) * (36 + Math.random() * 28),
+          vy: Math.sin(ang) * 28 - 34,
+          life: 0,
+          maxLife: 0.72,
+          color: i % 2 === 0 ? '#FFD43B' : '#8C5225',
+          size: 4.5
+        });
+      }
+      if (this.callbacks.onSurpriseBeans) {
+        this.callbacks.onSurpriseBeans(res.beansAdded, res.variant);
+      } else if (this.callbacks.onToast && res.variant) {
+        this.callbacks.onToast(res.variant.toast);
+      }
+      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+      return true;
     },
 
     handleCanvasTap(clientX, clientY) {
       const { sx, sy, x, y, r, c } = this.clientToLogical({ clientX, clientY });
       const st = State.get();
+
+      // 0-A) 데크 위 살아있는 [🐿️ 깜짝 터치 스팟 (원두 +30개 확정)] 클릭 최우선 판정!
+      if (!this.decorateMode && this.surpriseSpotWorldRect) {
+        const sp = this.surpriseSpotWorldRect;
+        if (x >= sp.x1 && x <= sp.x2 && y >= sp.y1 && y <= sp.y2) {
+          this.claimSurpriseSpotTap();
+          return;
+        }
+      }
 
       // 0) 일반 감상 모드에서만: 손님 머리 위 반짝이는 터치 보상 배지(💛 팁! / 🫘 원두 선물! / 📸 포토 칭찬!) 클릭 판정
       // (건물·가구 이동 모드일 때는 100% 차단해 가구 드래그를 방해하지 않음!)
@@ -1999,13 +2097,17 @@
       const m = State.getMetrics();
       if (this.guests.length >= m.maxGuests) return;
 
-      // 약 60% 확률로 등장 조건을 만족한 진안 특색 단골 손님 8종 중 가중치 추첨 방문!
+      // 약 62% 확률로 등장 조건을 만족한 단골 추첨 방문 (미발견 신규 해금 단골이 있을 때는 96% 우선 초청!)
       let regularDef = null;
-      if (State.getEligibleRegularGuests && Math.random() < 0.62) {
+      if (State.getEligibleRegularGuests) {
         const pool = State.getEligibleRegularGuests();
-        if (pool.length > 0) {
-          const onDeckIds = new Set(this.guests.map((gg) => gg.regularDef && gg.regularDef.id).filter(Boolean));
-          const weighted = pool.map((e) => ({
+        const onDeckIds = new Set(this.guests.map((gg) => gg.regularDef && gg.regularDef.id).filter(Boolean));
+        const hasUndiscovered = pool.some((e) => e.undiscovered && !onDeckIds.has(e.def.id));
+        if (pool.length > 0 && (hasUndiscovered || Math.random() < 0.65)) {
+          const prioritized = hasUndiscovered
+            ? pool.filter((e) => e.undiscovered && !onDeckIds.has(e.def.id))
+            : pool;
+          const weighted = prioritized.map((e) => ({
             def: e.def,
             w: onDeckIds.has(e.def.id) ? Math.max(1, e.weight * 0.35) : e.weight
           }));
@@ -2282,6 +2384,11 @@
       if (ts >= this.nextSpawnAt) {
         this.spawnGuest();
         this.nextSpawnAt = ts + m.guestSpawnMs;
+      }
+
+      // 데크 깜짝 원두 터치 스팟(쿨타임 2분 · 미터치 시 대기 유지) 상태 갱신
+      if (State.tickSurpriseBeanSpot) {
+        State.tickSurpriseBeanSpot(Date.now());
       }
 
       // 1) 손님 말풍선(구조물 반응 & 단골 대사) — 동시 최대 2개, 2.8초 유지 후 페이드아웃
@@ -2688,6 +2795,10 @@
       if (bStage >= 4) {
         this.drawCoffeeVroomTruck(ctx, ts);
       }
+
+      // 6.2. 살아있는 데크 [🐿️ 깜짝 터치 스팟 (원두 +30개 확정)] & 본채 카운터 실시간 채팅 말풍선
+      this.drawSurpriseBeanSpotOnDeck(ctx, N, ts);
+      this.drawLiveCounterBubbleOnDeck(ctx, ts);
 
       // 6.5. 날씨별 지붕 적설(Snow-cap) & 야간/비 오는 날 따뜻한 창문·헤드라이트 조명 대비
       this.drawWeatherRoofAndLights(ctx, bStage, N, ts);
@@ -4008,11 +4119,11 @@
         ctx.lineWidth = 1.8;
         ctx.stroke();
 
-        // 상단 입체 크림 간판 ('커피브루')
-        this.drawRooftopSignboard(ctx, r + sr - 0.25, c + 0.75, c + sc - 0.75, H, 28, '커피브루', 15);
         if (bStage >= 6) {
           this.drawSecondFloorRooftopExtension(ctx, anchor, ts, sfMastered, isLit);
         }
+        // 상단 입체 크림 간판 ('커피브루') — 항상 전면 최상단에 선명하게 노출
+        this.drawRooftopSignboard(ctx, r + sr - 0.25, c + 0.75, c + sc - 0.75, H, 28, '커피브루', 15);
       }
 
       ctx.restore();
@@ -4026,11 +4137,12 @@
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      // 1층 지붕 평면 2:1 아이소메트릭 보간 헬퍼:
-      // u: 0(좌상 앞모서리) -> 1(우하 앞모서리), v: 0(앞 처마 뒤쪽) -> 1(뒷면 끝)
+      // 1층 지붕 뒤편 평면 2:1 아이소메트릭 보간 헬퍼:
+      // 전면 'BREWCOFFEE Lab' 간판(상단선 ax-27,ay-148 -> ax+36,ay-117)을 단 1px도 가리지 않도록
+      // 1층 지붕 뒤쪽 절반(ax-8,ay-146 -> ax+68,ay-128)에 정밀 안착!
       const roofPt = (u, v, hUp = 0) => {
-        const x = ax - 54 + u * 96 + v * 46;
-        const y = ay - 98 + u * 48 - v * 23 - hUp;
+        const x = ax - 8 + u * 56 + v * 20;
+        const y = ay - 146 + u * 28 - v * 10 - hUp;
         return { x, y };
       };
 
@@ -4055,7 +4167,7 @@
       // 우드 테라스 결 플랭크 라인
       ctx.strokeStyle = 'rgba(110, 65, 32, 0.34)';
       ctx.lineWidth = 1.1;
-      for (let s = 0.60; s < 0.98; s += 0.11) {
+      for (let s = 0.60; s < 0.98; s += 0.12) {
         const pA = roofPt(s, 0.05, 2);
         const pB = roofPt(s, 0.95, 2);
         ctx.beginPath();
@@ -4065,10 +4177,10 @@
       }
 
       // --- [2] 우측 외벽을 따라 내려오는 외부 매트블랙 철제 계단 ---
-      const stTopA = roofPt(1.01, 0.42, 2);
+      const stTopA = roofPt(1.01, 0.36, 2);
       const stTopB = roofPt(1.01, 0.64, 2);
-      const stBotA = { x: stTopA.x + 22, y: stTopA.y + 48 };
-      const stBotB = { x: stTopB.x + 22, y: stTopB.y + 48 };
+      const stBotA = { x: stTopA.x + 16, y: stTopA.y + 42 };
+      const stBotB = { x: stTopB.x + 16, y: stTopB.y + 42 };
 
       // 철제 스트링어 프레임
       ctx.fillStyle = '#33363E';
@@ -4113,7 +4225,7 @@
       ctx.stroke();
 
       // --- [3] 좌측 절반(u = 0.00..0.54) 2층 시그니처 옐로우 & 매트블랙 복층 컨테이너 동 ---
-      const H2 = 46;
+      const H2 = 34;
       const bFL = roofPt(0.00, 0.04, 2);
       const bFR = roofPt(0.54, 0.04, 2);
       const bBR = roofPt(0.54, 0.96, 2);
@@ -4247,10 +4359,10 @@
       ctx.translate((sb1.x + sb2.x) * 0.5, (sb1.y + sb2.y) * 0.5 - signH * 0.5 + 0.5);
       ctx.rotate(signAng);
       ctx.fillStyle = '#FFE57F';
-      ctx.font = '900 8px "Noto Sans KR", sans-serif';
+      ctx.font = '900 7.2px "Noto Sans KR", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('☕ 마이산 루프탑 2F', 0, 0);
+      ctx.fillText('ROOFTOP 2F', 0, 0, 27);
       ctx.restore();
 
       // --- [4] 2층 루프탑 테라스 위 파라솔 테이블 & 휴식 손님 연출 ---
@@ -6842,32 +6954,144 @@
           });
         }
       } else if (g.chatBubble && ts - g.chatBubble.startTs < g.chatBubble.durationMs) {
-        // B) 구조물 반응 & 단골 대사 말풍선 (2.8초 유지 후 부드러운 페이드아웃)
+        // B) 구조물 반응 & 실시간 라운지 채팅 말풍선 (실시간 채팅은 6초 유지 후 부드러운 페이드아웃)
         const elapsed = ts - g.chatBubble.startTs;
         const remain = g.chatBubble.durationMs - elapsed;
-        const alpha = elapsed < 220 ? elapsed / 220 : remain < 480 ? Math.max(0, remain / 480) : 1;
+        const alpha = elapsed < 220 ? elapsed / 220 : remain < 520 ? Math.max(0, remain / 520) : 1;
+        const isLive = Boolean(g.chatBubble.isLiveChat);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = '800 9.5px "Noto Sans KR", sans-serif';
+        ctx.font = isLive ? '900 9.8px "Noto Sans KR", sans-serif' : '800 9.5px "Noto Sans KR", sans-serif';
         const txt = g.chatBubble.text;
-        const cw = Math.min(182, Math.max(76, Math.ceil(ctx.measureText(txt).width) + 18));
-        const ch = 22;
-        const cy = headTopY - (g.bubbleIcon ? 54 : 28);
-        ctx.fillStyle = 'rgba(255, 253, 245, 0.96)';
-        ctx.strokeStyle = g.regularDef ? g.regularDef.accentColor : OUTLINE;
-        ctx.lineWidth = 1.7;
+        const maxW = isLive ? 256 : 182;
+        const cw = Math.min(maxW, Math.max(82, Math.ceil(ctx.measureText(txt).width) + 20));
+        const ch = isLive ? 24 : 22;
+        const cy = headTopY - (g.bubbleIcon ? 56 : 30);
+        ctx.fillStyle = isLive ? 'rgba(255, 252, 236, 0.98)' : 'rgba(255, 253, 245, 0.96)';
+        ctx.strokeStyle = isLive
+          ? (g.chatBubble.isNpc ? '#2B8A3E' : '#E67700')
+          : (g.regularDef ? g.regularDef.accentColor : OUTLINE);
+        ctx.lineWidth = isLive ? 2.1 : 1.7;
         ctx.beginPath();
-        ctx.roundRect(-cw / 2, cy, cw, ch, 10);
+        ctx.roundRect(-cw / 2, cy, cw, ch, 11);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#3B2314';
         ctx.textAlign = 'center';
-        ctx.fillText(txt, 0, cy + 14.5, cw - 10);
+        ctx.fillText(txt, 0, cy + (isLive ? 15.5 : 14.5), cw - 12);
         ctx.textAlign = 'left';
         ctx.restore();
       }
 
+      ctx.restore();
+    },
+
+    drawLiveCounterBubbleOnDeck(ctx, ts) {
+      const b = this.liveCounterBubble;
+      if (!b || ts - b.startTs >= b.durationMs) {
+        this.liveCounterBubble = null;
+        return;
+      }
+      if (State.get().chatBubbleEnabled === false) return;
+      const ma = this.getMainAnchors();
+      const anchor = ma.anchor;
+      const elapsed = ts - b.startTs;
+      const remain = b.durationMs - elapsed;
+      const alpha = elapsed < 220 ? elapsed / 220 : remain < 520 ? Math.max(0, remain / 520) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '900 10px "Noto Sans KR", sans-serif';
+      const cw = Math.min(264, Math.max(92, Math.ceil(ctx.measureText(b.text).width) + 22));
+      const ch = 25;
+      const bx = anchor.x;
+      const by = anchor.y - 128 - Math.sin(ts * 0.004) * 2;
+      ctx.fillStyle = 'rgba(255, 252, 236, 0.98)';
+      ctx.strokeStyle = b.isNpc ? '#2B8A3E' : '#E67700';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.roundRect(bx - cw / 2, by - ch / 2, cw, ch, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3B2314';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.text, bx, by + 3.8, cw - 12);
+      ctx.restore();
+    },
+
+    drawSurpriseBeanSpotOnDeck(ctx, N, ts) {
+      if (this.decorateMode || !State.getSurpriseBeanSpot) {
+        this.surpriseSpotWorldRect = null;
+        return;
+      }
+      const spot = State.getSurpriseBeanSpot();
+      if (!spot || !spot.active || !spot.variant) {
+        this.surpriseSpotWorldRect = null;
+        return;
+      }
+      const stair = this.getStairSpan(N);
+      const sr = Math.max(2.5, N - 1.35);
+      const sc = Math.max(1.8, stair.start - 1.5);
+      const pt = gridToIso(sr, sc);
+      const hop = Math.abs(Math.sin(ts * 0.0052)) * 5.5;
+      const pulse = 0.65 + 0.35 * Math.sin(ts * 0.006);
+
+      this.surpriseSpotCenter = { x: pt.x, y: pt.y };
+      this.surpriseSpotWorldRect = {
+        x1: pt.x - 42,
+        y1: pt.y - 68,
+        x2: pt.x + 42,
+        y2: pt.y + 18
+      };
+
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+
+      // 바닥 황금 원두 후광 링
+      const rad = ctx.createRadialGradient(0, 0, 3, 0, 0, 30);
+      rad.addColorStop(0, `rgba(255, 220, 88, ${(0.58 * pulse).toFixed(2)})`);
+      rad.addColorStop(1, 'rgba(255, 196, 40, 0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 28, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#F59F00';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18 + pulse * 3, 9.5 + pulse * 1.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 귀여운 깜짝 방문객 캐릭터 & 원두 보따리
+      ctx.fillStyle = '#FFF9DB';
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -15 - hop, 14.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '19px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spot.variant.icon, 0, -14 - hop);
+
+      // 머리 위 고시인성 [✨ 🫘+30] 말풍선 배지
+      const by = -43 - hop * 0.7;
+      const bw = 64;
+      const bh = 21;
+      ctx.fillStyle = '#FFD43B';
+      ctx.strokeStyle = '#5C3306';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, by - bh / 2, bw, bh, 10.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#2B1608';
+      ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
+      ctx.fillText('✨🫘+30', 0, by + 0.8);
       ctx.restore();
     },
 

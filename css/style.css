@@ -8947,3 +8947,877 @@ summary,
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   v75 체류시간 강화 & 실시간 커뮤니티 업데이트
+   (🚚 행사출발 플로팅 + 🔥 3초 원두 로스팅 + 💬 고원 실시간 라운지)
+   ============================================================================ */
+
+/* 1) 데크 플로팅 버튼 공통 빨간 알림 점 */
+.flt-red-dot {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fa5252;
+  border: 2px solid #fffdf7;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  animation: pulseSoft 1.25s infinite;
+  pointer-events: none;
+}
+
+/* 데크 좌측 상단 (조명 버튼 바로 아래) [🔥 로스팅 +30🫘] 플로팅 배지 */
+.cam-roast-btn {
+  position: absolute;
+  top: 45px;
+  left: 8px;
+  z-index: 6;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: rgba(255, 250, 235, 0.95);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.32);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.cam-roast-btn.is-ready {
+  background: linear-gradient(180deg, #fff3bf 0%, #ffc078 100%);
+  border-color: #c92a2a;
+  color: #3b1706;
+  box-shadow: 0 2.5px 0 rgba(122, 32, 12, 0.4), 0 0 10px rgba(255, 146, 43, 0.55);
+  animation: roastFloatPulse 2.1s ease-in-out infinite;
+}
+
+.cam-roast-btn.is-cooldown {
+  background: rgba(248, 244, 234, 0.92);
+  border-color: rgba(74, 49, 35, 0.65);
+  color: #6c5340;
+}
+
+.cam-roast-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 rgba(74, 49, 35, 0.3);
+}
+
+/* 데크 우측 상단 (🏠 한눈에 바로 아래) [🚚 행사출발!] 플로팅 배지 */
+.cam-truck-btn {
+  position: absolute;
+  top: 45px;
+  right: 8px;
+  z-index: 6;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: rgba(255, 253, 247, 0.95);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.34);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.cam-truck-btn.is-ready {
+  background: linear-gradient(180deg, #fff3a3 0%, #ffb72b 100%);
+  border-color: #d9480f;
+  color: #2b1608;
+  box-shadow: 0 2.5px 0 rgba(138, 49, 8, 0.44), 0 0 12px rgba(255, 184, 43, 0.65);
+  animation: roastFloatPulse 1.9s ease-in-out infinite;
+}
+
+.cam-truck-btn.is-cooldown {
+  background: rgba(255, 250, 235, 0.94);
+  border-color: var(--espresso);
+  color: var(--espresso);
+}
+
+.cam-truck-btn.is-boosted {
+  border-color: #e67700;
+  box-shadow: 0 2.5px 0 rgba(138, 49, 8, 0.38), 0 0 8px rgba(245, 159, 0, 0.45);
+}
+
+.cam-truck-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 rgba(74, 49, 35, 0.3);
+}
+
+/* 내부 바 로스터기 옆 [🔥 3초 로스팅 +30🫘] 플로팅 버튼 */
+.interior-roast-float-btn {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 5;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: rgba(255, 250, 236, 0.95);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 rgba(74, 49, 35, 0.34);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.interior-roast-float-btn.is-ready {
+  background: linear-gradient(180deg, #fff3bf 0%, #ffad5c 100%);
+  border-color: #c92a2a;
+  color: #3b1706;
+  animation: roastFloatPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes roastFloatPulse {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-1.5px) scale(1.03); }
+}
+
+/* 2) 💬 고원 실시간 라운지 컴팩트 바 (구 푸드트럭 바 자리) */
+.highland-lounge-bar {
+  margin-top: 8px;
+  background: linear-gradient(180deg, #fffdf6 0%, #fff6dd 100%);
+  border: 2.3px solid var(--espresso);
+  border-radius: 17px;
+  padding: 7px 10px 8px;
+  box-shadow: 0 3px 0 var(--espresso);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hlb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.hlb-online-pill {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #1f5f34;
+  background: #e6f9ed;
+  border: 1.5px solid rgba(31, 95, 52, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hlb-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.hlb-bubble-btn {
+  height: 25px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1.6px solid var(--espresso);
+  background: #fff9e6;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.67rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hlb-bubble-btn.is-off {
+  background: #f1ede6;
+  color: #857262;
+  border-color: rgba(74, 49, 35, 0.45);
+}
+
+.hlb-write-btn {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.8px solid var(--espresso);
+  background: linear-gradient(180deg, #ffe46b 0%, var(--yellow) 100%);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.69rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 1.5px 0 var(--espresso);
+  white-space: nowrap;
+}
+
+.hlb-ticker-box {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.4px solid rgba(74, 49, 35, 0.22);
+  border-radius: 11px;
+  padding: 5px 8px;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.lounge-ticker-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lt-badge {
+  font-weight: 900;
+  font-size: 0.67rem;
+  flex-shrink: 0;
+}
+.lt-badge.is-town { color: #c25000; }
+.lt-badge.is-npc { color: #2b8a3e; }
+.lt-badge.is-guest { color: #6c5340; }
+
+.lt-nick {
+  font-weight: 900;
+  color: var(--espresso);
+  flex-shrink: 0;
+}
+
+.lt-text {
+  font-weight: 600;
+  color: #4a3123;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 3) 🚚 커피부릉 광역 물류 미니 모달 */
+.truck-mini-modal-card {
+  max-width: 400px;
+  gap: 10px;
+}
+
+.truck-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.truck-fleet-card {
+  background: linear-gradient(135deg, #fff8db 0%, #ffe699 100%);
+  border: 2px solid #d98a00;
+  border-radius: 14px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.truck-fleet-card strong {
+  font-size: 0.83rem;
+  color: #3b1d06;
+}
+
+.truck-fleet-card small {
+  font-size: 0.72rem;
+  color: #5c3818;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.truck-status-box {
+  background: #fffdf7;
+  border: 1.8px solid rgba(74, 49, 35, 0.35);
+  border-radius: 14px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.truck-status-main {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--espresso);
+  line-height: 1.35;
+}
+
+.truck-supply-box {
+  background: #fff9ec;
+  border: 2px solid var(--espresso);
+  border-radius: 15px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.truck-supply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.truck-supply-head strong {
+  font-size: 0.81rem;
+  color: var(--espresso);
+}
+
+.truck-supply-desc {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--espresso-soft);
+  font-weight: 700;
+  line-height: 1.38;
+  word-break: keep-all;
+}
+
+.btn-truck-supply-wide {
+  padding: 10px 12px;
+  font-size: 0.83rem;
+}
+
+/* 4) 💬 고원 실시간 라운지 바텀시트/모달 (모바일 가상 키보드 대응) */
+.lounge-modal-backdrop {
+  align-items: flex-end;
+  padding: 8px;
+}
+
+@media (min-width: 520px) {
+  .lounge-modal-backdrop {
+    align-items: center;
+    padding: 14px;
+  }
+}
+
+.lounge-modal-card {
+  max-width: 440px;
+  max-height: min(82dvh, 560px);
+  padding: 14px 13px;
+  gap: 8px;
+}
+
+.lounge-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  margin-bottom: 0;
+}
+
+.lounge-modal-sub {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1f5f34;
+  margin-top: 1px;
+}
+
+.lounge-profile-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: #fff7df;
+  border: 1.5px solid rgba(74, 49, 35, 0.25);
+  border-radius: 11px;
+  padding: 5px 8px;
+  font-size: 0.71rem;
+}
+
+.lounge-my-label {
+  color: var(--espresso-soft);
+  font-weight: 700;
+}
+
+.lounge-my-label strong {
+  color: var(--espresso);
+  font-weight: 900;
+}
+
+.lounge-my-label strong.is-town-member {
+  color: #c25000;
+}
+
+.lounge-strip-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.lounge-id-hint-btn,
+.lounge-clear-mute-btn {
+  border: 1.4px solid #d98a00;
+  background: #fffef8;
+  color: #7c4200;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.lounge-mute-bar {
+  background: #fff0f0;
+  border: 1.6px solid #e03131;
+  border-radius: 11px;
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: #5c1919;
+}
+
+.lounge-mute-btns {
+  display: flex;
+  gap: 5px;
+}
+
+.lounge-mute-confirm {
+  background: #e03131;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.lounge-mute-cancel {
+  background: #fff;
+  color: var(--espresso);
+  border: 1.4px solid var(--espresso);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lounge-msg-list {
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: 250px;
+  overflow-y: auto;
+  background: #fffef9;
+  border: 1.8px solid rgba(74, 49, 35, 0.25);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lounge-msg-item {
+  background: #fff8ea;
+  border: 1.3px solid rgba(74, 49, 35, 0.16);
+  border-radius: 11px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lounge-msg-item.is-self {
+  background: #fff2bf;
+  border-color: rgba(217, 138, 0, 0.5);
+}
+
+.lounge-msg-item.is-npc {
+  background: #effaf2;
+  border-color: rgba(43, 138, 62, 0.28);
+}
+
+.lounge-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lounge-author-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 900;
+  color: var(--espresso);
+  cursor: pointer;
+  text-align: left;
+}
+
+.lounge-author-btn:disabled {
+  cursor: default;
+}
+
+.lounge-author-btn.is-town { color: #b84a00; }
+.lounge-author-btn.is-npc { color: #2b8a3e; }
+.lounge-author-btn.is-guest { color: #5f4837; }
+
+.lounge-msg-time {
+  font-size: 0.64rem;
+  color: #8b7665;
+  font-weight: 700;
+}
+
+.lounge-msg-body {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2f1d12;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.lounge-quick-chips {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.lounge-quick-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.lounge-chip-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.6px solid var(--espresso);
+  background: #fff6d6;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.69rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lounge-chip-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lounge-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lounge-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.lounge-chat-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 42px 0 11px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: #fff;
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.lounge-chat-input:focus {
+  border-color: #e67700;
+  box-shadow: 0 0 0 2px rgba(255, 212, 59, 0.4);
+}
+
+.lounge-char-count {
+  position: absolute;
+  right: 10px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #8c7665;
+  pointer-events: none;
+}
+
+.lounge-send-btn {
+  flex: 0 0 auto;
+  height: 38px;
+  min-width: 62px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(180deg, #ffe266 0%, var(--yellow) 100%);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2.5px 0 var(--espresso);
+}
+
+.lounge-send-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 5) 🔥 3초 원두 로스팅 타이밍 바 미니게임 모달 */
+.roast-mini-card {
+  max-width: 396px;
+  gap: 11px;
+}
+
+.roast-drum-box {
+  background: linear-gradient(135deg, #3b2314 0%, #5c361e 100%);
+  border: 2.2px solid #241309;
+  border-radius: 16px;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #fff8e7;
+}
+
+.roast-drum-visual {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffd43b 0%, #d9480f 75%, #5c1906 100%);
+  border: 2.5px solid #ffe066;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 0 14px rgba(255, 169, 77, 0.55);
+}
+
+.roast-drum-ico {
+  font-size: 1.55rem;
+  animation: roastSpinBean 0.9s linear infinite;
+}
+
+.roast-steam-fx {
+  position: absolute;
+  top: -9px;
+  right: -4px;
+  font-size: 0.95rem;
+}
+
+.roast-flame-ico {
+  position: absolute;
+  bottom: -8px;
+  font-size: 0.95rem;
+}
+
+@keyframes roastSpinBean {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.roast-temp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.roast-temp-info strong {
+  font-size: 0.86rem;
+  color: #ffe066;
+}
+
+.roast-temp-info small {
+  font-size: 0.71rem;
+  color: #f3d9bf;
+  font-weight: 700;
+  line-height: 1.32;
+}
+
+.roast-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.roast-zone-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.63rem;
+  font-weight: 900;
+  color: var(--espresso-soft);
+  padding: 0 2px;
+}
+
+.roast-zone-labels .rz-gold {
+  color: #c25000;
+  background: #fff3bf;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #f08c00;
+}
+
+.roast-gauge-track {
+  position: relative;
+  height: 36px;
+  border-radius: 999px;
+  border: 2.5px solid var(--espresso);
+  overflow: hidden;
+  display: flex;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+
+/* 게이지 구간: 좌우 MISS(18%씩) / GOOD(17%씩) / 정중앙 황금 PERFECT 구간(30%: 35%~65%) */
+.roast-zone {
+  height: 100%;
+}
+.rz-miss-left,
+.rz-miss-right {
+  width: 18%;
+  background: linear-gradient(180deg, #dee2e6 0%, #adb5bd 100%);
+}
+.rz-good-left,
+.rz-good-right {
+  width: 17%;
+  background: linear-gradient(180deg, #b2f2bb 0%, #51cf66 100%);
+}
+.rz-perfect {
+  width: 30%;
+  background: linear-gradient(180deg, #fff3a1 0%, #fcc419 55%, #f59f00 100%);
+  border-left: 2px solid #fff;
+  border-right: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #3b1706;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.roast-gauge-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 7px;
+  transform: translateX(-50%);
+  background: #ff2b2b;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.roast-result-banner {
+  background: #fff8e3;
+  border: 1.8px solid rgba(74, 49, 35, 0.28);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--espresso);
+  text-align: center;
+  line-height: 1.38;
+  word-break: keep-all;
+}
+
+.roast-result-banner.is-perfect {
+  background: linear-gradient(135deg, #fff9db 0%, #ffe066 100%);
+  border-color: #e67700;
+  color: #3b1706;
+}
+
+.roast-result-banner.is-good {
+  background: #ebfbee;
+  border-color: #2f9e44;
+  color: #1b4324;
+}
+
+.roast-stop-btn {
+  padding: 13px 14px;
+  font-size: 0.92rem;
+  background: linear-gradient(180deg, #ff922b 0%, #e8590c 100%);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.roast-stop-btn.is-done {
+  background: linear-gradient(180deg, #ffe266 0%, var(--yellow) 100%);
+  color: var(--espresso);
+  text-shadow: none;
+}
+
+/* 360px 소형 모바일 가로폭 완벽 대응 */
+@media (max-width: 390px) {
+  .cam-roast-btn,
+  .cam-truck-btn {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.68rem;
+  }
+
+  .hlb-online-pill {
+    font-size: 0.67rem;
+    padding: 2px 6px;
+  }
+
+  .hlb-bubble-btn {
+    padding: 0 6px;
+    font-size: 0.63rem;
+  }
+
+  .hlb-write-btn {
+    padding: 0 7px;
+    font-size: 0.65rem;
+  }
+
+  .lounge-modal-card {
+    padding: 12px 10px;
+  }
+}

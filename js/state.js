@@ -238,6 +238,12 @@
         weekKey: getKstWeekKey(),
         count: 0
       },
+      // 실시간 라운지 말풍선 표시 설정 & 3초 로스팅 미니게임(쿨타임 2분 30초) & 깜짝 원두 터치 스팟(쿨타임 2분)
+      chatBubbleEnabled: true,
+      roastMiniNextAt: 0,
+      roastBuffUntil: 0,
+      surpriseSpotNextAt: 0,
+      surpriseSpotActive: null,
       // 설정 & 오프라인 수익
       muted: false,
       bgmEnabled: true,
@@ -608,6 +614,19 @@
             : 0,
         bgmEnabled: typeof parsed.bgmEnabled === 'boolean' ? parsed.bgmEnabled : true,
         deckLightsOn: typeof parsed.deckLightsOn === 'boolean' ? parsed.deckLightsOn : true,
+        chatBubbleEnabled: typeof parsed.chatBubbleEnabled === 'boolean' ? parsed.chatBubbleEnabled : true,
+        roastMiniNextAt: Math.max(0, Number(parsed.roastMiniNextAt) || 0),
+        roastBuffUntil: Math.max(0, Number(parsed.roastBuffUntil) || 0),
+        surpriseSpotNextAt: Math.max(0, Number(parsed.surpriseSpotNextAt) || 0),
+        surpriseSpotActive:
+          parsed.surpriseSpotActive &&
+          typeof parsed.surpriseSpotActive === 'object' &&
+          parsed.surpriseSpotActive.variantId
+            ? {
+                variantId: String(parsed.surpriseSpotActive.variantId),
+                spawnedAt: Number(parsed.surpriseSpotActive.spawnedAt) || Date.now()
+              }
+            : null,
         bgmVolume:
           Number.isFinite(Number(parsed.bgmVolume)) && Number(parsed.bgmVolume) >= 0 && Number(parsed.bgmVolume) <= 1
             ? Number(parsed.bgmVolume)
@@ -2277,6 +2296,7 @@
     return {
       openTotalCount,
       openExtraCount,
+      openBranchesCount: openExtraCount,
       openTownNames,
       pureRoyaltyPerMin: Math.round(pureRoyaltyPerMin),
       pureRoyaltyPerHour: Math.round(pureRoyaltyPerMin * 60),
@@ -2893,8 +2913,14 @@
       if (def.seats) furnSeatsTotal += def.seats;
       if (def.isSpecial) hasLimitedPlaced = true;
     });
-    const openBranchesCount = (m.franchiseMetrics && m.franchiseMetrics.openBranchesCount) || 0;
+    const openBranchesCount =
+      (m.franchiseMetrics &&
+        (m.franchiseMetrics.openExtraCount != null
+          ? m.franchiseMetrics.openExtraCount
+          : m.franchiseMetrics.openBranchesCount)) ||
+      0;
     const hasOpenRunClear = (state.openRunClears || 0) > 0 || (state.clearedStages || 0) >= 3;
+    const regs = state.regularGuests || {};
 
     const eligible = [];
     (REGULAR_GUEST_CATALOG || []).forEach((def) => {
@@ -2914,12 +2940,13 @@
         const hasBoost = (def.boostItems || []).some((id) => placedIds.has(id));
         weight = hasBoost ? 22 : (cafeLv >= 2 ? 4 : 0);
       } else if (def.id === 'young_farmer') {
-        if (openBranchesCount >= 1) weight = 13;
+        if (openBranchesCount >= 1) weight = 14;
       } else if (def.id === 'coffee_critic') {
         if (cafeLv >= 5 || hasLimitedPlaced) weight = 7; // 희귀 등장
       }
       if (weight > 0) {
-        eligible.push({ def, weight });
+        const isDiscovered = Boolean(regs[def.id] && regs[def.id].discovered);
+        eligible.push({ def, weight: isDiscovered ? weight : Math.round(weight * 3.2), undiscovered: !isDiscovered });
       }
     });
     return eligible;
@@ -3536,7 +3563,8 @@
       ds.vibeBonus +
       rb.vibeBonus +
       cm.vibeBonus;
-    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus + sf.tipBonus;
+    const roBuffActive = Number(state.roastBuffUntil || 0) > Date.now();
+    let tipChance = GAME_CONFIG.baseTipChance + ds.tipBonus + rb.tipBonus + sf.tipBonus + (roBuffActive ? 0.05 : 0);
     let extraSeats = sf.extraSeats || 0;
     let salesBonus = 0;
     let spawnSpeedBonusMs = 0;
@@ -3580,8 +3608,8 @@
       }
     }
 
-    // 분위기 점수 + 입간판/황금 힙망이 + 실내 그라인더 + 용담면 시그니처 회전속도 반영
-    const totalSpeedPct = Math.min(0.55, ib.speedReductionPct + sb.speedBonusPct);
+    // 분위기 점수 + 입간판/황금 힙망이 + 실내 그라인더 + 용담면 시그니처 + 황금 로스팅 3분 버프 반영
+    const totalSpeedPct = Math.min(0.60, ib.speedReductionPct + sb.speedBonusPct + (roBuffActive ? 0.12 : 0));
     const rawSpawnMs = Math.max(
       GAME_CONFIG.minGuestSpawnMs - 450,
       Math.round(GAME_CONFIG.baseGuestSpawnMs - interiorScore * 3.5 - spawnSpeedBonusMs)
@@ -4234,6 +4262,164 @@
     }
   };
 
+  // ==================== 🔥 3초 원두 로스팅 타이밍 바 (쿨타임 2분 30초 · PERFECT +30🫘) & 🐿️ 깜짝 터치 스팟 (쿨타임 2분 · 확정 +30🫘) ====================
+  const ROAST_MINI_COOLDOWN_MS = 150 * 1000; // 2분 30초
+  const ROAST_BUFF_DURATION_MS = 180 * 1000; // 3분 버프
+  const SURPRISE_SPOT_COOLDOWN_MS = 120 * 1000; // 수확 시점부터 2분(120초)
+
+  const SURPRISE_SPOT_VARIANTS = {
+    golden_squirrel: {
+      id: 'golden_squirrel',
+      icon: '🐿️',
+      name: '진안고원 황금 다람쥐',
+      toast: '🐿️ 고원 다람쥐가 스페셜티 원두 +30개를 선물했어요!'
+    },
+    mountain_bird: {
+      id: 'mountain_bird',
+      icon: '🐦',
+      name: '스페셜티 원두 보따리 산새',
+      toast: '🐦 스페셜티 원두 보따리 산새가 원두 +30개를 물어다 주었어요!'
+    },
+    snowman: {
+      id: 'snowman',
+      icon: '❄️',
+      name: '원두 품은 눈사람',
+      toast: '❄️ 원두 품은 눈사람에게서 향긋한 원두 +30개를 수확했어요!'
+    },
+    acorn_basket: {
+      id: 'acorn_basket',
+      icon: '🍂',
+      name: '고원 도토리·원두 바구니',
+      toast: '🍂 고원 도토리·원두 바구니에서 스페셜티 원두 +30개를 수확했어요!'
+    },
+    star_pouch: {
+      id: 'star_pouch',
+      icon: '🌠',
+      name: '별빛 원두 주머니',
+      toast: '🌠 진안 별밤 별빛 원두 주머니에서 원두 +30개를 선물받았어요!'
+    }
+  };
+
+  function toggleChatBubbleEnabled() {
+    state.chatBubbleEnabled = !(state.chatBubbleEnabled !== false);
+    save();
+    return state.chatBubbleEnabled;
+  }
+
+  function getRoastMiniStatus(now = Date.now()) {
+    const nextAt = Math.max(0, Number(state.roastMiniNextAt) || 0);
+    const safeNextAt = nextAt > now + ROAST_MINI_COOLDOWN_MS * 2 ? now + ROAST_MINI_COOLDOWN_MS : nextAt;
+    const remainMs = Math.max(0, safeNextAt - now);
+    const buffUntil = Math.max(0, Number(state.roastBuffUntil) || 0);
+    const buffRemainMs = Math.max(0, buffUntil - now);
+    return {
+      ready: remainMs <= 0,
+      remainMs,
+      remainSec: Math.ceil(remainMs / 1000),
+      cooldownMs: ROAST_MINI_COOLDOWN_MS,
+      buffActive: buffRemainMs > 0,
+      buffRemainMs,
+      buffRemainSec: Math.ceil(buffRemainMs / 1000)
+    };
+  }
+
+  function completeRoastMiniGame(grade = 'PERFECT', now = Date.now()) {
+    const stInfo = getRoastMiniStatus(now);
+    if (!stInfo.ready) {
+      return {
+        ok: false,
+        reason: `로스터 예열 중이에요! (${stInfo.remainSec}초 후 다시 볶을 수 있어요)`
+      };
+    }
+    const norm = grade === 'PERFECT' ? 'PERFECT' : grade === 'GOOD' ? 'GOOD' : 'MISS';
+    const beansAdded = norm === 'PERFECT' ? 30 : norm === 'GOOD' ? 25 : 15;
+    state.beans = Math.max(0, Math.round((Number(state.beans) || 0) + beansAdded));
+    state.roastMiniNextAt = now + ROAST_MINI_COOLDOWN_MS;
+    let buffApplied = false;
+    if (norm === 'PERFECT') {
+      state.roastBuffUntil = now + ROAST_BUFF_DURATION_MS;
+      buffApplied = true;
+    }
+    save();
+    return {
+      ok: true,
+      grade: norm,
+      beansAdded,
+      totalBeans: state.beans,
+      buffApplied,
+      nextReadyAt: state.roastMiniNextAt
+    };
+  }
+
+  function pickWeatherSurpriseVariant() {
+    const wv = global.CBWeather && typeof global.CBWeather.getVisualState === 'function'
+      ? global.CBWeather.getVisualState()
+      : { weather: 'CLEAR', timePhase: 'day' };
+    if (wv.weather === 'SNOW') return SURPRISE_SPOT_VARIANTS.snowman;
+    if (wv.weather === 'RAIN') return SURPRISE_SPOT_VARIANTS.acorn_basket;
+    if (wv.timePhase === 'night') return SURPRISE_SPOT_VARIANTS.star_pouch;
+    return Math.random() < 0.55
+      ? SURPRISE_SPOT_VARIANTS.golden_squirrel
+      : SURPRISE_SPOT_VARIANTS.mountain_bird;
+  }
+
+  function getSurpriseBeanSpot() {
+    const act = state.surpriseSpotActive;
+    if (!act || !act.variantId) return null;
+    const variant = SURPRISE_SPOT_VARIANTS[act.variantId] || SURPRISE_SPOT_VARIANTS.golden_squirrel;
+    return {
+      active: true,
+      beansReward: 30,
+      spawnedAt: act.spawnedAt || Date.now(),
+      variant
+    };
+  }
+
+  function tickSurpriseBeanSpot(now = Date.now()) {
+    if (state.surpriseSpotActive && state.surpriseSpotActive.variantId) {
+      return { active: true, spawned: false, spot: getSurpriseBeanSpot() };
+    }
+    let nextAt = Math.max(0, Number(state.surpriseSpotNextAt) || 0);
+    if (nextAt > now + SURPRISE_SPOT_COOLDOWN_MS * 2) {
+      nextAt = now + SURPRISE_SPOT_COOLDOWN_MS;
+      state.surpriseSpotNextAt = nextAt;
+    }
+    if (now >= nextAt) {
+      const picked = pickWeatherSurpriseVariant();
+      state.surpriseSpotActive = {
+        variantId: picked.id,
+        spawnedAt: now
+      };
+      save();
+      return { active: true, spawned: true, spot: getSurpriseBeanSpot() };
+    }
+    return {
+      active: false,
+      spawned: false,
+      remainMs: Math.max(0, nextAt - now),
+      remainSec: Math.ceil(Math.max(0, nextAt - now) / 1000)
+    };
+  }
+
+  function claimSurpriseBeanSpot(now = Date.now()) {
+    const cur = getSurpriseBeanSpot();
+    if (!cur) {
+      return { ok: false, reason: '이미 수확한 깜짝 스팟이에요!' };
+    }
+    const beansAdded = 30;
+    state.beans = Math.max(0, Math.round((Number(state.beans) || 0) + beansAdded));
+    state.surpriseSpotActive = null;
+    state.surpriseSpotNextAt = now + SURPRISE_SPOT_COOLDOWN_MS;
+    save();
+    return {
+      ok: true,
+      beansAdded,
+      totalBeans: state.beans,
+      variant: cur.variant,
+      nextAt: state.surpriseSpotNextAt
+    };
+  }
+
   global.CBState = {
     load,
     save,
@@ -4318,6 +4504,12 @@
     ensureBeanMarketDaily,
     getBeanMarketStatus,
     buyBeanMarketPacks,
+    toggleChatBubbleEnabled,
+    getRoastMiniStatus,
+    completeRoastMiniGame,
+    getSurpriseBeanSpot,
+    tickSurpriseBeanSpot,
+    claimSurpriseBeanSpot,
     ensureDailyMissions,
     recordMissionProgress,
     claimDailyMission,

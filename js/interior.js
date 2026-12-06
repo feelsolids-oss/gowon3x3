@@ -547,8 +547,10 @@
     floatEffects: [],
     popAnims: {},
     inspectBubble: null,
+    liveLoungeBubble: null,
     hitZones: [],
     guestTickAccum: 0,
+    surpriseTickAccum: 0,
 
     init(canvasEl, callbacks = {}) {
       this.canvas = canvasEl;
@@ -747,14 +749,40 @@
       let bestDist = Infinity;
       for (const hz of this.hitZones) {
         const d = Math.hypot(lx - hz.x, ly - hz.y);
-        if (d <= hz.r && d < bestDist) {
+        if (d <= hz.r && (hz.kind === 'surprise_spot' || d < bestDist)) {
           best = hz;
           bestDist = d;
+          if (hz.kind === 'surprise_spot') break;
         }
       }
 
       if (!best) {
         this.inspectBubble = null;
+        return;
+      }
+
+      if (best.kind === 'surprise_spot' && State.claimSurpriseBeanSpot) {
+        const res = State.claimSurpriseBeanSpot();
+        if (res && res.ok) {
+          for (let i = 0; i < 20; i++) {
+            const ang = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.25;
+            const spd = 34 + Math.random() * 54;
+            this.floatEffects.push({
+              x: best.x + (Math.random() - 0.5) * 16,
+              y: best.y - 12,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 32,
+              life: 0,
+              maxLife: 0.85 + Math.random() * 0.35,
+              kind: i % 3 === 0 ? 'coin' : 'sparkle',
+              color: i % 2 === 0 ? '#ffd43b' : '#b07239',
+              size: 6 + Math.random() * 4
+            });
+          }
+          if (this.callbacks.onSurpriseBeans) {
+            this.callbacks.onSurpriseBeans(res.beansAdded, res.variant);
+          }
+        }
         return;
       }
 
@@ -856,6 +884,17 @@
       if (this.inspectBubble && ts > this.inspectBubble.untilTs) {
         this.inspectBubble = null;
       }
+      if (this.liveLoungeBubble && ts - this.liveLoungeBubble.startTs >= this.liveLoungeBubble.durationMs) {
+        this.liveLoungeBubble = null;
+      }
+
+      this.surpriseTickAccum += dt;
+      if (this.surpriseTickAccum >= 1.0) {
+        this.surpriseTickAccum = 0;
+        if (State.tickSurpriseBeanSpot) {
+          State.tickSurpriseBeanSpot(Date.now());
+        }
+      }
 
       for (let i = this.floatEffects.length - 1; i >= 0; i--) {
         const fx = this.floatEffects[i];
@@ -924,8 +963,9 @@
       // 4. 떠다니는 하트·골드·별빛 파티클
       this.drawFloatEffects(ctx);
 
-      // 5. 바리스타 말풍선 & 터치한 설비 등급 말풍선
+      // 5. 바리스타 말풍선 & 실시간 라운지 말풍선 & 터치한 설비 등급 말풍선
       this.drawBaristaSpeech(ctx, ts, BARISTA_ANCHORS);
+      this.drawLiveLoungeBubble(ctx, ts, false);
       if (this.inspectBubble) {
         this.drawInspectBubble(ctx, this.inspectBubble);
       }
@@ -998,9 +1038,13 @@
       renderItems.sort((a, b) => a.sortY - b.sortY);
       renderItems.forEach((it) => it.draw());
 
-      // 5. 떠다니는 하트·골드·별빛 파티클 + 바리스타 말풍선 + 터치 정보 말풍선
+      // 4.5. 2층 야외 루프탑 테라스 깜짝 터치 스팟 (🐿️ +30🫘 확정)
+      this.drawSurpriseBeanSpotOn2FTerrace(ctx, ts);
+
+      // 5. 떠다니는 하트·골드·별빛 파티클 + 바리스타 말풍선 + 실시간 라운지 말풍선 + 터치 정보 말풍선
       this.drawFloatEffects(ctx);
       this.drawBaristaSpeech(ctx, ts, BARISTA_ANCHORS_2F);
+      this.drawLiveLoungeBubble(ctx, ts, true);
       if (this.inspectBubble) {
         this.drawInspectBubble(ctx, this.inspectBubble);
       }
@@ -1741,6 +1785,127 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, bx, by + 0.5);
+      ctx.restore();
+    },
+
+    showLiveLoungeBubble(badgeLabel, nickname, messageText, isNpc = false) {
+      if (State.get && State.get().chatBubbleEnabled === false) return;
+      const cleanMsg = String(messageText || '').trim().slice(0, 35);
+      if (!cleanMsg) return;
+      const prefix = badgeLabel ? `[${badgeLabel}] ` : '';
+      const nick = String(nickname || '이웃').trim().slice(0, 12);
+      const fullText = `${prefix}${nick}: ${cleanMsg}`;
+
+      const anchors1F = [...GUEST_TABLE_ANCHORS, ...BARISTA_ANCHORS];
+      const anchors2F = [...GUEST_ANCHORS_2F, ...BARISTA_ANCHORS_2F];
+      const a1 = anchors1F[Math.floor(Math.random() * anchors1F.length)];
+      const a2 = anchors2F[Math.floor(Math.random() * anchors2F.length)];
+
+      this.liveLoungeBubble = {
+        text: fullText,
+        isNpc: Boolean(isNpc),
+        pos1F: { x: a1.x, y: Math.max(54, a1.y - 26) },
+        pos2F: { x: a2.x, y: Math.max(54, a2.y - 28) },
+        startTs: performance.now(),
+        durationMs: 6000
+      };
+    },
+
+    drawLiveLoungeBubble(ctx, ts, is2F = false) {
+      const b = this.liveLoungeBubble;
+      if (!b || (State.get && State.get().chatBubbleEnabled === false)) return;
+      const elapsed = ts - b.startTs;
+      if (elapsed >= b.durationMs) {
+        this.liveLoungeBubble = null;
+        return;
+      }
+      const remain = b.durationMs - elapsed;
+      const alpha = elapsed < 220 ? elapsed / 220 : remain < 520 ? Math.max(0, remain / 520) : 1;
+      const pos = is2F ? b.pos2F : b.pos1F;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '900 10px "Noto Sans KR", sans-serif';
+      const tw = Math.min(286, Math.max(96, Math.ceil(ctx.measureText(b.text).width) + 22));
+      const bh = 25;
+      const bx = Math.max(tw / 2 + 12, Math.min(LOGICAL_W - tw / 2 - 12, pos.x));
+      const by = Math.max(46, pos.y + Math.sin(ts * 0.0045) * 1.8);
+
+      drawRoundRect(ctx, bx - tw / 2, by - bh / 2, tw, bh, 12);
+      ctx.fillStyle = 'rgba(255, 252, 236, 0.98)';
+      ctx.fill();
+      ctx.strokeStyle = b.isNpc ? '#2B8A3E' : '#E67700';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#3B2314';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.text, bx, by + 0.5, tw - 14);
+      ctx.restore();
+    },
+
+    drawSurpriseBeanSpotOn2FTerrace(ctx, ts) {
+      if (!State.getSurpriseBeanSpot) return;
+      const spot = State.getSurpriseBeanSpot();
+      if (!spot || !spot.active || !spot.variant) return;
+
+      const sx = 556;
+      const sy = 216;
+      const hop = Math.abs(Math.sin(ts * 0.0052)) * 5.2;
+      const pulse = 0.65 + 0.35 * Math.sin(ts * 0.006);
+
+      this.hitZones.unshift({
+        kind: 'surprise_spot',
+        id: spot.variant.id,
+        x: sx,
+        y: sy - 16,
+        r: 36
+      });
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      const rad = ctx.createRadialGradient(0, 0, 3, 0, 0, 28);
+      rad.addColorStop(0, `rgba(255, 220, 88, ${(0.6 * pulse).toFixed(2)})`);
+      rad.addColorStop(1, 'rgba(255, 196, 40, 0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 26, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#F59F00';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17 + pulse * 3, 9 + pulse * 1.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFF9DB';
+      ctx.strokeStyle = '#4A2C17';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -14 - hop, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '18px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spot.variant.icon, 0, -13 - hop);
+
+      const by = -41 - hop * 0.7;
+      const bw = 64;
+      const bh = 21;
+      drawRoundRect(ctx, -bw / 2, by - bh / 2, bw, bh, 10.5);
+      ctx.fillStyle = '#FFD43B';
+      ctx.fill();
+      ctx.strokeStyle = '#5C3306';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#2B1608';
+      ctx.font = '900 10.5px "Noto Sans KR", sans-serif';
+      ctx.fillText('✨🫘+30', 0, by + 0.6);
       ctx.restore();
     }
   };

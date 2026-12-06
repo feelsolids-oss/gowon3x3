@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261206b" />
+  <link rel="stylesheet" href="css/style.css?v=20261206f" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -321,15 +321,23 @@
             </div>
           </div>
 
-          <!-- 동적 확장 아이소메트릭 우드 데크 캔버스 + 조명 스위치 & 원터치 카메라 컨트롤 -->
+          <!-- 동적 확장 아이소메트릭 우드 데크 캔버스 + 조명 스위치 & 원터치 카메라·로스팅·행사출발 컨트롤 -->
           <div class="deck-canvas-card" id="deckCanvasCard">
             <canvas id="cafeCanvas" class="cafe-canvas is-overview-locked" aria-label="커피브루 확장형 우드 데크"></canvas>
             <button id="toggleDeckLightsBtn" class="cam-light-btn is-lit" type="button" title="데크 테두리 등불·알전구 조명 켜기/끄기" aria-pressed="true">💡 조명 ON</button>
+            <button id="floatingRoastBtn" class="cam-roast-btn is-ready" type="button" title="2분 30초마다 3초 원두 로스팅 타이밍 바로 원두 최대 +30개 획득!">
+              <span id="floatingRoastText">🔥 로스팅 +30🫘</span>
+              <span id="floatingRoastDot" class="flt-red-dot" aria-hidden="true"></span>
+            </button>
             <div class="cam-floating-controls" role="group" aria-label="화면 확대 축소 및 한눈에 보기">
               <button id="camZoomInBtn" class="cam-mini-btn" title="화면 확대" aria-label="화면 확대">🔍+</button>
               <button id="camZoomOutBtn" class="cam-mini-btn" title="화면 축소" aria-label="화면 축소">🔍-</button>
               <button id="camResetBtn" class="cam-mini-btn cam-mini-wide" title="현재 데크 한눈에 보기" aria-label="한눈에 보기">🏠 한눈에</button>
             </div>
+            <button id="floatingTruckBtn" class="cam-truck-btn hidden" type="button" title="커피부릉 진안군 행사출발 및 특별 보급 물류">
+              <span id="floatingTruckText">🚚 행사출발!</span>
+              <span id="floatingTruckDot" class="flt-red-dot" aria-hidden="true"></span>
+            </button>
             <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
           </div>
 
@@ -340,20 +348,19 @@
             <span id="urgentOrderBannerTimer" class="uo-timer">03:00</span>
           </button>
 
-          <!-- Stage 4~6 커피부릉 광역 케이터링(1~3대 편대) & 전 지점 원두 보급 바 -->
-          <div id="truckBar" class="truck-bar hidden">
-            <div class="truck-info">
-              <div class="truck-title-row">
-                <strong id="truckBarTitle">🚚 커피부릉 광역 물류</strong>
-                <span id="truckSupplyBoostBadge" class="truck-boost-pill hidden">🔥 보급 +50% · 30:00</span>
+          <!-- 💬 고원 실시간 라운지 (접속자 표시 + 말풍선 ON/OFF + 최근 대화 티커 + 글쓰기) -->
+          <section id="highlandLoungeBar" class="highland-lounge-bar" aria-label="고원 실시간 라운지">
+            <div class="hlb-head">
+              <span id="loungeOnlineText" class="hlb-online-pill">🟢 고원 카페 1명 영업 중</span>
+              <div class="hlb-actions">
+                <button id="loungeBubbleToggleBtn" class="hlb-bubble-btn" type="button" aria-pressed="true" title="데크 손님 위 실시간 채팅 말풍선 켜기/끄기">💬 말풍선 ON</button>
+                <button id="openLoungeModalBtn" class="hlb-write-btn" type="button">글쓰기 ✎</button>
               </div>
-              <small id="truckStatusText">진안군 케이터링 출동 준비 완료!</small>
             </div>
-            <div class="truck-btn-group">
-              <button id="dispatchTruckBtn" class="btn-truck">출동 (+420G)</button>
-              <button id="dispatchSupplyBoostBtn" class="btn-truck-supply hidden" title="보유 원두를 싣고 전 지점에 보급해 30분간 기본 로열티 +50% 버프!">📦 특별 보급</button>
+            <div id="loungeTickerBox" class="hlb-ticker-box" role="button" tabindex="0" aria-label="실시간 라운지 대화창 열기">
+              <div class="lounge-ticker-line">🌿 [단골] 마령 할머니: 오늘 마이산 바람 참 시원하구먼유~ ☕</div>
             </div>
-          </div>
+          </section>
 
           <!-- 6대 핵심 경영 버튼 (건축 / 땅 확장 / 주간 뽑기 / 꾸미기 / 메뉴 / 기록) -->
           <div id="cafeActionGrid" class="cafe-action-grid">
@@ -423,6 +430,10 @@
               </div>
               <button id="toggleInteriorBuffBtn" class="interior-cap-btn" type="button">✨ 버프 요약 보기</button>
             </div>
+            <button id="interiorRoastMiniBtn" class="interior-roast-float-btn is-ready" type="button" title="3초 원두 로스팅 타이밍 바 실행 (+30🫘)">
+              <span id="interiorRoastMiniText">🔥 3초 로스팅 +30🫘</span>
+              <span id="interiorRoastMiniDot" class="flt-red-dot" aria-hidden="true"></span>
+            </button>
 
             <!-- 버프 요약 토글 팝오버 -->
             <div id="interiorBuffPopover" class="interior-buff-popover hidden" role="region" aria-label="실내 설비 및 2층 루프탑·테라스 통합 버프 요약">
@@ -1568,6 +1579,125 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 10: 🚚 커피부릉 광역 물류 & 특별 보급 미니 모달 ==================== -->
+  <div id="truckLogisticsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="truckBarTitle">
+    <div class="modal-card center-card truck-mini-modal-card">
+      <div class="modal-header">
+        <h2 id="truckBarTitle">🚚 커피부릉 광역 물류</h2>
+        <button class="modal-close" data-close-modal="truckLogisticsModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="truck-modal-body">
+        <div id="truckFleetBonusCard" class="truck-fleet-card">
+          <strong id="truckFleetTierTitle">🚚 커피부릉 1대 운행 중</strong>
+          <small id="truckFleetBonusDesc">기본 행사 케이터링 출동 가능 · 6~7단계 증축 시 최대 3대 편대 보너스!</small>
+        </div>
+
+        <div class="truck-status-box">
+          <span id="truckStatusText" class="truck-status-main">진안군 케이터링 출동 준비 완료!</span>
+          <button id="dispatchTruckBtn" class="btn-truck" type="button">🚚 행사출발</button>
+        </div>
+
+        <div class="truck-supply-box">
+          <div class="truck-supply-head">
+            <strong>📦 11개 읍·면 원두 특별 보급</strong>
+            <span id="truckSupplyBoostBadge" class="truck-boost-pill hidden">🔥 보급 1.5x · 30:00</span>
+          </div>
+          <p id="truckSupplyDescText" class="truck-supply-desc">보유 원두를 싣고 전 지점에 보급하면 즉시 정산 보너스와 함께 30분간 전 지점 기본 로열티 +50%(1.5x) 버프가 가동됩니다!</p>
+          <button id="dispatchSupplyBoostBtn" class="btn-primary-wide btn-truck-supply-wide" type="button">📦 특별 보급 실행</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 11: 💬 고원 실시간 라운지 채팅 모달 ==================== -->
+  <div id="loungeChatModal" class="modal-backdrop hidden lounge-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loungeModalTitle">
+    <div class="modal-card lounge-modal-card">
+      <div class="modal-header lounge-modal-header">
+        <div>
+          <h2 id="loungeModalTitle">💬 고원 실시간 라운지</h2>
+          <small id="loungeModalOnlineText" class="lounge-modal-sub">🟢 고원 카페 1명 영업 중</small>
+        </div>
+        <button id="closeLoungeModalBtn" class="modal-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="lounge-profile-strip">
+        <span class="lounge-my-label">내 표시: <strong id="loungeMyProfileBadge">[여행객] 바리스타#777</strong></span>
+        <div class="lounge-strip-btns">
+          <button id="loungeGuestIdHint" class="lounge-id-hint-btn" type="button">✨ 아이디 만들면 내 읍·면 배지 표시!</button>
+          <button id="loungeClearMutesBtn" class="lounge-clear-mute-btn hidden" type="button">👁️ 숨김 해제</button>
+        </div>
+      </div>
+
+      <div id="loungeMuteActionBar" class="lounge-mute-bar hidden">
+        <span><strong id="loungeMuteTargetName"></strong> 님의 채팅을 숨길까요?</span>
+        <div class="lounge-mute-btns">
+          <button id="loungeConfirmMuteBtn" class="lounge-mute-confirm" type="button">🙈 이 유저 채팅 숨기기</button>
+          <button id="loungeCancelMuteBtn" class="lounge-mute-cancel" type="button">취소</button>
+        </div>
+      </div>
+
+      <div id="loungeMsgList" class="lounge-msg-list" aria-live="polite"></div>
+
+      <div id="loungeQuickChips" class="lounge-quick-chips" aria-label="빠른 인사말 버튼"></div>
+
+      <form id="loungeChatForm" class="lounge-chat-form" autocomplete="off">
+        <div class="lounge-input-wrap">
+          <input id="loungeChatInput" class="lounge-chat-input" type="text" maxlength="35" placeholder="따뜻한 한마디 입력 (최대 35자)" aria-label="라운지 채팅 메시지 입력" />
+          <span id="loungeCharCount" class="lounge-char-count">0/35</span>
+        </div>
+        <button id="loungeSendBtn" class="lounge-send-btn" type="submit">전송</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 12: 🔥 3초 원두 로스팅 타이밍 바 미니게임 ==================== -->
+  <div id="roastMiniModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roastMiniTitle">
+    <div class="modal-card center-card roast-mini-card">
+      <div class="modal-header">
+        <h2 id="roastMiniTitle">🔥 3초 원두 로스팅</h2>
+        <button class="modal-close" data-close-modal="roastMiniModal" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="roast-drum-box" id="roastDrumBox">
+        <div class="roast-drum-visual" id="roastDrumVisual" aria-hidden="true">
+          <span class="roast-steam-fx">♨️</span>
+          <span class="roast-drum-ico">🫘</span>
+          <span class="roast-flame-ico">🔥</span>
+        </div>
+        <div class="roast-temp-info">
+          <strong id="roastTempReadout">🌡️ 198°C · 1차 크랙 준비!</strong>
+          <small>중앙 황금 구간(✨PERFECT)에 바늘이 올 때 배출하세요!</small>
+        </div>
+      </div>
+
+      <div class="roast-gauge-wrap">
+        <div class="roast-zone-labels">
+          <span>💨 +15🫘</span>
+          <span>☕ GOOD +25🫘</span>
+          <span class="rz-gold">✨ 1차 크랙 PERFECT +30🫘</span>
+          <span>☕ +25🫘</span>
+          <span>💨 +15🫘</span>
+        </div>
+        <div class="roast-gauge-track" id="roastGaugeTrack">
+          <div class="roast-zone rz-miss-left"></div>
+          <div class="roast-zone rz-good-left"></div>
+          <div class="roast-zone rz-perfect"><span>✨ 황금 구간</span></div>
+          <div class="roast-zone rz-good-right"></div>
+          <div class="roast-zone rz-miss-right"></div>
+          <div class="roast-gauge-needle" id="roastGaugeNeedle"></div>
+        </div>
+      </div>
+
+      <div id="roastResultBanner" class="roast-result-banner">
+        🎯 실패해도 최소 <strong>+15🫘 확정!</strong> 황금 구간 적중 시 <strong>+30🫘 &amp; 3분 매장 버프!</strong>
+      </div>
+
+      <button id="roastStopBtn" class="btn-primary-wide roast-stop-btn" type="button">
+        🔥 지금 배출! (STOP)
+      </button>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1589,19 +1719,20 @@
   <!-- Supabase JS v2 CDN (오프라인/미연동 시 자동 폴백) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- 명확히 분리된 13개 JS 모듈 -->
-  <script src="js/config.js?v=20261206b"></script>
+  <!-- 명확히 분리된 14개 JS 모듈 -->
+  <script src="js/config.js?v=20261206e"></script>
   <script src="js/svgAssets.js?v=20261204h"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261206b"></script>
-  <script src="js/ranking.js?v=20261206a"></script>
+  <script src="js/state.js?v=20261206e"></script>
+  <script src="js/ranking.js?v=20261206e"></script>
+  <script src="js/lounge.js?v=20261206e"></script>
   <script src="js/puzzle.js?v=20261206a"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
-  <script src="js/cafe.js?v=20261206a"></script>
-  <script src="js/interior.js?v=20261206d"></script>
+  <script src="js/cafe.js?v=20261206f"></script>
+  <script src="js/interior.js?v=20261206e"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261206c"></script>
+  <script src="js/main.js?v=20261206e"></script>
 </body>
 </html>
