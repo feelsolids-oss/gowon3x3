@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261206a" />
+  <link rel="stylesheet" href="css/style.css?v=20261206b" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -397,44 +397,56 @@
           </div>
         </div>
 
-        <!-- (1-B) 본점 내부 로스팅·바 & 2층 테라스 라운지 패널 (건축 2단계 이상 해금 / 2층은 건축 7단계 해금) -->
+        <!-- (1-B) 본점 내부 로스팅·바 & 2층 루프탑·야외 테라스 패널 (건축 2단계 이상 즉시 해금) -->
         <div id="cafeInteriorPanel" class="interior-panel hidden">
-          <!-- 층별 전환 서브 탭 ([☕ 1층 메인 로스팅 바] / [🌤️ 2층 테라스 라운지]) -->
-          <div id="interiorFloorTabs" class="interior-floor-tabs" role="tablist" aria-label="내부 바 층 선택">
+          <!-- 최상단 층별 전환 스위치 ([☕ 1층 메인 로스팅 바] / [🌤️ 2층 루프탑 & 야외 테라스]) -->
+          <div id="interiorFloorTabs" class="interior-floor-tabs" role="tablist" aria-label="내부 바 층 전환">
             <button id="interiorFloor1Btn" class="interior-floor-btn active" type="button" role="tab" aria-selected="true">
               <span class="ifl-label">☕ 1층 메인 로스팅 바</span>
               <span id="interiorFloor1Badge" class="ifl-badge">0/25</span>
             </button>
-            <button id="interiorFloor2Btn" class="interior-floor-btn is-locked" type="button" role="tab" aria-selected="false">
-              <span class="ifl-label">🌤️ 2층 테라스 라운지</span>
-              <span id="interiorFloor2Badge" class="ifl-badge is-lock">🔒 건축 7단계</span>
+            <button id="interiorFloor2Btn" class="interior-floor-btn" type="button" role="tab" aria-selected="false">
+              <span class="ifl-label">🌤️ 2층 루프탑 &amp; 야외 테라스</span>
+              <span id="interiorFloor2Badge" class="ifl-badge is-new">NEW</span>
             </button>
           </div>
 
-          <!-- 아이러브커피 감성 2.5D 쿼터뷰(1층) & 파노라마 단면도(2층) 실내 카페 룸 스테이지 -->
+          <!-- 아이러브커피 감성 2.5D 아이소메트릭 실내 로스팅 바(1층) & 루프탑 테라스(2층) 스테이지 -->
           <div class="interior-room-card" id="interiorRoomCard">
-            <canvas id="interiorRoomCanvas" class="interior-room-canvas" aria-label="커피브루 실내 로스팅 바 및 2층 테라스 라운지"></canvas>
+            <canvas id="interiorRoomCanvas" class="interior-room-canvas" aria-label="커피브루 실내 로스팅 바 및 2층 루프탑 야외 테라스"></canvas>
 
             <!-- 상단 시야를 가리지 않는 반투명 캡슐 오버레이 배지 -->
             <div class="interior-room-overlay-top">
               <div class="interior-cap-pill">
-                <span id="interiorTotalLvText">🏠 실내 설비 Lv.0 / 25</span>
+                <span id="interiorTotalLvText">🏠 1층 설비 Lv.0/25</span>
                 <span id="interiorMasterBadge" class="interior-master-pill hidden">👑 마스터</span>
               </div>
               <button id="toggleInteriorBuffBtn" class="interior-cap-btn" type="button">✨ 버프 요약 보기</button>
             </div>
 
             <!-- 버프 요약 토글 팝오버 -->
-            <div id="interiorBuffPopover" class="interior-buff-popover hidden" role="region" aria-label="실내 설비 및 2층 테라스 버프 요약">
+            <div id="interiorBuffPopover" class="interior-buff-popover hidden" role="region" aria-label="실내 설비 및 2층 루프탑·테라스 통합 버프 요약">
               <div class="ibp-head">
-                <strong>✨ 현재 적용 중인 실내 설비 &amp; 2층 버프</strong>
+                <strong>✨ 1층 설비 + 2층 설비 + 테라스 꾸미기 통합 버프</strong>
                 <button id="closeInteriorBuffBtn" class="ibp-close" type="button" aria-label="닫기">✕</button>
               </div>
-              <div id="interiorBuffSummaryText" class="ibp-body">설비를 설치해 매장 수익과 원두 효율을 높이세요!</div>
+              <div id="interiorBuffSummaryText" class="ibp-body">설비와 야외 테라스를 꾸며 매장 수익·원두 효율·분위기를 높이세요!</div>
             </div>
           </div>
 
-          <!-- 하단 5대 설비(1층) 또는 5종 꾸미기(2층) 업그레이드 관리 카드 리스트 -->
+          <!-- 2층 선택 시 노출되는 전용 모드 서브 탭 ([⚙️ 2층 설비 업그레이드] / [🪴 야외 테라스 꾸미기]) -->
+          <div id="interior2FModeTabs" class="interior-2f-mode-tabs hidden" role="tablist" aria-label="2층 관리 모드 선택">
+            <button id="interior2FModeEquipBtn" class="interior-2f-mode-btn active" type="button" role="tab" aria-selected="true">
+              <span>⚙️ 2층 설비 업그레이드</span>
+              <span id="interior2FEquipBadge" class="ifl-badge">0/50</span>
+            </button>
+            <button id="interior2FModeDecorBtn" class="interior-2f-mode-btn" type="button" role="tab" aria-selected="false">
+              <span>🪴 야외 테라스 꾸미기</span>
+              <span id="interior2FDecorBadge" class="ifl-badge">0/10</span>
+            </button>
+          </div>
+
+          <!-- 하단 1층 설비(5종) / 2층 설비(10종) / 야외 테라스 꾸미기(테마 8종 + 소품 10종) 리스트 -->
           <div id="interiorEquipList" class="interior-equip-list"></div>
         </div>
 
@@ -1578,18 +1590,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 13개 JS 모듈 -->
-  <script src="js/config.js?v=20261206a"></script>
+  <script src="js/config.js?v=20261206b"></script>
   <script src="js/svgAssets.js?v=20261204h"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261206a"></script>
+  <script src="js/state.js?v=20261206b"></script>
   <script src="js/ranking.js?v=20261206a"></script>
   <script src="js/puzzle.js?v=20261206a"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261206a"></script>
-  <script src="js/interior.js?v=20261206a"></script>
+  <script src="js/interior.js?v=20261206b"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261206a"></script>
+  <script src="js/main.js?v=20261206b"></script>
 </body>
 </html>

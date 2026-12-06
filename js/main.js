@@ -18,7 +18,11 @@
     getWeeklyPickupInfo,
     MENU_CATALOG,
     INTERIOR_EQUIPMENTS,
+    FLOOR2_EQUIPMENTS,
     SECOND_FLOOR_ITEMS,
+    TERRACE_FLOOR_THEMES,
+    TERRACE_RAILING_THEMES,
+    TERRACE_DECORS,
     FRANCHISE_TIERS,
     FRANCHISE_SLOT_DEFS,
     FRANCHISE_THEMES,
@@ -492,13 +496,16 @@
 
   // ==================== Phase 1·2·3: [외부 데크] <-> [내부 바 (1층/2층)] <-> [11개 읍·면 지점] 공간 전환 ====================
   let interiorFloorTab = 1;
+  let interior2FSubTab = 'equip'; // 'equip' | 'decor'
   let lastInteriorRenderKey = '';
   let lastFranchiseRenderKey = '';
 
   function getInteriorRenderKey() {
     const st = State.get();
     const ib = State.getInteriorBuffs();
-    const sf = State.getSecondFloorBuffs ? State.getSecondFloorBuffs() : { levels: {}, showNewBadge: false };
+    const sf = State.getSecondFloorBuffs
+      ? State.getSecondFloorBuffs()
+      : { levels: {}, showNewBadge: false, activeFloor: 'wood_basic', activeRailing: 'iron_basic', themeOwnedCount: 2, decorOwnedCount: 0, decorPlacedCount: 0 };
     const flags1F = INTERIOR_EQUIPMENTS.map((eq) => {
       const lv = ib.levels[eq.id] || 0;
       const next = lv < 5 ? eq.levels[lv] : null;
@@ -506,21 +513,23 @@
       const bOk = next ? (st.beans >= next.beanCost ? 1 : 0) : 2;
       return `${lv}${gOk}${bOk}`;
     }).join('-');
-    const flags2F = (SECOND_FLOOR_ITEMS || []).map((it) => {
+    const eq2List = FLOOR2_EQUIPMENTS || SECOND_FLOOR_ITEMS || [];
+    const flags2F = eq2List.map((it) => {
       const lv = (sf.levels && sf.levels[it.id]) || 0;
-      const next = lv < 3 ? it.levels[lv] : null;
+      const next = lv < 5 ? it.levels[lv] : null;
       const gOk = next ? (st.gold >= (next.goldCost || 0) ? 1 : 0) : 2;
       const bOk = next ? (st.beans >= (next.beanCost || 0) ? 1 : 0) : 2;
       return `${lv}${gOk}${bOk}`;
     }).join('-');
-    return `${st.buildingStage}|F${interiorFloorTab}|${sf.showNewBadge ? 1 : 0}|${flags1F}|${flags2F}`;
+    const themeKey = `${sf.activeFloor}|${sf.activeRailing}|${sf.themeOwnedCount}|${sf.decorOwnedCount}|${sf.decorPlacedCount}|${Math.floor(st.gold / 10000)}`;
+    return `${st.buildingStage}|F${interiorFloorTab}|M${interior2FSubTab}|${sf.showNewBadge ? 1 : 0}|${flags1F}|${flags2F}|${themeKey}`;
   }
 
   function switchInteriorFloor(floorNum) {
     const st = State.get();
-    if (Number(floorNum) === 2 && st.buildingStage < 6) {
+    if (st.buildingStage < 2) {
       AudioFX.wrong();
-      showToast('🏗️ 본점 데크 건축 7단계(2층 테라스 컨테이너) 완공 시 2층 공간 꾸미기가 열립니다!');
+      showToast('🏗️ 건축 2단계(옐로우 컨테이너)를 세우면 실내 바 & 2층 루프탑이 열립니다!');
       return;
     }
     AudioFX.click();
@@ -534,6 +543,14 @@
     lastInteriorRenderKey = '';
     renderInteriorPanel();
     syncCafeSpaceTabs(false);
+  }
+
+  function switchInterior2FSubTab(mode) {
+    const next = mode === 'decor' ? 'decor' : 'equip';
+    AudioFX.click();
+    interior2FSubTab = next;
+    lastInteriorRenderKey = '';
+    renderInteriorPanel();
   }
 
   function getFranchiseRenderKey() {
@@ -1010,10 +1027,20 @@
     const sf = State.getSecondFloorBuffs
       ? State.getSecondFloorBuffs()
       : {
-          unlocked: st.buildingStage >= 6,
+          unlocked: st.buildingStage >= 2,
           levels: {},
           totalLevel: 0,
-          maxTotalLevel: 15,
+          maxTotalLevel: 50,
+          equipTotalLevel: 0,
+          equipMaxLevel: 50,
+          equipVibeBonus: 0,
+          themeVibeBonus: 0,
+          decorVibeBonus: 0,
+          decorOwnedCount: 0,
+          decorPlacedCount: 0,
+          decorTotalCount: 10,
+          isEquipMaster: false,
+          isDecorMaster: false,
           isMaster: false,
           showNewBadge: false,
           vibeBonus: 0,
@@ -1022,7 +1049,14 @@
           puzzleBeanBonusPct: 0,
           puzzleBeanFlat: 0,
           extraSeats: 0,
-          truckGoldBonusPct: 0
+          truckGoldBonusPct: 0,
+          brunchSetChanceBonus: 0,
+          activeFloor: 'wood_basic',
+          activeRailing: 'iron_basic',
+          ownedFloors: ['wood_basic'],
+          ownedRailings: ['iron_basic'],
+          ownedDecors: {},
+          placedDecors: {}
         };
 
     if (interiorFloorTab === 2 && !sf.unlocked) {
@@ -1032,11 +1066,16 @@
       Interior.setFloor(interiorFloorTab);
     }
 
-    // 1) 상단 1층 / 2층 서브 탭 상태 및 잠금·NEW·완공 배지 동기화
+    // 1) 최상단 1층 / 2층 전환 스위치 상태 동기화
     const f1Btn = $('interiorFloor1Btn');
     const f2Btn = $('interiorFloor2Btn');
     const f1Badge = $('interiorFloor1Badge');
     const f2Badge = $('interiorFloor2Badge');
+    const mode2FTabs = $('interior2FModeTabs');
+    const modeEquipBtn = $('interior2FModeEquipBtn');
+    const modeDecorBtn = $('interior2FModeDecorBtn');
+    const modeEquipBadge = $('interior2FEquipBadge');
+    const modeDecorBadge = $('interior2FDecorBadge');
     const isFloor2 = interiorFloorTab === 2;
 
     if (f1Btn) {
@@ -1049,33 +1088,54 @@
     }
     if (f2Btn) {
       f2Btn.classList.toggle('active', isFloor2);
-      f2Btn.classList.toggle('is-locked', !sf.unlocked);
+      f2Btn.classList.remove('is-locked');
       f2Btn.setAttribute('aria-selected', String(isFloor2));
     }
     if (f2Badge) {
-      if (!sf.unlocked) {
-        f2Badge.textContent = '🔒 건축 7단계';
-        f2Badge.className = 'ifl-badge is-lock';
-      } else if (sf.isMaster) {
-        f2Badge.textContent = '👑 완공';
+      if (sf.isEquipMaster && sf.isDecorMaster) {
+        f2Badge.textContent = '👑 올마스터';
         f2Badge.className = 'ifl-badge is-master';
       } else if (sf.showNewBadge) {
         f2Badge.textContent = 'NEW';
         f2Badge.className = 'ifl-badge is-new';
       } else {
-        f2Badge.textContent = `${sf.totalLevel}/15`;
-        f2Badge.className = 'ifl-badge';
+        f2Badge.textContent = `${sf.equipTotalLevel}/${sf.equipMaxLevel}`;
+        f2Badge.className = `ifl-badge ${sf.isEquipMaster ? 'is-master' : ''}`;
       }
+    }
+
+    if (mode2FTabs) {
+      mode2FTabs.classList.toggle('hidden', !isFloor2);
+    }
+    if (modeEquipBtn) {
+      const isEqMode = interior2FSubTab === 'equip';
+      modeEquipBtn.classList.toggle('active', isEqMode);
+      modeEquipBtn.setAttribute('aria-selected', String(isEqMode));
+    }
+    if (modeDecorBtn) {
+      const isDecMode = interior2FSubTab === 'decor';
+      modeDecorBtn.classList.toggle('active', isDecMode);
+      modeDecorBtn.setAttribute('aria-selected', String(isDecMode));
+    }
+    if (modeEquipBadge) {
+      modeEquipBadge.textContent = sf.isEquipMaster ? '👑 완공' : `${sf.equipTotalLevel}/${sf.equipMaxLevel}`;
+      modeEquipBadge.className = `ifl-badge ${sf.isEquipMaster ? 'is-master' : ''}`;
+    }
+    if (modeDecorBadge) {
+      modeDecorBadge.textContent = sf.isDecorMaster ? '👑 10/10' : `${sf.decorOwnedCount}/${sf.decorTotalCount}`;
+      modeDecorBadge.className = `ifl-badge ${sf.isDecorMaster ? 'is-master' : ''}`;
     }
 
     // 2) 룸 상단 캡슐 레벨 & 마스터 완공 배지
     const masterBadge = $('interiorMasterBadge');
     const totalEl = $('interiorTotalLvText');
     if (isFloor2) {
-      if (totalEl) totalEl.textContent = `🌤️ 2층 Lv.${sf.totalLevel}/${sf.maxTotalLevel}`;
+      if (totalEl) {
+        totalEl.textContent = `🌤️ 2층 설비 ${sf.equipTotalLevel}/${sf.equipMaxLevel} · 테라스 ${sf.decorOwnedCount}/${sf.decorTotalCount}`;
+      }
       if (masterBadge) {
         masterBadge.textContent = '👑 루프탑 마스터';
-        masterBadge.classList.toggle('hidden', !sf.isMaster);
+        masterBadge.classList.toggle('hidden', !(sf.isEquipMaster || sf.isDecorMaster));
       }
     } else {
       if (totalEl) totalEl.textContent = `🏠 1층 설비 Lv.${ib.totalLevel}/${ib.maxTotalLevel}`;
@@ -1085,13 +1145,14 @@
       }
     }
 
-    // 3) 1층 설비 + 2층 테라스 합산 버프 요약 팝오버
+    // 3) 1층 설비 + 2층 설비(10종) + 야외 테라스 테마·소품 통합 버프 요약 팝오버
     const summaryEl = $('interiorBuffSummaryText');
     if (summaryEl) {
       const totalBeanPct = Math.round(((ib.puzzleBeanBonusPct || 0) + (sf.puzzleBeanBonusPct || 0)) * 100);
       const totalDrinkPct = Math.round(((ib.drinkPriceBonusPct || 0) + (sf.menuPriceBonusPct || 0)) * 100);
       const totalVibe = (ib.vibeBonus || 0) + (sf.vibeBonus || 0);
       const totalTruckPct = Math.round(((ib.truckGoldBonusPct || 0) + (sf.truckGoldBonusPct || 0)) * 100);
+      const totalBrunchPct = Math.round(((ib.brunchSetChance || 0) + (sf.brunchSetChanceBonus || 0)) * 100);
       const parts = [];
       if (totalBeanPct > 0 || sf.puzzleBeanFlat > 0) {
         parts.push(
@@ -1099,118 +1160,269 @@
         );
       }
       if (ib.speedReductionPct > 0) parts.push(`⚡ 수익·회전 주기 -${Math.round(ib.speedReductionPct * 100)}%`);
-      if (totalDrinkPct > 0) parts.push(`☕ 음료 단가 +${totalDrinkPct}%${sf.menuPriceBonusPct > 0 ? ` (브런치 +${Math.round(sf.menuPriceBonusPct * 100)}%)` : ''}`);
-      if (totalVibe > 0) parts.push(`✨ 영구 분위기 +${totalVibe} (1층 +${ib.vibeBonus} · 2층 +${sf.vibeBonus})`);
-      if (ib.brunchSetChance > 0) parts.push(`🥪 브런치 2배 +${Math.round(ib.brunchSetChance * 100)}%`);
+      if (totalDrinkPct > 0) parts.push(`☕ 음료·브런치 단가 +${totalDrinkPct}%`);
+      if (totalVibe > 0) {
+        parts.push(
+          `✨ 영구 분위기 +${totalVibe.toLocaleString()} (1층 +${ib.vibeBonus} · 2층설비 +${sf.equipVibeBonus + (sf.masterBonusVibe || 0)} · 테라스 +${sf.themeVibeBonus + sf.decorVibeBonus})`
+        );
+      }
+      if (totalBrunchPct > 0) parts.push(`🥪 브런치 2배 +${totalBrunchPct}%`);
       if (totalTruckPct > 0) parts.push(`🚚 커피부릉 물류 +${totalTruckPct}%`);
-      if (sf.tipBonus > 0) parts.push(`💛 단골·손님 팁 +${Math.round(sf.tipBonus * 100)}%`);
+      if (sf.tipBonus > 0) parts.push(`💛 손님 팁 확률 +${+(sf.tipBonus * 100).toFixed(1)}%`);
       if (sf.extraSeats > 0) parts.push(`🪑 루프탑 좌석 +${sf.extraSeats}석`);
 
       summaryEl.innerHTML =
         parts.length > 0
           ? parts.map((p) => `<span class="ibp-pill">${p}</span>`).join('')
-          : '1층 설비와 2층 테라스 라운지를 꾸미면 원두 보상·매장 단가·분위기가 합연산으로 강화됩니다!';
+          : '1층 설비(5종)·2층 설비(10종)·야외 테라스 테마와 소품을 꾸미면 원두 보상·단가·분위기가 합연산으로 강화됩니다!';
     }
 
     const listEl = $('interiorEquipList');
     if (!listEl) return;
 
-    // 4-A) 2층 테라스 라운지 5종 꾸미기·설비 슬롯 (Lv.0 -> Lv.1~3, 총 15레벨)
+    // 4-A) 2층 루프탑 & 야외 테라스 뷰
     if (isFloor2) {
-      const masterBannerHtml = sf.isMaster
-        ? `<div class="sf-master-banner">👑 <strong>2층 루프탑 마스터 완공!</strong> 보너스 ✨분위기 +100 &amp; 외부 데크 2층 테라스 난간 황금 반짝임 활성화!</div>`
-        : `<div class="sf-sub-banner">🌤️ 진안 마이산 뷰 2층 테라스 라운지를 꾸며 보세요! 15레벨 완공 시 <strong>👑 마스터 보너스(✨+100)</strong>와 외부 2층 난간 조명이 켜집니다.</div>`;
+      // [모드 1] ⚙️ 2층 설비 업그레이드 (1층 5종의 정확히 2배 = 10종 × 5레벨 = 총 50레벨)
+      if (interior2FSubTab === 'equip') {
+        const eq2List = FLOOR2_EQUIPMENTS || SECOND_FLOOR_ITEMS || [];
+        const masterBannerHtml = sf.isEquipMaster
+          ? `<div class="sf-master-banner">👑 <strong>2층 10대 설비(50레벨) 마스터 완공!</strong> 마스터 보너스 <strong>✨분위기 +150</strong> &amp; 외부 2층 난간 황금 반짝임 활성화!</div>`
+          : `<div class="sf-sub-banner">⚙️ 1층 설비의 <strong>2배 규모(총 10종 · 50레벨)</strong> 스페셜티·브런치·루프탑 설비입니다! 업그레이드할 때마다 위쪽 2층 룸에 머신이 설치·진화하며 50레벨 완공 시 <strong>👑 마스터 보너스(✨+150)</strong>가 추가됩니다.</div>`;
 
-      listEl.innerHTML =
-        masterBannerHtml +
-        (SECOND_FLOOR_ITEMS || [])
-          .map((item) => {
-            const lv = (sf.levels && sf.levels[item.id]) || 0;
-            const isMax = lv >= 3;
-            const curSpec = lv > 0 ? item.levels[lv - 1] : null;
-            const nextSpec = !isMax ? item.levels[lv] : null;
+        listEl.innerHTML =
+          masterBannerHtml +
+          eq2List
+            .map((item) => {
+              const lv = (sf.levels && sf.levels[item.id]) || 0;
+              const isMax = lv >= 5;
+              const curSpec = lv > 0 ? item.levels[lv - 1] : null;
+              const nextSpec = !isMax ? item.levels[lv] : null;
 
-            const needBeans = nextSpec ? nextSpec.beanCost || 0 : 0;
-            const needGold = nextSpec ? nextSpec.goldCost || 0 : 0;
-            const lackGold = nextSpec ? st.gold < needGold : false;
-            const lackBeans = nextSpec ? st.beans < needBeans : false;
-            const canUpgrade = Boolean(nextSpec && !lackGold && !lackBeans);
+              const needBeans = nextSpec ? nextSpec.beanCost || 0 : 0;
+              const needGold = nextSpec ? nextSpec.goldCost || 0 : 0;
+              const lackGold = nextSpec ? st.gold < needGold : false;
+              const lackBeans = nextSpec ? st.beans < needBeans : false;
+              const canUpgrade = Boolean(nextSpec && !lackGold && !lackBeans);
 
-            const dotsHtml = [1, 2, 3]
-              .map((n) => `<span class="eq-dot ${n <= lv ? (lv >= 3 ? 'master' : 'filled') : ''}"></span>`)
-              .join('');
+              const dotsHtml = [1, 2, 3, 4, 5]
+                .map((n) => `<span class="eq-dot ${n <= lv ? (lv >= 5 ? 'master' : 'filled') : ''}"></span>`)
+                .join('');
 
-            const costLabel = nextSpec
-              ? `🪙 ${needGold.toLocaleString()}G${needBeans > 0 ? ` + 🫘 ${needBeans}` : ''}`
-              : '';
+              const goldTxt = nextSpec ? formatKoreanGold(needGold) : '';
+              const costLabel = nextSpec
+                ? `🪙 ${goldTxt}${needBeans > 0 ? ` + 🫘 ${needBeans}` : ''}`
+                : '';
 
-            let btnText = '';
-            if (isMax) {
-              btnText = '👑 Lv.3 루프탑 마스터 완료';
-            } else if (canUpgrade) {
-              btnText = `${lv === 0 ? '✨ 꾸미기 설치' : `⬆️ Lv.${lv + 1} 업그레이드`} (${costLabel})`;
-            } else if (lackGold && lackBeans) {
-              btnText = `골드·원두 부족 (${costLabel})`;
-            } else if (lackBeans) {
-              btnText = `원두 ${needBeans - Math.floor(st.beans)}개 부족 (${costLabel})`;
-            } else {
-              btnText = `골드 ${(needGold - Math.floor(st.gold)).toLocaleString()}G 부족 (${costLabel})`;
-            }
+              let btnText = '';
+              if (isMax) {
+                btnText = '👑 Lv.5 마스터 등급 완료';
+              } else if (canUpgrade) {
+                btnText = `${lv === 0 ? '🛠️ 설비 설치' : `⬆️ Lv.${lv + 1} 승급`} (${costLabel})`;
+              } else if (lackGold && lackBeans) {
+                btnText = `골드·원두 부족 (${costLabel})`;
+              } else if (lackBeans) {
+                btnText = `원두 ${needBeans - Math.floor(st.beans)}개 부족 (${costLabel})`;
+              } else {
+                btnText = `골드 부족 · 필요 ${costLabel}`;
+              }
 
-            return `
-              <article id="eqCard_${item.id}" class="eq-card sf-card ${isMax ? 'is-master' : ''}">
-                <div class="eq-top">
-                  <div class="eq-title-group">
-                    <div class="eq-ico-box sf-ico-box">${item.icon}</div>
-                    <div class="eq-title-text">
-                      <strong>${item.name} · ${curSpec ? curSpec.title : '미설치 (Lv.0)'}</strong>
-                      <small>${item.zoneName} · ${item.effectUnit}</small>
+              return `
+                <article id="eqCard_${item.id}" class="eq-card sf-card ${isMax ? 'is-master' : ''}">
+                  <div class="eq-top">
+                    <div class="eq-title-group">
+                      <div class="eq-ico-box sf-ico-box">${item.icon}</div>
+                      <div class="eq-title-text">
+                        <strong>${item.name} · ${curSpec ? curSpec.title : '미설치 (Lv.0)'}</strong>
+                        <small>${item.zoneName} · ${item.effectUnit}</small>
+                      </div>
                     </div>
+                    <div class="eq-dots" aria-label="레벨 ${lv} / 5">${dotsHtml}</div>
                   </div>
-                  <div class="eq-dots" aria-label="레벨 ${lv} / 3">${dotsHtml}</div>
-                </div>
-                <div class="eq-buff-box">
-                  <span>현재: <strong>${curSpec ? curSpec.label : '효과 없음'}</strong></span>
-                  ${nextSpec ? `<span class="eq-buff-next">다음(Lv.${lv + 1}): ${nextSpec.title} (${nextSpec.label})</span>` : '<span class="eq-buff-next">✨ 최고 등급 완성!</span>'}
-                </div>
-                <div class="eq-btn-row">
-                  <button
-                    class="lc-btn ${!isMax && !canUpgrade ? 'eq-btn-shortage' : ''}"
-                    data-upgrade-sf="${item.id}"
-                    ${isMax ? 'disabled' : ''}
-                  >${btnText}</button>
-                  ${lackBeans && !isMax ? '<button class="lc-btn alt" data-go-puzzle-beans="1" style="flex:0 0 auto;padding:7px 10px;">🧩 원두 모으기</button>' : ''}
-                </div>
-              </article>`;
-          })
-          .join('');
+                  <div class="eq-buff-box">
+                    <span>현재: <strong>${curSpec ? curSpec.label : '효과 없음'}</strong></span>
+                    ${nextSpec ? `<span class="eq-buff-next">다음(Lv.${lv + 1}): ${nextSpec.title} (${nextSpec.label})</span>` : '<span class="eq-buff-next">✨ 최고 등급 완성!</span>'}
+                  </div>
+                  <div class="eq-btn-row">
+                    <button
+                      class="lc-btn ${!isMax && !canUpgrade ? 'eq-btn-shortage' : ''}"
+                      data-upgrade-f2-eq="${item.id}"
+                      ${isMax ? 'disabled' : ''}
+                    >${btnText}</button>
+                    ${lackBeans && !isMax ? '<button class="lc-btn alt" data-go-puzzle-beans="1" style="flex:0 0 auto;padding:7px 10px;">🧩 원두 모으기</button>' : ''}
+                  </div>
+                </article>`;
+            })
+            .join('');
 
-      listEl.querySelectorAll('[data-upgrade-sf]').forEach((btn) => {
+        listEl.querySelectorAll('[data-upgrade-f2-eq]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const eqId = btn.getAttribute('data-upgrade-f2-eq');
+            const res = State.upgradeFloor2Equipment(eqId);
+            if (!res.ok) {
+              AudioFX.wrong();
+              showToast(res.reason);
+              return;
+            }
+            AudioFX.buildFanfare();
+            if (res.newLevel >= 5 || res.justMasteredAll) {
+              AudioFX.gachaSsrFanfare();
+              launchGoldenConfetti();
+            }
+            if (Interior && Interior.triggerPop) {
+              Interior.triggerPop(eqId, res.newLevel);
+            }
+            const roomCard = $('interiorRoomCard');
+            if (roomCard) {
+              roomCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            showToast(
+              res.justMasteredAll
+                ? '👑 축하합니다! 2층 10대 설비(50레벨) 올마스터 달성! ✨분위기 +150 보너스가 추가되었어요!'
+                : `${res.equip.icon} [${res.tierSpec.title} (Lv.${res.newLevel})] 설치 완료! (${res.tierSpec.label})`
+            );
+            lastInteriorRenderKey = '';
+            renderInteriorPanel();
+            syncHud();
+            if (Account) Account.scheduleAutoSave();
+            if (Ranking) Ranking.syncMyScore({ force: false });
+          });
+        });
+
+        listEl.querySelectorAll('[data-go-puzzle-beans]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            AudioFX.click();
+            switchTab('puzzle');
+          });
+        });
+        return;
+      }
+
+      // [모드 2] 🪴 야외 테라스 꾸미기 (카테고리 A: 베이스 테마 8종 + 카테고리 B: 감성 오브젝트 10종)
+      const renderThemeCard = (category, t) => {
+        const isFloor = category === 'floor';
+        const isOwned = isFloor ? sf.ownedFloors.includes(t.id) : sf.ownedRailings.includes(t.id);
+        const isActive = isFloor ? sf.activeFloor === t.id : sf.activeRailing === t.id;
+        const canAfford = st.gold >= (t.goldCost || 0);
+
+        let btnLabel = '';
+        let btnClass = 'lc-btn tt-btn';
+        if (isActive) {
+          btnLabel = '✅ 현재 적용 중';
+          btnClass += ' alt';
+        } else if (isOwned) {
+          btnLabel = '🎨 이 스타일 적용';
+        } else if (canAfford) {
+          btnLabel = `🪙 ${formatKoreanGold(t.goldCost)} 구매`;
+        } else {
+          btnLabel = `골드 부족 (${formatKoreanGold(t.goldCost)})`;
+          btnClass += ' eq-btn-shortage';
+        }
+
+        return `
+          <article class="terrace-theme-card ${isActive ? 'is-active' : ''}">
+            <div class="tt-top">
+              <div class="tt-ico">${t.icon}</div>
+              <div class="tt-info">
+                <strong>${t.name}</strong>
+                <span class="tt-vibe">${t.vibe > 0 ? `✨ 영구 분위기 +${t.vibe}${isOwned ? ' (보유)' : ''}` : '기본 제공 테마'}</span>
+              </div>
+            </div>
+            <button
+              class="${btnClass}"
+              data-terrace-theme-cat="${category}"
+              data-terrace-theme-id="${t.id}"
+              ${isActive ? 'disabled' : ''}
+            >${btnLabel}</button>
+          </article>`;
+      };
+
+      const floorThemesHtml = (TERRACE_FLOOR_THEMES || []).map((t) => renderThemeCard('floor', t)).join('');
+      const railThemesHtml = (TERRACE_RAILING_THEMES || []).map((t) => renderThemeCard('railing', t)).join('');
+
+      const decorsHtml = (TERRACE_DECORS || [])
+        .map((d) => {
+          const isOwned = Boolean(sf.ownedDecors && sf.ownedDecors[d.id]);
+          const isPlaced = Boolean(sf.placedDecors && sf.placedDecors[d.id]);
+          const canAfford = st.gold >= (d.goldCost || 0);
+
+          return `
+            <article id="decorCard_${d.id}" class="eq-card sf-card ${isOwned ? 'is-master' : ''}">
+              <div class="eq-top">
+                <div class="eq-title-group">
+                  <div class="eq-ico-box sf-ico-box">${d.icon}</div>
+                  <div class="eq-title-text">
+                    <strong>${d.name}</strong>
+                    <small>${d.desc}</small>
+                  </div>
+                </div>
+                ${isOwned ? `<span class="decor-owned-pill">✨+${d.vibe} 적용</span>` : ''}
+              </div>
+              <div class="eq-buff-box">
+                <span>보유 효과: <strong>✨ 매장 영구 분위기 +${d.vibe}</strong></span>
+                <span class="eq-buff-next">${isOwned ? (isPlaced ? '🟢 루프탑 테라스에 배치 중' : '⚪ 보관 중 (영구 분위기 유지)') : `구매 가격: 🪙 ${d.goldCost.toLocaleString()}G (${formatKoreanGold(d.goldCost)})`}</span>
+              </div>
+              <div class="eq-btn-row">
+                ${
+                  isOwned
+                    ? `<button class="lc-btn decor-toggle-btn ${isPlaced ? 'is-on' : 'is-off'}" data-toggle-terrace-decor="${d.id}">
+                        ${isPlaced ? '🟢 배치 중 ON (눌러서 보관)' : '⚪ 보관 OFF (눌러서 배치)'}
+                      </button>`
+                    : `<button class="lc-btn ${!canAfford ? 'eq-btn-shortage' : ''}" data-buy-terrace-decor="${d.id}">
+                        ${canAfford ? `🪴 구매 및 테라스 배치 (🪙 ${formatKoreanGold(d.goldCost)} · ✨+${d.vibe})` : `골드 부족 · 필요 🪙 ${formatKoreanGold(d.goldCost)} (✨+${d.vibe})`}
+                      </button>`
+                }
+              </div>
+            </article>`;
+        })
+        .join('');
+
+      const totalTerraceVibe = (sf.themeVibeBonus || 0) + (sf.decorVibeBonus || 0);
+      listEl.innerHTML = `
+        <div class="sf-sub-banner">
+          🪴 <strong>야외 테라스 꾸미기 누적 효과: ✨ 영구 분위기 +${totalTerraceVibe.toLocaleString()}</strong> (테마 +${sf.themeVibeBonus} · 감성 소품 +${sf.decorVibeBonus})<br/>
+          보유한 테마와 소품의 분위기 점수는 스킨을 바꾸거나 보관(OFF)해도 영구 유지됩니다!
+        </div>
+        <div class="terrace-section-head">
+          <span>🪵 카테고리 A-1 · 테라스 바닥재 테마 (4종)</span>
+          <small>언제든 스타일 교체</small>
+        </div>
+        <div class="terrace-theme-grid">${floorThemesHtml}</div>
+        <div class="terrace-section-head">
+          <span>💡 카테고리 A-2 · 난간 &amp; 스트링 조명 테마 (4종)</span>
+          <small>보유 분위기 누적</small>
+        </div>
+        <div class="terrace-theme-grid">${railThemesHtml}</div>
+        <div class="terrace-section-head">
+          <span>☂️ 카테고리 B · 야외 테라스 감성 소품 (10종)</span>
+          <small>보유 ${sf.decorOwnedCount}/${sf.decorTotalCount} · 배치 ON/OFF</small>
+        </div>
+        ${decorsHtml}
+      `;
+
+      listEl.querySelectorAll('[data-terrace-theme-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const sfId = btn.getAttribute('data-upgrade-sf');
-          const res = State.upgradeSecondFloorItem(sfId);
+          const cat = btn.getAttribute('data-terrace-theme-cat');
+          const tid = btn.getAttribute('data-terrace-theme-id');
+          const res = State.buyOrSelectTerraceTheme(cat, tid);
           if (!res.ok) {
             AudioFX.wrong();
             showToast(res.reason);
             return;
           }
-          AudioFX.buildFanfare();
-          if (res.newLevel >= 3 || res.justMasteredAll) {
+          if (res.action === 'purchased') {
             AudioFX.gachaSsrFanfare();
             launchGoldenConfetti();
-          }
-          if (Interior && Interior.triggerPop) {
-            Interior.triggerPop(sfId, res.newLevel);
+            if (Interior && Interior.triggerDecorPop) {
+              Interior.triggerDecorPop(tid, `${res.theme.icon} ${res.theme.name}`, `영구 분위기 +${res.vibeGain}✨ 획득!`);
+            }
+            showToast(`${res.theme.icon} [${res.theme.name}] 구매 및 적용 완료! 매장 영구 분위기 ✨+${res.vibeGain} 상승!`);
+          } else {
+            AudioFX.click();
+            showToast(`${res.theme.icon} 테라스 스타일을 [${res.theme.name}](으)로 교체했어요!`);
           }
           const roomCard = $('interiorRoomCard');
-          if (roomCard) {
-            roomCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-          showToast(
-            res.justMasteredAll
-              ? '👑 축하합니다! 2층 루프탑 15레벨 [2층 루프탑 마스터 완공]! 외부 데크 2층 난간에도 황금 조명이 켜졌어요!'
-              : `${res.item.icon} [${res.tierSpec.title} (Lv.${res.newLevel})] 완성! (${res.tierSpec.label})`
-          );
+          if (roomCard) roomCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          lastInteriorRenderKey = '';
           renderInteriorPanel();
           syncHud();
           if (Account) Account.scheduleAutoSave();
@@ -1218,10 +1430,57 @@
         });
       });
 
-      listEl.querySelectorAll('[data-go-puzzle-beans]').forEach((btn) => {
+      listEl.querySelectorAll('[data-buy-terrace-decor]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          const did = btn.getAttribute('data-buy-terrace-decor');
+          const res = State.buyTerraceDecor(did);
+          if (!res.ok) {
+            AudioFX.wrong();
+            showToast(res.reason);
+            return;
+          }
+          AudioFX.gachaSsrFanfare();
+          launchGoldenConfetti();
+          if (Interior && Interior.triggerDecorPop) {
+            Interior.triggerDecorPop(did, `${res.decor.icon} ${res.decor.shortName || res.decor.name}`, `영구 분위기 +${res.vibeGain}✨ 합산!`);
+          }
+          const roomCard = $('interiorRoomCard');
+          if (roomCard) roomCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          showToast(
+            res.allDecorsOwned
+              ? `👑 야외 테라스 감성 소품 10종 올컬렉션 달성! [${res.decor.name}] 배치 완료 (✨+${res.vibeGain})!`
+              : `${res.decor.icon} [${res.decor.name}] 구매 완료! 루프탑 배치 & 매장 분위기 ✨+${res.vibeGain} 즉시 반영!`
+          );
+          lastInteriorRenderKey = '';
+          renderInteriorPanel();
+          syncHud();
+          if (Account) Account.scheduleAutoSave();
+          if (Ranking) Ranking.syncMyScore({ force: false });
+        });
+      });
+
+      listEl.querySelectorAll('[data-toggle-terrace-decor]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const did = btn.getAttribute('data-toggle-terrace-decor');
+          const res = State.toggleTerraceDecor(did);
+          if (!res.ok) {
+            AudioFX.wrong();
+            showToast(res.reason);
+            return;
+          }
           AudioFX.click();
-          switchTab('puzzle');
+          if (res.placed && Interior && Interior.triggerDecorPop) {
+            Interior.triggerDecorPop(did, `${res.decor.icon} ${res.decor.shortName || res.decor.name}`, '테라스에 다시 배치했어요!');
+          }
+          showToast(
+            res.placed
+              ? `${res.decor.icon} [${res.decor.name}] 야외 테라스 배치 ON!`
+              : `${res.decor.icon} [${res.decor.name}] 보관함 OFF 전환! (영구 ✨분위기 보너스는 그대로 유지됩니다)`
+          );
+          lastInteriorRenderKey = '';
+          renderInteriorPanel();
+          syncHud();
+          if (Account) Account.scheduleAutoSave();
         });
       });
       return;
@@ -4762,7 +5021,24 @@
       showToast('🎉 진안고원사천성 앱이 홈 화면에 설치되었어요!');
     });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker
+        .register('./sw.js?v=73', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
+        try {
+          if (!sessionStorage.getItem('cb_sw_reloaded_v73')) {
+            sessionStorage.setItem('cb_sw_reloaded_v73', '1');
+            window.location.reload();
+          }
+        } catch {
+          // ignore
+        }
+      });
     }
   }
 
@@ -5230,6 +5506,12 @@
     }
     if ($('interiorFloor2Btn')) {
       $('interiorFloor2Btn').addEventListener('click', () => switchInteriorFloor(2));
+    }
+    if ($('interior2FModeEquipBtn')) {
+      $('interior2FModeEquipBtn').addEventListener('click', () => switchInterior2FSubTab('equip'));
+    }
+    if ($('interior2FModeDecorBtn')) {
+      $('interior2FModeDecorBtn').addEventListener('click', () => switchInterior2FSubTab('decor'));
     }
     if ($('closeInteriorBuffBtn')) {
       $('closeInteriorBuffBtn').addEventListener('click', () => {
@@ -6098,6 +6380,11 @@
       Interior.init($('interiorRoomCanvas'), {
         onEmptyPinTap: (eqId, def) => {
           AudioFX.click();
+          if (interiorFloorTab === 2 && interior2FSubTab !== 'equip') {
+            interior2FSubTab = 'equip';
+            lastInteriorRenderKey = '';
+            renderInteriorPanel();
+          }
           const card = document.getElementById(`eqCard_${eqId}`);
           if (card) {
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -6110,6 +6397,19 @@
         },
         onEquipTap: () => {
           AudioFX.click();
+        },
+        onDecorTap: (decorId) => {
+          AudioFX.click();
+          if (interiorFloorTab === 2 && interior2FSubTab === 'decor') {
+            const card = document.getElementById(`decorCard_${decorId}`);
+            if (card) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              card.classList.remove('is-highlighted');
+              void card.offsetWidth;
+              card.classList.add('is-highlighted');
+              setTimeout(() => card.classList.remove('is-highlighted'), 1500);
+            }
+          }
         }
       });
     }

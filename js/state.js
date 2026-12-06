@@ -40,8 +40,16 @@
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
     SECOND_FLOOR_MASTER_VIBE_BONUS,
+    FLOOR2_EQUIPMENTS,
+    FLOOR2_EQUIPMENT_MAP,
     SECOND_FLOOR_ITEMS,
     SECOND_FLOOR_ITEM_MAP,
+    TERRACE_FLOOR_THEMES,
+    TERRACE_FLOOR_THEME_MAP,
+    TERRACE_RAILING_THEMES,
+    TERRACE_RAILING_THEME_MAP,
+    TERRACE_DECORS,
+    TERRACE_DECOR_MAP,
     FRANCHISE_TIERS,
     FRANCHISE_SLOT_DEFS,
     FRANCHISE_BRANCHES,
@@ -163,7 +171,21 @@
         brewing: 0,
         deli: 0
       },
-      // 본점 [🏠 내부 바] 2층 테라스 라운지 5종 꾸미기·설비 슬롯 (Lv.0 -> Lv.1~3, 총 15레벨 · 건축 7단계 해금)
+      // 본점 [🏠 내부 바] 2층 루프탑 & 야외 테라스 전용 설비 10종 (1층 5종의 정확히 2배 · Lv.0 -> Lv.1~5, 총 50레벨)
+      floor2Equipments: Object.fromEntries((FLOOR2_EQUIPMENTS || []).map((eq) => [eq.id, 0])),
+      // 2층 야외 테라스 베이스 테마 스킨 (바닥재 4종 + 난간·조명 4종, 보유 시 영구 분위기 누적 + 자유 교체)
+      terraceThemes: {
+        ownedFloors: ['wood_basic'],
+        activeFloor: 'wood_basic',
+        ownedRailings: ['iron_basic'],
+        activeRailing: 'iron_basic'
+      },
+      // 2층 야외 테라스 감성 꾸미기 오브젝트 10종 (보유 시 영구 분위기 합산 + 배치 ON/보관 OFF 토글)
+      terraceDecors: {
+        owned: {},
+        placed: {}
+      },
+      // 하위 호환용 레거시 필드 보존
       secondFloorItems: {
         panorama_bar: 0,
         brunch_sofa: 0,
@@ -334,6 +356,70 @@
         rooftop_firepit: clampSfLv(psf.rooftop_firepit),
         tube_audio_neon: clampSfLv(psf.tube_audio_neon)
       };
+
+      // 2층 전용 10종 설비 병합 (기존 v72 secondFloorItems 데이터가 있으면 손실 없이 1:1 매핑 승계)
+      const pf2 = (parsed.floor2Equipments && typeof parsed.floor2Equipments === 'object' && !Array.isArray(parsed.floor2Equipments))
+        ? parsed.floor2Equipments
+        : null;
+      const legacy2FMap = {
+        siphon_station: mergedSecondFloorItems.siphon_lab || 0,
+        nitro_tap_bar: mergedSecondFloorItems.panorama_bar || 0,
+        salad_prep_bar: mergedSecondFloorItems.brunch_sofa || 0,
+        baking_oven: mergedSecondFloorItems.rooftop_firepit || 0,
+        tube_hifi_system: mergedSecondFloorItems.tube_audio_neon || 0
+      };
+      const mergedFloor2Equipments = {};
+      (FLOOR2_EQUIPMENTS || []).forEach((eq) => {
+        const rawLv = pf2 && pf2[eq.id] != null ? pf2[eq.id] : (legacy2FMap[eq.id] || 0);
+        mergedFloor2Equipments[eq.id] = clampEqLv(rawLv);
+      });
+
+      // 야외 테라스 베이스 테마 스킨 병합
+      const ptt = (parsed.terraceThemes && typeof parsed.terraceThemes === 'object' && !Array.isArray(parsed.terraceThemes))
+        ? parsed.terraceThemes
+        : {};
+      const validFloorIds = new Set((TERRACE_FLOOR_THEMES || []).map((t) => t.id));
+      const validRailIds = new Set((TERRACE_RAILING_THEMES || []).map((t) => t.id));
+      const mergedOwnedFloors = ['wood_basic'];
+      if (Array.isArray(ptt.ownedFloors)) {
+        ptt.ownedFloors.forEach((fid) => {
+          if (validFloorIds.has(fid) && !mergedOwnedFloors.includes(fid)) mergedOwnedFloors.push(fid);
+        });
+      }
+      const mergedOwnedRailings = ['iron_basic'];
+      if (Array.isArray(ptt.ownedRailings)) {
+        ptt.ownedRailings.forEach((rid) => {
+          if (validRailIds.has(rid) && !mergedOwnedRailings.includes(rid)) mergedOwnedRailings.push(rid);
+        });
+      }
+      const mergedActiveFloor = mergedOwnedFloors.includes(ptt.activeFloor) ? ptt.activeFloor : 'wood_basic';
+      const mergedActiveRailing = mergedOwnedRailings.includes(ptt.activeRailing) ? ptt.activeRailing : 'iron_basic';
+      const mergedTerraceThemes = {
+        ownedFloors: mergedOwnedFloors,
+        activeFloor: mergedActiveFloor,
+        ownedRailings: mergedOwnedRailings,
+        activeRailing: mergedActiveRailing
+      };
+
+      // 야외 테라스 감성 꾸미기 오브젝트 10종 병합
+      const ptd = (parsed.terraceDecors && typeof parsed.terraceDecors === 'object' && !Array.isArray(parsed.terraceDecors))
+        ? parsed.terraceDecors
+        : {};
+      const rawTdOwned = (ptd.owned && typeof ptd.owned === 'object') ? ptd.owned : {};
+      const rawTdPlaced = (ptd.placed && typeof ptd.placed === 'object') ? ptd.placed : {};
+      const mergedTdOwned = {};
+      const mergedTdPlaced = {};
+      (TERRACE_DECORS || []).forEach((dc) => {
+        if (rawTdOwned[dc.id]) {
+          mergedTdOwned[dc.id] = true;
+          mergedTdPlaced[dc.id] = rawTdPlaced[dc.id] !== false;
+        }
+      });
+      const mergedTerraceDecors = {
+        owned: mergedTdOwned,
+        placed: mergedTdPlaced
+      };
+
       const mergedSecondFloorSeenUnlock = Boolean(parsed.secondFloorSeenUnlock);
       const maxBuildStageIdx = Math.max(4, (BUILDING_STAGES && BUILDING_STAGES.length ? BUILDING_STAGES.length - 1 : 6));
       const mergedBuildingStage = Math.max(0, Math.min(maxBuildStageIdx, Math.floor(Number(parsed.buildingStage) || 0)));
@@ -490,6 +576,9 @@
         profile: mergedProfile,
         weeklyRecord: mergedWeekly,
         interiorEquipments: mergedInteriorEquipments,
+        floor2Equipments: mergedFloor2Equipments,
+        terraceThemes: mergedTerraceThemes,
+        terraceDecors: mergedTerraceDecors,
         secondFloorItems: mergedSecondFloorItems,
         secondFloorSeenUnlock: mergedSecondFloorSeenUnlock,
         franchises: mergedFranchises,
@@ -1266,7 +1355,26 @@
       }
       for (const k of Object.keys(dataObj.secondFloorItems)) {
         const v = Number(dataObj.secondFloorItems[k]);
-        if (!Number.isFinite(v) || v < 0 || v > 3) return false;
+        if (!Number.isFinite(v) || v < 0 || v > 5) return false;
+      }
+    }
+    if (typeof dataObj.floor2Equipments !== 'undefined') {
+      if (!dataObj.floor2Equipments || typeof dataObj.floor2Equipments !== 'object' || Array.isArray(dataObj.floor2Equipments)) {
+        return false;
+      }
+      for (const k of Object.keys(dataObj.floor2Equipments)) {
+        const v = Number(dataObj.floor2Equipments[k]);
+        if (!Number.isFinite(v) || v < 0 || v > 5) return false;
+      }
+    }
+    if (typeof dataObj.terraceThemes !== 'undefined') {
+      if (!dataObj.terraceThemes || typeof dataObj.terraceThemes !== 'object' || Array.isArray(dataObj.terraceThemes)) {
+        return false;
+      }
+    }
+    if (typeof dataObj.terraceDecors !== 'undefined') {
+      if (!dataObj.terraceDecors || typeof dataObj.terraceDecors !== 'object' || Array.isArray(dataObj.terraceDecors)) {
+        return false;
       }
     }
     if (typeof dataObj.beanMarketCount !== 'undefined') {
@@ -1615,122 +1723,308 @@
     };
   }
 
-  // ==================== 본점 [🏠 내부 바] 2층 테라스 라운지 5종 버프 & 업그레이드 ====================
+  // ==================== 본점 [🏠 내부 바] 2층 루프탑 & 야외 테라스 통합 버프·업그레이드·꾸미기 ====================
+  function ensureSecondFloorContainers() {
+    if (!state.floor2Equipments || typeof state.floor2Equipments !== 'object' || Array.isArray(state.floor2Equipments)) {
+      state.floor2Equipments = Object.fromEntries((FLOOR2_EQUIPMENTS || []).map((eq) => [eq.id, 0]));
+    }
+    if (!state.terraceThemes || typeof state.terraceThemes !== 'object' || Array.isArray(state.terraceThemes)) {
+      state.terraceThemes = {
+        ownedFloors: ['wood_basic'],
+        activeFloor: 'wood_basic',
+        ownedRailings: ['iron_basic'],
+        activeRailing: 'iron_basic'
+      };
+    }
+    if (!Array.isArray(state.terraceThemes.ownedFloors) || !state.terraceThemes.ownedFloors.includes('wood_basic')) {
+      state.terraceThemes.ownedFloors = ['wood_basic', ...(Array.isArray(state.terraceThemes.ownedFloors) ? state.terraceThemes.ownedFloors : [])];
+    }
+    if (!Array.isArray(state.terraceThemes.ownedRailings) || !state.terraceThemes.ownedRailings.includes('iron_basic')) {
+      state.terraceThemes.ownedRailings = ['iron_basic', ...(Array.isArray(state.terraceThemes.ownedRailings) ? state.terraceThemes.ownedRailings : [])];
+    }
+    if (!state.terraceThemes.ownedFloors.includes(state.terraceThemes.activeFloor)) {
+      state.terraceThemes.activeFloor = 'wood_basic';
+    }
+    if (!state.terraceThemes.ownedRailings.includes(state.terraceThemes.activeRailing)) {
+      state.terraceThemes.activeRailing = 'iron_basic';
+    }
+    if (!state.terraceDecors || typeof state.terraceDecors !== 'object' || Array.isArray(state.terraceDecors)) {
+      state.terraceDecors = { owned: {}, placed: {} };
+    }
+    if (!state.terraceDecors.owned || typeof state.terraceDecors.owned !== 'object') {
+      state.terraceDecors.owned = {};
+    }
+    if (!state.terraceDecors.placed || typeof state.terraceDecors.placed !== 'object') {
+      state.terraceDecors.placed = {};
+    }
+  }
+
   function getSecondFloorBuffs() {
-    const raw = state.secondFloorItems || {};
-    const unlocked = (Number(state.buildingStage) || 0) >= 6;
+    ensureSecondFloorContainers();
+    // 내부 바(건축 2단계 이상)가 열린 모든 계정에서 2층 루프탑 & 야외 테라스 즉시 개방!
+    const unlocked = (Number(state.buildingStage) || 0) >= 2;
+    const eqRaw = state.floor2Equipments || {};
+    const tt = state.terraceThemes;
+    const td = state.terraceDecors;
+
     const levels = {};
-    let totalLevel = 0;
-    let vibeBonus = 0;
+    let equipTotalLevel = 0;
+    let equipVibeBonus = 0;
     let menuPriceBonusPct = 0;
     let tipBonus = 0;
     let puzzleBeanBonusPct = 0;
     let puzzleBeanFlat = 0;
     let extraSeats = 0;
     let truckGoldBonusPct = 0;
+    let brunchSetChanceBonus = 0;
 
-    (SECOND_FLOOR_ITEMS || []).forEach((def) => {
-      const lv = Math.max(0, Math.min(3, Math.floor(Number(raw[def.id]) || 0)));
+    (FLOOR2_EQUIPMENTS || []).forEach((def) => {
+      const lv = Math.max(0, Math.min(5, Math.floor(Number(eqRaw[def.id]) || 0)));
       levels[def.id] = lv;
-      totalLevel += lv;
+      equipTotalLevel += lv;
       if (unlocked && lv > 0) {
         const spec = def.levels[lv - 1];
         if (spec) {
-          vibeBonus += spec.vibe || 0;
+          equipVibeBonus += spec.vibe || 0;
           menuPriceBonusPct += spec.menuPricePct || 0;
           tipBonus += spec.tipBonus || 0;
           puzzleBeanBonusPct += spec.puzzleBeanPct || 0;
           puzzleBeanFlat += spec.puzzleBeanFlat || 0;
           extraSeats += spec.extraSeats || 0;
           truckGoldBonusPct += spec.truckBonusPct || 0;
+          brunchSetChanceBonus += spec.brunchChance || 0;
         }
       }
     });
 
-    const maxTotalLevel = (SECOND_FLOOR_ITEMS ? SECOND_FLOOR_ITEMS.length : 5) * 3;
-    const isMaster = unlocked && totalLevel >= maxTotalLevel;
-    if (isMaster) {
-      vibeBonus += SECOND_FLOOR_MASTER_VIBE_BONUS || 100;
+    // 카테고리 A: 보유한 모든 테라스 바닥재 & 난간·조명 테마의 영구 분위기 누적 합산
+    let themeVibeBonus = 0;
+    let themeOwnedCount = 0;
+    (TERRACE_FLOOR_THEMES || []).forEach((t) => {
+      if (tt.ownedFloors.includes(t.id)) {
+        themeOwnedCount += 1;
+        if (unlocked) themeVibeBonus += t.vibe || 0;
+      }
+    });
+    (TERRACE_RAILING_THEMES || []).forEach((t) => {
+      if (tt.ownedRailings.includes(t.id)) {
+        themeOwnedCount += 1;
+        if (unlocked) themeVibeBonus += t.vibe || 0;
+      }
+    });
+
+    // 카테고리 B: 구매한 모든 야외 테라스 감성 소품의 영구 분위기 합산 (배치 OFF 보관 상태에서도 보너스 100% 유지!)
+    let decorVibeBonus = 0;
+    let decorOwnedCount = 0;
+    let decorPlacedCount = 0;
+    const ownedDecors = {};
+    const placedDecors = {};
+    (TERRACE_DECORS || []).forEach((d) => {
+      const isOwned = Boolean(td.owned[d.id]);
+      const isPlaced = isOwned && td.placed[d.id] !== false;
+      ownedDecors[d.id] = isOwned;
+      placedDecors[d.id] = isPlaced;
+      if (isOwned) {
+        decorOwnedCount += 1;
+        if (isPlaced) decorPlacedCount += 1;
+        if (unlocked) decorVibeBonus += d.vibe || 0;
+      }
+    });
+
+    const equipMaxLevel = (FLOOR2_EQUIPMENTS ? FLOOR2_EQUIPMENTS.length : 10) * 5; // 50레벨
+    const decorTotalCount = TERRACE_DECORS ? TERRACE_DECORS.length : 10;
+    const themeTotalCount = (TERRACE_FLOOR_THEMES ? TERRACE_FLOOR_THEMES.length : 4) + (TERRACE_RAILING_THEMES ? TERRACE_RAILING_THEMES.length : 4);
+    const isEquipMaster = unlocked && equipTotalLevel >= equipMaxLevel;
+    const isDecorMaster = unlocked && decorOwnedCount >= decorTotalCount;
+    const isMaster = isEquipMaster;
+
+    let vibeBonus = equipVibeBonus + themeVibeBonus + decorVibeBonus;
+    if (isEquipMaster) {
+      vibeBonus += SECOND_FLOOR_MASTER_VIBE_BONUS || 150;
     }
 
     return {
       unlocked,
       levels,
-      totalLevel,
-      maxTotalLevel,
+      totalLevel: equipTotalLevel,
+      maxTotalLevel: equipMaxLevel,
+      equipTotalLevel,
+      equipMaxLevel,
+      equipVibeBonus,
+      themeVibeBonus,
+      decorVibeBonus,
+      themeOwnedCount,
+      themeTotalCount,
+      decorOwnedCount,
+      decorPlacedCount,
+      decorTotalCount,
+      isEquipMaster,
+      isDecorMaster,
       isMaster,
-      masterBonusVibe: isMaster ? (SECOND_FLOOR_MASTER_VIBE_BONUS || 100) : 0,
-      showNewBadge: Boolean(unlocked && !state.secondFloorSeenUnlock && totalLevel === 0),
+      masterBonusVibe: isEquipMaster ? (SECOND_FLOOR_MASTER_VIBE_BONUS || 150) : 0,
+      showNewBadge: Boolean(unlocked && !state.secondFloorSeenUnlock && equipTotalLevel === 0 && decorOwnedCount === 0),
       vibeBonus,
       menuPriceBonusPct,
       tipBonus,
       puzzleBeanBonusPct,
       puzzleBeanFlat,
       extraSeats,
-      truckGoldBonusPct
+      truckGoldBonusPct,
+      brunchSetChanceBonus,
+      activeFloor: tt.activeFloor || 'wood_basic',
+      activeRailing: tt.activeRailing || 'iron_basic',
+      ownedFloors: [...tt.ownedFloors],
+      ownedRailings: [...tt.ownedRailings],
+      ownedDecors,
+      placedDecors
     };
   }
 
   function markSecondFloorSeen() {
-    if (!state.secondFloorSeenUnlock && (Number(state.buildingStage) || 0) >= 6) {
+    if (!state.secondFloorSeenUnlock && (Number(state.buildingStage) || 0) >= 2) {
       state.secondFloorSeenUnlock = true;
       save();
     }
   }
 
-  function upgradeSecondFloorItem(itemId) {
-    const def = SECOND_FLOOR_ITEM_MAP && SECOND_FLOOR_ITEM_MAP[itemId];
-    if (!def) return { ok: false, reason: '존재하지 않는 2층 인테리어 항목입니다.' };
-    if ((Number(state.buildingStage) || 0) < 6) {
+  function upgradeFloor2Equipment(equipId) {
+    const def = FLOOR2_EQUIPMENT_MAP && FLOOR2_EQUIPMENT_MAP[equipId];
+    if (!def) return { ok: false, reason: '존재하지 않는 2층 설비입니다.' };
+    if ((Number(state.buildingStage) || 0) < 2) {
       return {
         ok: false,
         locked: true,
-        reason: '🏗️ 본점 데크 건축 7단계(2층 테라스 컨테이너) 완공 시 2층 공간 꾸미기가 열립니다!'
+        reason: '🏗️ 건축 2단계(옐로우 컨테이너) 완공 후 2층 설비를 설치할 수 있어요!'
       };
     }
-    if (!state.secondFloorItems || typeof state.secondFloorItems !== 'object') {
-      state.secondFloorItems = {
-        panorama_bar: 0,
-        brunch_sofa: 0,
-        siphon_lab: 0,
-        rooftop_firepit: 0,
-        tube_audio_neon: 0
-      };
-    }
-    const curLv = Math.max(0, Math.min(3, Math.floor(Number(state.secondFloorItems[itemId]) || 0)));
-    if (curLv >= 3) {
-      return { ok: false, reason: '이미 Lv.3 최고 등급으로 완성된 공간이에요!' };
+    ensureSecondFloorContainers();
+    const curLv = Math.max(0, Math.min(5, Math.floor(Number(state.floor2Equipments[equipId]) || 0)));
+    if (curLv >= 5) {
+      return { ok: false, reason: '이미 Lv.5 최고 마스터 등급으로 완공된 설비예요!' };
     }
 
     const prevBuffs = getSecondFloorBuffs();
     const nextSpec = def.levels[curLv];
-    const lackGold = state.gold < (nextSpec.goldCost || 0);
-    const lackBeans = state.beans < (nextSpec.beanCost || 0);
+    const needGold = nextSpec.goldCost || 0;
+    const needBeans = nextSpec.beanCost || 0;
+    const lackGold = state.gold < needGold;
+    const lackBeans = state.beans < needBeans;
     if (lackGold || lackBeans) {
       const missing = lackGold && lackBeans ? 'both' : lackBeans ? 'beans' : 'gold';
       const reason =
         missing === 'both'
-          ? `골드(${nextSpec.goldCost.toLocaleString()}G)와 원두(${nextSpec.beanCost}개)가 부족해요!`
+          ? `골드(${needGold.toLocaleString()}G)와 원두(${needBeans}개)가 부족해요!`
           : lackBeans
-            ? `원두가 ${nextSpec.beanCost - Math.floor(state.beans)}개 부족해요! 사천성 퍼즐이나 도매상에서 원두를 준비해 보세요!`
-            : `골드가 ${(nextSpec.goldCost - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
+            ? `원두가 ${needBeans - Math.floor(state.beans)}개 부족해요! 사천성 퍼즐이나 도매상에서 원두를 준비해 보세요!`
+            : `골드가 ${(needGold - Math.floor(state.gold)).toLocaleString()}G 부족해요!`;
       return { ok: false, missing, reason, nextSpec };
     }
 
-    state.gold -= nextSpec.goldCost || 0;
-    state.beans -= nextSpec.beanCost || 0;
-    state.secondFloorItems[itemId] = curLv + 1;
+    state.gold -= needGold;
+    state.beans -= needBeans;
+    state.floor2Equipments[equipId] = curLv + 1;
     state.secondFloorSeenUnlock = true;
     save();
 
     const afterBuffs = getSecondFloorBuffs();
     return {
       ok: true,
+      equip: def,
       item: def,
       newLevel: curLv + 1,
       tierSpec: nextSpec,
-      justMasteredAll: !prevBuffs.isMaster && afterBuffs.isMaster
+      justMasteredAll: !prevBuffs.isEquipMaster && afterBuffs.isEquipMaster
     };
+  }
+
+  // 하위 호환 별칭
+  const upgradeSecondFloorItem = upgradeFloor2Equipment;
+
+  function buyOrSelectTerraceTheme(category, themeId) {
+    if ((Number(state.buildingStage) || 0) < 2) {
+      return { ok: false, reason: '건축 2단계 이상에서 2층 테라스 테마를 변경할 수 있어요!' };
+    }
+    ensureSecondFloorContainers();
+    const isFloor = category === 'floor';
+    const map = isFloor ? TERRACE_FLOOR_THEME_MAP : TERRACE_RAILING_THEME_MAP;
+    const def = map && map[themeId];
+    if (!def) return { ok: false, reason: '존재하지 않는 테라스 테마입니다.' };
+
+    const ownedArr = isFloor ? state.terraceThemes.ownedFloors : state.terraceThemes.ownedRailings;
+    const alreadyOwned = ownedArr.includes(themeId);
+
+    if (alreadyOwned) {
+      if (isFloor) state.terraceThemes.activeFloor = themeId;
+      else state.terraceThemes.activeRailing = themeId;
+      state.secondFloorSeenUnlock = true;
+      save();
+      return { ok: true, action: 'selected', category, theme: def };
+    }
+
+    const cost = def.goldCost || 0;
+    if (state.gold < cost) {
+      return {
+        ok: false,
+        missing: 'gold',
+        reason: `골드가 ${(cost - Math.floor(state.gold)).toLocaleString()}G 부족해요! (필요: ${cost.toLocaleString()}G)`
+      };
+    }
+
+    state.gold -= cost;
+    ownedArr.push(themeId);
+    if (isFloor) state.terraceThemes.activeFloor = themeId;
+    else state.terraceThemes.activeRailing = themeId;
+    state.secondFloorSeenUnlock = true;
+    save();
+    return { ok: true, action: 'purchased', category, theme: def, vibeGain: def.vibe || 0 };
+  }
+
+  function buyTerraceDecor(decorId) {
+    if ((Number(state.buildingStage) || 0) < 2) {
+      return { ok: false, reason: '건축 2단계 이상에서 야외 테라스를 꾸밀 수 있어요!' };
+    }
+    ensureSecondFloorContainers();
+    const def = TERRACE_DECOR_MAP && TERRACE_DECOR_MAP[decorId];
+    if (!def) return { ok: false, reason: '존재하지 않는 테라스 소품입니다.' };
+    if (state.terraceDecors.owned[decorId]) {
+      return { ok: false, reason: '이미 보유 중인 테라스 소품이에요!' };
+    }
+
+    const cost = def.goldCost || 0;
+    if (state.gold < cost) {
+      return {
+        ok: false,
+        missing: 'gold',
+        reason: `골드가 ${(cost - Math.floor(state.gold)).toLocaleString()}G 부족해요! (필요: ${cost.toLocaleString()}G)`
+      };
+    }
+
+    state.gold -= cost;
+    state.terraceDecors.owned[decorId] = true;
+    state.terraceDecors.placed[decorId] = true;
+    state.secondFloorSeenUnlock = true;
+    save();
+
+    const afterBuffs = getSecondFloorBuffs();
+    return {
+      ok: true,
+      decor: def,
+      vibeGain: def.vibe || 0,
+      placed: true,
+      allDecorsOwned: afterBuffs.isDecorMaster
+    };
+  }
+
+  function toggleTerraceDecor(decorId) {
+    ensureSecondFloorContainers();
+    const def = TERRACE_DECOR_MAP && TERRACE_DECOR_MAP[decorId];
+    if (!def || !state.terraceDecors.owned[decorId]) {
+      return { ok: false, reason: '먼저 해당 테라스 소품을 구매해 주세요!' };
+    }
+    const nextPlaced = state.terraceDecors.placed[decorId] === false;
+    state.terraceDecors.placed[decorId] = nextPlaced;
+    save();
+    return { ok: true, decor: def, placed: nextPlaced };
   }
 
   function getWeatherBuffs() {
@@ -3312,7 +3606,7 @@
       extraDropGold,
       interiorBuffs: {
         ...ib,
-        brunchSetChance: Math.min(0.85, ib.brunchSetChance + sb.brunchSetChanceBonus)
+        brunchSetChance: Math.min(0.85, ib.brunchSetChance + sb.brunchSetChanceBonus + (sf.brunchSetChanceBonus || 0))
       },
       secondFloorBuffs: sf,
       hqBuildBuffs: {
@@ -3989,7 +4283,11 @@
     upgradeInteriorEquipment,
     getSecondFloorBuffs,
     markSecondFloorSeen,
+    upgradeFloor2Equipment,
     upgradeSecondFloorItem,
+    buyOrSelectTerraceTheme,
+    buyTerraceDecor,
+    toggleTerraceDecor,
     getTruckRewardGold,
     getDeckSpec,
     getNextDeckSpec,

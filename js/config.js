@@ -1741,83 +1741,355 @@
 
   const INTERIOR_EQUIPMENT_MAP = Object.fromEntries(INTERIOR_EQUIPMENTS.map((e) => [e.id, e]));
 
-  // ==================== 본점 [🏠 내부 바] 2층 테라스 라운지 5종 꾸미기·설비 슬롯 (Lv.0 -> Lv.1~3, 총 15레벨) ====================
-  // 본점 데크 건축 7단계(stage >= 6) 완공 시 해금 · 모든 수익 보너스는 합연산 적용 · 11개 지점 시간당 로열티와 완전 분리!
-  const SECOND_FLOOR_MASTER_VIBE_BONUS = 100;
-  const SECOND_FLOOR_ITEMS = [
+  // ==================== 본점 [🏠 내부 바] 2층 루프탑 & 야외 테라스 확장 데이터 ====================
+  // 1) 2층 전용 설비: 1층 설비(N=5종, 25레벨)의 정확히 2배 규모 (2N=10종 × 5레벨 = 총 50레벨)
+  //    모든 수익·단가·원두·분위기·물류 보너스는 기존 합연산 풀에 합산되며, 11개 지점 시간당 로열티와 완전 분리!
+  const SECOND_FLOOR_MASTER_VIBE_BONUS = 150;
+  const FLOOR2_EQUIPMENTS = [
     {
-      id: 'panorama_bar',
-      name: '마이산 파노라마 폴딩도어 & 통창 바 테이블',
-      shortName: '파노라마 통창 바',
-      zoneName: '창가 스카이뷰 존',
-      icon: '🪟',
-      effectUnit: '분위기 · 본점 단가',
+      id: 'coldbrew_tower',
+      name: '스페셜티 콜드브루 워터드립 타워',
+      shortName: '콜드브루 타워',
+      zoneName: '2층 브루잉 바',
+      icon: '💧',
+      effectUnit: '사천성 원두 · 분위기',
       levels: [
-        { lv: 1, title: '개방형 우드 창가 바석',       goldCost: 350000,  beanCost: 0,  vibe: 35,  menuPricePct: 0.08, label: '분위기 +35✨ · 본점 단가 +8%' },
-        { lv: 2, title: '마이산 뷰 통유리 폴딩도어',    goldCost: 750000,  beanCost: 40, vibe: 80,  menuPricePct: 0.18, label: '분위기 +80✨ · 본점 단가 +18%' },
-        { lv: 3, title: '황금빛 루프탑 스카이 바',      goldCost: 1400000, beanCost: 90, vibe: 150, menuPricePct: 0.30, label: '분위기 +150✨ · 본점 단가 +30%' }
+        { lv: 1, title: '유리 싱글 워터드립',           goldCost: 300000,  beanCost: 0,   puzzleBeanPct: 0.04, vibe: 15,  label: '원두 보상 +4% · 분위기 +15✨' },
+        { lv: 2, title: '브라스 트윈 더치 타워',         goldCost: 550000,  beanCost: 0,   puzzleBeanPct: 0.08, vibe: 32,  label: '원두 보상 +8% · 분위기 +32✨' },
+        { lv: 3, title: '3구 크리스탈 콜드브루 타워',    goldCost: 950000,  beanCost: 0,   puzzleBeanPct: 0.13, vibe: 52,  label: '원두 보상 +13% · 분위기 +52✨' },
+        { lv: 4, title: '진안 약수 항온 워터드립',       goldCost: 1500000, beanCost: 40,  puzzleBeanPct: 0.19, vibe: 78,  label: '원두 보상 +19% · 분위기 +78✨' },
+        { lv: 5, title: '24K 골드 마스터 워터드립 타워', goldCost: 2300000, beanCost: 90,  puzzleBeanPct: 0.26, vibe: 110, label: '원두 보상 +26% · 분위기 +110✨' }
       ],
-      desc: '진안 마이산 능선이 한눈에 펼쳐지는 폴딩도어와 창가 바 좌석으로 본점 음료·브런치 단가를 높입니다.'
+      desc: '한 방울씩 정성껏 추출되는 스페셜티 워터드립 타워로 사천성 원두 수급량과 라운지 품격을 높입니다.'
     },
     {
-      id: 'brunch_sofa',
-      name: '브루레이어스 2층 브런치 소파 & 플랜테리어 존',
-      shortName: '브런치 가든 소파존',
-      zoneName: '실내 가든 라운지',
-      icon: '🛋️',
-      effectUnit: '분위기 · 단가 · 단골 팁',
-      levels: [
-        { lv: 1, title: '원목 2인 브런치 테이블',       goldCost: 380000,  beanCost: 0,   vibe: 40,  menuPricePct: 0.07, tipBonus: 0.03, label: '분위기 +40✨ · 단가 +7% · 팁 +3%' },
-        { lv: 2, title: '감성 패브릭 라운지 소파',      goldCost: 800000,  beanCost: 45,  vibe: 90,  menuPricePct: 0.15, tipBonus: 0.06, label: '분위기 +90✨ · 단가 +15% · 팁 +6%' },
-        { lv: 3, title: '고원 온실 가든 소파존',        goldCost: 1500000, beanCost: 100, vibe: 165, menuPricePct: 0.25, tipBonus: 0.10, label: '분위기 +165✨ · 단가 +25% · 팁 +10%' }
-      ],
-      desc: '초록 식물이 가득한 2층 온실 소파 라운지로 본점 메뉴 단가와 손님 팁 확률을 함께 끌어올립니다.'
-    },
-    {
-      id: 'siphon_lab',
-      name: '스페셜티 사이폰 & 콜드브루 타워 연구대',
-      shortName: '사이폰 & 더치 연구대',
-      zoneName: '2층 브루잉 연구소',
+      id: 'siphon_station',
+      name: '골드 사이폰 브루잉 스테이션',
+      shortName: '사이폰 스테이션',
+      zoneName: '2층 브루잉 바',
       icon: '⚗️',
-      effectUnit: '분위기 · 퍼즐 원두',
+      effectUnit: '음료·브런치 단가 · 분위기',
       levels: [
-        { lv: 1, title: '우드 핸드드립 스탠드',         goldCost: 420000,  beanCost: 0,   vibe: 35,  puzzleBeanPct: 0.06, label: '분위기 +35✨ · 사천성 원두 +6%' },
-        { lv: 2, title: '더치 워터드립 유리 타워',      goldCost: 880000,  beanCost: 55,  vibe: 80,  puzzleBeanPct: 0.13, label: '분위기 +80✨ · 사천성 원두 +13%' },
-        { lv: 3, title: '골드 사이폰 브루잉 바',        goldCost: 1650000, beanCost: 120, vibe: 150, puzzleBeanPct: 0.22, label: '분위기 +150✨ · 사천성 원두 +22%' }
+        { lv: 1, title: '싱글 알코올 램프 사이폰',       goldCost: 320000,  beanCost: 0,   menuPricePct: 0.04, vibe: 16,  label: '본점 단가 +4% · 분위기 +16✨' },
+        { lv: 2, title: '할로겐 2구 사이폰 바',          goldCost: 580000,  beanCost: 0,   menuPricePct: 0.09, vibe: 34,  label: '본점 단가 +9% · 분위기 +34✨' },
+        { lv: 3, title: '골드 프레임 3구 사이폰',        goldCost: 1000000, beanCost: 0,   menuPricePct: 0.15, vibe: 55,  label: '본점 단가 +15% · 분위기 +55✨' },
+        { lv: 4, title: '스마트 빔 히터 사이폰 랩',      goldCost: 1600000, beanCost: 45,  menuPricePct: 0.22, vibe: 82,  label: '본점 단가 +22% · 분위기 +82✨' },
+        { lv: 5, title: '로얄 골드 5구 사이폰 스테이션', goldCost: 2400000, beanCost: 95,  menuPricePct: 0.30, vibe: 115, label: '본점 단가 +30% · 분위기 +115✨' }
       ],
-      desc: '방울방울 추출되는 콜드브루 타워와 사이폰 램프 연구대로 사천성 클리어 원두 효율을 강화합니다.'
+      desc: '붉은 할로겐 불빛과 진공 추출 퍼포먼스로 본점 음료·브런치 판매 단가를 끌어올립니다.'
     },
     {
-      id: 'rooftop_firepit',
-      name: '루프탑 테라스 불멍 파이어핏 & 파라솔 좌석',
-      shortName: '루프탑 불멍 & 파라솔',
-      zoneName: '야외 루프탑 데크',
-      icon: '🔥',
-      effectUnit: '분위기 · 수용 좌석 · 팁',
+      id: 'baking_oven',
+      name: '브루레이어스 컨벡션 베이킹 오븐',
+      shortName: '컨벡션 베이킹 오븐',
+      zoneName: '2층 브런치 키친',
+      icon: '🥐',
+      effectUnit: '단가 · 브런치 2배 · 분위기',
       levels: [
-        { lv: 1, title: '우드 캠핑 체어 세트',          goldCost: 400000,  beanCost: 0,   vibe: 45,  extraSeats: 2, tipBonus: 0.03, label: '분위기 +45✨ · 좌석 +2명 · 팁 +3%' },
-        { lv: 2, title: '화이트 대형 파라솔 데크',      goldCost: 850000,  beanCost: 50,  vibe: 100, extraSeats: 4, tipBonus: 0.06, label: '분위기 +100✨ · 좌석 +4명 · 팁 +6%' },
-        { lv: 3, title: '감성 불멍 화로 & 랜턴 라운지', goldCost: 1600000, beanCost: 110, vibe: 185, extraSeats: 6, tipBonus: 0.10, label: '분위기 +185✨ · 좌석 +6명 · 팁 +10%' }
+        { lv: 1, title: '미니 데크 베이킹 오븐',         goldCost: 350000,  beanCost: 0,   menuPricePct: 0.05, brunchChance: 0.02, vibe: 18,  label: '단가 +5% · 브런치 2배 +2% · +18✨' },
+        { lv: 2, title: '스팀 컨벡션 크루아상 오븐',     goldCost: 620000,  beanCost: 0,   menuPricePct: 0.10, brunchChance: 0.04, vibe: 36,  label: '단가 +10% · 브런치 2배 +4% · +36✨' },
+        { lv: 3, title: '2단 브루레이어스 아티장 오븐',  goldCost: 1050000, beanCost: 0,   menuPricePct: 0.16, brunchChance: 0.06, vibe: 58,  label: '단가 +16% · 브런치 2배 +6% · +58✨' },
+        { lv: 4, title: '스톤 데크 유러피언 오븐',       goldCost: 1700000, beanCost: 50,  menuPricePct: 0.23, brunchChance: 0.08, vibe: 85,  label: '단가 +23% · 브런치 2배 +8% · +85✨' },
+        { lv: 5, title: '마스터 골드 컨벡션 베이커리 덱', goldCost: 2500000, beanCost: 100, menuPricePct: 0.32, brunchChance: 0.10, vibe: 120, label: '단가 +32% · 브런치 2배 +10% · +120✨' }
       ],
-      desc: '야외 루프탑 테라스에 파라솔과 따뜻한 불멍 파이어핏을 놓아 수용 인원과 팁 만족도를 높입니다.'
+      desc: '갓 구운 버터 크루아상 향기로 본점 단가와 브런치 세트 2배 주문 확률을 높입니다.'
     },
     {
-      id: 'tube_audio_neon',
-      name: '빈티지 진공관 오디오 & 네온 포토존',
-      shortName: '진공관 오디오 & 네온',
-      zoneName: '루프탑 사운드 & 포토월',
+      id: 'salad_prep_bar',
+      name: '수제 샌드위치 & 샐러드 콜드 프렙 바',
+      shortName: '샌드위치·샐러드 바',
+      zoneName: '2층 브런치 키친',
+      icon: '🥗',
+      effectUnit: '손님 팁 확률 · 분위기',
+      levels: [
+        { lv: 1, title: '신선 채소 콜드 바트',           goldCost: 340000,  beanCost: 0,   tipBonus: 0.015, vibe: 18,  label: '손님 팁 +1.5% · 분위기 +18✨' },
+        { lv: 2, title: '진안 고원 샐러드 프렙 테이블',  goldCost: 600000,  beanCost: 0,   tipBonus: 0.030, vibe: 38,  label: '손님 팁 +3% · 분위기 +38✨' },
+        { lv: 3, title: '리코타 & 파니니 콜드 스테이션', goldCost: 1020000, beanCost: 0,   tipBonus: 0.045, vibe: 62,  label: '손님 팁 +4.5% · 분위기 +62✨' },
+        { lv: 4, title: '글래스 가드 셰프 프렙 바',      goldCost: 1650000, beanCost: 45,  tipBonus: 0.065, vibe: 90,  label: '손님 팁 +6.5% · 분위기 +90✨' },
+        { lv: 5, title: '시그니처 올가닉 브런치 프렙 바', goldCost: 2450000, beanCost: 95,  tipBonus: 0.090, vibe: 125, label: '손님 팁 +9% · 분위기 +125✨' }
+      ],
+      desc: '진안 고원 신선 채소와 리코타 브런치 플레이팅으로 손님 만족도와 팁 확률을 높입니다.'
+    },
+    {
+      id: 'hongsam_ade_machine',
+      name: '진안 홍삼·생과일 착즙 & 에이드 머신',
+      shortName: '홍삼·생과일 에이드기',
+      zoneName: '2층 라운지 카운터',
+      icon: '🍹',
+      effectUnit: '단가 · 커피부릉 물류',
+      levels: [
+        { lv: 1, title: '저속 생과일 착즙기',            goldCost: 380000,  beanCost: 0,   menuPricePct: 0.05, truckBonusPct: 0.05, vibe: 20,  label: '단가 +5% · 물류 +5% · +20✨' },
+        { lv: 2, title: '진안 오미자·사과 스파클링 탭',  goldCost: 680000,  beanCost: 0,   menuPricePct: 0.10, truckBonusPct: 0.10, vibe: 40,  label: '단가 +10% · 물류 +10% · +40✨' },
+        { lv: 3, title: '홍삼청 블렌딩 에이드 디스펜서', goldCost: 1150000, beanCost: 0,   menuPricePct: 0.16, truckBonusPct: 0.16, vibe: 65,  label: '단가 +16% · 물류 +16% · +65✨' },
+        { lv: 4, title: '트윈 쿨링 수제청 탄산 스테이션', goldCost: 1800000, beanCost: 50,  menuPricePct: 0.23, truckBonusPct: 0.23, vibe: 95,  label: '단가 +23% · 물류 +23% · +95✨' },
+        { lv: 5, title: '골든 진안 홍삼·생과일 엘릭서 바', goldCost: 2650000, beanCost: 110, menuPricePct: 0.32, truckBonusPct: 0.30, vibe: 130, label: '단가 +32% · 물류 +30% · +130✨' }
+      ],
+      desc: '진안 특산 홍삼청·오미자·고원 사과 착즙 음료로 매장 단가와 커피부릉 케이터링 보상을 강화합니다.'
+    },
+    {
+      id: 'gelato_showcase',
+      name: '수제 젤라또 & 디저트 쇼케이스',
+      shortName: '젤라또 쇼케이스',
+      zoneName: '2층 라운지 홀',
+      icon: '🍨',
+      effectUnit: '분위기 · 손님 팁 확률',
+      levels: [
+        { lv: 1, title: '미니 마카롱·타르트 진열장',          goldCost: 400000,  beanCost: 0,   vibe: 25,  tipBonus: 0.015, label: '분위기 +25✨ · 손님 팁 +1.5%' },
+        { lv: 2, title: '6구 수제 젤라또 쇼케이스',           goldCost: 720000,  beanCost: 0,   vibe: 52,  tipBonus: 0.030, label: '분위기 +52✨ · 손님 팁 +3%' },
+        { lv: 3, title: '커브드 글래스 디저트 부티크',        goldCost: 1200000, beanCost: 0,   vibe: 85,  tipBonus: 0.045, label: '분위기 +85✨ · 손님 팁 +4.5%' },
+        { lv: 4, title: '12구 장인 젤라또 쇼케이스',          goldCost: 1900000, beanCost: 55,  vibe: 125, tipBonus: 0.065, label: '분위기 +125✨ · 손님 팁 +6.5%' },
+        { lv: 5, title: '골드 프레임 파티세리 쇼케이스',      goldCost: 2750000, beanCost: 115, vibe: 175, tipBonus: 0.090, label: '분위기 +175✨ · 손님 팁 +9%' }
+      ],
+      desc: '알록달록한 수제 젤라또와 타르트 쇼케이스로 실내 라운지의 달콤한 분위기와 팁을 높입니다.'
+    },
+    {
+      id: 'nitro_tap_bar',
+      name: '루프탑 나이트로(질소) 커피 탭 바',
+      shortName: '루프탑 나이트로 탭 바',
+      zoneName: '야외 루프탑 바',
+      icon: '🍺',
+      effectUnit: '단가 · 수용 좌석 · 분위기',
+      levels: [
+        { lv: 1, title: '싱글 나이트로 콜드브루 탭',      goldCost: 420000,  beanCost: 0,   menuPricePct: 0.05, extraSeats: 1, vibe: 22,  label: '단가 +5% · 좌석 +1석 · +22✨' },
+        { lv: 2, title: '더블 크레마 캐스케이드 탭',      goldCost: 760000,  beanCost: 0,   menuPricePct: 0.11, extraSeats: 2, vibe: 45,  label: '단가 +11% · 좌석 +2석 · +45✨' },
+        { lv: 3, title: '테라스 오크 배럴 나이트로 바',   goldCost: 1280000, beanCost: 0,   menuPricePct: 0.18, extraSeats: 3, vibe: 72,  label: '단가 +18% · 좌석 +3석 · +72✨' },
+        { lv: 4, title: '칠링 브라스 4구 드래프트 바',    goldCost: 2000000, beanCost: 60,  menuPricePct: 0.26, extraSeats: 4, vibe: 105, label: '단가 +26% · 좌석 +4석 · +105✨' },
+        { lv: 5, title: '황금 루프탑 시그니처 드래프트 바', goldCost: 2850000, beanCost: 120, menuPricePct: 0.35, extraSeats: 6, vibe: 145, label: '단가 +35% · 좌석 +6석 · +145✨' }
+      ],
+      desc: '야외 루프탑 폴딩도어 옆에서 부드러운 거품의 나이트로 커피를 따라주며 좌석과 단가를 확장합니다.'
+    },
+    {
+      id: 'pourover_robot',
+      name: '자동 핸드드립 푸어오버 로봇 바',
+      shortName: '푸어오버 로봇 바',
+      zoneName: '2층 스페셜티 바',
+      icon: '🤖',
+      effectUnit: '판당 추가 원두 · 원두%',
+      levels: [
+        { lv: 1, title: '1축 정밀 스파이럴 드립 암',        goldCost: 450000,  beanCost: 0,   puzzleBeanFlat: 1, puzzleBeanPct: 0.03, vibe: 22,  label: '판당 +1원두 · 원두 +3% · +22✨' },
+        { lv: 2, title: '듀얼 노즐 스마트 푸어오버',        goldCost: 820000,  beanCost: 0,   puzzleBeanFlat: 2, puzzleBeanPct: 0.06, vibe: 46,  label: '판당 +2원두 · 원두 +6% · +46✨' },
+        { lv: 3, title: '바리스타 모션 복제 로봇 암',       goldCost: 1380000, beanCost: 0,   puzzleBeanFlat: 3, puzzleBeanPct: 0.10, vibe: 75,  label: '판당 +3원두 · 원두 +10% · +75✨' },
+        { lv: 4, title: '트윈 레일 AI 핸드드립 스테이션',   goldCost: 2150000, beanCost: 65,  puzzleBeanFlat: 5, puzzleBeanPct: 0.15, vibe: 110, label: '판당 +5원두 · 원두 +15% · +110✨' },
+        { lv: 5, title: '골드 마에스트로 듀얼 로봇 바',     goldCost: 2900000, beanCost: 130, puzzleBeanFlat: 7, puzzleBeanPct: 0.20, vibe: 150, label: '판당 +7원두 · 원두 +20% · +150✨' }
+      ],
+      desc: '정교한 나선형 물줄기를 재현하는 로봇 드립 바로 사천성 클리어 원두 획득량을 탄탄하게 늘립니다.'
+    },
+    {
+      id: 'aging_cellar',
+      name: '스페셜티 원두 에이징 숙성 셀러',
+      shortName: '원두 에이징 셀러',
+      zoneName: '2층 우드 벽면 셀러',
+      icon: '🍷',
+      effectUnit: '사천성 원두 · 분위기',
+      levels: [
+        { lv: 1, title: '오크 원두 보관 캐비닛',            goldCost: 480000,  beanCost: 0,   puzzleBeanPct: 0.04, vibe: 26,  label: '원두 보상 +4% · 분위기 +26✨' },
+        { lv: 2, title: '항온항습 생두 에이징 룸',          goldCost: 860000,  beanCost: 0,   puzzleBeanPct: 0.08, vibe: 55,  label: '원두 보상 +8% · 분위기 +55✨' },
+        { lv: 3, title: '배럴 에이징 리저브 원두 셀러',     goldCost: 1450000, beanCost: 0,   puzzleBeanPct: 0.13, vibe: 90,  label: '원두 보상 +13% · 분위기 +90✨' },
+        { lv: 4, title: '글래스 월 리저브 빈 볼트',         goldCost: 2250000, beanCost: 70,  puzzleBeanPct: 0.19, vibe: 130, label: '원두 보상 +19% · 분위기 +130✨' },
+        { lv: 5, title: '진안고원 그랑크뤼 마스터 셀러',    goldCost: 2950000, beanCost: 140, puzzleBeanPct: 0.26, vibe: 180, label: '원두 보상 +26% · 분위기 +180✨' }
+      ],
+      desc: '최적의 온·습도로 스페셜티 원두를 숙성시키는 벽면 셀러로 원두 가치와 분위기를 끌어올립니다.'
+    },
+    {
+      id: 'tube_hifi_system',
+      name: '진공관 하이파이 사운드 & 로스터리 시스템',
+      shortName: '진공관 하이파이 시스템',
+      zoneName: '계단 옆 사운드 존',
       icon: '🎶',
-      effectUnit: '분위기 · 물류 · 추가 원두',
+      effectUnit: '분위기 · 커피부릉 물류',
       levels: [
-        { lv: 1, title: '원목 미니 스피커',                      goldCost: 450000,  beanCost: 0,   vibe: 50,  truckBonusPct: 0.10, puzzleBeanFlat: 2, label: '분위기 +50✨ · 물류 +10% · 퍼즐 원두 +2개' },
-        { lv: 2, title: 'LP 턴테이블 사운드 부스',               goldCost: 920000,  beanCost: 60,  vibe: 110, truckBonusPct: 0.20, puzzleBeanFlat: 5, label: '분위기 +110✨ · 물류 +20% · 퍼즐 원두 +5개' },
-        { lv: 3, title: '커피브루 시그니처 네온 & 진공관 사운드 월', goldCost: 1800000, beanCost: 130, vibe: 200, truckBonusPct: 0.35, puzzleBeanFlat: 8, label: '분위기 +200✨ · 물류 +35% · 퍼즐 원두 +8개' }
+        { lv: 1, title: '원목 북쉘프 스피커 & 샘플러',      goldCost: 500000,  beanCost: 0,   vibe: 30,  truckBonusPct: 0.05, label: '분위기 +30✨ · 물류 +5%' },
+        { lv: 2, title: '아날로그 LP 턴테이블 부스',        goldCost: 900000,  beanCost: 0,   vibe: 62,  truckBonusPct: 0.10, label: '분위기 +62✨ · 물류 +10%' },
+        { lv: 3, title: '웜글로우 진공관 앰프 & 아로마 랙', goldCost: 1500000, beanCost: 0,   vibe: 100, truckBonusPct: 0.16, label: '분위기 +100✨ · 물류 +16%' },
+        { lv: 4, title: '우드 혼 스피커 하이파이 월',       goldCost: 2350000, beanCost: 75,  vibe: 145, truckBonusPct: 0.23, label: '분위기 +145✨ · 물류 +23%' },
+        { lv: 5, title: '골드 진공관 마스터 사운드 시스템', goldCost: 3000000, beanCost: 150, vibe: 200, truckBonusPct: 0.30, label: '분위기 +200✨ · 물류 +30%' }
       ],
-      desc: '따뜻한 진공관 선율과 네온 포토월로 물류 출동 보너스와 사천성 판당 추가 원두를 제공합니다.'
+      desc: '계단 옆 라운지를 감싸는 따뜻한 진공관 선율과 아로마 로스팅으로 매장 분위기와 물류 보상을 높입니다.'
     }
   ];
 
-  const SECOND_FLOOR_ITEM_MAP = Object.fromEntries(SECOND_FLOOR_ITEMS.map((e) => [e.id, e]));
+  const FLOOR2_EQUIPMENT_MAP = Object.fromEntries(FLOOR2_EQUIPMENTS.map((e) => [e.id, e]));
+  // 하위 호환 별칭 유지
+  const SECOND_FLOOR_ITEMS = FLOOR2_EQUIPMENTS;
+  const SECOND_FLOOR_ITEM_MAP = FLOOR2_EQUIPMENT_MAP;
+
+  // 2) 카테고리 A — 야외 테라스 베이스 테마 스킨 (보유 시 영구 분위기 누적 + 언제든 외형 교체 가능)
+  const TERRACE_FLOOR_THEMES = [
+    {
+      id: 'wood_basic',
+      name: '기본 원목 데크',
+      icon: '🪵',
+      goldCost: 0,
+      vibe: 0,
+      isDefault: true,
+      desc: '1층 카페와 자연스럽게 이어지는 따뜻한 오크 원목 루프탑 데크입니다.'
+    },
+    {
+      id: 'white_marble',
+      name: '화이트 마블 타일 테라스',
+      icon: '⬜',
+      goldCost: 800000,
+      vibe: 60,
+      isDefault: false,
+      desc: '은은한 골드·그레이 마블 결이 빛나는 모던 화이트 호텔형 루프탑 타일입니다.'
+    },
+    {
+      id: 'basalt_lawn',
+      name: '진안 고원 현무암 & 잔디 가든 데크',
+      icon: '🌿',
+      goldCost: 1800000,
+      vibe: 120,
+      isDefault: false,
+      desc: '싱그러운 초록 잔디 위에 진안 고원 현무암 판석을 수놓은 힐링 가든 테라스입니다.'
+    },
+    {
+      id: 'royal_teak',
+      name: '헤링본 로얄 티크 우드 데크',
+      icon: '✨',
+      goldCost: 3500000,
+      vibe: 220,
+      isDefault: false,
+      desc: '1층 헤링본 원목 마루를 최고급 로얄 티크와 브라스 몰딩으로 격상한 명품 데크입니다.'
+    }
+  ];
+
+  const TERRACE_RAILING_THEMES = [
+    {
+      id: 'iron_basic',
+      name: '기본 철제 난간',
+      icon: '⬛',
+      goldCost: 0,
+      vibe: 0,
+      isDefault: true,
+      desc: '시그니처 블랙 컨테이너 프레임과 통일된 튼튼한 루프탑 철제 안전 난간입니다.'
+    },
+    {
+      id: 'warm_garland',
+      name: '웜화이트 알전구 가랜드 난간',
+      icon: '💡',
+      goldCost: 700000,
+      vibe: 50,
+      isDefault: false,
+      desc: '초록 아이비 덩굴과 따뜻한 웜화이트 에디슨 알전구가 난간을 따라 포근히 빛납니다.'
+    },
+    {
+      id: 'glass_gold',
+      name: '통유리 스카이뷰 & 골드 라인 조명',
+      icon: '🪟',
+      goldCost: 1600000,
+      vibe: 110,
+      isDefault: false,
+      desc: '마이산 풍경이 막힘없이 펼쳐지는 강화 통유리와 골드 LED 라인 바 난간입니다.'
+    },
+    {
+      id: 'crystal_star',
+      name: '별빛 샴페인 크리스탈 루프탑 조명',
+      icon: '💎',
+      goldCost: 3200000,
+      vibe: 200,
+      isDefault: false,
+      desc: '샴페인 골드 난간과 영롱한 크리스탈 별빛 가랜드가 루프탑 하늘을 수놓습니다.'
+    }
+  ];
+
+  const TERRACE_FLOOR_THEME_MAP = Object.fromEntries(TERRACE_FLOOR_THEMES.map((t) => [t.id, t]));
+  const TERRACE_RAILING_THEME_MAP = Object.fromEntries(TERRACE_RAILING_THEMES.map((t) => [t.id, t]));
+
+  // 3) 카테고리 B — 야외 테라스 감성 꾸미기 오브젝트 10종 (구매 시 영구 ✨분위기 즉시 합산 + ON/OFF 노출 토글)
+  const TERRACE_DECORS = [
+    {
+      id: 'parasol_rattan',
+      name: '크림 대형 캔버스 파라솔 & 라탄 테이블 세트',
+      shortName: '크림 파라솔 & 라탄석',
+      icon: '☂️',
+      goldCost: 500000,
+      vibe: 45,
+      desc: '따스한 햇살을 가려주는 크림색 캔버스 파라솔과 라탄 테이블에서 손님이 커피를 즐깁니다.'
+    },
+    {
+      id: 'wildflower_bed',
+      name: '진안 야생화 & 유칼립투스 플랜테리어 화단',
+      shortName: '야생화·유칼립투스 화단',
+      icon: '🌿',
+      goldCost: 650000,
+      vibe: 55,
+      desc: '향긋한 유칼립투스와 진안 고원 야생화가 테라스 가장자리를 싱그럽게 채웁니다.'
+    },
+    {
+      id: 'cloud_sunbed',
+      name: '루프탑 구름 빈백 & 우드 선베드 존',
+      shortName: '구름 빈백 & 선베드',
+      icon: '🛋️',
+      goldCost: 950000,
+      vibe: 80,
+      desc: '폭신한 아이보리 구름 빈백과 원목 선베드에서 손님이 마이산 구름을 바라보며 힐링합니다.'
+    },
+    {
+      id: 'ethanol_firepit',
+      name: '감성 불멍 에탄올 파이어핏(화로대) 라운지',
+      shortName: '불멍 에탄올 파이어핏',
+      icon: '🔥',
+      goldCost: 1500000,
+      vibe: 120,
+      desc: '일렁이는 따뜻한 불꽃 애니메이션과 라운지 소파가 어우러진 감성 불멍 명소입니다.'
+    },
+    {
+      id: 'maisan_telescope',
+      name: '마이산 전망 황동 망원경 & 포토존 벤치',
+      shortName: '마이산 황동 망원경',
+      icon: '🔭',
+      goldCost: 1800000,
+      vibe: 140,
+      desc: '클래식 황동 망원경으로 암마이봉·수마이봉과 밤하늘 별자리를 감상하는 전망 포토존입니다.'
+    },
+    {
+      id: 'season_tree_pot',
+      name: '계절 감성 루프탑 벚꽃/단풍 나무 조경 화분',
+      shortName: '벚꽃·단풍 루프탑 화분',
+      icon: '🌸',
+      goldCost: 2200000,
+      vibe: 170,
+      desc: '살랑이는 분홍 꽃잎과 따뜻한 단풍 색감이 어우러진 대형 원목 조경수 화분입니다.'
+    },
+    {
+      id: 'egg_swing_chair',
+      name: '우드 라탄 에그 스윙체어(흔들의자) 포토존',
+      shortName: '라탄 에그 스윙체어',
+      icon: '🪑',
+      goldCost: 2500000,
+      vibe: 190,
+      desc: '부드럽게 흔들리는 우드 라탄 에그 체어와 폭신한 쿠션이 인기 만점 인생샷을 남깁니다.'
+    },
+    {
+      id: 'gold_neon_arch',
+      name: '커피브루 시그니처 골드 네온사인 아치',
+      shortName: '골드 네온사인 아치',
+      icon: '✨',
+      goldCost: 3000000,
+      vibe: 230,
+      desc: 'BREW ROOFTOP 골드 네온사인이 밤낮으로 은은한 황금빛 아우라를 비추는 시그니처 아치입니다.'
+    },
+    {
+      id: 'pagoda_fountain',
+      name: '미니 돌탑 수경 분수 & 이끼 테라리움',
+      shortName: '미니 돌탑 수경 분수',
+      icon: '⛲',
+      goldCost: 4000000,
+      vibe: 300,
+      desc: '마이산 돌탑을 모티브로 한 청량한 수경 분수와 초록 이끼 테라리움이 물결을 일으킵니다.'
+    },
+    {
+      id: 'golden_bureung',
+      name: '황금 커피부릉 루프탑 랜드마크 조형물',
+      shortName: '황금 커피부릉 조형물',
+      icon: '👑',
+      goldCost: 5000000,
+      vibe: 400,
+      desc: '커피브루 최고 명예의 상징! 대리석 좌대 위에서 찬란히 빛나는 24K 황금 커피부릉 조형물입니다.'
+    }
+  ];
+
+  const TERRACE_DECOR_MAP = Object.fromEntries(TERRACE_DECORS.map((d) => [d.id, d]));
 
   // ==================== Phase 2 & 3: 진안군 11개 읍·면 프랜차이즈 지점 & 5대 고정 슬롯 & 시그니처 마스터리 ====================
   // 지점 본채 3단계 진화 (합연산 보너스: Lv.1 +0% -> Lv.2 +20% -> Lv.3 +45%)
@@ -2544,8 +2816,16 @@
     INTERIOR_EQUIPMENTS,
     INTERIOR_EQUIPMENT_MAP,
     SECOND_FLOOR_MASTER_VIBE_BONUS,
+    FLOOR2_EQUIPMENTS,
+    FLOOR2_EQUIPMENT_MAP,
     SECOND_FLOOR_ITEMS,
     SECOND_FLOOR_ITEM_MAP,
+    TERRACE_FLOOR_THEMES,
+    TERRACE_FLOOR_THEME_MAP,
+    TERRACE_RAILING_THEMES,
+    TERRACE_RAILING_THEME_MAP,
+    TERRACE_DECORS,
+    TERRACE_DECOR_MAP,
     FRANCHISE_TIERS,
     FRANCHISE_SLOT_DEFS,
     FRANCHISE_THEMES,
