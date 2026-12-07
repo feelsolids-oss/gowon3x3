@@ -184,6 +184,7 @@
       maisan_fountain: 'assets/special_maisan_fountain.png',
       golden_roaster: 'assets/special_golden_roaster.png',
       golden_hipmangi: 'assets/special_golden_hipmangi.png',
+      champion_boss_dahee: 'assets/special_champion_dahee.jpg',
       yongdam_campfire: 'assets/special_yongdam_campfire.png',
       sr_neon_sign: 'assets/special_sr_neon_sign.png',
       sr_oak_sofa: 'assets/special_sr_oak_sofa.png',
@@ -1230,8 +1231,37 @@
       desc: '선글라스를 낀 24K 황금 힙망이 기념 동상! 손님 방문이 훨씬 빨라지고 촬영 시 황금 포토 팁이 터집니다.'
     },
     {
-      id: 'yongdam_campfire',
+      id: 'champion_boss_dahee',
       weekOrder: 3,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      useCanvasPickupPreview: true,
+      titleTag: '주간챔피언',
+      nickname: '챔피언 다희상',
+      badgeColor: '#B45309',
+      name: '주간 1위 카페사장 기념 동상',
+      shortName: '챔피언 사장님 동상',
+      icon: '👑',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 240,
+      tipBonus: 0.10,
+      salesBonus: 32,
+      extraDropGold: 30,
+      isPhotoZone: true,
+      photoTipMult: 1.6,
+      seats: 0,
+      accent: '#B45309',
+      buffLabel: '분위기 +240✨ · 단가 +32G · 팁 +10% · 챔피언 포토존 1.6배',
+      desc: '지난주 우리동네 랭킹전 1위 카페 사장님(다희)을 기념해 제작된 특별 동상! 시크한 노르딕 니트와 황금 트로피 포토존으로 손님 팁과 매장 품격이 크게 상승합니다.'
+    },
+    {
+      id: 'yongdam_campfire',
+      weekOrder: 4,
       rarity: 'SSR',
       isLimited: true,
       isSpecial: true,
@@ -1541,6 +1571,11 @@
     return `${isoYear}-W${String(weekNo).padStart(2, '0')}`;
   }
 
+  // 특정 주차 특별 기념 SSR 픽업 고정 매핑 (해당 주차에는 지정 SSR이 확정 픽업되며, 이후에도 주간 풀 & 스탬프 교환소에서 영구 순환)
+  const SPECIAL_WEEK_PICKUP_MAP = {
+    '2026-W50': 'champion_boss_dahee'
+  };
+
   function getWeeklyPickupInfo(nowMs = Date.now()) {
     const safeNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
     let weekIndex = getCurrentWeekIndex(safeNow);
@@ -1552,7 +1587,12 @@
     }
     const weekKey = getKstWeekKey(KST_MONDAY_EPOCH_UTC + weekIndex * WEEK_DURATION_MS + 1000);
     const len = WEEKLY_GACHA_POOL.length;
-    const poolIndex = ((weekIndex % len) + len) % len;
+    let poolIndex = ((weekIndex % len) + len) % len;
+    const pinnedId = SPECIAL_WEEK_PICKUP_MAP[weekKey];
+    if (pinnedId) {
+      const pinnedIdx = WEEKLY_GACHA_POOL.findIndex((it) => it.id === pinnedId);
+      if (pinnedIdx >= 0) poolIndex = pinnedIdx;
+    }
     const remainMs = Math.max(1000, nextResetUtc - safeNow);
     const totalSec = Math.ceil(remainMs / 1000);
     const days = Math.floor(totalSec / 86400);

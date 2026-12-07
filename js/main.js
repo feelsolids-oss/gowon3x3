@@ -139,24 +139,49 @@
     modal.classList.remove('hidden');
   }
 
-  // ==================== 토스트 & 날아가는 재화 ====================
+  // ==================== 토스트 & 날아가는 재화 (중복 누적 방지 · 항상 최신 1회만 깔끔 표시) ====================
+  let activeToastEl = null;
+  let activeToastFadeTimer = null;
+  let activeToastRemoveTimer = null;
+
   function showToast(msg) {
     const stack = $('toastStack');
-    // 사천성 플레이 중에는 상단에 최대 1개만 깔끔히 교체 표시해 타일 시야 방해 0%
-    if (document.body.classList.contains('is-puzzle-mode')) {
-      while (stack.children.length >= 1) {
-        stack.firstElementChild.remove();
-      }
+    if (!stack) return;
+
+    if (activeToastFadeTimer) {
+      clearTimeout(activeToastFadeTimer);
+      activeToastFadeTimer = null;
     }
-    const div = document.createElement('div');
-    div.className = 'toast';
-    div.textContent = msg;
-    stack.appendChild(div);
-    const dur = document.body.classList.contains('is-puzzle-mode') ? 1650 : 2300;
-    setTimeout(() => {
-      div.style.opacity = '0';
-      div.style.transition = 'opacity 0.22s ease';
-      setTimeout(() => div.remove(), 240);
+    if (activeToastRemoveTimer) {
+      clearTimeout(activeToastRemoveTimer);
+      activeToastRemoveTimer = null;
+    }
+
+    // 기존에 떠 있는 토스트가 있으면 새로 쌓지 않고 1개 알림창만 즉시 교체 갱신!
+    Array.from(stack.children).forEach((ch) => {
+      if (ch !== activeToastEl) ch.remove();
+    });
+
+    if (!activeToastEl || !stack.contains(activeToastEl)) {
+      activeToastEl = document.createElement('div');
+      activeToastEl.className = 'toast';
+      stack.appendChild(activeToastEl);
+    }
+
+    activeToastEl.textContent = msg;
+    activeToastEl.style.transition = 'none';
+    activeToastEl.style.opacity = '1';
+
+    const dur = document.body.classList.contains('is-puzzle-mode') ? 1650 : 2100;
+    activeToastFadeTimer = setTimeout(() => {
+      if (!activeToastEl) return;
+      const target = activeToastEl;
+      target.style.transition = 'opacity 0.22s ease';
+      target.style.opacity = '0';
+      activeToastRemoveTimer = setTimeout(() => {
+        target.remove();
+        if (activeToastEl === target) activeToastEl = null;
+      }, 240);
     }, dur);
   }
 
@@ -2225,7 +2250,10 @@
 
     syncGachaCountdown();
 
-    $('gachaWeekLabel').textContent = `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
+    $('gachaWeekLabel').textContent =
+      item.id === 'champion_boss_dahee'
+        ? '👑 지난주 1위 기념 한정 SSR · 3.5%'
+        : `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
     $('gachaPickupName').textContent = `${item.name} (${item.spanR}×${item.spanC})`;
     $('gachaPickupNameplate').innerHTML = renderNameplateBadgeHtml(item, owned ? owned.stars : 1, true);
     $('gachaPickupBuff').textContent = item.buffLabel;
@@ -2234,14 +2262,15 @@
       : '미보유 · 첫 획득 시 ★1 해금 → 중복 시 ★5(2.5배 + 황금 오라) 승급!';
     $('gachaPickupStarTag').textContent = owned ? `★${owned.stars} 보유` : 'SSR 한정';
 
-    // 픽업 구조물 레이어드 애니메이션 SVG 아트워크 렌더 (폴백: 캔버스)
+    // 픽업 구조물 프리뷰: 전용 스프라이트 구조물은 고해상도 누끼 캔버스로, 기본 구조물은 레이어드 SVG로 렌더
     const pickupSvgWrap = $('gachaPickupSvgWrap');
     const pickupCanvas = $('gachaPickupCanvas');
-    if (pickupSvgWrap && window.CBSvgAssets && window.CBSvgAssets.getStructureArt) {
+    if (!item.useCanvasPickupPreview && pickupSvgWrap && window.CBSvgAssets && window.CBSvgAssets.getStructureArt) {
       pickupSvgWrap.innerHTML = window.CBSvgAssets.getStructureArt(item.id, owned ? owned.stars : 1);
       pickupSvgWrap.classList.remove('hidden');
       if (pickupCanvas) pickupCanvas.classList.add('hidden');
     } else if (pickupCanvas) {
+      if (pickupSvgWrap) pickupSvgWrap.classList.add('hidden');
       pickupCanvas.classList.remove('hidden');
       Cafe.renderSpecialPreview(pickupCanvas, item.id, owned ? owned.stars : 1);
     }
@@ -3672,20 +3701,57 @@
           </article>`;
       }
 
+      const beansBase = m.roastBeans;
+      const beans50 = Math.round((m.roastBeans * 50) / m.batchStock);
+      const beans100 = Math.round((m.roastBeans * 100) / m.batchStock);
+      const upCostTxt = upCost >= 100000 ? formatKoreanGold(upCost) : `${upCost.toLocaleString()}G`;
+
       return `
         <article class="list-card done">
           <div class="lc-top">
             <span class="lc-title lc-title-with-icon">${iconHtml}<span>${m.name} (Lv.${ms.level})</span></span>
-            <span class="lc-tag ok">재고 ${ms.stock}잔</span>
+            <span class="lc-tag ok">재고 ${ms.stock.toLocaleString()}잔</span>
           </div>
           <p class="lc-desc">${m.desc}</p>
-          <div class="lc-meta">기본 판매 ${unitNormal}G → 재고 보유 시 <strong>2배 (${unitDouble}G)</strong></div>
-          <div class="lc-btn-row">
-            <button class="lc-btn" data-roast-menu="${m.id}" ${st.beans >= m.roastBeans ? '' : 'disabled'}>
-              🫘 ${m.roastBeans} 로스팅 (+${m.batchStock}잔)
+          <div class="lc-meta">기본 판매 ${unitNormal.toLocaleString()}G → 재고 보유 시 <strong>2배 (${unitDouble.toLocaleString()}G)</strong></div>
+          <div class="menu-roast-choices" role="group" aria-label="${m.name} 재고 로스팅 수량 선택">
+            <button
+              class="lc-btn menu-roast-opt"
+              type="button"
+              data-roast-menu="${m.id}"
+              data-roast-cups="${m.batchStock}"
+              data-roast-beans="${beansBase}"
+              ${st.beans >= beansBase ? '' : 'disabled'}
+            >
+              <span class="mro-cups">+${m.batchStock}잔</span>
+              <small class="mro-cost">🫘 ${beansBase}</small>
             </button>
-            <button class="lc-btn alt" data-upgrade-menu="${m.id}" ${st.gold >= upCost ? '' : 'disabled'}>
-              레시피 UP (🪙 ${upCost}G)
+            <button
+              class="lc-btn menu-roast-opt is-bulk-50"
+              type="button"
+              data-roast-menu="${m.id}"
+              data-roast-cups="50"
+              data-roast-beans="${beans50}"
+              ${st.beans >= beans50 ? '' : 'disabled'}
+            >
+              <span class="mro-cups">+50잔</span>
+              <small class="mro-cost">🫘 ${beans50.toLocaleString()}</small>
+            </button>
+            <button
+              class="lc-btn menu-roast-opt is-bulk-100"
+              type="button"
+              data-roast-menu="${m.id}"
+              data-roast-cups="100"
+              data-roast-beans="${beans100}"
+              ${st.beans >= beans100 ? '' : 'disabled'}
+            >
+              <span class="mro-cups">+100잔</span>
+              <small class="mro-cost">🫘 ${beans100.toLocaleString()}</small>
+            </button>
+          </div>
+          <div class="lc-btn-row menu-upgrade-row">
+            <button class="lc-btn alt" type="button" data-upgrade-menu="${m.id}" ${st.gold >= upCost ? '' : 'disabled'}>
+              ⬆️ 레시피 UP (🪙 ${upCostTxt})
             </button>
           </div>
         </article>`;
@@ -3704,6 +3770,7 @@
         AudioFX.coin();
         renderMenuModal();
         syncHud();
+        if (Account) Account.scheduleAutoSave();
         showToast(`${m.icon} [${m.name}] 메뉴를 해금했어요! (첫 재고 3잔 포함)`);
       });
     });
@@ -3712,16 +3779,20 @@
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-roast-menu');
         const m = MENU_CATALOG.find((x) => x.id === id);
+        if (!m) return;
+        const cups = Math.max(1, Math.round(Number(btn.getAttribute('data-roast-cups')) || m.batchStock));
+        const beanCost = Math.max(1, Math.round(Number(btn.getAttribute('data-roast-beans')) || m.roastBeans));
         const s = State.get();
-        if (s.beans < m.roastBeans) return;
-        s.beans -= m.roastBeans;
-        s.menus[id].stock += m.batchStock;
+        if (s.beans < beanCost) return;
+        s.beans -= beanCost;
+        s.menus[id].stock += cups;
         s.totalRoasts += 1;
         State.save();
         AudioFX.coin();
         renderMenuModal();
         syncHud();
-        showToast(`☕ ${m.shortName} ${m.batchStock}잔 준비 완료! (판매가 2배 적용)`);
+        if (Account) Account.scheduleAutoSave();
+        showToast(`☕ ${m.shortName} +${cups}잔 준비 완료! (현재 재고 ${s.menus[id].stock.toLocaleString()}잔 · 판매가 2배)`);
       });
     });
 
@@ -5334,7 +5405,7 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker
-        .register('./sw.js?v=74', { updateViaCache: 'none' })
+        .register('./sw.js?v=78', { updateViaCache: 'none' })
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -5342,8 +5413,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('cb_sw_reloaded_v74')) {
-            sessionStorage.setItem('cb_sw_reloaded_v74', '1');
+          if (!sessionStorage.getItem('cb_sw_reloaded_v78')) {
+            sessionStorage.setItem('cb_sw_reloaded_v78', '1');
             window.location.reload();
           }
         } catch {

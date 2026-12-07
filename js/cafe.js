@@ -550,11 +550,12 @@
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersYoung, 'young_woman', 'kid');
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersLocal, 'hiker', 'senior');
 
-      // 주간 한정 SSR 4종 에셋 프리로드 + 흰 배경 자동 투명화 전처리
+      // 주간 한정 SSR 5종 에셋 프리로드 + 흰 배경 자동 투명화 전처리
       if (ASSET_PATHS.specials) {
         SpriteLoader.get(ASSET_PATHS.specials.maisan_fountain);
         SpriteLoader.get(ASSET_PATHS.specials.golden_roaster);
         SpriteLoader.get(ASSET_PATHS.specials.golden_hipmangi);
+        SpriteLoader.get(ASSET_PATHS.specials.champion_boss_dahee);
         SpriteLoader.get(ASSET_PATHS.specials.yongdam_campfire);
       }
 
@@ -2192,7 +2193,8 @@
           return {
             r: pf.r + sr / 2,
             c: pf.c + sc / 2,
-            isGolden: pf.itemId === 'golden_hipmangi',
+            isGolden: pf.itemId === 'golden_hipmangi' || pf.itemId === 'champion_boss_dahee',
+            isChampionStatue: pf.itemId === 'champion_boss_dahee',
             isMusic: Boolean(def.isMusicStage),
             isHipmangiZone: pf.itemId === 'deco_zone_09',
             isMiniTruck: pf.itemId === 'deco_zone_10',
@@ -2218,7 +2220,10 @@
       g.resumeState = g.state;
       g.state = 'photo_pose';
       g.stateTimer = 0;
-      if (near.isGolden) {
+      if (near.isChampionStatue) {
+        g.bubbleIcon = '👑';
+        g.bubbleSub = '챔피언샷!';
+      } else if (near.isGolden) {
         g.bubbleIcon = '🏆';
         g.bubbleSub = '황금샷!';
       } else if (near.isMusic) {
@@ -2237,7 +2242,11 @@
 
       // 2배 팁 골드 (황금 힙망이는 성급 배율까지 추가 적용!) + 분홍 하트 즉시 드롭
       let tipGold = State.getMenuUnitPrice(g.menu.id, true);
-      if (near.isGolden) {
+      if (near.isChampionStatue) {
+        const owned = State.getOwnedSpecial('champion_boss_dahee');
+        const mult = (owned ? owned.multiplier : 1.0) * 1.6;
+        tipGold = Math.round(tipGold * mult);
+      } else if (near.isGolden) {
         const owned = State.getOwnedSpecial('golden_hipmangi');
         const mult = (owned ? owned.multiplier : 1.0) * 1.5;
         tipGold = Math.round(tipGold * mult);
@@ -5246,15 +5255,16 @@
       const specialPng = specialPath ? SpriteLoader.get(specialPath) : null;
       if (specialPng) {
         const isSmall = itemId === 'golden_hipmangi' || itemId === 'sr_neon_sign' || itemId === 'r_mini_pot';
-        const targetW = isSmall ? 64 : 108;
+        const targetW = itemId === 'champion_boss_dahee' ? 92 : (isSmall ? 64 : 108);
         const targetH = Math.round((specialPng.height / specialPng.width) * targetW);
-        ctx.drawImage(specialPng, Math.round(-targetW / 2), Math.round(-targetH * 0.78), targetW, targetH);
+        const footY = itemId === 'champion_boss_dahee' ? 0.81 : 0.78;
+        ctx.drawImage(specialPng, Math.round(-targetW / 2), Math.round(-targetH * footY), targetW, targetH);
         ctx.restore();
         return;
       }
 
       // 기본 그림자
-      const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
+      const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
       ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
       ctx.beginPath();
       ctx.ellipse(0, 4, isBig ? 34 : 18, isBig ? 16 : 8.5, 0, 0, Math.PI * 2);
@@ -5377,6 +5387,42 @@
         const glint = 0.5 + Math.sin(ts * 0.01) * 0.5;
         ctx.fillStyle = `rgba(255, 255, 255, ${glint})`;
         ctx.beginPath(); ctx.arc(7, -49, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (itemId === 'champion_boss_dahee') {
+        // 주간 1위 카페사장 기념 동상 폴백 벡터 (이미지 로드 전 즉시 표시용)
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        // 우드 + 마블 2단 좌대
+        ctx.fillStyle = '#9C6234';
+        ctx.beginPath(); ctx.roundRect(-26, -10, 52, 14, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#F7F4EE';
+        ctx.beginPath(); ctx.roundRect(-21, -16, 42, 12, 5); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#EAB308';
+        ctx.strokeRect(-18, -13, 36, 6);
+        ctx.strokeStyle = OUTLINE;
+        // 노르딕 니트 바디 & 블랙 팬츠
+        ctx.fillStyle = '#262930';
+        ctx.beginPath(); ctx.roundRect(-8, -25, 6, 10, 2); ctx.roundRect(2, -25, 6, 10, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2F523A';
+        ctx.beginPath(); ctx.roundRect(-13, -44, 26, 21, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FACC15';
+        ctx.fillRect(-11, -36, 22, 5);
+        ctx.fillStyle = '#B93829';
+        ctx.fillRect(-11, -39, 22, 3);
+        // 화이트 카라
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.moveTo(-6, -44); ctx.lineTo(0, -39); ctx.lineTo(6, -44); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 긴 웨이브 흑발 & 시크한 얼굴
+        ctx.fillStyle = '#222428';
+        ctx.beginPath(); ctx.roundRect(-17, -68, 34, 34, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FCE7DC';
+        ctx.beginPath(); ctx.arc(0, -54, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#222428';
+        ctx.beginPath(); ctx.arc(-4.5, -53, 2, 0, Math.PI * 2); ctx.arc(4.5, -53, 2, 0, Math.PI * 2); ctx.fill();
+        // 미니 황금 왕관
+        ctx.fillStyle = '#FFD43B';
+        ctx.beginPath();
+        ctx.moveTo(4, -67); ctx.lineTo(7, -75); ctx.lineTo(10, -70); ctx.lineTo(14, -76); ctx.lineTo(15, -66);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       } else if (itemId === 'yongdam_campfire') {
         // Week 3: 용담호 감성 불멍 화로존 (2x2) — 돌 화로 + 장작 + 일렁이는 불꽃 + 캠핑 의자 2개
         // 양옆 미니 원목 캠핑 스툴 2개
@@ -5611,15 +5657,17 @@
         const w = canvasEl.width;
         const h = canvasEl.height;
         ctx.clearRect(0, 0, w, h);
-        const isBig = ['maisan_fountain', 'golden_roaster', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
-        const sc = isBig ? (w / 122) : (w / 78);
-        this.drawSpecialStructureArt(ctx, itemId, w / 2, h * 0.74, sc, performance.now(), stars);
+        const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
+        const sc = itemId === 'champion_boss_dahee' ? (Math.min(w, h) / 96) : (isBig ? (w / 122) : (w / 78));
+        const anchorY = itemId === 'champion_boss_dahee' ? h * 0.81 : h * 0.74;
+        this.drawSpecialStructureArt(ctx, itemId, w / 2, anchorY, sc, performance.now(), stars);
       };
       drawOnce();
-      // PNG 스프라이트가 막 로딩 중이라면 300ms 후 한 번 더 갱신해 고화질 PNG 즉시 반영
+      // PNG/JPG 스프라이트가 막 로딩 중이라면 로드 직후 자동 갱신해 고화질 누끼 이미지 즉시 반영
       const specialPath = ASSET_PATHS.specials && ASSET_PATHS.specials[itemId];
       if (specialPath && !SpriteLoader.get(specialPath)) {
-        setTimeout(drawOnce, 320);
+        setTimeout(drawOnce, 180);
+        setTimeout(drawOnce, 520);
       }
     },
 
