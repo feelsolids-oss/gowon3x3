@@ -152,11 +152,26 @@
       <circle cx="39" cy="46" r="1.6" fill="#FFF"/>
     </svg>`,
 
+    // 마령고구마 (선명한 자주·자홍색 껍질 통고구마 + 반으로 갈라진 달콤한 황금 군고구마 속살 & 모락모락 김)
     croissant: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <ellipse cx="32" cy="50" rx="21" ry="4.5" fill="rgba(74,49,35,0.15)"/>
-      <path d="M10 42 C11 26 20 17 32 17 C44 17 53 26 54 42 C54.5 47 49 49 45 46 C41 43 36.5 42 32 42 C27.5 42 23 43 19 46 C15 49 9.5 47 10 42 Z" fill="#E89738" stroke="${STROKE}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M23 19 C25.5 27 25.5 35 23.5 43 M41 19 C38.5 27 38.5 35 40.5 43 M32 17 V42" stroke="#8C4B12" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M26 23 Q32 20 38 23" fill="none" stroke="#FFE2A8" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="33" cy="55" rx="21.5" ry="3.8" fill="rgba(74,49,35,0.16)"/>
+      <path d="M29 14 C27 10.5 31 8.5 29 5" fill="none" stroke="#F08C00" stroke-width="2.1" stroke-linecap="round" opacity="0.82"/>
+      <path d="M37 16 C35 12.5 39 10.5 37 7" fill="none" stroke="#F59F00" stroke-width="2.1" stroke-linecap="round" opacity="0.78"/>
+      <path d="M44 19 C42.5 16 45.5 14 44 11" fill="none" stroke="#FAB005" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+      <g transform="rotate(-26 25 31)">
+        <path d="M6 31 C8 22.5 16 19.5 25 19.5 C34 19.5 42 22.5 44 31 C42 39.5 34 42.5 25 42.5 C16 42.5 8 39.5 6 31 Z" fill="#A61E76" stroke="${STROKE}" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M12 27.5 Q24 22.5 37 27" fill="none" stroke="#E56BB8" stroke-width="2.5" stroke-linecap="round" opacity="0.78"/>
+        <circle cx="17" cy="34" r="1.3" fill="#6E104C"/>
+        <circle cx="28" cy="35.5" r="1.3" fill="#6E104C"/>
+        <path d="M4 31 L7 29.5 L7 32.5 Z M46 31 L43 29.5 L43 32.5 Z" fill="#6E104C" stroke="${STROKE}" stroke-width="1.4" stroke-linejoin="round"/>
+      </g>
+      <g transform="rotate(8 38 41)">
+        <path d="M20 41 C21.5 32.5 29 29 38.5 29 C48 29 55 33 56 41.5 C54.5 50 47.5 53.5 38 53.5 C28.5 53.5 21.5 49.5 20 41 Z" fill="#8C1863" stroke="${STROKE}" stroke-width="2.5" stroke-linejoin="round"/>
+        <ellipse cx="38" cy="40.6" rx="14.5" ry="9.6" fill="#FFC914" stroke="#C92A82" stroke-width="1.8"/>
+        <ellipse cx="38" cy="40.4" rx="11.5" ry="7.2" fill="#FFE066"/>
+        <path d="M30 38.2 Q36 35 44 37.8" fill="none" stroke="#FFF9DB" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="45.5" cy="42.5" r="1.6" fill="#FFF3BF"/>
+      </g>
     </svg>`,
 
     maisan: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -315,16 +330,24 @@
       <ellipse cx="36.8" cy="38.2" rx="2.3" ry="1.4" transform="rotate(12 36.8 38.2)" fill="#2B0B0C"/>
     </svg>`,
 
+    // 동향수박 (짙은 초록 줄무늬 동그란 통수박 + 새빨간 삼각 수박 조각 & 검은 씨앗·상큼 하이라이트)
     coffee_vroom: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <ellipse cx="33" cy="53" rx="23" ry="3.8" fill="rgba(74,49,35,0.16)"/>
-      <path d="M20 13 H32 L30.5 21 H21.5 Z" fill="#FFFDF6" stroke="${STROKE}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="8" y="20" width="33" height="25" rx="5" fill="#FFD43B" stroke="${STROKE}" stroke-width="2.6"/>
-      <path d="M41 26 H51 L57 35 V45 H41 Z" fill="#35383E" stroke="${STROKE}" stroke-width="2.4" stroke-linejoin="round"/>
-      <rect x="13" y="25" width="22" height="11" rx="2.5" fill="#FFFDF6" stroke="${STROKE}" stroke-width="1.8"/>
-      <rect x="44" y="29" width="8.5" height="6.5" rx="1.6" fill="#BCE8FC"/>
-      <circle cx="19" cy="46.5" r="5.5" fill="#2B2C30" stroke="#FFF" stroke-width="2"/>
-      <circle cx="48" cy="46.5" r="5.5" fill="#2B2C30" stroke="#FFF" stroke-width="2"/>
-      <circle cx="55.5" cy="39" r="2.2" fill="#FFE066"/>
+      <ellipse cx="33" cy="55.5" rx="22.5" ry="3.8" fill="rgba(74,49,35,0.16)"/>
+      <path d="M24 11 C25 7.5 28.5 7 30 9.5" fill="none" stroke="#2B7A3B" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="25.5" cy="29" r="17.5" fill="#37A64B" stroke="${STROKE}" stroke-width="2.5"/>
+      <path d="M15.5 15.5 C12.5 22 14.5 27 12.5 33 C14.5 37.5 14 40.5 16.5 43" fill="none" stroke="#145222" stroke-width="3" stroke-linecap="round"/>
+      <path d="M23.5 12 C20.5 19.5 25 26.5 21.5 34.5 C24.5 39.5 22.5 43 24.5 46" fill="none" stroke="#145222" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M32 13.5 C29.5 20.5 34 27 31 34.5 C33.5 39 32 42.5 33.5 44.5" fill="none" stroke="#145222" stroke-width="3" stroke-linecap="round"/>
+      <path d="M14.5 22 Q17 17.5 21.5 16" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M17 45.5 L40.5 20.5 L57.5 45.5 Q37.2 57.5 17 45.5 Z" fill="#248238" stroke="${STROKE}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M20.2 44.2 L40.5 23.2 L54.4 44.2 Q37.3 53.6 20.2 44.2 Z" fill="#FFFDF6"/>
+      <path d="M22.2 42.8 L40.5 25 L52.4 42.8 Q37.3 50.6 22.2 42.8 Z" fill="#F03347"/>
+      <path d="M39.5 28.5 L33.5 35.5" fill="none" stroke="#FF99A5" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="39.5" cy="34.5" rx="1.35" ry="2.05" transform="rotate(-8 39.5 34.5)" fill="#1F171A"/>
+      <ellipse cx="34.2" cy="39.8" rx="1.35" ry="2.05" transform="rotate(14 34.2 39.8)" fill="#1F171A"/>
+      <ellipse cx="44.8" cy="39.8" rx="1.35" ry="2.05" transform="rotate(-18 44.8 39.8)" fill="#1F171A"/>
+      <ellipse cx="39.5" cy="42.8" rx="1.35" ry="2.05" fill="#1F171A"/>
+      <ellipse cx="29.5" cy="42.2" rx="1.2" ry="1.85" transform="rotate(22 29.5 42.2)" fill="#1F171A"/>
     </svg>`
   };
 

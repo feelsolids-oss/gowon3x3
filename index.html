@@ -321,7 +321,7 @@
               </div>
             </div>
             <div id="loungeTickerBox" class="hlb-ticker-box" role="button" tabindex="0" aria-label="실시간 라운지 대화창 열기">
-              <div class="lounge-ticker-line">🌿 [단골] 마령 할머니: 오늘 마이산 바람 참 시원하구먼유~ ☕</div>
+              <div class="lounge-ticker-line is-empty">☕ 진안고원 실시간 라운지입니다. 첫 인사말을 남겨보세요!</div>
             </div>
           </section>
 
@@ -518,7 +518,10 @@
             <button id="modeRelaxBtn" class="mode-btn" title="제한 시간 없이 편안하게 (1.0x)">🌿 여유</button>
             <button id="modeOpenRunBtn" class="mode-btn active" title="시간 보너스 + 총 보상 1.35배!">🔥 오픈런</button>
           </div>
-          <select id="stageSelect" class="stage-select" aria-label="스테이지 선택"></select>
+          <div class="puzzle-mode-right">
+            <select id="stageSelect" class="stage-select" aria-label="스테이지 선택"></select>
+            <button id="puzzleHelpBtn" class="puzzle-help-btn" type="button" title="게임 방법 &amp; 사천성 규칙 보기" aria-label="게임 방법 및 사천성 규칙 보기">?</button>
+          </div>
         </div>
 
         <!-- 🚚 긴급 케이터링 사천성 제조 중 라이브 배지 -->
@@ -565,6 +568,12 @@
 
           <!-- 7콤보 피버 타임 실시간 배너 -->
           <div id="feverBanner" class="fever-banner hidden">🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (6.0초)</div>
+        </div>
+
+        <!-- 튜토리얼 Step 3: Stage 1 첫 터치 실전 코칭 안내 바 -->
+        <div id="puzzleTutorialCoachBar" class="puzzle-tutorial-coach-bar hidden" role="status">
+          <span class="ptc-text">👆 <strong>여기를 차례대로 터치!</strong> 반짝이는 두 블록을 눌러보세요</span>
+          <button id="puzzleTutorialSkipBtn" class="tutorial-skip-pill" type="button">건너뛰기 ⏭️</button>
         </div>
 
         <!-- 사천성 보드 + Canvas 황금 연결선 FX -->
@@ -939,6 +948,18 @@
           <div class="lc-btn-row">
             <button id="settingsCloudSaveBtn" class="lc-btn hidden">🔄 지금 저장</button>
             <button id="settingsOpenAccountBtn" class="lc-btn">✨ 아이디 만들고 영구 보관하기</button>
+          </div>
+        </article>
+
+        <!-- 0-A. 초보자도 10초 만에 배우는 게임 방법 & 사천성 규칙 가이드북 -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">📖 게임 방법 &amp; 사천성 규칙</span>
+            <span class="lc-tag ok">그림 가이드</span>
+          </div>
+          <p class="lc-desc">사천성 2번 꺾임 그림 규칙과 3초 로스팅·원두 도매상·주간 공정 랭킹 꿀팁을 언제든 다시 볼 수 있어요!</p>
+          <div class="lc-btn-row">
+            <button id="settingsOpenGuideBtn" class="lc-btn" type="button">📖 게임 방법 &amp; 사천성 규칙 보기</button>
           </div>
         </article>
 
@@ -1766,6 +1787,298 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 14: 초보자용 4단계 인터랙티브 튜토리얼 (Step 1 · Step 2 · Step 4) ==================== -->
+  <div id="tutorialModal" class="modal-backdrop hidden tutorial-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorialModalTitle">
+    <div class="modal-card center-card tutorial-card">
+      <div class="tutorial-top-bar">
+        <span id="tutorialStepBadge" class="tutorial-step-badge">STEP 1 / 4 · 첫 출근 환영!</span>
+        <button id="tutorialSkipBtn" class="tutorial-skip-pill" type="button">건너뛰기 ⏭️</button>
+      </div>
+
+      <!-- Step 1: 퍼즐 × 카페 타이쿤 핵심 순환 도식 -->
+      <div id="tutorialStep1Pane" class="tutorial-pane">
+        <h2 id="tutorialModalTitle" class="tutorial-title">☕ 진안고원 커피브루에 오신 걸 환영해요!</h2>
+        <div class="tut-loop-diagram" aria-label="퍼즐 클리어 후 골드와 원두로 커피브루 증축 및 꾸미기 순환 구조">
+          <div class="tut-loop-node">
+            <span class="tln-ico">🧩</span>
+            <strong>사천성 퍼즐<br />클리어</strong>
+          </div>
+          <span class="tut-loop-arrow" aria-hidden="true">➡️</span>
+          <div class="tut-loop-node is-reward">
+            <span class="tln-ico">🪙🫘</span>
+            <strong>골드 &amp; 원두<br />획득</strong>
+          </div>
+          <span class="tut-loop-arrow" aria-hidden="true">➡️</span>
+          <div class="tut-loop-node is-cafe">
+            <span class="tln-ico">☕</span>
+            <strong>나만의 커피브루<br />증축·꾸미기!</strong>
+          </div>
+        </div>
+        <p class="tutorial-lead">
+          반가워요 바리스타님! 사천성 퍼즐로 게임머니와 원두를 모아 진안고원 최고의 커피브루 매장을 키워보세요!
+        </p>
+        <button id="tutorialToStep2Btn" class="btn-primary-wide tutorial-cta-btn" type="button">
+          사천성 하는 법 보기 👉
+        </button>
+      </div>
+
+      <!-- Step 2: 사천성 하는 법 10초 그림 카드 (미니 SVG 3컷) -->
+      <div id="tutorialStep2Pane" class="tutorial-pane hidden">
+        <h2 class="tutorial-title">🧩 10초 만에 끝나는 사천성 규칙!</h2>
+        <div class="tut-rules-stack">
+          <!-- 컷 1: 나란히 붙은 같은 그림 -->
+          <div class="tut-rule-card is-ok">
+            <div class="trc-svg-box" aria-hidden="true">
+              <svg viewBox="0 0 116 58" class="trc-svg">
+                <rect x="6" y="7" width="42" height="44" rx="9" fill="#FCEEFF" stroke="#4A3123" stroke-width="2.2"/>
+                <ellipse cx="22" cy="26" rx="11" ry="6.5" transform="rotate(-24 22 26)" fill="#A61E76" stroke="#4A3123" stroke-width="1.6"/>
+                <ellipse cx="30" cy="33" rx="9.5" ry="6.5" fill="#8C1863" stroke="#4A3123" stroke-width="1.6"/>
+                <ellipse cx="30" cy="32.8" rx="7.2" ry="4.6" fill="#FFE066"/>
+                <rect x="68" y="7" width="42" height="44" rx="9" fill="#FCEEFF" stroke="#4A3123" stroke-width="2.2"/>
+                <ellipse cx="84" cy="26" rx="11" ry="6.5" transform="rotate(-24 84 26)" fill="#A61E76" stroke="#4A3123" stroke-width="1.6"/>
+                <ellipse cx="92" cy="33" rx="9.5" ry="6.5" fill="#8C1863" stroke="#4A3123" stroke-width="1.6"/>
+                <ellipse cx="92" cy="32.8" rx="7.2" ry="4.6" fill="#FFE066"/>
+                <line x1="44" y1="29" x2="72" y2="29" stroke="#00B8D4" stroke-width="4.5" stroke-linecap="round"/>
+                <line x1="44" y1="29" x2="72" y2="29" stroke="#FFD43B" stroke-width="2.2" stroke-dasharray="4 3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="trc-copy">
+              <strong>⭕ 나란히 붙은 같은 그림</strong>
+              <small>바로 붙어 있는 같은 블록은 즉시 연결!</small>
+            </div>
+          </div>
+
+          <!-- 컷 2: 최대 2번까지만 꺾이는 길 (ㄱ자, ㄷ자) -->
+          <div class="tut-rule-card is-ok">
+            <div class="trc-svg-box" aria-hidden="true">
+              <svg viewBox="0 0 116 58" class="trc-svg">
+                <rect x="6" y="15" width="32" height="36" rx="7" fill="#E8FBF0" stroke="#4A3123" stroke-width="2"/>
+                <circle cx="20" cy="31" r="8.5" fill="#37A64B" stroke="#4A3123" stroke-width="1.5"/>
+                <path d="M16 40 L26 28 L33 40 Z" fill="#F03347" stroke="#4A3123" stroke-width="1.3"/>
+                <rect x="42" y="15" width="32" height="36" rx="7" fill="#EDE4D8" stroke="#9C8978" stroke-width="1.8"/>
+                <text x="58" y="37" text-anchor="middle" font-size="13" font-weight="900" fill="#8C7665">☕</text>
+                <rect x="78" y="15" width="32" height="36" rx="7" fill="#E8FBF0" stroke="#4A3123" stroke-width="2"/>
+                <circle cx="92" cy="31" r="8.5" fill="#37A64B" stroke="#4A3123" stroke-width="1.5"/>
+                <path d="M88 40 L98 28 L105 40 Z" fill="#F03347" stroke="#4A3123" stroke-width="1.3"/>
+                <path d="M22 15 V6 H94 V15" fill="none" stroke="#00B8D4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M22 15 V6 H94 V15" fill="none" stroke="#FFD43B" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="22" cy="6" r="3.2" fill="#FFD43B" stroke="#0097A7" stroke-width="1.3"/>
+                <circle cx="94" cy="6" r="3.2" fill="#FFD43B" stroke="#0097A7" stroke-width="1.3"/>
+              </svg>
+            </div>
+            <div class="trc-copy">
+              <strong>⭕ 선이 최대 2번까지만 꺾이는 길</strong>
+              <small>빈 공간(바깥 테두리 포함)을 따라 선이 1~2번(ㄱ자, ㄷ자)까지만 꺾이면 연결 성공!</small>
+            </div>
+          </div>
+
+          <!-- 컷 3: 다른 블록에 막히거나 3번 이상 꺾임 -->
+          <div class="tut-rule-card is-no">
+            <div class="trc-svg-box" aria-hidden="true">
+              <svg viewBox="0 0 116 58" class="trc-svg">
+                <rect x="6" y="17" width="28" height="32" rx="6" fill="#FCEEFF" stroke="#4A3123" stroke-width="1.8"/>
+                <ellipse cx="20" cy="33" rx="8" ry="5.5" fill="#A61E76"/>
+                <rect x="38" y="6" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                <rect x="38" y="31" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                <rect x="60" y="17" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                <rect x="82" y="17" width="28" height="32" rx="6" fill="#FCEEFF" stroke="#4A3123" stroke-width="1.8"/>
+                <ellipse cx="96" cy="33" rx="8" ry="5.5" fill="#A61E76"/>
+                <path d="M28 24 H57 V10 H73 V46 H86" fill="none" stroke="#E03131" stroke-width="2.6" stroke-dasharray="3 3" stroke-linejoin="round"/>
+                <circle cx="58" cy="29" r="9.5" fill="#E03131" stroke="#FFF" stroke-width="1.8"/>
+                <path d="M54.5 25.5 L61.5 32.5 M61.5 25.5 L54.5 32.5" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="trc-copy">
+              <strong>❌ 다른 블록에 막히거나 3번 이상 꺾임</strong>
+              <small>사이가 막혔거나 3번 이상 꺾이면 연결할 수 없어요. 막힐 땐 <b>[💡 힌트]</b>를 눌러보세요!</small>
+            </div>
+          </div>
+        </div>
+        <button id="tutorialStartPuzzleBtn" class="btn-primary-wide tutorial-cta-btn" type="button">
+          직접 한 판 해보기! 🧩
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: 첫 퍼즐 클리어 후 매장 복귀 스포트라이트 코칭 오버레이 -->
+  <div id="tutorialStep4Overlay" class="tutorial-step4-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorialStep4Title">
+    <div class="tutorial-step4-card">
+      <div class="tutorial-top-bar">
+        <span class="tutorial-step-badge">STEP 4 / 4 · 첫 수확 성공!</span>
+        <button id="tutorialStep4SkipBtn" class="tutorial-skip-pill" type="button">건너뛰기 ⏭️</button>
+      </div>
+      <h2 id="tutorialStep4Title" class="tutorial-title">☕ 첫 원두와 골드가 매장에 들어왔어요!</h2>
+      <p class="tutorial-lead">
+        ☕ 퍼즐로 번 골드와 원두가 들어왔어요! 이제 데크와 설비, 2층 테라스, 11개 지점까지 멋지게 키워보세요!
+      </p>
+      <div class="tut-step4-highlights">
+        <span>🏗️ 건축 &amp; 꾸미기</span>
+        <span>🌤️ 2층 테라스</span>
+        <span>🗺️ 11개 읍·면 지점</span>
+      </div>
+      <button id="tutorialFinishBtn" class="btn-primary-wide tutorial-cta-btn" type="button">
+        커피브루 영업 시작! 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 15: 📖 게임 방법 & 사천성 규칙 가이드북 (언제든 다시 보기) ==================== -->
+  <div id="gameGuideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameGuideModalTitle">
+    <div class="modal-card center-card guide-book-card">
+      <div class="modal-head">
+        <h2 id="gameGuideModalTitle">📖 게임 방법 &amp; 사천성 규칙</h2>
+        <button id="closeGameGuideBtn" class="modal-close" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="guide-slide-tabs" role="tablist" aria-label="게임 가이드 슬라이드 선택">
+        <button type="button" class="guide-tab-btn active" data-guide-slide="0" role="tab" aria-selected="true">1. 게임 구조</button>
+        <button type="button" class="guide-tab-btn" data-guide-slide="1" role="tab" aria-selected="false">2. 사천성 규칙</button>
+        <button type="button" class="guide-tab-btn" data-guide-slide="2" role="tab" aria-selected="false">3. 핵심 꿀팁</button>
+      </div>
+
+      <div class="guide-slide-body">
+        <!-- 슬라이드 1: 퍼즐 × 카페 타이쿤 핵심 루프 -->
+        <section class="guide-slide-pane" data-guide-pane="0">
+          <div class="tut-loop-diagram">
+            <div class="tut-loop-node">
+              <span class="tln-ico">🧩</span>
+              <strong>사천성 퍼즐<br />클리어</strong>
+            </div>
+            <span class="tut-loop-arrow" aria-hidden="true">➡️</span>
+            <div class="tut-loop-node is-reward">
+              <span class="tln-ico">🪙🫘</span>
+              <strong>골드 &amp; 원두<br />획득</strong>
+            </div>
+            <span class="tut-loop-arrow" aria-hidden="true">➡️</span>
+            <div class="tut-loop-node is-cafe">
+              <span class="tln-ico">☕</span>
+              <strong>커피브루 매장<br />증축·꾸미기!</strong>
+            </div>
+          </div>
+          <div class="guide-tip-list">
+            <div class="guide-tip-item">
+              <span class="gti-ico">🌿🔥</span>
+              <div>
+                <strong>여유 모드 vs 오픈런 모드</strong>
+                <small>시간 제한 없이 편안한 <b>🌿 여유(1.0x)</b>와 시간 보너스로 1.35배 보상을 받는 <b>🔥 오픈런</b> 중 원하는 모드로 즐기세요!</small>
+              </div>
+            </div>
+            <div class="guide-tip-item">
+              <span class="gti-ico">🏗️🌤️</span>
+              <div>
+                <strong>데크 7단계 건축 &amp; 2층 루프탑·11개 지점</strong>
+                <small>본점을 증축해 커피부릉 푸드트럭 3대 편대, 2층 야외 테라스, 진안군 11개 읍·면 프랜차이즈를 완성해 보세요!</small>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 슬라이드 2: 사천성 10초 그림 규칙 -->
+        <section class="guide-slide-pane hidden" data-guide-pane="1">
+          <div class="tut-rules-stack">
+            <div class="tut-rule-card is-ok">
+              <div class="trc-svg-box" aria-hidden="true">
+                <svg viewBox="0 0 116 58" class="trc-svg">
+                  <rect x="6" y="7" width="42" height="44" rx="9" fill="#FCEEFF" stroke="#4A3123" stroke-width="2.2"/>
+                  <ellipse cx="22" cy="26" rx="11" ry="6.5" transform="rotate(-24 22 26)" fill="#A61E76" stroke="#4A3123" stroke-width="1.6"/>
+                  <ellipse cx="30" cy="33" rx="9.5" ry="6.5" fill="#8C1863" stroke="#4A3123" stroke-width="1.6"/>
+                  <ellipse cx="30" cy="32.8" rx="7.2" ry="4.6" fill="#FFE066"/>
+                  <rect x="68" y="7" width="42" height="44" rx="9" fill="#FCEEFF" stroke="#4A3123" stroke-width="2.2"/>
+                  <ellipse cx="84" cy="26" rx="11" ry="6.5" transform="rotate(-24 84 26)" fill="#A61E76" stroke="#4A3123" stroke-width="1.6"/>
+                  <ellipse cx="92" cy="33" rx="9.5" ry="6.5" fill="#8C1863" stroke="#4A3123" stroke-width="1.6"/>
+                  <ellipse cx="92" cy="32.8" rx="7.2" ry="4.6" fill="#FFE066"/>
+                  <line x1="44" y1="29" x2="72" y2="29" stroke="#00B8D4" stroke-width="4.5" stroke-linecap="round"/>
+                  <line x1="44" y1="29" x2="72" y2="29" stroke="#FFD43B" stroke-width="2.2" stroke-dasharray="4 3" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="trc-copy">
+                <strong>⭕ 나란히 붙은 같은 그림</strong>
+                <small>바로 붙어 있는 같은 블록은 즉시 연결!</small>
+              </div>
+            </div>
+
+            <div class="tut-rule-card is-ok">
+              <div class="trc-svg-box" aria-hidden="true">
+                <svg viewBox="0 0 116 58" class="trc-svg">
+                  <rect x="6" y="15" width="32" height="36" rx="7" fill="#E8FBF0" stroke="#4A3123" stroke-width="2"/>
+                  <circle cx="20" cy="31" r="8.5" fill="#37A64B" stroke="#4A3123" stroke-width="1.5"/>
+                  <path d="M16 40 L26 28 L33 40 Z" fill="#F03347" stroke="#4A3123" stroke-width="1.3"/>
+                  <rect x="42" y="15" width="32" height="36" rx="7" fill="#EDE4D8" stroke="#9C8978" stroke-width="1.8"/>
+                  <text x="58" y="37" text-anchor="middle" font-size="13" font-weight="900" fill="#8C7665">☕</text>
+                  <rect x="78" y="15" width="32" height="36" rx="7" fill="#E8FBF0" stroke="#4A3123" stroke-width="2"/>
+                  <circle cx="92" cy="31" r="8.5" fill="#37A64B" stroke="#4A3123" stroke-width="1.5"/>
+                  <path d="M88 40 L98 28 L105 40 Z" fill="#F03347" stroke="#4A3123" stroke-width="1.3"/>
+                  <path d="M22 15 V6 H94 V15" fill="none" stroke="#00B8D4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M22 15 V6 H94 V15" fill="none" stroke="#FFD43B" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="22" cy="6" r="3.2" fill="#FFD43B" stroke="#0097A7" stroke-width="1.3"/>
+                  <circle cx="94" cy="6" r="3.2" fill="#FFD43B" stroke="#0097A7" stroke-width="1.3"/>
+                </svg>
+              </div>
+              <div class="trc-copy">
+                <strong>⭕ 최대 2번까지만 꺾이는 길 (ㄱ·ㄷ자)</strong>
+                <small>빈 공간(바깥 테두리 포함)을 따라 선이 1~2번까지만 꺾이면 연결 성공!</small>
+              </div>
+            </div>
+
+            <div class="tut-rule-card is-no">
+              <div class="trc-svg-box" aria-hidden="true">
+                <svg viewBox="0 0 116 58" class="trc-svg">
+                  <rect x="6" y="17" width="28" height="32" rx="6" fill="#FCEEFF" stroke="#4A3123" stroke-width="1.8"/>
+                  <ellipse cx="20" cy="33" rx="8" ry="5.5" fill="#A61E76"/>
+                  <rect x="38" y="6" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                  <rect x="38" y="31" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                  <rect x="60" y="17" width="18" height="22" rx="4" fill="#E3D7C8" stroke="#8C7665" stroke-width="1.5"/>
+                  <rect x="82" y="17" width="28" height="32" rx="6" fill="#FCEEFF" stroke="#4A3123" stroke-width="1.8"/>
+                  <ellipse cx="96" cy="33" rx="8" ry="5.5" fill="#A61E76"/>
+                  <path d="M28 24 H57 V10 H73 V46 H86" fill="none" stroke="#E03131" stroke-width="2.6" stroke-dasharray="3 3" stroke-linejoin="round"/>
+                  <circle cx="58" cy="29" r="9.5" fill="#E03131" stroke="#FFF" stroke-width="1.8"/>
+                  <path d="M54.5 25.5 L61.5 32.5 M61.5 25.5 L54.5 32.5" stroke="#FFF" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="trc-copy">
+                <strong>❌ 막혔거나 3번 이상 꺾임 · 💡 힌트 &amp; 🔥 피버</strong>
+                <small>막힐 땐 <b>[💡 힌트 보기]</b>! 연속 <b>7콤보</b>를 달성하면 6초간 장애물을 무시하고 직선 연결되는 <b>FEVER TIME</b>이 발동돼요!</small>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 슬라이드 3: 알아두면 든든한 핵심 꿀팁 -->
+        <section class="guide-slide-pane hidden" data-guide-pane="2">
+          <div class="guide-tip-list">
+            <div class="guide-tip-item">
+              <span class="gti-ico">🔥🐿️</span>
+              <div>
+                <strong>3초 원두 로스팅 &amp; 데크 깜짝 다람쥐 (+30🫘)</strong>
+                <small>쿨타임마다 데크 좌상단 <b>[🔥 로스팅 +30🫘]</b> 타이밍 바와 매장 위 <b>🐿️ 깜짝 다람쥐/산새</b>를 터치해 원두를 30개씩 수확하세요!</small>
+              </div>
+            </div>
+            <div class="guide-tip-item">
+              <span class="gti-ico">🪙🫘</span>
+              <div>
+                <strong>원두 도매 경매장 (매일 00시 단가 초기화)</strong>
+                <small>원두가 급할 땐 <b>[☕ 메뉴 → 원두 도매상]</b>에서 골드로 원두 포대(1포대 +25개)를 매입할 수 있어요.</small>
+              </div>
+            </div>
+            <div class="guide-tip-item">
+              <span class="gti-ico">🏆🏘️</span>
+              <div>
+                <strong>주간 개인전 &amp; 11개 읍·면 공정 랭킹전</strong>
+                <small>11개 읍·면전은 인원수 편차 없이 <b>상위 3명의 고정 평균 점수(Top 3 ÷ 3)</b>로 공정하게 겨룹니다! 이웃과 함께 우리 면 1위에 도전하세요.</small>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="guide-footer-nav">
+        <button id="guidePrevBtn" class="btn-secondary-wide guide-nav-btn" type="button">◀ 이전</button>
+        <button id="guideNextBtn" class="btn-primary-wide guide-nav-btn" type="button">다음 ▶</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1788,19 +2101,19 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 14개 JS 모듈 -->
-  <script src="js/config.js?v=20261207c"></script>
-  <script src="js/svgAssets.js?v=20261204h"></script>
+  <script src="js/config.js?v=20261209c"></script>
+  <script src="js/svgAssets.js?v=20261209c"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261206e"></script>
+  <script src="js/state.js?v=20261209b"></script>
   <script src="js/ranking.js?v=20261207b"></script>
-  <script src="js/lounge.js?v=20261207a"></script>
-  <script src="js/puzzle.js?v=20261206a"></script>
+  <script src="js/lounge.js?v=20261209b"></script>
+  <script src="js/puzzle.js?v=20261209b"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261207c"></script>
   <script src="js/interior.js?v=20261206e"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261209a"></script>
+  <script src="js/main.js?v=20261209b"></script>
 </body>
 </html>

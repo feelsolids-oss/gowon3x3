@@ -1009,15 +1009,17 @@ button, select, input, textarea {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: clamp(9.5px, 2.75vw, 12px);
+  font-size: clamp(8.4px, 2.4vw, 11.5px);
   font-weight: 900;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.055em;
+  padding: 0 1px;
   color: #2f1b0f;
   background: rgba(255, 253, 247, 0.88);
   border-top: 1px solid rgba(74, 49, 35, 0.18);
   border-radius: 0 0 8px 8px;
   line-height: 1;
   white-space: nowrap;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -9187,13 +9189,29 @@ summary,
 .lounge-ticker-line {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px;
   font-size: 0.72rem;
   line-height: 1.32;
   color: var(--espresso);
   white-space: nowrap;
   overflow: hidden;
+}
+
+.lounge-ticker-line.is-empty {
+  color: #7c624d;
+  font-weight: 700;
+  justify-content: flex-start;
   text-overflow: ellipsis;
+}
+
+.lt-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .lt-badge {
@@ -9202,7 +9220,6 @@ summary,
   flex-shrink: 0;
 }
 .lt-badge.is-town { color: #c25000; }
-.lt-badge.is-npc { color: #2b8a3e; }
 .lt-badge.is-guest { color: #6c5340; }
 
 .lt-nick {
@@ -9216,6 +9233,15 @@ summary,
   color: #4a3123;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lt-time {
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #8b7665;
+  letter-spacing: -0.02em;
 }
 
 /* 3) 🚚 커피부릉 광역 물류 미니 모달 */
@@ -9436,8 +9462,8 @@ summary,
 
 .lounge-msg-list {
   flex: 1 1 auto;
-  min-height: 150px;
-  max-height: 250px;
+  min-height: 160px;
+  max-height: min(44dvh, 290px);
   overflow-y: auto;
   background: #fffef9;
   border: 1.8px solid rgba(74, 49, 35, 0.25);
@@ -9446,6 +9472,38 @@ summary,
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.lounge-empty-state {
+  margin: auto 0;
+  text-align: center;
+  padding: 24px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #7c624d;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.lounge-date-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0 2px;
+}
+
+.lounge-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f5ebd8;
+  border: 1.2px solid rgba(74, 49, 35, 0.22);
+  color: #5c4028;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
 }
 
 .lounge-msg-item {
@@ -10279,5 +10337,463 @@ summary,
     height: 30px;
     padding: 0 9px;
     font-size: 0.71rem;
+  }
+}
+
+
+/* ==================== v80: 초보자용 4단계 인터랙티브 튜토리얼 & [📖 게임 방법] 가이드북 ==================== */
+.puzzle-mode-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.puzzle-help-btn {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--espresso);
+  background: linear-gradient(180deg, #fffdf6 0%, #ffe899 100%);
+  color: var(--espresso);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--espresso);
+}
+
+.puzzle-help-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--espresso);
+}
+
+.tutorial-modal-backdrop {
+  z-index: 1200;
+  padding: 10px;
+}
+
+.tutorial-card,
+.guide-book-card {
+  width: min(100%, 410px);
+  max-height: min(88dvh, 650px);
+  overflow-y: auto;
+  padding: 14px 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tutorial-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tutorial-step-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #fff3bf;
+  border: 1.6px solid #d98a00;
+  color: #5c3200;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.tutorial-skip-pill {
+  flex-shrink: 0;
+  border: 1.5px solid rgba(74, 49, 35, 0.45);
+  background: #fffdf8;
+  color: #5f4533;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tutorial-skip-pill:hover {
+  background: #f5ecde;
+}
+
+.tutorial-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tutorial-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.32;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.tutorial-lead {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #4a3123;
+  line-height: 1.44;
+  text-align: center;
+  word-break: keep-all;
+  background: #fff9e8;
+  border: 1.4px solid rgba(74, 49, 35, 0.16);
+  border-radius: 12px;
+  padding: 9px 10px;
+}
+
+.tut-loop-diagram {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: stretch;
+  gap: 4px;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff4d2 100%);
+  border: 2px solid var(--espresso);
+  border-radius: 15px;
+  padding: 9px 7px;
+}
+
+.tut-loop-node {
+  background: #ffffff;
+  border: 1.6px solid rgba(74, 49, 35, 0.28);
+  border-radius: 11px;
+  padding: 7px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  min-width: 0;
+}
+
+.tut-loop-node.is-reward {
+  background: #fff9db;
+  border-color: #e69f00;
+}
+
+.tut-loop-node.is-cafe {
+  background: #eefbee;
+  border-color: #2f9e44;
+}
+
+.tln-ico {
+  font-size: 1.24rem;
+  line-height: 1.1;
+}
+
+.tut-loop-node strong {
+  font-size: 0.67rem;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.tut-loop-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+.tut-rules-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tut-rule-card {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  align-items: center;
+  gap: 8px;
+  background: #fffdf9;
+  border: 1.8px solid rgba(74, 49, 35, 0.25);
+  border-radius: 13px;
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.tut-rule-card.is-ok {
+  background: linear-gradient(90deg, #f3fcf6 0%, #fffdf8 100%);
+  border-color: rgba(43, 147, 72, 0.45);
+}
+
+.tut-rule-card.is-no {
+  background: linear-gradient(90deg, #fff5f5 0%, #fffdf8 100%);
+  border-color: rgba(224, 49, 49, 0.4);
+}
+
+.trc-svg-box {
+  width: 98px;
+  height: 50px;
+  background: #ffffff;
+  border: 1.3px solid rgba(74, 49, 35, 0.16);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.trc-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.trc-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trc-copy strong {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.trc-copy small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #5c4332;
+  line-height: 1.34;
+  word-break: keep-all;
+}
+
+.tutorial-cta-btn {
+  margin-top: 2px;
+  font-size: 0.88rem;
+  padding: 11px 14px;
+}
+
+/* Step 3: Stage 1 첫 터치 실전 코칭 바 & 손가락 배지 */
+.puzzle-tutorial-coach-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(90deg, #e3fafc 0%, #fff9db 100%);
+  border: 2px solid #0097a7;
+  border-radius: 13px;
+  padding: 6px 9px;
+  margin-bottom: 6px;
+  box-shadow: 0 3px 0 rgba(0, 131, 143, 0.3);
+}
+
+.ptc-text {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #133b44;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.tile-hint-badge.is-tutorial-finger {
+  width: auto;
+  min-width: 24px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff3bf 0%, #ffd43b 100%);
+  border: 1.8px solid #4a3123;
+  color: #2f1b0f;
+  font-size: 0.64rem;
+  font-weight: 900;
+  top: -3px;
+  right: -3px;
+  animation: tutFingerBounce 0.65s ease-in-out infinite;
+}
+
+@keyframes tutFingerBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.1); }
+}
+
+.tutorial-pulse-hint,
+.tutorial-pulse-cta {
+  box-shadow: 0 0 0 4px #00e5ff, 0 0 18px rgba(0, 229, 255, 0.85) !important;
+  animation: tutBtnPulse 0.8s ease-in-out infinite;
+}
+
+@keyframes tutBtnPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+/* Step 4: 첫 클리어 후 매장 성장 연결 스포트라이트 */
+.tutorial-spotlight-elevated {
+  position: relative;
+  z-index: 1120 !important;
+  box-shadow: 0 0 0 3px #ffd43b, 0 0 18px rgba(255, 212, 59, 0.9) !important;
+  border-radius: 16px;
+}
+
+.tutorial-step4-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1110;
+  background: rgba(28, 18, 12, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.tutorial-step4-card {
+  position: relative;
+  z-index: 1130;
+  width: min(100%, 390px);
+  background: #fffdf7;
+  border: 3px solid var(--espresso);
+  border-radius: 22px;
+  padding: 14px 14px 15px;
+  box-shadow: 0 8px 0 var(--espresso), 0 16px 32px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tut-step4-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.tut-step4-highlights span {
+  background: #fff4cc;
+  border: 1.5px solid rgba(74, 49, 35, 0.3);
+  color: var(--espresso);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+/* [📖 게임 방법] 가이드북 슬라이드 */
+.guide-slide-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.guide-tab-btn {
+  height: 32px;
+  border-radius: 11px;
+  border: 1.8px solid var(--espresso);
+  background: #fff7e2;
+  color: var(--espresso-soft);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.guide-tab-btn.active {
+  background: linear-gradient(180deg, #ffe46b 0%, var(--yellow) 100%);
+  color: var(--espresso);
+  box-shadow: 0 2px 0 var(--espresso);
+}
+
+.guide-slide-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.guide-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.guide-tip-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fff9ec;
+  border: 1.6px solid rgba(74, 49, 35, 0.2);
+  border-radius: 13px;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.gti-ico {
+  font-size: 1.15rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.guide-tip-item strong {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: var(--espresso);
+  margin-bottom: 2px;
+}
+
+.guide-tip-item small {
+  display: block;
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #5c4332;
+  line-height: 1.38;
+  word-break: keep-all;
+}
+
+.guide-footer-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.guide-nav-btn {
+  padding: 9px 10px;
+  font-size: 0.81rem;
+}
+
+.guide-nav-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 375px) {
+  .tut-rule-card {
+    grid-template-columns: 88px 1fr;
+    padding: 6px 7px;
+    gap: 6px;
+  }
+  .trc-svg-box {
+    width: 88px;
+    height: 46px;
+  }
+  .tut-loop-node strong {
+    font-size: 0.63rem;
   }
 }

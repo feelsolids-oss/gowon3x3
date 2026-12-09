@@ -192,9 +192,9 @@
     },
     tileSheets: [
       { path: 'assets/tiles_sheet_1.png', ids: ['americano', 'latte', 'sandwich', 'salad'] },
-      { path: 'assets/tiles_sheet_2.png', ids: ['lemon_ade', 'croissant', 'maisan', 'hongsam'] },
+      { path: 'assets/tiles_sheet_2.png', ids: ['lemon_ade', null, 'maisan', 'hongsam'] },
       { path: 'assets/tiles_sheet_3.png', ids: ['apple', 'heukdwaeji', 'omija', 'yongdam'] },
-      { path: 'assets/tiles_sheet_4.png', ids: ['unilam', 'gotgam', 'hipmangi', 'coffee_vroom'] }
+      { path: 'assets/tiles_sheet_4.png', ids: ['unilam', 'gotgam', 'hipmangi', null] }
     ],
     tiles: {
       americano: 'assets/tiles/americano.png',
@@ -202,7 +202,6 @@
       sandwich: 'assets/tiles/sandwich.png',
       salad: 'assets/tiles/salad.png',
       lemon_ade: 'assets/tiles/lemon_ade.png',
-      croissant: 'assets/tiles/croissant.png',
       maisan: 'assets/tiles/maisan.png',
       hongsam: 'assets/tiles/hongsam.png',
       apple: 'assets/tiles/apple.png',
@@ -211,8 +210,7 @@
       yongdam: 'assets/tiles/yongdam.png',
       unilam: 'assets/tiles/unilam.png',
       gotgam: 'assets/tiles/gotgam.png',
-      hipmangi: 'assets/tiles/hipmangi.png',
-      coffee_vroom: 'assets/tiles/coffee_vroom.png'
+      hipmangi: 'assets/tiles/hipmangi.png'
     }
   };
 
@@ -240,8 +238,8 @@
       svg: `<svg viewBox="0 0 64 64"><circle cx="13.5" cy="28" r="7" fill="#4A2E20" stroke="#4A3123" stroke-width="2.1"/><circle cx="50.5" cy="28" r="7" fill="#4A2E20" stroke="#4A3123" stroke-width="2.1"/><path d="M14 58 C14.5 47 20 42.5 32 42.5 C44 42.5 49.5 47 50 58 Z" fill="#FF7AA8" stroke="#4A3123" stroke-width="2.3"/><circle cx="32" cy="29.5" r="15" fill="#FFE2C8" stroke="#4A3123" stroke-width="2.3"/><path d="M17 28.5 C17 16.5 23 11.5 32 11.5 C41 11.5 47 16.5 47 28.5 Z" fill="#4A2E20"/><circle cx="17.5" cy="22.5" r="3.2" fill="#FFD43B"/><circle cx="46.5" cy="22.5" r="3.2" fill="#FFD43B"/><circle cx="26" cy="30.5" r="2.5" fill="#2A1B14"/><circle cx="38" cy="30.5" r="2.5" fill="#2A1B14"/><path d="M27.8 35.8 Q32 40.4 36.2 35.8" fill="none" stroke="#4A3123" stroke-width="2.1" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'croissant', name: '크루아상', shortName: '크루아상', bg: '#FFECDB', border: '#D99448',
-      svg: `<svg viewBox="0 0 64 64"><path d="M11 41c2-11 11-21 21-21s19 10 21 21c1 4-3 7-7 5-5-2-9-3-14-3s-9 1-14 3c-4 2-8-1-7-5z" fill="#E59A3E" stroke="#995814" stroke-width="2.5"/><path d="M23 23c2 6 2 14 0 19M41 23c-2 6-2 14 0 19M32 20v23" stroke="#B56A1B" stroke-width="2.4" stroke-linecap="round"/></svg>`
+      id: 'croissant', name: '마령고구마', shortName: '마령고구마', bg: '#FCEEFF', border: '#A64AC9',
+      svg: `<svg viewBox="0 0 64 64"><ellipse cx="33" cy="54" rx="21" ry="3.8" fill="rgba(74,49,35,0.16)"/><path d="M27 14 Q25 10 28 6 M35 16 Q33 11 36 7" fill="none" stroke="#D97706" stroke-width="2" stroke-linecap="round" opacity="0.72"/><g transform="rotate(-24 26 32)"><ellipse cx="26" cy="32" rx="18" ry="10.5" fill="#A6267A" stroke="#4A3123" stroke-width="2.4"/><path d="M10 32 Q26 24 42 32" fill="none" stroke="#D65DB1" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/></g><ellipse cx="38" cy="41" rx="15.5" ry="11.5" transform="rotate(10 38 41)" fill="#8E1D68" stroke="#4A3123" stroke-width="2.4"/><ellipse cx="38" cy="40.5" rx="12.6" ry="9" transform="rotate(10 38 40.5)" fill="#FFD43B" stroke="#E69F00" stroke-width="1.4"/><ellipse cx="36" cy="38.5" rx="5.5" ry="3.2" transform="rotate(10 36 38.5)" fill="#FFF3BF" opacity="0.85"/></svg>`
     },
     {
       id: 'maisan', name: '마이산', shortName: '마이산', bg: '#E6F7EE', border: '#65A880',
@@ -284,8 +282,8 @@
       svg: `<svg viewBox="0 0 64 64"><path d="M18 44 L10 58 H54 L46 44 Z" fill="#23252C" stroke="#14151A" stroke-width="2"/><path d="M20 44 H44 L45.5 58 H18.5 Z" fill="#E32229" stroke="#591114" stroke-width="2"/><rect x="19.5" y="54" width="25" height="4" fill="#FAD02C"/><path d="M21 24 C15.5 16 14 7 17.5 4.5 C21 4.5 25 11.5 26 20.5 Z M43 24 C48.5 16 50 7 46.5 4.5 C43 4.5 39 11.5 38 20.5 Z" fill="#E8242B" stroke="#591114" stroke-width="2.1"/><path d="M25.5 19.5 L24 11 L29 14.5 L32 9.5 L35 14.5 L40 11 L38.5 19.5 Z" fill="#FFE052" stroke="#8F5D00" stroke-width="1.8"/><ellipse cx="32" cy="30.5" rx="15" ry="13.5" fill="#E8242B" stroke="#591114" stroke-width="2.3"/><rect x="30.3" y="19.5" width="3.4" height="10" rx="1.4" fill="#FFF"/><path d="M22.5 28.5 Q25.2 24.5 27.9 28.5 M36.1 28.5 Q38.8 24.5 41.5 28.5" fill="none" stroke="#2B0B0C" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="32" cy="38.2" rx="14.5" ry="8.2" fill="#F02D34" stroke="#591114" stroke-width="2.2"/><ellipse cx="27.2" cy="38.2" rx="2.2" ry="1.3" fill="#2B0B0C"/><ellipse cx="36.8" cy="38.2" rx="2.2" ry="1.3" fill="#2B0B0C"/></svg>`
     },
     {
-      id: 'coffee_vroom', name: '커피부릉', shortName: '커피부릉', bg: '#FFF7CE', border: '#D9A026',
-      svg: `<svg viewBox="0 0 64 64"><rect x="10" y="21" width="32" height="24" rx="5" fill="#F5C43D" stroke="#6E4A10" stroke-width="2.4"/><path d="M42 27h10l5 8v10H42V27z" fill="#323438" stroke="#1E1F22" stroke-width="2.2" stroke-linejoin="round"/><rect x="15" y="26" width="21" height="11" rx="2" fill="#FFFDF6" stroke="#6E4A10" stroke-width="1.6"/><rect x="44" y="30" width="8" height="6" rx="1.5" fill="#BCE3F5"/><circle cx="21" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/><circle cx="48" cy="46" r="5.5" fill="#2B2B2E" stroke="#FFF" stroke-width="1.8"/></svg>`
+      id: 'coffee_vroom', name: '동향수박', shortName: '동향수박', bg: '#E8FBF0', border: '#2B9348',
+      svg: `<svg viewBox="0 0 64 64"><ellipse cx="33" cy="55" rx="22" ry="3.8" fill="rgba(74,49,35,0.16)"/><circle cx="26" cy="29" r="17.5" fill="#2D9348" stroke="#4A3123" stroke-width="2.4"/><path d="M18 14 C15 22 17 35 20 44 M26 12 C23 21 28 36 25 46 M34 14 C31 22 36 35 33 44" fill="none" stroke="#154D23" stroke-width="2.8" stroke-linecap="round"/><path d="M18 46 L40 22 L56 46 Q37 56 18 46 Z" fill="#2B9348" stroke="#4A3123" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 44.5 L40 24.5 L53 44.5 Q37 52.5 21 44.5 Z" fill="#FFFDF5"/><path d="M23 43 L40 26.5 L51 43 Q37 49.5 23 43 Z" fill="#F03E4E"/><circle cx="36" cy="37" r="1.5" fill="#211A1D"/><circle cx="41" cy="35" r="1.5" fill="#211A1D"/><circle cx="44" cy="40" r="1.5" fill="#211A1D"/><circle cx="33" cy="42" r="1.5" fill="#211A1D"/></svg>`
     }
   ];
 
@@ -2666,7 +2664,7 @@
   }
 
   // 음료/커피 계열 타일 ID (일일 미션 '커피/음료 타일 20쌍 맞추기' 판별용)
-  const DRINK_TILE_IDS = ['americano', 'hongsam', 'omija', 'coffee_vroom'];
+  const DRINK_TILE_IDS = ['americano', 'latte', 'lemon_ade', 'hongsam', 'omija'];
 
   // 한국 표준시(KST) 기준 오늘 날짜 문자열 YYYY-MM-DD 반환 (매일 자정 자동 초기화)
   function getKstDateKey(nowMs = Date.now()) {

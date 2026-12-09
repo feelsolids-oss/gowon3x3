@@ -1,5 +1,8 @@
 // ============================================================================
-// js/lounge.js — 💬 고원 실시간 라운지 (Supabase Realtime Presence/Broadcast + 비속어 필터 + NPC 스몰토크)
+// js/lounge.js — 💬 고원 실시간 라운지
+// - 실제 유저 채팅 전용 (가짜 AI / NPC 단골 자동 채팅 0%)
+// - KST(한국 표준시) 날짜·시간 표시 (티커: MM/DD HH:mm · 모달: 📅 YYYY년 MM월 DD일 구분선 + MM/DD HH:mm)
+// - Supabase DB(gowon_lounge_chats) + Realtime + 로컬스토리지 폴백으로 최신 100개 상시 유지
 // ============================================================================
 
 (function (global) {
@@ -8,12 +11,14 @@
   const State = global.CBState;
 
   const CHANNEL_NAME = 'gowon-live-lounge';
+  const CHAT_TABLE = 'gowon_lounge_chats';
   const MAX_MSG_LEN = 35;
   const SEND_COOLDOWN_MS = 5000;
-  const MAX_HISTORY = 30;
-  const NPC_QUIET_INTERVAL_MS = 45000;
+  const MAX_CHAT_HISTORY = 100;
+  const HISTORY_STORAGE_KEY = 'gowon_chat_history_v1';
   const MUTED_STORAGE_KEY = 'coffeebrew_muted_chat_v1';
   const GUEST_TAG_KEY = 'coffeebrew_guest_tag_v1';
+  const EMPTY_LOUNGE_TEXT = '☕ 진안고원 실시간 라운지입니다. 첫 인사말을 남겨보세요!';
 
   const QUICK_CHIPS = [
     '☕ 모닝커피 한잔!',
@@ -48,36 +53,6 @@
     /젠장/g
   ];
 
-  // 한적할 때 카페에 생기를 불어넣는 진안 단골 손님 NPC 대사 (26종)
-  const NPC_SMALL_TALK_POOL = [
-    { name: '마령 할머니', line: '오늘 마이산 바람 참 시원하구먼유~ ☕' },
-    { name: '마이산 등산객', line: '암마이봉 찍고 내려와서 마시는 아아가 최고!' },
-    { name: '고원 청년농부', line: '아침 이슬 맞은 진안 사과 따다 들렀어요 🍎' },
-    { name: '용담호 사진작가', line: '용담호 물안개 찍고 따뜻한 드립 한 잔 중 📸' },
-    { name: '진안 한의사', line: '홍삼 라떼 거품이 보약처럼 쫀쫀하네요 ✨' },
-    { name: '부귀 벚꽃연인', line: '2층 루프탑 테라스 뷰가 진짜 그림 같아요 🌸' },
-    { name: '백운 제빵사', line: '갓 볶은 원두 향기가 골목까지 솔솔 나요!' },
-    { name: '성수 단골이웃', line: '사천성 한 판 깨고 마시는 커피가 제일 달쥬~' },
-    { name: '주천 캠핑족', line: '운일암반일암 계곡 물소리만큼 청량한 에이드!' },
-    { name: '정천 산책객', line: '편백숲 걷고 와서 크루아상 하나 포장해 가요 🥐' },
-    { name: '동향 이웃사촌', line: '고원 일교차가 크니 따뜻한 라떼 챙겨 드세요!' },
-    { name: '안천 라이더', line: '커피부릉 트럭 노란색이 멀리서도 반갑네요 🚚' },
-    { name: '상전 과수원지기', line: '올해 진안 고원 햇살이 좋아 원두 맛도 깊어유!' },
-    { name: '진안읍 바리스타팬', line: '1차 크랙 딱 맞춘 황금 로스팅 향기 대박 🔥' },
-    { name: '마령 석탑해설사', line: '비바람에도 흔들림 없는 마이산 돌탑 기운 받아가세요!' },
-    { name: '용담 별밤지기', line: '밤하늘 별 보며 테라스 불멍하니 힐링 그 자체 🌠' },
-    { name: '부귀 메타길산책러', line: '메타세쿼이아 길 걷다 커피 생각나서 달려왔어요 🌲' },
-    { name: '진안 시장상인', line: '고원 장날 인심처럼 샷도 푸짐하게 내려주시네!' },
-    { name: '백운 도예가', line: '따뜻한 도자기 머그잔에 담긴 핸드드립 최고예요 ☕' },
-    { name: '성수 독서모임', line: '진공관 스피커 음악 소리에 마음이 포근해져요 🎶' },
-    { name: '주천 별빛캠퍼', line: '오늘도 우리 읍·면 사천성 랭킹 화이팅입니다 🔥' },
-    { name: '정천 숲해설가', line: '다람쥐도 원두 고소한 냄새 맡고 테라스에 놀러 왔네요 🐿️' },
-    { name: '마령 찐빵장인', line: '따끈한 디저트에 아메리카노 한 모금이면 세상 부러울 게 없쥬!' },
-    { name: '용담 둘레길러너', line: '호수 한 바퀴 뛰고 마시는 나이트로 콜드브루 꿀맛!' },
-    { name: '안천 천문대팬', line: '고원 공기가 맑아서 커피 향이 더 선명하게 퍼져요 ✨' },
-    { name: '진안고원 여행객', line: '컨테이너 카페 감성이 너무 예뻐서 사진 백 장 찍었어요 📸' }
-  ];
-
   function loadGuestTag() {
     try {
       const saved = localStorage.getItem(GUEST_TAG_KEY);
@@ -108,6 +83,44 @@
     } catch {
       // ignore storage quota errors
     }
+  }
+
+  function isLegacyNpcEntry(raw) {
+    if (!raw || typeof raw !== 'object') return true;
+    if (raw.isNpc === true) return true;
+    const sid = String(raw.sender_id || raw.senderId || '');
+    const id = String(raw.client_msg_id || raw.id || '');
+    const badge = String(raw.badge || '');
+    if (sid === 'npc_regular' || sid.startsWith('npc_')) return true;
+    if (id.startsWith('npc_')) return true;
+    if (badge.includes('단골')) return true;
+    return false;
+  }
+
+  function parseTimestampMs(rawCreatedAt, rawTs) {
+    if (typeof rawCreatedAt === 'string' && rawCreatedAt.trim()) {
+      const parsed = Date.parse(rawCreatedAt);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+    const numTs = Number(rawTs);
+    if (Number.isFinite(numTs) && numTs > 0) return numTs;
+    return Date.now();
+  }
+
+  // 기기 로컬 시간대에 관계없이 항상 한국 표준시(KST, UTC+9) 기준으로 날짜·시간 산출
+  function getKstParts(isoOrTs) {
+    const ms = typeof isoOrTs === 'number' ? isoOrTs : parseTimestampMs(isoOrTs, Date.now());
+    const kst = new Date(ms + 9 * 60 * 60 * 1000);
+    const yyyy = String(kst.getUTCFullYear());
+    const mm = String(kst.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(kst.getUTCDate()).padStart(2, '0');
+    const hh = String(kst.getUTCHours()).padStart(2, '0');
+    const mi = String(kst.getUTCMinutes()).padStart(2, '0');
+    return {
+      dateKey: `${yyyy}-${mm}-${dd}`,
+      dateChip: `📅 ${yyyy}년 ${mm}월 ${dd}일`,
+      compactDateTime: `${mm}/${dd} ${hh}:${mi}`
+    };
   }
 
   function profanityFilter(rawInput) {
@@ -158,14 +171,75 @@
     return { ok: true, text: cleaned };
   }
 
-  function formatTimeHHMM(ts) {
+  function normalizeRecord(raw, mySenderId) {
+    if (isLegacyNpcEntry(raw)) return null;
+    const rawText = String(raw.message != null ? raw.message : (raw.text || '')).slice(0, MAX_MSG_LEN);
+    const checked = profanityFilter(rawText);
+    if (!checked.ok) return null;
+
+    const ts = parseTimestampMs(raw.created_at || raw.createdAt, raw.ts);
+    const createdAt = new Date(ts).toISOString();
+    const senderId = String(raw.sender_id || raw.senderId || 'guest').slice(0, 80);
+    const clientMsgId = String(
+      raw.client_msg_id || raw.clientMsgId || raw.id || `msg_${ts}_${senderId.slice(0, 8)}`
+    );
+    const badge = String(raw.badge || raw.town || '여행객').trim().slice(0, 12) || '여행객';
+    const nickname = String(raw.nickname || '이웃').trim().slice(0, 12) || '이웃';
+
+    return {
+      id: clientMsgId,
+      dbId: raw.id && typeof raw.id === 'number' ? raw.id : null,
+      clientMsgId,
+      senderId,
+      badge,
+      nickname,
+      text: checked.text,
+      created_at: createdAt,
+      ts,
+      isSelf: Boolean(mySenderId && senderId === mySenderId)
+    };
+  }
+
+  function loadLocalHistory(mySenderId) {
     try {
-      const d = new Date(ts || Date.now());
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      return `${hh}:${mm}`;
+      // 구버전 혹시 모를 더미 캐시 정리 및 v1 히스토리 로드 (NPC 항목 완전 필터링)
+      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const seen = new Set();
+      const cleaned = [];
+      arr.forEach((item) => {
+        const norm = normalizeRecord(item, mySenderId);
+        if (!norm || seen.has(norm.clientMsgId)) return;
+        seen.add(norm.clientMsgId);
+        cleaned.push(norm);
+      });
+      cleaned.sort((a, b) => a.ts - b.ts);
+      const trimmed = cleaned.slice(-MAX_CHAT_HISTORY);
+      if (trimmed.length !== arr.length) {
+        saveLocalHistory(trimmed);
+      }
+      return trimmed;
     } catch {
-      return '';
+      return [];
+    }
+  }
+
+  function saveLocalHistory(messages) {
+    try {
+      const payload = (messages || []).slice(-MAX_CHAT_HISTORY).map((m) => ({
+        client_msg_id: m.clientMsgId || m.id,
+        sender_id: m.senderId,
+        badge: m.badge,
+        nickname: m.nickname,
+        message: m.text,
+        created_at: m.created_at || new Date(m.ts || Date.now()).toISOString(),
+        ts: m.ts || Date.now()
+      }));
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
     }
   }
 
@@ -175,13 +249,12 @@
     guestTag: loadGuestTag(),
     mutedMap: loadMutedMap(),
     messages: [],
+    seenIds: new Set(),
     onlineCount: 1,
     channel: null,
     channelSubscribed: false,
     lastSendAt: 0,
     recentSentTexts: [],
-    lastLiveChatAt: 0,
-    npcCursor: Math.floor(Math.random() * NPC_SMALL_TALK_POOL.length),
     selectedMuteTarget: null,
     tickTimer: null,
 
@@ -189,35 +262,44 @@
       if (this.initialized) return;
       this.initialized = true;
       this.callbacks = callbacks || {};
-      this.lastLiveChatAt = Date.now();
+
+      const me = this.getSenderIdentity();
+      this.messages = loadLocalHistory(me.senderId);
+      this.seenIds = new Set(this.messages.map((m) => m.clientMsgId));
 
       this.bindDom();
-      this.seedInitialWelcomeMessages();
       this.syncBubbleToggleUI();
       this.syncIdentityHintUI();
       this.renderTicker();
-      this.renderModalMessages();
+      this.renderModalMessages(false);
 
+      this.fetchServerHistory();
       this.connectRealtime();
 
       if (global.CBAccount && typeof global.CBAccount.onChange === 'function') {
         global.CBAccount.onChange(() => {
-          const me = this.getSenderIdentity();
+          const curMe = this.getSenderIdentity();
           this.messages.forEach((m) => {
-            if (m.isSelf) {
-              m.senderId = me.senderId;
-              m.badge = me.badge;
-              m.nickname = me.nickname;
-            }
+            m.isSelf = Boolean(curMe.senderId && m.senderId === curMe.senderId);
           });
           this.syncIdentityHintUI();
           this.renderTicker();
-          this.renderModalMessages();
+          this.renderModalMessages(false);
           this.trackPresence();
         });
       }
 
+      window.addEventListener('online', () => {
+        this.fetchServerHistory();
+      });
+
       this.tickTimer = setInterval(() => this.onSecondTick(), 1000);
+    },
+
+    getSupabase() {
+      return global.CBAccount && typeof global.CBAccount.getSupabaseClient === 'function'
+        ? global.CBAccount.getSupabaseClient()
+        : null;
     },
 
     getSenderIdentity() {
@@ -246,6 +328,56 @@
         nickname: this.guestTag,
         isGuest: true
       };
+    },
+
+    async fetchServerHistory() {
+      const sb = this.getSupabase();
+      if (!sb || typeof sb.from !== 'function') return;
+
+      try {
+        const { data, error } = await sb
+          .from(CHAT_TABLE)
+          .select('id, client_msg_id, sender_id, badge, nickname, message, created_at')
+          .order('created_at', { ascending: false })
+          .limit(MAX_CHAT_HISTORY);
+
+        if (error || !Array.isArray(data)) return;
+
+        const myId = this.getSenderIdentity().senderId;
+        const mergedMap = new Map();
+
+        // 로컬 폴백 메시지도 먼저 보존 후 서버 최신 100개와 병합(중복 제거)
+        this.messages.forEach((m) => {
+          if (m && m.clientMsgId && !isLegacyNpcEntry(m)) {
+            mergedMap.set(m.clientMsgId, m);
+          }
+        });
+
+        data
+          .slice()
+          .reverse()
+          .forEach((row) => {
+            const norm = normalizeRecord(row, myId);
+            if (norm) {
+              mergedMap.set(norm.clientMsgId, norm);
+            }
+          });
+
+        const mergedList = Array.from(mergedMap.values())
+          .sort((a, b) => a.ts - b.ts)
+          .slice(-MAX_CHAT_HISTORY);
+
+        this.messages = mergedList;
+        this.seenIds = new Set(mergedList.map((m) => m.clientMsgId));
+        saveLocalHistory(this.messages);
+
+        this.renderTicker();
+        const modal = document.getElementById('loungeChatModal');
+        const isModalOpen = Boolean(modal && !modal.classList.contains('hidden'));
+        this.renderModalMessages(isModalOpen);
+      } catch {
+        // 테이블 미생성 또는 오프라인 환경에서는 로컬스토리지 100개 백업으로 안전 동작
+      }
     },
 
     bindDom() {
@@ -346,7 +478,7 @@
           this.selectedMuteTarget = null;
           this.syncMuteActionBar();
           this.renderTicker();
-          this.renderModalMessages();
+          this.renderModalMessages(false);
           this.toast(`🙈 [${nickname}] 님의 채팅을 숨겼어요.`);
         });
       }
@@ -365,7 +497,7 @@
           this.selectedMuteTarget = null;
           this.syncMuteActionBar();
           this.renderTicker();
-          this.renderModalMessages();
+          this.renderModalMessages(false);
           this.toast('👁️ 숨긴 이웃 목록을 모두 해제했어요.');
         });
       }
@@ -378,6 +510,7 @@
       this.syncMuteActionBar();
       this.renderModalMessages(true);
       modal.classList.remove('hidden');
+      this.fetchServerHistory();
       if (this.callbacks.onModalOpen) this.callbacks.onModalOpen();
     },
 
@@ -389,42 +522,19 @@
       this.syncMuteActionBar();
     },
 
-    seedInitialWelcomeMessages() {
-      const p1 = NPC_SMALL_TALK_POOL[this.npcCursor % NPC_SMALL_TALK_POOL.length];
-      const p2 = NPC_SMALL_TALK_POOL[(this.npcCursor + 7) % NPC_SMALL_TALK_POOL.length];
-      this.npcCursor = (this.npcCursor + 2) % NPC_SMALL_TALK_POOL.length;
-      const now = Date.now();
-
-      this.messages.push(
-        {
-          id: `npc_init_1_${now}`,
-          senderId: 'npc_regular',
-          badge: '🌿 단골',
-          nickname: p1.name,
-          text: p1.line,
-          isNpc: true,
-          isSelf: false,
-          ts: now - 22000
-        },
-        {
-          id: `npc_init_2_${now}`,
-          senderId: 'npc_regular',
-          badge: '🌿 단골',
-          nickname: p2.name,
-          text: p2.line,
-          isNpc: true,
-          isSelf: false,
-          ts: now - 5000
-        }
-      );
+    handleIncomingPayload(rawPayload) {
+      if (!rawPayload) return;
+      const myId = this.getSenderIdentity().senderId;
+      const norm = normalizeRecord(rawPayload, myId);
+      if (!norm) return;
+      if (this.seenIds.has(norm.clientMsgId)) return;
+      const shouldPopBubble = !norm.isSelf && !this.mutedMap[norm.senderId];
+      this.appendMessage(norm, shouldPopBubble);
     },
 
     connectRealtime() {
       try {
-        const sb =
-          global.CBAccount && typeof global.CBAccount.getSupabaseClient === 'function'
-            ? global.CBAccount.getSupabaseClient()
-            : null;
+        const sb = this.getSupabase();
         if (!sb || typeof sb.channel !== 'function') {
           this.onlineCount = 1;
           this.syncOnlineUI();
@@ -451,29 +561,22 @@
           }
         });
 
+        // 1) Broadcast 즉시 수신
         ch.on('broadcast', { event: 'chat_msg' }, (payload) => {
           const data = payload && payload.payload ? payload.payload : null;
-          if (!data || !data.text) return;
-          const myId = this.getSenderIdentity().senderId;
-          if (data.senderId && data.senderId === myId) return;
-          if (data.senderId && this.mutedMap[data.senderId]) return;
-
-          const checked = profanityFilter(String(data.text).slice(0, MAX_MSG_LEN));
-          if (!checked.ok) return;
-
-          const msg = {
-            id: String(data.id || `live_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
-            senderId: String(data.senderId || 'guest'),
-            badge: String(data.badge || data.town || '여행객').slice(0, 8),
-            nickname: String(data.nickname || '이웃').slice(0, 12),
-            text: checked.text,
-            isNpc: false,
-            isSelf: false,
-            ts: Number(data.ts) || Date.now()
-          };
-          this.lastLiveChatAt = Date.now();
-          this.appendMessage(msg, true);
+          this.handleIncomingPayload(data);
         });
+
+        // 2) Postgres DB INSERT 변경 실시간 수신 (client_msg_id로 중복 완벽 제거)
+        ch.on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: CHAT_TABLE },
+          (payload) => {
+            if (payload && payload.new) {
+              this.handleIncomingPayload(payload.new);
+            }
+          }
+        );
 
         ch.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
@@ -536,37 +639,42 @@
       }
 
       const me = this.getSenderIdentity();
+      const createdAt = new Date(now).toISOString();
+      const clientMsgId = `msg_${now}_${Math.random().toString(36).slice(2, 8)}`;
       const msg = {
-        id: `self_${now}_${Math.random().toString(36).slice(2, 6)}`,
+        id: clientMsgId,
+        clientMsgId,
         senderId: me.senderId,
         badge: me.badge,
         nickname: me.nickname,
         text,
-        isNpc: false,
-        isSelf: true,
-        ts: now
+        created_at: createdAt,
+        ts: now,
+        isSelf: true
       };
 
       this.lastSendAt = now;
-      this.lastLiveChatAt = now;
       this.recentSentTexts.push(text);
       if (this.recentSentTexts.length > 4) this.recentSentTexts.shift();
 
       this.appendMessage(msg, true);
       this.syncCooldownButtonUI();
 
+      // 1) Realtime Broadcast 즉시 전파
       if (this.channel && this.channelSubscribed) {
         try {
           this.channel.send({
             type: 'broadcast',
             event: 'chat_msg',
             payload: {
-              id: msg.id,
+              client_msg_id: msg.clientMsgId,
+              id: msg.clientMsgId,
               senderId: msg.senderId,
               badge: msg.badge,
               town: msg.badge,
               nickname: msg.nickname,
               text: msg.text,
+              created_at: msg.created_at,
               ts: msg.ts
             }
           });
@@ -575,55 +683,55 @@
         }
       }
 
+      // 2) Supabase DB 영구 저장 (최신 100개 상시 보존)
+      const sb = this.getSupabase();
+      if (sb && typeof sb.from === 'function') {
+        sb.from(CHAT_TABLE)
+          .insert({
+            client_msg_id: msg.clientMsgId,
+            sender_id: msg.senderId,
+            badge: msg.badge,
+            nickname: msg.nickname,
+            message: msg.text,
+            created_at: msg.created_at
+          })
+          .then(() => {})
+          .catch(() => {});
+      }
+
       return true;
     },
 
     appendMessage(msg, popDeckBubble = true) {
+      if (!msg || isLegacyNpcEntry(msg)) return;
+      if (this.seenIds.has(msg.clientMsgId)) return;
+
+      this.seenIds.add(msg.clientMsgId);
       this.messages.push(msg);
-      if (this.messages.length > MAX_HISTORY) {
-        this.messages.splice(0, this.messages.length - MAX_HISTORY);
+      this.messages.sort((a, b) => a.ts - b.ts);
+      if (this.messages.length > MAX_CHAT_HISTORY) {
+        const removed = this.messages.splice(0, this.messages.length - MAX_CHAT_HISTORY);
+        removed.forEach((r) => {
+          if (r && r.clientMsgId) this.seenIds.delete(r.clientMsgId);
+        });
       }
+      saveLocalHistory(this.messages);
 
       this.renderTicker();
       this.renderModalMessages(true);
 
       if (popDeckBubble && (!State || State.get().chatBubbleEnabled !== false)) {
         if (global.CBCafe && typeof global.CBCafe.showLiveLoungeBubble === 'function') {
-          global.CBCafe.showLiveLoungeBubble(msg.badge, msg.nickname, msg.text, Boolean(msg.isNpc));
+          global.CBCafe.showLiveLoungeBubble(msg.badge, msg.nickname, msg.text, false);
         }
         if (global.CBInterior && typeof global.CBInterior.showLiveLoungeBubble === 'function') {
-          global.CBInterior.showLiveLoungeBubble(msg.badge, msg.nickname, msg.text, Boolean(msg.isNpc));
+          global.CBInterior.showLiveLoungeBubble(msg.badge, msg.nickname, msg.text, false);
         }
       }
-    },
-
-    spawnNpcSmallTalk() {
-      const pick = NPC_SMALL_TALK_POOL[this.npcCursor % NPC_SMALL_TALK_POOL.length];
-      this.npcCursor = (this.npcCursor + 1) % NPC_SMALL_TALK_POOL.length;
-      const now = Date.now();
-      this.lastLiveChatAt = now;
-
-      this.appendMessage(
-        {
-          id: `npc_${now}_${this.npcCursor}`,
-          senderId: 'npc_regular',
-          badge: '🌿 단골',
-          nickname: pick.name,
-          text: pick.line,
-          isNpc: true,
-          isSelf: false,
-          ts: now
-        },
-        true
-      );
     },
 
     onSecondTick() {
       this.syncCooldownButtonUI();
-      const now = Date.now();
-      if (now - this.lastLiveChatAt >= NPC_QUIET_INTERVAL_MS) {
-        this.spawnNpcSmallTalk();
-      }
     },
 
     syncOnlineUI() {
@@ -694,20 +802,20 @@
     },
 
     getVisibleMessages() {
-      return this.messages.filter((m) => m.isNpc || m.isSelf || !this.mutedMap[m.senderId]);
+      return this.messages.filter((m) => !isLegacyNpcEntry(m) && (m.isSelf || !this.mutedMap[m.senderId]));
     },
 
     renderTicker() {
       const box = document.getElementById('loungeTickerBox');
       if (!box) return;
       const visible = this.getVisibleMessages();
-      const recent = visible.slice(-2);
+      const recent = visible.slice(-3);
       box.innerHTML = '';
 
       if (!recent.length) {
         const empty = document.createElement('div');
-        empty.className = 'lounge-ticker-line';
-        empty.textContent = '☕ 진안고원 이웃 바리스타님께 첫 인사를 건네보세요!';
+        empty.className = 'lounge-ticker-line is-empty';
+        empty.textContent = EMPTY_LOUNGE_TEXT;
         box.appendChild(empty);
         return;
       }
@@ -715,8 +823,12 @@
       recent.forEach((m) => {
         const row = document.createElement('div');
         row.className = 'lounge-ticker-line';
+
+        const mainWrap = document.createElement('div');
+        mainWrap.className = 'lt-main';
+
         const badgeSpan = document.createElement('span');
-        badgeSpan.className = `lt-badge ${m.isNpc ? 'is-npc' : m.badge === '여행객' ? 'is-guest' : 'is-town'}`;
+        badgeSpan.className = `lt-badge ${m.badge === '여행객' ? 'is-guest' : 'is-town'}`;
         badgeSpan.textContent = `[${m.badge}]`;
 
         const nickSpan = document.createElement('strong');
@@ -727,9 +839,16 @@
         txtSpan.className = 'lt-text';
         txtSpan.textContent = m.text;
 
-        row.appendChild(badgeSpan);
-        row.appendChild(nickSpan);
-        row.appendChild(txtSpan);
+        mainWrap.appendChild(badgeSpan);
+        mainWrap.appendChild(nickSpan);
+        mainWrap.appendChild(txtSpan);
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'lt-time';
+        timeSpan.textContent = getKstParts(m.created_at || m.ts).compactDateTime;
+
+        row.appendChild(mainWrap);
+        row.appendChild(timeSpan);
         box.appendChild(row);
       });
     },
@@ -740,19 +859,41 @@
       const visible = this.getVisibleMessages();
       listEl.innerHTML = '';
 
+      if (!visible.length) {
+        const empty = document.createElement('div');
+        empty.className = 'lounge-empty-state';
+        empty.textContent = EMPTY_LOUNGE_TEXT;
+        listEl.appendChild(empty);
+        this.syncMuteActionBar();
+        return;
+      }
+
+      let lastDateKey = '';
       visible.forEach((m) => {
+        const kst = getKstParts(m.created_at || m.ts);
+        if (kst.dateKey !== lastDateKey) {
+          lastDateKey = kst.dateKey;
+          const divider = document.createElement('div');
+          divider.className = 'lounge-date-divider';
+          const chip = document.createElement('span');
+          chip.className = 'lounge-date-chip';
+          chip.textContent = kst.dateChip;
+          divider.appendChild(chip);
+          listEl.appendChild(divider);
+        }
+
         const item = document.createElement('div');
-        item.className = `lounge-msg-item${m.isSelf ? ' is-self' : ''}${m.isNpc ? ' is-npc' : ''}`;
+        item.className = `lounge-msg-item${m.isSelf ? ' is-self' : ''}`;
 
         const meta = document.createElement('div');
         meta.className = 'lounge-msg-meta';
 
         const authorBtn = document.createElement('button');
         authorBtn.type = 'button';
-        authorBtn.className = `lounge-author-btn ${m.isNpc ? 'is-npc' : m.badge === '여행객' ? 'is-guest' : 'is-town'}`;
+        authorBtn.className = `lounge-author-btn ${m.badge === '여행객' ? 'is-guest' : 'is-town'}`;
         authorBtn.textContent = `[${m.badge}] ${m.nickname}`;
 
-        if (!m.isSelf && !m.isNpc && m.senderId) {
+        if (!m.isSelf && m.senderId) {
           authorBtn.title = '터치하여 이 유저 채팅 숨기기';
           authorBtn.addEventListener('click', () => {
             this.selectedMuteTarget = {
@@ -768,7 +909,7 @@
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'lounge-msg-time';
-        timeSpan.textContent = formatTimeHHMM(m.ts);
+        timeSpan.textContent = kst.compactDateTime;
 
         meta.appendChild(authorBtn);
         meta.appendChild(timeSpan);
@@ -796,5 +937,6 @@
   };
 
   Lounge.profanityFilter = profanityFilter;
+  Lounge.MAX_CHAT_HISTORY = MAX_CHAT_HISTORY;
   global.CBLounge = Lounge;
 })(window);

@@ -244,6 +244,8 @@
       roastBuffUntil: 0,
       surpriseSpotNextAt: 0,
       surpriseSpotActive: null,
+      // 초보자 4단계 인터랙티브 튜토리얼 완료 여부 (기존 진행도가 있는 계정은 load()에서 자동 true 보호)
+      tutorialCompleted: false,
       // 설정 & 오프라인 수익
       muted: false,
       bgmEnabled: true,
@@ -568,9 +570,24 @@
           ? { weekKey: curWeekKey, count: Math.max(0, Math.floor(Number(rawSyncedLikes.count) || 0)) }
           : { weekKey: curWeekKey, count: 0 };
 
+      const hasExistingProgress = Boolean(
+        (Number(parsed.highestStage) || 1) > 1 ||
+        (Number(parsed.currentStage) || 1) > 1 ||
+        (Number(parsed.clearedStages) || 0) > 0 ||
+        (Number(parsed.totalMatches) || 0) > 0 ||
+        mergedBuildingStage > 0 ||
+        migratedDeckLv > 1 ||
+        (Array.isArray(parsed.placedFurniture) && parsed.placedFurniture.length > 0) ||
+        Object.values(mergedInteriorEquipments).some((v) => v > 0) ||
+        Object.values(mergedFloor2Equipments).some((v) => v > 0) ||
+        Object.keys(mergedTdOwned).length > 0
+      );
+      const mergedTutorialCompleted = Boolean(parsed.tutorialCompleted === true || hasExistingProgress);
+
       state = {
         ...def,
         ...parsed,
+        tutorialCompleted: mergedTutorialCompleted,
         player_id: savedPlayerId,
         buildingStage: mergedBuildingStage,
         deckLevel: migratedDeckLv,
@@ -4517,6 +4534,11 @@
     hasClaimableDailyMission,
     getPlayerId,
     hasMeaningfulGuestProgress,
+    completeTutorial() {
+      state.tutorialCompleted = true;
+      save();
+      return true;
+    },
     applyCloudSaveData,
     ensureWeeklyRecord,
     updateProfile,

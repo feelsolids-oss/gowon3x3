@@ -113,6 +113,41 @@
   }
 
   /**
+   * 튜토리얼 Step 3 전용: 인접(0꺾임) 또는 1꺾임의 가장 직관적인 첫 매칭 쌍 탐색
+   */
+  function findEasiestTutorialPair(grid) {
+    const byType = new Map();
+    for (let r = 1; r < grid.length - 1; r++) {
+      for (let c = 1; c < grid[0].length - 1; c++) {
+        const cell = grid[r][c];
+        if (!cell || cell.isFrozen) continue;
+        if (!byType.has(cell.id)) byType.set(cell.id, []);
+        byType.get(cell.id).push([r, c]);
+      }
+    }
+    let best = null;
+    let bestScore = Infinity;
+    for (const [, list] of byType.entries()) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const [r1, c1] = list[i];
+          const [r2, c2] = list[j];
+          const path = findPath(grid, r1, c1, r2, c2);
+          if (!path) continue;
+          const turns = Math.max(0, path.length - 2);
+          const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+          const score = turns * 100 + dist;
+          if (score < bestScore) {
+            bestScore = score;
+            best = { a: [r1, c1], b: [r2, c2], path };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
    * 남은 타일 재셔플 + 얼음 교착 해동 + 20회 실패 시 강제 인접 스왑 안전장치
    */
   function ensurePlayableShuffle(grid) {
@@ -338,6 +373,9 @@
           this.startStage(State.get().currentStage);
         } else {
           this.fitBoardSize();
+          if (this.tutorialCoachActive) {
+            this.drawTutorialCoachPathLoop();
+          }
         }
       }
     },
@@ -560,7 +598,7 @@
       this.releaseHintDim();
       if (!this.dom || !this.dom.tileGrid) return;
       this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => {
-        b.classList.remove('hinted', 'is-auto-hint', 'hint-re-shake');
+        b.classList.remove('hinted', 'is-auto-hint', 'is-tutorial-coach', 'hint-re-shake');
         const hb = b.querySelector('.tile-hint-badge');
         if (hb) hb.remove();
       });
@@ -607,7 +645,7 @@
     applyActiveHintDom(withDim = false, withShake = false) {
       if (!this.dom || !this.dom.tileGrid) return;
       this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => {
-        b.classList.remove('hinted', 'is-auto-hint', 'hint-re-shake');
+        b.classList.remove('hinted', 'is-auto-hint', 'is-tutorial-coach', 'hint-re-shake');
         const hb = b.querySelector('.tile-hint-badge');
         if (hb) hb.remove();
       });
@@ -617,17 +655,18 @@
         return;
       }
 
-      const { a, b, isManual } = this.activeHint;
-      [a, b].forEach(([rr, cc]) => {
+      const { a, b, isManual, isTutorial } = this.activeHint;
+      [a, b].forEach(([rr, cc], idx) => {
         const btn = this.getTileBtn(rr, cc);
         if (!btn) return;
         btn.classList.add('hinted');
-        btn.classList.toggle('is-auto-hint', !isManual);
+        btn.classList.toggle('is-auto-hint', !isManual && !isTutorial);
+        btn.classList.toggle('is-tutorial-coach', Boolean(isTutorial));
         if (!btn.querySelector('.tile-hint-badge')) {
           const badge = document.createElement('span');
-          badge.className = 'tile-hint-badge';
+          badge.className = isTutorial ? 'tile-hint-badge is-tutorial-finger' : 'tile-hint-badge';
           badge.setAttribute('aria-hidden', 'true');
-          badge.textContent = '💡';
+          badge.textContent = isTutorial ? `👆${idx + 1}` : '💡';
           btn.appendChild(badge);
         }
         if (withShake) {
@@ -798,12 +837,19 @@
         this.selected = null;
         this.lastMatchAt = Date.now();
         this.hintNudged = false;
-        if (matchedHintTile) {
+        const wasTutorialFirstMatch = Boolean(this.tutorialCoachActive);
+        if (wasTutorialFirstMatch) {
+          this.tutorialCoachActive = false;
+          this.clearHints();
+        } else if (matchedHintTile) {
           this.clearHints();
         } else if (this.activeHint) {
           this.applyActiveHintDom(false, false);
         }
         if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
+        if (wasTutorialFirstMatch && this.callbacks && typeof this.callbacks.onTutorialFirstMatch === 'function') {
+          this.callbacks.onTutorialFirstMatch();
+        }
 
         if (btn1) {
           btn1.dataset.matched = '1';
@@ -1233,6 +1279,114 @@
         } else if (myFxGen === this.fxGeneration) {
           this.clearFxCanvas();
         }
+      };
+
+      if (this.fxRaf) cancelAnimationFrame(this.fxRaf);
+      this.fxRaf = requestAnimationFrame(frame);
+    },
+
+    // 튜토리얼 Step 3: Stage 1 첫 터치 실전 코칭 활성화 (발광 테두리 + 연결 점선 루프 + 👆 손가락 배지)
+    activateTutorialFirstPairCoach() {
+      if (!this.board || this.board.remainingTiles <= 0) {
+        this.startStage(1);
+      }
+      const pair = findEasiestTutorialPair(this.board.grid) || findValidPair(this.board.grid, false);
+      if (!pair) return false;
+      const [r1, c1] = pair.a;
+      const [r2, c2] = pair.b;
+      this.tutorialCoachActive = true;
+      this.activeHint = {
+        tileA: this.board.grid[r1][c1],
+        tileB: this.board.grid[r2][c2],
+        a: pair.a,
+        b: pair.b,
+        path: pair.path,
+        isManual: false,
+        isTutorial: true
+      };
+      requestAnimationFrame(() => {
+        this.fitBoardSize();
+        this.applyActiveHintDom(false, true);
+        this.drawTutorialCoachPathLoop();
+      });
+      return true;
+    },
+
+    stopTutorialFirstPairCoach() {
+      const wasActive = Boolean(this.tutorialCoachActive);
+      this.tutorialCoachActive = false;
+      if (wasActive) {
+        this.clearHints();
+        this.clearFxCanvas();
+      }
+    },
+
+    drawTutorialCoachPathLoop() {
+      if (!this.tutorialCoachActive || !this.isActiveHintStillValid()) return;
+      this.resizeFxCanvas();
+      const canvas = this.dom.fxCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+
+      this.fxGeneration = (this.fxGeneration || 0) + 1;
+      const myFxGen = this.fxGeneration;
+      const start = performance.now();
+
+      const frame = (now) => {
+        if (
+          myFxGen !== this.fxGeneration ||
+          !this.tutorialCoachActive ||
+          !this.board ||
+          !this.activeHint ||
+          !Array.isArray(this.activeHint.path)
+        ) {
+          return;
+        }
+        const pts = this.activeHint.path.map(([r, c]) => this.gridCoordToFxPoint(r, c));
+        const stageW = pts[0] ? pts[0].stageW : canvas.width;
+        const stageH = pts[0] ? pts[0].stageH : canvas.height;
+        const elapsed = now - start;
+        const pulse = 0.78 + 0.22 * Math.sin(elapsed * 0.006);
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, stageW, stageH);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const dashOffset = -(elapsed * 0.045);
+
+        ctx.shadowColor = `rgba(0, 229, 255, ${(0.95 * pulse).toFixed(3)})`;
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = `rgba(0, 229, 255, ${(0.9 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 6.5;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = dashOffset;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(255, 228, 115, ${(0.98 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = dashOffset;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        pts.forEach((p, idx) => {
+          const isEnd = idx === 0 || idx === pts.length - 1;
+          if (isEnd) {
+            const r = 10 + Math.sin(elapsed * 0.01) * 2.8;
+            ctx.strokeStyle = 'rgba(255, 213, 79, 0.95)';
+            ctx.lineWidth = 2.8;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        });
+
+        ctx.restore();
+        this.fxRaf = requestAnimationFrame(frame);
       };
 
       if (this.fxRaf) cancelAnimationFrame(this.fxRaf);

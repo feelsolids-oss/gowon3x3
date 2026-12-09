@@ -77,6 +77,9 @@
   let neighborStructTooltipTimer = null;
   let activeOfflineReceiptPreview = null;
   let lastUnlockState = null;
+  let tutorialRuntimeStep = 0; // 0: 비활성, 1: Step1 소개, 2: Step2 규칙, 3: Step3 첫 매칭 코칭, 35: 첫 클리어 후 매장 복귀 대기, 4: Step4 매장 성장 연결
+  let guideSlideIdx = 0;
+  let guidePausedPuzzle = false;
   const UI_SOCIAL_COLLAPSED_KEY = 'coffeebrew_ui_social_collapsed_v1';
   let socialChipsCollapsed = (() => {
     try {
@@ -2037,6 +2040,21 @@
       });
     }
     syncHud();
+
+    // 첫 퍼즐 클리어 후 매장 탭으로 돌아온 신규 유저에게 Step 4 카페 성장 연결 코칭 표시
+    if (
+      isCafe &&
+      !inTitleScreen &&
+      !State.get().tutorialCompleted &&
+      (State.get().clearedStages >= 1 || tutorialRuntimeStep === 35) &&
+      tutorialRuntimeStep !== 4
+    ) {
+      setTimeout(() => {
+        if (activeTab === 'cafe' && !inTitleScreen && !State.get().tutorialCompleted) {
+          openTutorialStep(4);
+        }
+      }, 240);
+    }
   }
 
   // ==================== 모달 오픈/클로즈 & 렌더 ====================
@@ -2050,7 +2068,162 @@
     if (id === 'roastMiniModal') {
       stopRoastMiniLoop();
     }
+    if (id === 'gameGuideModal') {
+      if (guidePausedPuzzle && activeTab === 'puzzle' && !inTitleScreen && Puzzle && Puzzle.board && Puzzle.board.remainingTiles > 0) {
+        Puzzle.setPaused(false);
+      }
+      guidePausedPuzzle = false;
+    }
     $(id).classList.add('hidden');
+  }
+
+  // ==================== 초보자 4단계 인터랙티브 튜토리얼 & [📖 게임 방법] 가이드북 ====================
+  function clearTutorialVisuals() {
+    if ($('tutorialModal')) $('tutorialModal').classList.add('hidden');
+    if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.add('hidden');
+    if ($('tutorialStep4Overlay')) $('tutorialStep4Overlay').classList.add('hidden');
+    if ($('hintBtn')) $('hintBtn').classList.remove('tutorial-pulse-hint');
+    if ($('clearGoCafeBtn')) $('clearGoCafeBtn').classList.remove('tutorial-pulse-cta');
+    ['chipBeans', 'chipGold', 'cafeActionGrid'].forEach((id) => {
+      const el = $(id);
+      if (el) el.classList.remove('tutorial-spotlight-elevated');
+    });
+    if (Puzzle && typeof Puzzle.stopTutorialFirstPairCoach === 'function') {
+      Puzzle.stopTutorialFirstPairCoach();
+    }
+  }
+
+  function openTutorialStep(step) {
+    if (State.get().tutorialCompleted) {
+      tutorialRuntimeStep = 0;
+      clearTutorialVisuals();
+      return;
+    }
+
+    if (step === 1) {
+      clearTutorialVisuals();
+      tutorialRuntimeStep = 1;
+      if ($('tutorialStepBadge')) $('tutorialStepBadge').textContent = 'STEP 1 / 4 · 첫 출근 환영!';
+      if ($('tutorialStep1Pane')) $('tutorialStep1Pane').classList.remove('hidden');
+      if ($('tutorialStep2Pane')) $('tutorialStep2Pane').classList.add('hidden');
+      if ($('tutorialModal')) $('tutorialModal').classList.remove('hidden');
+      return;
+    }
+
+    if (step === 2) {
+      tutorialRuntimeStep = 2;
+      if ($('tutorialStepBadge')) $('tutorialStepBadge').textContent = 'STEP 2 / 4 · 10초 사천성 규칙';
+      if ($('tutorialStep1Pane')) $('tutorialStep1Pane').classList.add('hidden');
+      if ($('tutorialStep2Pane')) $('tutorialStep2Pane').classList.remove('hidden');
+      if ($('tutorialModal')) $('tutorialModal').classList.remove('hidden');
+      return;
+    }
+
+    if (step === 3) {
+      tutorialRuntimeStep = 3;
+      if ($('tutorialModal')) $('tutorialModal').classList.add('hidden');
+      switchTab('puzzle');
+      Puzzle.setPaused(false);
+      Puzzle.startStage(1);
+      if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.remove('hidden');
+      if (Puzzle && typeof Puzzle.activateTutorialFirstPairCoach === 'function') {
+        Puzzle.activateTutorialFirstPairCoach();
+      }
+      return;
+    }
+
+    if (step === 4) {
+      clearTutorialVisuals();
+      tutorialRuntimeStep = 4;
+      if (cafeSpaceTab !== 'deck') {
+        switchCafeSpaceTab('deck');
+      }
+      ['chipBeans', 'chipGold', 'cafeActionGrid'].forEach((id) => {
+        const el = $(id);
+        if (el) el.classList.add('tutorial-spotlight-elevated');
+      });
+      if ($('tutorialStep4Overlay')) $('tutorialStep4Overlay').classList.remove('hidden');
+    }
+  }
+
+  function maybeStartOnboardingTutorial() {
+    if (inTitleScreen) return;
+    const st = State.get();
+    if (!st || st.tutorialCompleted) {
+      if (tutorialRuntimeStep > 0) {
+        tutorialRuntimeStep = 0;
+        clearTutorialVisuals();
+      }
+      return;
+    }
+    if (tutorialRuntimeStep === 0) {
+      openTutorialStep(1);
+    }
+  }
+
+  function skipOnboardingTutorial() {
+    AudioFX.click();
+    tutorialRuntimeStep = 0;
+    clearTutorialVisuals();
+    if (State.completeTutorial) State.completeTutorial();
+    if (Account) Account.scheduleAutoSave();
+    showToast('☕ 튜토리얼을 건너뛰었어요! ⚙️ 설정의 [📖 게임 방법]에서 언제든 다시 볼 수 있어요.');
+  }
+
+  function finishOnboardingTutorial() {
+    if (AudioFX.gachaSsrFanfare) AudioFX.gachaSsrFanfare();
+    else AudioFX.coin();
+    tutorialRuntimeStep = 0;
+    clearTutorialVisuals();
+    if (State.completeTutorial) State.completeTutorial();
+    if (Account) Account.scheduleAutoSave();
+    launchGoldenConfetti();
+    showToast('🚀 커피브루 정식 영업 시작! 사천성으로 원두와 골드를 모아 매장을 키워보세요!');
+  }
+
+  function setGuideSlide(idx) {
+    const safeIdx = Math.max(0, Math.min(2, Number(idx) || 0));
+    guideSlideIdx = safeIdx;
+    document.querySelectorAll('#gameGuideModal .guide-tab-btn').forEach((btn) => {
+      const active = Number(btn.dataset.guideSlide) === safeIdx;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('#gameGuideModal .guide-slide-pane').forEach((pane) => {
+      const active = Number(pane.dataset.guidePane) === safeIdx;
+      pane.classList.toggle('hidden', !active);
+    });
+    const prevBtn = $('guidePrevBtn');
+    const nextBtn = $('guideNextBtn');
+    if (prevBtn) {
+      prevBtn.disabled = safeIdx === 0;
+    }
+    if (nextBtn) {
+      nextBtn.textContent = safeIdx >= 2 ? '확인했어요! ☕' : '다음 ▶';
+    }
+  }
+
+  function openGameGuideModal(initialSlide = 0) {
+    const modal = $('gameGuideModal');
+    if (!modal) return;
+    const wasRunningPuzzle = Boolean(
+      activeTab === 'puzzle' &&
+      !inTitleScreen &&
+      Puzzle &&
+      Puzzle.board &&
+      !Puzzle.paused &&
+      Puzzle.board.remainingTiles > 0
+    );
+    if (wasRunningPuzzle) {
+      Puzzle.setPaused(true);
+      guidePausedPuzzle = true;
+    }
+    setGuideSlide(initialSlide);
+    modal.classList.remove('hidden');
+  }
+
+  function closeGameGuideModal() {
+    closeModal('gameGuideModal');
   }
 
   // 1) 데크 7단계 건축 모달 (Stage 0 -> Stage 6: 푸드트럭 3대 & 2층 루프탑 테라스 컨테이너)
@@ -4169,6 +4342,8 @@
       syncHud();
       if (preEvaluatedReceipt) {
         setTimeout(() => checkAndShowOfflineReceipt(preEvaluatedReceipt), 320);
+      } else if (!State.get().tutorialCompleted) {
+        setTimeout(() => maybeStartOnboardingTutorial(), 260);
       }
     }, 380);
   }
@@ -4247,6 +4422,10 @@
 
   function hydrateGameAfterCloudLoad() {
     if (State.getUnlockState) lastUnlockState = State.getUnlockState();
+    if (State.get().tutorialCompleted) {
+      tutorialRuntimeStep = 0;
+      clearTutorialVisuals();
+    }
     AudioFX.setMuted(State.get().muted);
     Cafe.resetCameraView(true);
     Cafe.syncGuestsToLayout();
@@ -5510,7 +5689,7 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker
-        .register('./sw.js?v=79', { updateViaCache: 'none' })
+        .register('./sw.js?v=80', { updateViaCache: 'none' })
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -5518,8 +5697,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('cb_sw_reloaded_v79')) {
-            sessionStorage.setItem('cb_sw_reloaded_v79', '1');
+          if (!sessionStorage.getItem('cb_sw_reloaded_v80')) {
+            sessionStorage.setItem('cb_sw_reloaded_v80', '1');
             window.location.reload();
           }
         } catch {
@@ -6295,6 +6474,79 @@
       closeModal('settingsModal');
       openAccountModal('register');
     });
+    if ($('settingsOpenGuideBtn')) {
+      $('settingsOpenGuideBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('settingsModal');
+        openGameGuideModal(0);
+      });
+    }
+    if ($('puzzleHelpBtn')) {
+      $('puzzleHelpBtn').addEventListener('click', () => {
+        AudioFX.click();
+        openGameGuideModal(1);
+      });
+    }
+    if ($('closeGameGuideBtn')) {
+      $('closeGameGuideBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeGameGuideModal();
+      });
+    }
+    if ($('gameGuideModal')) {
+      $('gameGuideModal').addEventListener('click', (e) => {
+        if (e.target === $('gameGuideModal')) {
+          AudioFX.click();
+          closeGameGuideModal();
+        }
+      });
+    }
+    document.querySelectorAll('#gameGuideModal .guide-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        setGuideSlide(Number(btn.dataset.guideSlide) || 0);
+      });
+    });
+    if ($('guidePrevBtn')) {
+      $('guidePrevBtn').addEventListener('click', () => {
+        AudioFX.click();
+        setGuideSlide(Math.max(0, guideSlideIdx - 1));
+      });
+    }
+    if ($('guideNextBtn')) {
+      $('guideNextBtn').addEventListener('click', () => {
+        AudioFX.click();
+        if (guideSlideIdx >= 2) {
+          closeGameGuideModal();
+        } else {
+          setGuideSlide(guideSlideIdx + 1);
+        }
+      });
+    }
+    if ($('tutorialSkipBtn')) {
+      $('tutorialSkipBtn').addEventListener('click', () => skipOnboardingTutorial());
+    }
+    if ($('puzzleTutorialSkipBtn')) {
+      $('puzzleTutorialSkipBtn').addEventListener('click', () => skipOnboardingTutorial());
+    }
+    if ($('tutorialStep4SkipBtn')) {
+      $('tutorialStep4SkipBtn').addEventListener('click', () => skipOnboardingTutorial());
+    }
+    if ($('tutorialToStep2Btn')) {
+      $('tutorialToStep2Btn').addEventListener('click', () => {
+        AudioFX.click();
+        openTutorialStep(2);
+      });
+    }
+    if ($('tutorialStartPuzzleBtn')) {
+      $('tutorialStartPuzzleBtn').addEventListener('click', () => {
+        AudioFX.click();
+        openTutorialStep(3);
+      });
+    }
+    if ($('tutorialFinishBtn')) {
+      $('tutorialFinishBtn').addEventListener('click', () => finishOnboardingTutorial());
+    }
     $('installAppBtn').addEventListener('click', () => handleInstallAppClick());
     $('openInstallGuideBtn').addEventListener('click', () => {
       AudioFX.click();
@@ -6397,7 +6649,11 @@
       }
       AudioFX.buildFanfare();
       if (State.getUnlockState) lastUnlockState = State.getUnlockState();
-    AudioFX.setMuted(State.get().muted);
+      if (State.get().tutorialCompleted) {
+        tutorialRuntimeStep = 0;
+        clearTutorialVisuals();
+      }
+      AudioFX.setMuted(State.get().muted);
       Cafe.resetCameraView(true);
       Cafe.syncGuestsToLayout();
       renderStageSelect();
@@ -6799,6 +7055,7 @@
         timerBarFill: $('timerBarFill'),
         comboBarFill: $('comboBarFill'),
         hintCount: $('hintCount'),
+        hintBtn: $('hintBtn'),
         shuffleCount: $('shuffleCount'),
         modeRelaxBtn: $('modeRelaxBtn'),
         modeOpenRunBtn: $('modeOpenRunBtn')
@@ -6806,6 +7063,18 @@
       {
         onToast: showToast,
         onHudSync: syncHud,
+        onTutorialFirstMatch: () => {
+          if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.add('hidden');
+          if (!State.get().tutorialCompleted) {
+            tutorialRuntimeStep = 35;
+            showToast('🎉 참 잘했어요! 남은 블록을 모두 맞추면 골드와 원두를 받아요!');
+            const hb = $('hintBtn');
+            if (hb) {
+              hb.classList.add('tutorial-pulse-hint');
+              setTimeout(() => hb.classList.remove('tutorial-pulse-hint'), 3600);
+            }
+          }
+        },
         onGoldenBonus: (bonusGold) => {
           flyRewards(0, bonusGold);
         },
@@ -6912,6 +7181,13 @@
           const sigTxt = res.sigBonusBeans > 0 ? ` (🧊시그니처 +${res.sigBonusBeans})` : '';
           const masterGoldTxt = res.masterGoldBonus > 0 ? ` (🥈명장 +${res.masterGoldBonus}G)` : '';
           $('rwTotal').textContent = `🫘 +${res.totalBeans}${roasterTxt}${weatherTxt}${sigTxt} · 🪙 +${res.totalGold}G${masterGoldTxt}`;
+          if (!State.get().tutorialCompleted) {
+            tutorialRuntimeStep = 35;
+            if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.add('hidden');
+            if ($('clearGoCafeBtn')) $('clearGoCafeBtn').classList.add('tutorial-pulse-cta');
+          } else if ($('clearGoCafeBtn')) {
+            $('clearGoCafeBtn').classList.remove('tutorial-pulse-cta');
+          }
           setTimeout(() => openModal('clearModal'), 340);
         }
       }
@@ -7179,6 +7455,7 @@
     window.addEventListener('touchstart', ensureGuardOnGesture, { passive: true });
 
     const DISMISSIBLE_MODALS = [
+      'gameGuideModal',
       'cafeInfoModal',
       'roastMiniModal',
       'loungeChatModal',
