@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261207c" />
+  <link rel="stylesheet" href="css/style.css?v=20261209a" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -227,28 +227,12 @@
           </div>
         </div>
       </div>
-
-      <!-- 상단 가이드 퀘스트 바 -->
-      <div id="questBar" class="quest-bar" role="button" tabindex="0">
-        <div class="quest-left">
-          <span class="quest-tag">목표</span>
-          <span id="questTitle" class="quest-title">사천성 1단계 클리어하기</span>
-        </div>
-        <span id="questActionPill" class="quest-pill">진행 중</span>
-      </div>
     </header>
 
     <!-- ==================== 메인 뷰 ==================== -->
     <main class="main-body">
-      <!-- 1) 커피브루 매장 뷰 (외부 데크 <-> 내부 로스팅·바 공간 전환) -->
+      <!-- 1) 커피브루 매장 뷰 (외부 데크 <-> 내부 로스팅·바 <-> 11개 지점 공간 전환) -->
       <section id="viewCafe" class="view-panel active" aria-label="커피브루 매장">
-        <!-- 진안군 실시간 시간·날씨 배지 (누르면 날씨 모드 설정 열기) -->
-        <button id="jinanWeatherBadge" class="jinan-weather-badge" type="button" title="전북 진안군 실시간 날씨 연동 · 눌러서 날씨 모드 변경">
-          <span id="jinanWeatherIcon" class="jw-ico" aria-hidden="true">☀️</span>
-          <span id="jinanWeatherText" class="jw-text">📍 진안 현재 날씨 불러오는 중...</span>
-          <span id="jinanWeatherPreviewTag" class="jw-preview-tag hidden"></span>
-        </button>
-
         <!-- 3단 공간 전환 탭 (외부 데크 / 내부 로스팅·바 / 11개 읍·면 지점) -->
         <div id="cafeSpaceTabs" class="cafe-space-tabs cafe-space-tabs-3" role="tablist" aria-label="매장 공간 전환">
           <button id="spaceTabDeckBtn" class="space-tab-btn active" role="tab" aria-selected="true">
@@ -268,33 +252,6 @@
 
         <!-- (1-A) 외부 데크 패널 -->
         <div id="cafeDeckPanel">
-          <div class="cafe-status-grouped">
-            <!-- 1단: 핵심 요약 바 (데크 등급 · 크기 · 좌석 · 만족도 + 상세 접기 토글) -->
-            <div class="cafe-status-strip deck-core-bar">
-              <div class="deck-core-pills">
-                <span class="status-tag">🏗️ <strong id="buildingStageShort">기초 데크</strong></span>
-                <span class="status-tag">📐 <strong id="deckSizeText">14×14</strong></span>
-                <span id="statusTagSeats" class="status-tag">🪑 <strong id="cafeSeatsText">1명</strong></span>
-                <span id="statusTagTip" class="status-tag">💛 <strong id="cafeTipText">12%</strong></span>
-              </div>
-              <button id="toggleSocialChipsBtn" class="status-tag status-tag-btn status-tag-collapse" type="button" aria-expanded="true" title="하트·세트·단골·영수증 상세 칩 접기/펼치기">
-                <span id="toggleSocialChipsTxt">상세 ▴</span>
-                <span id="socialChipsDot" class="social-chips-dot hidden" aria-hidden="true"></span>
-              </button>
-            </div>
-            <!-- 2단: 컬렉션 · 소셜 요약 칩 (하트 · 세트 · 단골 · 영수증) -->
-            <div id="deckSocialChipsRow" class="cafe-status-strip deck-social-chips">
-              <button id="cafeHeartsBtn" class="status-tag status-tag-btn status-tag-hearts" type="button" title="이웃 응원 하트 안내 보기">♥ <strong id="cafeHeartsText">0</strong></button>
-              <button id="deckSynergyBtn" class="status-tag status-tag-btn" type="button" title="데크 테마 컬렉션 세트 & 도배 방지 밸런스 보기">✨ <strong id="deckSynergyText">세트 0/2</strong></button>
-              <button id="openRegularsModalBtn" class="status-tag status-tag-btn status-tag-regulars" type="button" title="진안 특색 단골 손님 8종 도감 & 친밀도 영구 보너스">👥 <strong id="regularsCountText">단골 0/8</strong></button>
-              <button id="openOfflineReceiptBtn" class="status-tag status-tag-btn status-tag-receipt" type="button" title="본점 부재중 마감 영수증 확인 및 1시간 영업 시뮬레이션">🧾 <strong id="offlineReceiptBtnText">영수증</strong></button>
-            </div>
-          </div>
-          <div id="cafeHeartsTooltip" class="cafe-hearts-tooltip hidden" role="status">
-            <span class="cht-ico">💗</span>
-            <span class="cht-txt">이웃들에게 받은 응원 하트입니다! 하트가 쌓일수록 베스트 카페 랭킹 점수와 손님 방문 활기가 올라갑니다.</span>
-          </div>
-
           <!-- 꾸미기(그리드 배치) 모드 안내 & 정밀 선택/1칸 이동 컨트롤 바 -->
           <div id="decorateBanner" class="decorate-banner hidden">
             <div class="decorate-banner-top">
@@ -338,7 +295,13 @@
               <span id="floatingTruckText">🚚 행사출발!</span>
               <span id="floatingTruckDot" class="flt-red-dot" aria-hidden="true"></span>
             </button>
-            <button id="capturePhotoBtn" class="cam-photo-btn" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
+            <div class="cam-bottom-right-controls" id="camBottomRightControls">
+              <button id="openCafeInfoBtn" class="cam-info-btn" type="button" title="매장 스펙·진안 날씨·세트·단골·부재중 영수증 한눈에 보기">
+                <span>📊 매장정보</span>
+                <span id="cafeInfoDot" class="flt-red-dot hidden" aria-hidden="true"></span>
+              </button>
+              <button id="capturePhotoBtn" class="cam-photo-btn" type="button" title="내 카페 폴라로이드 포토카드 캡처 및 공유">📸 카페 찍기</button>
+            </div>
           </div>
 
           <!-- 📞 돌발 케이터링 & 긴급 커피차 납품 콜 배지 (비침투형 흔들림 알림 · 클릭 시 주문서 열기) -->
@@ -833,15 +796,32 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 2-D: 매일 접속 일일 바리스타 미션 3종 ==================== -->
+  <!-- ==================== 모달 2-D: 일일 바리스타 미션 & 가이드 목표 통합 모달 ==================== -->
   <div id="dailyMissionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2>📋 오늘의 바리스타 미션</h2>
+        <h2>📋 일일 미션 &amp; 가이드 목표</h2>
         <button class="modal-close" data-close-modal="dailyMissionModal" aria-label="닫기">✕</button>
       </div>
       <p id="dailyMissionDateSub" class="modal-desc">매일 자정(KST) 새 미션이 도착해요! 3종 모두 달성 시 주간 가챠 무료 1회 뽑기권 지급!</p>
-      <div id="dailyMissionList" class="modal-list"></div>
+      <div class="modal-list daily-combined-scroll">
+        <!-- 최상단 통합: 🎯 가이드 목표 섹션 (구 메인 상단 목표 배너 기능 100% 이전) -->
+        <section id="guideQuestModalBox" class="guide-quest-modal-box" aria-label="가이드 목표">
+          <div class="gqm-head">
+            <span class="quest-tag">🎯 가이드 목표</span>
+            <span id="questProgressStep" class="gqm-step">진행 중</span>
+          </div>
+          <strong id="questTitle" class="gqm-title">사천성 1단계 클리어하기</strong>
+          <p id="questHintText" class="gqm-hint">하단 [사천성 퍼즐] 탭에서 1단계를 1판 완료해 원두와 골드를 모아보세요.</p>
+          <div id="questRewardRow" class="gqm-footer">
+            <span id="questRewardText" class="gqm-reward">보상: 🫘 +20 · 🪙 +100G</span>
+            <button id="claimGuideQuestBtn" class="lc-btn gqm-claim-btn" type="button">안내 보기</button>
+          </div>
+        </section>
+
+        <div class="daily-section-divider">📋 오늘의 일일 미션 (3종)</div>
+        <div id="dailyMissionList" class="daily-inner-list"></div>
+      </div>
       <div id="dailyAllClearBox" class="daily-allclear-box">
         <div>
           <strong>🎁 일일 올클리어 보너스</strong>
@@ -1698,6 +1678,94 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 13: 📊 매장 종합 정보 팝업 (스펙 · 진안 날씨 · 세트 · 단골 · 영수증 통합) ==================== -->
+  <div id="cafeInfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cafeInfoModalTitle">
+    <div class="modal-card center-card cafe-info-modal-card">
+      <div class="modal-head">
+        <h2 id="cafeInfoModalTitle">📊 매장 종합 정보</h2>
+        <button class="modal-close" data-close-modal="cafeInfoModal" aria-label="닫기">✕</button>
+      </div>
+
+      <!-- 상단: 실시간 진안군 날씨 & 현재 적용 버프 한 줄 요약 -->
+      <div class="cafe-info-weather-bar">
+        <div class="ciw-left">
+          <span id="jinanWeatherIcon" class="jw-ico" aria-hidden="true">☀️</span>
+          <div class="ciw-texts">
+            <strong id="jinanWeatherText">📍 진안 현재 날씨 불러오는 중...</strong>
+            <small id="cafeInfoWeatherDetail">전북 진안군 실시간 기상 연동 버프 적용 중</small>
+          </div>
+        </div>
+        <div class="ciw-right">
+          <span id="jinanWeatherPreviewTag" class="jw-preview-tag hidden"></span>
+          <button id="cafeInfoWeatherSetBtn" class="btn-xs-cream" type="button" title="날씨 시각 모드 설정 열기">날씨 설정</button>
+        </div>
+      </div>
+
+      <!-- 중단: 매장 스펙 5종 카드 그리드 -->
+      <div class="cafe-info-stats-grid">
+        <div class="ci-stat-box">
+          <small>🏗️ 건물 등급</small>
+          <strong id="buildingStageShort">기초 데크</strong>
+        </div>
+        <div class="ci-stat-box">
+          <small>📐 데크 규모</small>
+          <strong id="deckSizeText">14×14</strong>
+        </div>
+        <div id="statusTagSeats" class="ci-stat-box">
+          <small>🪑 수용 좌석</small>
+          <strong id="cafeSeatsText">1명</strong>
+        </div>
+        <div id="statusTagTip" class="ci-stat-box">
+          <small>💛 손님 만족도</small>
+          <strong id="cafeTipText">12%</strong>
+        </div>
+        <div id="cafeHeartsBtn" class="ci-stat-box ci-stat-wide">
+          <div class="ci-hearts-row">
+            <span>💗 누적 응원 하트</span>
+            <strong>♥ <span id="cafeHeartsText">0</span></strong>
+          </div>
+          <small>이웃 응원이 쌓일수록 베스트 카페 순위와 매장 방문 활기가 올라갑니다!</small>
+        </div>
+      </div>
+
+      <!-- 하단: 기존 클릭형 도감 & 부재중 영수증 3대 바로가기 (기능 100% 보존) -->
+      <div class="cafe-info-links">
+        <button id="deckSynergyBtn" class="ci-action-btn" type="button">
+          <div class="cia-left">
+            <span class="cia-ico">✨</span>
+            <div class="cia-txt">
+              <strong>데크 테마 세트 도감</strong>
+              <small>가구 컬렉션 시너지 &amp; 배치 밸런스</small>
+            </div>
+          </div>
+          <span class="cia-pill"><strong id="deckSynergyText">세트 0/2</strong> ›</span>
+        </button>
+
+        <button id="openRegularsModalBtn" class="ci-action-btn" type="button">
+          <div class="cia-left">
+            <span class="cia-ico">👥</span>
+            <div class="cia-txt">
+              <strong>진안 단골 손님 도감</strong>
+              <small>8종 특색 단골 친밀도 &amp; 영구 보너스</small>
+            </div>
+          </div>
+          <span class="cia-pill"><strong id="regularsCountText">단골 0/8</strong> ›</span>
+        </button>
+
+        <button id="openOfflineReceiptBtn" class="ci-action-btn ci-receipt-action" type="button">
+          <div class="cia-left">
+            <span class="cia-ico">🧾</span>
+            <div class="cia-txt">
+              <strong>본점 부재중 매출 영수증</strong>
+              <small id="cafeInfoReceiptSub">5분~8시간 누적 마감 정산 및 시뮬레이션</small>
+            </div>
+          </div>
+          <span class="cia-pill"><strong id="offlineReceiptBtnText">영수증</strong> ›</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -1733,6 +1801,6 @@
   <script src="js/cafe.js?v=20261207c"></script>
   <script src="js/interior.js?v=20261206e"></script>
   <script src="js/franchise.js?v=20261204p"></script>
-  <script src="js/main.js?v=20261207d"></script>
+  <script src="js/main.js?v=20261209a"></script>
 </body>
 </html>

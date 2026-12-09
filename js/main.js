@@ -33,6 +33,7 @@
     getSignatureResearchCost,
     MASTER_ACHIEVEMENTS,
     getHonorDonationCost,
+    QUEST_LIST,
     formatKoreanGold,
     getBulkBeanCost,
     getStageSpec
@@ -254,14 +255,14 @@
     $('hudLvShort').textContent = `Lv.${m.cafeLevel.level}`;
     $('muteBtn').textContent = st.muted ? '🔇' : '🔊';
 
-    // 매장 상태 바
+    // 매장 상태 데이터 (📊 매장정보 팝업 내부 스펙 & 알림 점 동기화)
     const deckSpec = State.getDeckSpec();
     const nextDeck = State.getNextDeckSpec();
-    $('buildingStageShort').textContent = m.bStage.shortName;
+    if ($('buildingStageShort')) $('buildingStageShort').textContent = m.bStage.shortName;
     if ($('deckSizeText')) $('deckSizeText').textContent = `${deckSpec.gridSize}×${deckSpec.gridSize}`;
-    $('cafeSeatsText').textContent = `${m.maxGuests}명`;
-    $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
-    $('cafeHeartsText').textContent = st.hearts;
+    if ($('cafeSeatsText')) $('cafeSeatsText').textContent = `${m.maxGuests}명`;
+    if ($('cafeTipText')) $('cafeTipText').textContent = `${Math.round(m.tipChance * 100)}%`;
+    if ($('cafeHeartsText')) $('cafeHeartsText').textContent = st.hearts.toLocaleString();
     const ds = m.deckSynergy || (State.getDeckSynergyStatus ? State.getDeckSynergyStatus() : null);
     if (ds && $('deckSynergyText') && $('deckSynergyBtn')) {
       const hasAnyBonus = ds.activeSetCount > 0 || Boolean(ds.diversityTier);
@@ -276,13 +277,16 @@
       $('openRegularsModalBtn').classList.toggle('is-active', rb.maxStarCount > 0);
     }
     syncOfflineReceiptButton();
+    syncCafeInfoButtonAlert(ds, rb);
     syncUrgentOrderUI();
     applyProgressiveDisclosure(!inTitleScreen);
 
-    // 건축 가능 & 땅 확장 가능 & 일일 미션 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
+    // 건축 가능 & 땅 확장 가능 & 일일 미션(+가이드 목표) 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
     const buildReady = canAffordNextBuilding();
     const expandReady = Boolean(nextDeck && st.gold >= nextDeck.cost);
-    const dailyReady = State.hasClaimableDailyMission();
+    const activeQuest = State.getActiveQuest();
+    const questReady = Boolean(activeQuest && activeQuest.completed);
+    const dailyReady = State.hasClaimableDailyMission() || questReady;
     const ms = m.masterStatus || (State.getMasterStatus ? State.getMasterStatus() : null);
 
     $('buildReadyBadge').classList.toggle('hidden', !buildReady);
@@ -312,18 +316,105 @@
     syncCafeSpaceTabs();
   }
 
+  let seenRegularDiscoveredCount = null;
+  let seenActiveSetCount = null;
+
+  function syncCafeInfoButtonAlert(dsArg, rbArg) {
+    const infoBtn = $('openCafeInfoBtn');
+    const infoDot = $('cafeInfoDot');
+    if (!infoBtn || !infoDot) return;
+
+    const ds = dsArg || (State.getDeckSynergyStatus ? State.getDeckSynergyStatus() : null);
+    const rb = rbArg || (State.getRegularGuestBuffs ? State.getRegularGuestBuffs() : null);
+    const curSetCnt = ds ? Number(ds.activeSetCount) || 0 : 0;
+    const curRegCnt = rb ? Number(rb.discoveredCount) || 0 : 0;
+
+    if (seenActiveSetCount === null) seenActiveSetCount = curSetCnt;
+    if (seenRegularDiscoveredCount === null) seenRegularDiscoveredCount = curRegCnt;
+
+    const hasNewSetOrReg = curSetCnt > seenActiveSetCount || curRegCnt > seenRegularDiscoveredCount;
+    const recReady = Boolean(
+      State.getOfflineElapsedInfo && State.getOfflineElapsedInfo(Date.now()).eligible
+    );
+    const showAlert = Boolean(recReady || hasNewSetOrReg);
+
+    infoDot.classList.toggle('hidden', !showAlert);
+    infoBtn.classList.toggle('is-alert', showAlert);
+  }
+
+  function acknowledgeCafeInfoAlerts() {
+    const ds = State.getDeckSynergyStatus ? State.getDeckSynergyStatus() : null;
+    const rb = State.getRegularGuestBuffs ? State.getRegularGuestBuffs() : null;
+    if (ds) seenActiveSetCount = Number(ds.activeSetCount) || 0;
+    if (rb) seenRegularDiscoveredCount = Number(rb.discoveredCount) || 0;
+    syncCafeInfoButtonAlert(ds, rb);
+  }
+
   function syncQuestBar() {
     const q = State.getActiveQuest();
-    const bar = $('questBar');
+    const st = State.get();
+    const totalQuests = Array.isArray(QUEST_LIST) ? QUEST_LIST.length : 0;
+    const claimedCnt = st && st.claimedQuests ? Object.keys(st.claimedQuests).filter((k) => st.claimedQuests[k]).length : 0;
+
+    const box = $('guideQuestModalBox');
+    const stepEl = $('questProgressStep');
+    const titleEl = $('questTitle');
+    const hintEl = $('questHintText');
+    const rewardEl = $('questRewardText');
+    const claimBtn = $('claimGuideQuestBtn');
+
     if (!q) {
-      $('questTitle').textContent = '🎉 모든 가이드 목표 달성! 무한 모드로 기록을 세워보세요';
-      $('questActionPill').textContent = '완료';
-      bar.classList.remove('ready');
+      if (box) {
+        box.classList.remove('is-ready');
+        box.classList.add('is-all-done');
+      }
+      if (stepEl) stepEl.textContent = totalQuests > 0 ? `완료 (${totalQuests}/${totalQuests})` : '올클리어';
+      if (titleEl) titleEl.textContent = '🎉 모든 가이드 목표 달성 완료!';
+      if (hintEl) hintEl.textContent = '초보 바리스타 가이드를 모두 마스터하셨어요! 무한 모드와 11개 읍·면 랭킹전에 도전해 보세요.';
+      if (rewardEl) rewardEl.textContent = '✨ 가이드 보상 전체 수령 완료';
+      if (claimBtn) {
+        claimBtn.disabled = true;
+        claimBtn.textContent = '✅ 달성 완료';
+      }
       return;
     }
-    $('questTitle').textContent = q.title;
-    $('questActionPill').textContent = q.completed ? `보상 받기!` : '안내 보기';
-    bar.classList.toggle('ready', q.completed);
+
+    if (box) {
+      box.classList.toggle('is-ready', Boolean(q.completed));
+      box.classList.remove('is-all-done');
+    }
+    if (stepEl) {
+      stepEl.textContent = totalQuests > 0 ? `단계 ${Math.min(totalQuests, claimedCnt + 1)} / ${totalQuests}` : '진행 중';
+    }
+    if (titleEl) titleEl.textContent = q.title;
+    if (hintEl) hintEl.textContent = `💡 ${q.hint}`;
+    if (rewardEl) rewardEl.textContent = `보상: 🫘 +${q.rewardBeans} · 🪙 +${q.rewardGold.toLocaleString()}G`;
+    if (claimBtn) {
+      claimBtn.disabled = false;
+      claimBtn.classList.toggle('alt', !q.completed);
+      claimBtn.textContent = q.completed ? '🎁 목표 보상 받기!' : '💡 진행 방법 안내';
+    }
+  }
+
+  function handleGuideQuestAction() {
+    const q = State.getActiveQuest();
+    if (!q) return;
+    if (q.completed) {
+      const st = State.get();
+      st.claimedQuests[q.id] = true;
+      st.beans += q.rewardBeans;
+      st.gold += q.rewardGold;
+      State.save();
+      AudioFX.coin();
+      flyRewards(q.rewardBeans, q.rewardGold);
+      showToast(`🎁 가이드 목표 보상! 🫘 +${q.rewardBeans} · 🪙 +${q.rewardGold.toLocaleString()}G`);
+      syncHud();
+      renderDailyMissionModal();
+      if (Account) Account.scheduleAutoSave();
+    } else {
+      AudioFX.click();
+      showToast(`💡 ${q.hint}`);
+    }
   }
 
   function formatBoostMmSs(ms) {
@@ -404,15 +495,10 @@
     if (announce && prev && !inTitleScreen) {
       const newlyRevealed = [];
       if (!prev.menu && u.menu) newlyRevealed.push(menuBtn);
-      if (!prev.deckBasicStats && u.deckBasicStats) newlyRevealed.push(seatsEl, tipEl);
       if (!prev.expand && u.expand) newlyRevealed.push(expandBtn);
       if (!prev.ranking && u.ranking) newlyRevealed.push(rankingBtn);
-      if (!prev.heartsChip && u.heartsChip) newlyRevealed.push(heartsEl);
-      if (!prev.receiptChip && u.receiptChip) newlyRevealed.push(recEl);
       if (!prev.spaceTabs && u.spaceTabs) newlyRevealed.push(spaceTabsEl);
       if (!prev.gacha && u.gacha) newlyRevealed.push(gachaBtn);
-      if (!prev.synergyChip && u.synergyChip) newlyRevealed.push(synEl);
-      if (!prev.regularsChip && u.regularsChip) newlyRevealed.push(regEl);
 
       if (newlyRevealed.length > 0) {
         if (socialChipsCollapsed && (!prev.heartsChip && u.heartsChip || !prev.synergyChip && u.synergyChip)) {
@@ -3090,10 +3176,18 @@
   function syncOfflineReceiptButton() {
     const btn = $('openOfflineReceiptBtn');
     const txt = $('offlineReceiptBtnText');
-    if (!btn || !txt || !State.getOfflineElapsedInfo) return;
+    const sub = $('cafeInfoReceiptSub');
+    if (!State.getOfflineElapsedInfo) return;
     const info = State.getOfflineElapsedInfo(Date.now());
-    btn.classList.toggle('is-ready', Boolean(info.eligible));
-    txt.textContent = info.eligible ? '정산!' : '영수증';
+    const ready = Boolean(info.eligible);
+    if (btn) btn.classList.toggle('is-ready', ready);
+    if (txt) txt.textContent = ready ? '정산 가능!' : '영수증 보기';
+    if (sub) {
+      sub.textContent = ready
+        ? '✨ 누적된 부재중 매출 정산금을 지금 바로 수령할 수 있어요!'
+        : '5분~8시간 누적 마감 정산 및 1시간 영업 시뮬레이션';
+    }
+    syncCafeInfoButtonAlert();
   }
 
   function renderOfflineReceiptModal(receipt) {
@@ -3197,6 +3291,7 @@
 
   // ==================== 매일 접속 일일 바리스타 미션 3종 모달 ====================
   function renderDailyMissionModal() {
+    syncQuestBar();
     const dm = State.ensureDailyMissions();
     $('dailyMissionDateSub').textContent = `${dm.dateKey} (KST 매일 자정 초기화) · 3종 모두 달성 시 주간 가챠 무료 1회 뽑기권!`;
 
@@ -4907,7 +5002,14 @@
     const ownerName = (st.profile && st.profile.nickname) || '바리스타';
     const regionName = (st.profile && st.profile.region) || '진안읍';
 
-    const photoCanvas = Cafe.capturePhotoCardCanvas(ownerName, m.cafeLevel.title, deckSize, regionName);
+    const deckCard = $('deckCanvasCard');
+    if (deckCard) deckCard.classList.add('is-capturing-photo');
+    let photoCanvas = null;
+    try {
+      photoCanvas = Cafe.capturePhotoCardCanvas(ownerName, m.cafeLevel.title, deckSize, regionName);
+    } finally {
+      if (deckCard) deckCard.classList.remove('is-capturing-photo');
+    }
     const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
     const stamp = `${kst.getUTCFullYear()}${String(kst.getUTCMonth() + 1).padStart(2, '0')}${String(kst.getUTCDate()).padStart(2, '0')}`;
     const fileName = `coffeebrew_cafe_${stamp}.png`;
@@ -4966,6 +5068,9 @@
 
     if (icoEl) icoEl.textContent = info.icon;
     if (txtEl) txtEl.textContent = `📍 진안 현재 ${info.tempTxt} · ${info.name} (${info.buffShort})`;
+    if ($('cafeInfoWeatherDetail')) {
+      $('cafeInfoWeatherDetail').textContent = `실제 적용 버프: ${info.buffDetail}`;
+    }
     if (tagEl) {
       if (info.previewTag) {
         tagEl.textContent = info.previewTag;
@@ -5405,7 +5510,7 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker
-        .register('./sw.js?v=78', { updateViaCache: 'none' })
+        .register('./sw.js?v=79', { updateViaCache: 'none' })
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -5413,8 +5518,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('cb_sw_reloaded_v78')) {
-            sessionStorage.setItem('cb_sw_reloaded_v78', '1');
+          if (!sessionStorage.getItem('cb_sw_reloaded_v79')) {
+            sessionStorage.setItem('cb_sw_reloaded_v79', '1');
             window.location.reload();
           }
         } catch {
@@ -5526,25 +5631,27 @@
       }
     });
 
-    // 가이드 퀘스트 바 클릭 -> 완료 시 보상 지급, 미완료 시 안내 토스트
-    $('questBar').addEventListener('click', () => {
-      const q = State.getActiveQuest();
-      if (!q) return;
-      if (q.completed) {
-        const st = State.get();
-        st.claimedQuests[q.id] = true;
-        st.beans += q.rewardBeans;
-        st.gold += q.rewardGold;
-        State.save();
-        AudioFX.coin();
-        flyRewards(q.rewardBeans, q.rewardGold);
-        showToast(`🎁 목표 달성 보상! 🫘 +${q.rewardBeans} · 🪙 +${q.rewardGold}G`);
-        syncHud();
-      } else {
+    // 가이드 목표 보상 수령 / 힌트 안내 버튼 (📋 일일 미션 모달 내부 최상단 통합)
+    if ($('claimGuideQuestBtn')) {
+      $('claimGuideQuestBtn').addEventListener('click', () => handleGuideQuestAction());
+    }
+    if ($('openCafeInfoBtn')) {
+      $('openCafeInfoBtn').addEventListener('click', () => {
         AudioFX.click();
-        showToast(`💡 ${q.hint}`);
-      }
-    });
+        syncHud();
+        syncWeatherUI();
+        acknowledgeCafeInfoAlerts();
+        openModal('cafeInfoModal');
+      });
+    }
+    if ($('cafeInfoWeatherSetBtn')) {
+      $('cafeInfoWeatherSetBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('cafeInfoModal');
+        renderSettingsModal();
+        openModal('settingsModal');
+      });
+    }
 
     // 매장 액션 모달 오픈 & 주간 가챠 & 카메라 원터치 컨트롤
     $('openDailyMissionBtn').addEventListener('click', () => {
@@ -5624,6 +5731,7 @@
     if ($('deckSynergyBtn')) {
       $('deckSynergyBtn').addEventListener('click', () => {
         AudioFX.click();
+        closeModal('cafeInfoModal');
         renderDeckSynergyModal();
         openModal('deckSynergyModal');
       });
@@ -5631,6 +5739,7 @@
     if ($('openRegularsModalBtn')) {
       $('openRegularsModalBtn').addEventListener('click', () => {
         AudioFX.click();
+        closeModal('cafeInfoModal');
         renderRegularsModal();
         openModal('regularsModal');
       });
@@ -5706,6 +5815,7 @@
     if ($('openOfflineReceiptBtn')) {
       $('openOfflineReceiptBtn').addEventListener('click', () => {
         AudioFX.click();
+        closeModal('cafeInfoModal');
         openOfflineReceiptManualOrPreview();
       });
     }
@@ -7069,6 +7179,7 @@
     window.addEventListener('touchstart', ensureGuardOnGesture, { passive: true });
 
     const DISMISSIBLE_MODALS = [
+      'cafeInfoModal',
       'roastMiniModal',
       'loungeChatModal',
       'truckLogisticsModal',
