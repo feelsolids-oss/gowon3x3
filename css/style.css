@@ -1023,6 +1023,11 @@ button, select, input, textarea {
   pointer-events: none;
 }
 
+.tile-label.is-long-6 {
+  font-size: clamp(7.2px, 2.04vw, 10px);
+  letter-spacing: -0.07em;
+}
+
 .puzzle-fx-canvas {
   position: absolute;
   inset: 0;

@@ -41,15 +41,15 @@
 
   // 본점 외부 손그림 스프라이트 재활용 (외부·내부·지점 화풍 100% 통일!)
   const SPRITE_PATHS = {
-    b1: 'assets/building_stage1_mini.png',
-    b2: 'assets/building_stage2_yellow.png',
-    b3: 'assets/building_stage3_hall.png',
-    parasol: 'assets/prop_yellow_parasol.png',
-    menuSign: 'assets/prop_menu_plants.png',
-    truck: 'assets/special_coffeebureung_truck.png',
-    fountain: 'assets/special_maisan_fountain.png',
-    baristaF: 'assets/char_barista_wife.png',
-    baristaM: 'assets/char_barista_husband.png'
+    b1: 'assets/building_stage1_mini.webp',
+    b2: 'assets/building_stage2_yellow.webp',
+    b3: 'assets/building_stage3_hall.webp',
+    parasol: 'assets/prop_yellow_parasol.webp',
+    menuSign: 'assets/prop_menu_plants.webp',
+    truck: 'assets/special_coffeebureung_truck.webp',
+    fountain: 'assets/special_maisan_fountain.webp',
+    baristaF: 'assets/char_barista_wife.webp',
+    baristaM: 'assets/char_barista_husband.webp'
   };
 
   function buildCutout(img) {

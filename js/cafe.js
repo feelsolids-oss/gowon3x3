@@ -4856,7 +4856,7 @@
       ctx.scale(bounce.sx, bounce.sy);
       ctx.translate(-anchor.x, -anchor.y);
 
-      // 하이브리드 1순위: assets/building_stage3_hall.png
+      // 하이브리드 1순위: assets/building_stage3_hall.webp
       const hallSprite = SpriteLoader.get(ASSET_PATHS.buildings.stage3Hall);
       if (hallSprite) {
         const w = 192;

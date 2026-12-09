@@ -151,66 +151,46 @@
 
   // 하이브리드 이미지 에셋 경로 (파일이 없거나 onerror 시 자동 내장 벡터로 대체)
   const ASSET_PATHS = {
-    deckBase: 'assets/deck_iso_base.png',
+    deckBase: 'assets/deck_iso_base.webp',
     buildings: {
-      stage1Mini: 'assets/building_stage1_mini.png',
-      stage2Yellow: 'assets/building_stage2_yellow.png',
-      stage3Hall: 'assets/building_stage3_hall.png',
-      1: 'assets/building_stage1_mini.png',
-      2: 'assets/building_stage2_yellow.png',
-      3: 'assets/building_stage3_hall.png'
+      stage1Mini: 'assets/building_stage1_mini.webp',
+      stage2Yellow: 'assets/building_stage2_yellow.webp',
+      stage3Hall: 'assets/building_stage3_hall.webp',
+      1: 'assets/building_stage1_mini.webp',
+      2: 'assets/building_stage2_yellow.webp',
+      3: 'assets/building_stage3_hall.webp'
     },
     characters: {
-      baristaHusband: 'assets/char_barista_husband.png',
-      baristaWife: 'assets/char_barista_wife.png',
-      customersYoung: 'assets/char_customers_young.png',
-      customersLocal: 'assets/char_customers_local.png'
+      baristaHusband: 'assets/char_barista_husband.webp',
+      baristaWife: 'assets/char_barista_wife.webp',
+      customersYoung: 'assets/char_customers_young.webp',
+      customersLocal: 'assets/char_customers_local.webp'
     },
-    truck: 'assets/special_coffeebureung_truck.png',
-    mascot: 'assets/prop_hipmangi_standee.png',
+    truck: 'assets/special_coffeebureung_truck.webp',
+    mascot: 'assets/prop_hipmangi_standee.webp',
     furniture: {
-      brew_bar: 'assets/furn_brew_bar.png',
-      espresso_machine: 'assets/furn_espresso.png',
-      deli_showcase: 'assets/furn_showcase.png',
-      yellow_parasol: 'assets/prop_yellow_parasol.png',
-      wood_table: 'assets/furn_wood_table.png',
-      planter_pot: 'assets/furn_plant.png',
-      maisan_frame: 'assets/furn_maisan_frame.png',
-      stand_sign: 'assets/prop_menu_plants.png',
-      hipmangi_standee: 'assets/prop_hipmangi_standee.png'
+      yellow_parasol: 'assets/prop_yellow_parasol.webp',
+      stand_sign: 'assets/prop_menu_plants.webp',
+      hipmangi_standee: 'assets/prop_hipmangi_standee.webp'
     },
-    // 주간 한정 SSR & 가챠 스페셜 구조물 하이브리드 PNG 경로 (없으면 고퀄리티 Canvas 커스텀 일러스트 자동 사용)
+    // 주간 한정 SSR & 가챠 스페셜 구조물 하이브리드 이미지 경로 (없으면 고퀄리티 Canvas 커스텀 일러스트 자동 사용)
     specials: {
-      maisan_fountain: 'assets/special_maisan_fountain.png',
-      golden_roaster: 'assets/special_golden_roaster.png',
-      golden_hipmangi: 'assets/special_golden_hipmangi.png',
-      champion_boss_dahee: 'assets/special_champion_dahee.jpg',
-      yongdam_campfire: 'assets/special_yongdam_campfire.png',
-      sr_neon_sign: 'assets/special_sr_neon_sign.png',
-      sr_oak_sofa: 'assets/special_sr_oak_sofa.png',
-      r_mini_pot: 'assets/special_r_mini_pot.png'
+      maisan_fountain: 'assets/special_maisan_fountain.webp',
+      golden_roaster: 'assets/special_golden_roaster.webp',
+      golden_hipmangi: 'assets/special_golden_hipmangi.webp',
+      champion_boss_dahee: 'assets/special_champion_dahee.webp',
+      yongdam_campfire: 'assets/special_yongdam_campfire.webp'
     },
     tileSheets: [
-      { path: 'assets/tiles_sheet_1.png', ids: ['americano', 'latte', 'sandwich', 'salad'] },
-      { path: 'assets/tiles_sheet_2.png', ids: ['lemon_ade', null, 'maisan', 'hongsam'] },
-      { path: 'assets/tiles_sheet_3.png', ids: ['apple', 'heukdwaeji', 'omija', 'yongdam'] },
-      { path: 'assets/tiles_sheet_4.png', ids: ['unilam', 'gotgam', 'hipmangi', null] }
+      { path: 'assets/tiles_sheet_1.webp', ids: ['menu_americano', 'latte', 'sandwich', 'salad'] },
+      { path: 'assets/tiles_sheet_2.webp', ids: ['lemon_ade', null, 'maisan', 'hongsam'] },
+      { path: 'assets/tiles_sheet_3.webp', ids: ['apple', 'heukdwaeji', 'omija', 'yongdam'] },
+      { path: 'assets/tiles_sheet_4.webp', ids: ['unilam', 'gotgam', 'hipmangi', null] }
     ],
     tiles: {
-      americano: 'assets/tiles/americano.png',
-      latte: 'assets/tiles/latte.png',
-      sandwich: 'assets/tiles/sandwich.png',
-      salad: 'assets/tiles/salad.png',
-      lemon_ade: 'assets/tiles/lemon_ade.png',
-      maisan: 'assets/tiles/maisan.png',
-      hongsam: 'assets/tiles/hongsam.png',
-      apple: 'assets/tiles/apple.png',
-      heukdwaeji: 'assets/tiles/heukdwaeji.png',
-      omija: 'assets/tiles/omija.png',
-      yongdam: 'assets/tiles/yongdam.png',
-      unilam: 'assets/tiles/unilam.png',
-      gotgam: 'assets/tiles/gotgam.png',
-      hipmangi: 'assets/tiles/hipmangi.png'
+      americano: 'assets/tile_jucheon_pyogo.webp',
+      omija: 'assets/tile_ancheon_podo.webp',
+      hipmangi: 'assets/tile_seongsu_makgeolli.webp'
     }
   };
 
@@ -218,8 +198,8 @@
   // (카테고리별 파스텔 틴트: 음료=크림옐로우, 브런치=연살구, 진안 자연=연민트·하늘, 특산물·캐릭터=연분홍·연라벤더)
   const TILE_THEMES = [
     {
-      id: 'americano', name: '아메리카노', shortName: '아메리카노', bg: '#FFF7D6', border: '#C99B58',
-      svg: `<svg viewBox="0 0 64 64"><path d="M20 20h24l-3.5 32h-17L20 20z" fill="#6B3E24" stroke="#3B2112" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 20c0-5.5 5.4-9 12-9s12 3.5 12 9" fill="#E6F4FA" stroke="#5B8EA8" stroke-width="2.2"/><rect x="25" y="26" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><rect x="34" y="31" width="6" height="6" rx="1.5" fill="#DFF1FA" opacity="0.9"/><path d="M35 7l-2 20" stroke="#2D6A8A" stroke-width="3.2" stroke-linecap="round"/></svg>`
+      id: 'americano', name: '주천표고', shortName: '주천표고', bg: '#FDF3E7', border: '#B07246',
+      svg: `<svg viewBox="0 0 64 64"><image href="assets/tile_jucheon_pyogo.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/></svg>`
     },
     {
       id: 'jinan_cherry', name: '진안 벚꽃길', shortName: '진안벚꽃길', bg: '#FFEBF2', border: '#E87CA4',
@@ -254,28 +234,28 @@
       svg: `<svg viewBox="0 0 64 64"><path d="M32 18c-8-4-18 2-18 14 0 12 8 21 15 21 2 0 3-1 3-1s1 1 3 1c7 0 15-9 15-21 0-12-10-18-18-14z" fill="#E3444B" stroke="#962328" stroke-width="2.4"/><path d="M32 18 V10" stroke="#6E4427" stroke-width="3" stroke-linecap="round"/><path d="M32 13 C38 8 45 10 46 15 C40 17 35 16 32 13Z" fill="#5CA357"/></svg>`
     },
     {
-      id: 'heukdwaeji', name: '깜도야', shortName: '깜도야', bg: '#F4ECFA', border: '#9D86B2',
+      id: 'heukdwaeji', name: '마이돈흑돼지', shortName: '마이돈흑돼지', bg: '#F4ECFA', border: '#9D86B2',
       svg: `<svg viewBox="0 0 64 64"><polygon points="15,24 19,11 28,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><polygon points="49,24 45,11 36,19" fill="#3E3B42" stroke="#222026" stroke-width="2"/><circle cx="32" cy="35" r="18" fill="#4A464F" stroke="#222026" stroke-width="2.4"/><circle cx="25" cy="31" r="2.3" fill="#FFF"/><circle cx="39" cy="31" r="2.3" fill="#FFF"/><ellipse cx="32" cy="40" rx="8.5" ry="6" fill="#F2A7B5" stroke="#B86B7B" stroke-width="1.8"/><circle cx="29" cy="40" r="1.6" fill="#6E3B47"/><circle cx="35" cy="40" r="1.6" fill="#6E3B47"/></svg>`
     },
     {
-      id: 'omija', name: '오미자', shortName: '오미자', bg: '#FFE8F2', border: '#D96D98',
-      svg: `<svg viewBox="0 0 64 64"><path d="M32 11 C36 16 34 22 32 24" fill="none" stroke="#4D8547" stroke-width="3" stroke-linecap="round"/><path d="M32 15 C41 11 48 15 47 21 C41 22 36 20 32 15Z" fill="#5CA357"/><circle cx="25" cy="27" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="38" cy="27" r="6.2" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="22" cy="37" r="6" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/><circle cx="32" cy="36" r="6.2" fill="#D92B5A" stroke="#8C1737" stroke-width="1.8"/><circle cx="42" cy="37" r="6" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="27" cy="46" r="5.8" fill="#C92250" stroke="#8C1737" stroke-width="1.8"/><circle cx="37" cy="46" r="5.8" fill="#E63968" stroke="#8C1737" stroke-width="1.8"/></svg>`
+      id: 'omija', name: '안천포도', shortName: '안천포도', bg: '#F6ECFF', border: '#8446C4',
+      svg: `<svg viewBox="0 0 64 64"><image href="assets/tile_ancheon_podo.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/></svg>`
     },
     {
       id: 'yongdam', name: '용담호', shortName: '용담호', bg: '#E4F5FC', border: '#5BA3C8',
       svg: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#BCE3F5" stroke="#4C8EB3" stroke-width="2.4"/><path d="M12 35 Q24 23 36 35 T52 35" fill="#69A874"/><path d="M11 38 C18 35 26 41 34 38 C42 35 48 40 53 38 L50 47 A20 20 0 0 1 14 47 Z" fill="#4191BF"/><path d="M20 44 Q26 41 32 44 T44 44" fill="none" stroke="#E8F8FF" stroke-width="2.2" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'unilam', name: '운일암계곡', shortName: '운일암', bg: '#E3F7F4', border: '#55ABA2',
+      id: 'unilam', name: '운일암반일암', shortName: '운일암반일암', bg: '#E3F7F4', border: '#55ABA2',
       svg: `<svg viewBox="0 0 64 64"><path d="M6 48 L18 16 L30 48 Z" fill="#6A7E78" stroke="#3E4E4A" stroke-width="2"/><path d="M34 48 L47 18 L58 48 Z" fill="#586C66" stroke="#354540" stroke-width="2"/><path d="M26 24 C30 32 24 40 28 52 H38 C34 40 40 32 34 24 Z" fill="#64C4DE"/><path d="M14 51 Q32 46 50 51" fill="none" stroke="#2F8BA8" stroke-width="4" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'gotgam', name: '곶감', shortName: '곶감', bg: '#FFF0DF', border: '#DC8540',
+      id: 'gotgam', name: '정천곶감', shortName: '정천곶감', bg: '#FFF0DF', border: '#DC8540',
       svg: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="18" ry="15" fill="#E8772E" stroke="#9C4512" stroke-width="2.4"/><ellipse cx="32" cy="38" rx="10" ry="7" fill="#FFF7EB" opacity="0.32"/><path d="M23 23 L32 17 L41 23 L36 27 L32 24 L28 27 Z" fill="#5D442C" stroke="#3B2918" stroke-width="1.6"/><line x1="32" y1="11" x2="32" y2="18" stroke="#5D442C" stroke-width="3" stroke-linecap="round"/></svg>`
     },
     {
-      id: 'hipmangi', name: '힙망이', shortName: '힙망이', bg: '#E8F0FC', border: '#5E7AA8',
-      svg: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="15" ry="14.5" fill="#353840" stroke="#1C1E24" stroke-width="2.3"/><path d="M22 22 C17 15 15 8 18 5 C21 5 25 11 26 19 Z M42 22 C47 15 49 8 46 5 C43 5 39 11 38 19 Z" fill="#32353D" stroke="#1C1E24" stroke-width="2.1"/><path d="M20 21 C20 13 25.5 11 32 11 C38.5 11 44 13 44 21 Z" fill="#C43C3A" stroke="#1C1E24" stroke-width="2.1"/><path d="M16 22 Q32 16.5 48 22 Z" fill="#9E2928" stroke="#1C1E24" stroke-width="1.8"/><rect x="30.2" y="20" width="3.6" height="10" fill="#FFF"/><ellipse cx="32" cy="39" rx="13" ry="8.5" fill="#EFE8DA" stroke="#1C1E24" stroke-width="2.1"/><circle cx="27.5" cy="36.2" r="1.4" fill="#282A31"/><circle cx="36.5" cy="36.2" r="1.4" fill="#282A31"/><path d="M26 40.5 Q32 46 38 40.5 Z" fill="#C95252" stroke="#1C1E24" stroke-width="1.5"/></svg>`
+      id: 'hipmangi', name: '성수막걸리', shortName: '성수막걸리', bg: '#F2F8EE', border: '#6A9955',
+      svg: `<svg viewBox="0 0 64 64"><image href="assets/tile_seongsu_makgeolli.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/></svg>`
     },
     {
       id: 'ppamangi', name: '빠망이', shortName: '빠망이', bg: '#FFF2DC', border: '#E0524C',
@@ -1612,7 +1592,7 @@
   const MENU_CATALOG = [
     {
       id: 'brew_americano',
-      tileId: 'americano',
+      tileId: 'menu_americano',
       name: '브루 클래식 아메리카노',
       shortName: '아메리카노',
       icon: '☕',
@@ -2663,8 +2643,8 @@
     return { type: 'ice', badge: '❄️ 얼음 해동', desc: '주변 타일을 맞추면 얼음이 쨍그랑 녹아 선택 가능해져요' };
   }
 
-  // 음료/커피 계열 타일 ID (일일 미션 '커피/음료 타일 20쌍 맞추기' 판별용)
-  const DRINK_TILE_IDS = ['americano', 'latte', 'lemon_ade', 'hongsam', 'omija'];
+  // 음료/특산 계열 타일 ID (일일 미션 판별용)
+  const DRINK_TILE_IDS = ['americano', 'latte', 'lemon_ade', 'hongsam', 'omija', 'hipmangi'];
 
   // 한국 표준시(KST) 기준 오늘 날짜 문자열 YYYY-MM-DD 반환 (매일 자정 자동 초기화)
   function getKstDateKey(nowMs = Date.now()) {

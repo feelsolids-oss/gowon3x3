@@ -17,14 +17,14 @@
   // 16:9 고해상도 논리 캔버스 (interior_room_base.jpg & interior_2f_base.jpg와 1:1 비율 매칭)
   const LOGICAL_W = 640;
   const LOGICAL_H = 360;
-  const ASSET_VER = '20261206c';
+  const ASSET_VER = '20261209d';
 
   // ==================== 1층 5대 바리스타 설비 배치 앵커 ====================
   const EQUIP_STATIONS = [
     {
       id: 'brewing',
       zoneLabel: '브루잉 & 콜드브루 바',
-      spritePath: 'assets/interior_eq_brewing.jpg',
+      spritePath: 'assets/interior_eq_brewing.webp',
       x: 492,
       y: 204,
       baseW: 152,
@@ -37,7 +37,7 @@
     {
       id: 'grinder',
       zoneLabel: '그라인더',
-      spritePath: 'assets/interior_eq_grinder.jpg',
+      spritePath: 'assets/interior_eq_grinder.webp',
       x: 246,
       y: 186,
       baseW: 72,
@@ -50,7 +50,7 @@
     {
       id: 'machine',
       zoneLabel: '에스프레소 바',
-      spritePath: 'assets/interior_eq_espresso.jpg',
+      spritePath: 'assets/interior_eq_espresso.webp',
       x: 368,
       y: 222,
       baseW: 96,
@@ -63,7 +63,7 @@
     {
       id: 'roaster',
       zoneLabel: '브루랩스 로스팅존',
-      spritePath: 'assets/interior_eq_roaster.jpg',
+      spritePath: 'assets/interior_eq_roaster.webp',
       x: 152,
       y: 244,
       baseW: 118,
@@ -76,7 +76,7 @@
     {
       id: 'deli',
       zoneLabel: '델리 & 쇼케이스',
-      spritePath: 'assets/interior_eq_deli.jpg',
+      spritePath: 'assets/interior_eq_deli.webp',
       x: 454,
       y: 278,
       baseW: 94,
@@ -88,12 +88,12 @@
     }
   ];
 
-  // ==================== 2층 전용 10대 설비 수채화 스프라이트 스테이션 (interior_2f_base.jpg 정밀 매칭) ====================
+  // ==================== 2층 전용 10대 설비 수채화 스프라이트 스테이션 (interior_2f_base.webp 정밀 매칭) ====================
   const FLOOR2_STATIONS = [
     {
       id: 'aging_cellar',
       zoneLabel: '원두 셀러',
-      spritePath: 'assets/f2_eq_cellar.jpg',
+      spritePath: 'assets/f2_eq_cellar.webp',
       x: 358,
       y: 146,
       baseW: 66,
@@ -105,7 +105,7 @@
     {
       id: 'salad_prep_bar',
       zoneLabel: '콜드 프렙 바',
-      spritePath: 'assets/f2_eq_prep.jpg',
+      spritePath: 'assets/f2_eq_prep.webp',
       x: 204,
       y: 168,
       baseW: 78,
@@ -117,7 +117,7 @@
     {
       id: 'siphon_station',
       zoneLabel: '골드 사이폰 바',
-      spritePath: 'assets/f2_eq_siphon.jpg',
+      spritePath: 'assets/f2_eq_siphon.webp',
       x: 310,
       y: 178,
       baseW: 62,
@@ -129,7 +129,7 @@
     {
       id: 'baking_oven',
       zoneLabel: '컨벡션 오븐',
-      spritePath: 'assets/f2_eq_oven.jpg',
+      spritePath: 'assets/f2_eq_oven.webp',
       x: 144,
       y: 204,
       baseW: 72,
@@ -141,7 +141,7 @@
     {
       id: 'coldbrew_tower',
       zoneLabel: '콜드브루 타워',
-      spritePath: 'assets/f2_eq_coldbrew.jpg',
+      spritePath: 'assets/f2_eq_coldbrew.webp',
       x: 242,
       y: 204,
       baseW: 62,
@@ -153,7 +153,7 @@
     {
       id: 'nitro_tap_bar',
       zoneLabel: '루프탑 나이트로 바',
-      spritePath: 'assets/f2_eq_nitro.jpg',
+      spritePath: 'assets/f2_eq_nitro.webp',
       x: 444,
       y: 190,
       baseW: 70,
@@ -165,7 +165,7 @@
     {
       id: 'pourover_robot',
       zoneLabel: '푸어오버 로봇',
-      spritePath: 'assets/f2_eq_pourover.jpg',
+      spritePath: 'assets/f2_eq_pourover.webp',
       x: 366,
       y: 210,
       baseW: 64,
@@ -177,7 +177,7 @@
     {
       id: 'hongsam_ade_machine',
       zoneLabel: '홍삼·에이드기',
-      spritePath: 'assets/f2_eq_ade.jpg',
+      spritePath: 'assets/f2_eq_ade.webp',
       x: 416,
       y: 242,
       baseW: 64,
@@ -189,7 +189,7 @@
     {
       id: 'gelato_showcase',
       zoneLabel: '젤라또 쇼케이스',
-      spritePath: 'assets/f2_eq_gelato.jpg',
+      spritePath: 'assets/f2_eq_gelato.webp',
       x: 466,
       y: 284,
       baseW: 80,
@@ -201,7 +201,7 @@
     {
       id: 'tube_hifi_system',
       zoneLabel: '진공관 사운드',
-      spritePath: 'assets/f2_eq_hifi.jpg',
+      spritePath: 'assets/f2_eq_hifi.webp',
       x: 170,
       y: 340,
       baseW: 80,
@@ -217,7 +217,7 @@
   const TERRACE_DECOR_SPOTS = [
     {
       id: 'maisan_telescope',
-      spritePath: 'assets/f2_dec_telescope.jpg',
+      spritePath: 'assets/f2_dec_telescope.webp',
       x: 486,
       y: 126,
       baseW: 64,
@@ -227,7 +227,7 @@
     },
     {
       id: 'gold_neon_arch',
-      spritePath: 'assets/f2_dec_arch.jpg',
+      spritePath: 'assets/f2_dec_arch.webp',
       x: 432,
       y: 146,
       baseW: 74,
@@ -237,7 +237,7 @@
     },
     {
       id: 'season_tree_pot',
-      spritePath: 'assets/f2_dec_tree.jpg',
+      spritePath: 'assets/f2_dec_tree.webp',
       x: 546,
       y: 154,
       baseW: 68,
@@ -247,7 +247,7 @@
     },
     {
       id: 'pagoda_fountain',
-      spritePath: 'assets/f2_dec_fountain.jpg',
+      spritePath: 'assets/f2_dec_fountain.webp',
       x: 604,
       y: 184,
       baseW: 62,
@@ -257,7 +257,7 @@
     },
     {
       id: 'parasol_rattan',
-      spritePath: 'assets/f2_dec_parasol.jpg',
+      spritePath: 'assets/f2_dec_parasol.webp',
       x: 508,
       y: 202,
       baseW: 86,
@@ -267,7 +267,7 @@
     },
     {
       id: 'golden_bureung',
-      spritePath: 'assets/f2_dec_bureung.jpg',
+      spritePath: 'assets/f2_dec_bureung.webp',
       x: 592,
       y: 236,
       baseW: 70,
@@ -277,7 +277,7 @@
     },
     {
       id: 'ethanol_firepit',
-      spritePath: 'assets/f2_dec_firepit.jpg',
+      spritePath: 'assets/f2_dec_firepit.webp',
       x: 528,
       y: 254,
       baseW: 76,
@@ -287,7 +287,7 @@
     },
     {
       id: 'wildflower_bed',
-      spritePath: 'assets/f2_dec_flowerbed.jpg',
+      spritePath: 'assets/f2_dec_flowerbed.webp',
       x: 568,
       y: 294,
       baseW: 76,
@@ -297,7 +297,7 @@
     },
     {
       id: 'cloud_sunbed',
-      spritePath: 'assets/f2_dec_sunbed.jpg',
+      spritePath: 'assets/f2_dec_sunbed.webp',
       x: 352,
       y: 340,
       baseW: 80,
@@ -307,7 +307,7 @@
     },
     {
       id: 'egg_swing_chair',
-      spritePath: 'assets/f2_dec_swing.jpg',
+      spritePath: 'assets/f2_dec_swing.webp',
       x: 422,
       y: 344,
       baseW: 70,
@@ -574,14 +574,14 @@
         this.bgImg = bg;
         this.bgReady = true;
       };
-      bg.src = 'assets/interior_room_base.jpg?v=20261203u';
+      bg.src = `assets/interior_room_base.webp?v=${ASSET_VER}`;
 
       EQUIP_STATIONS.forEach((st) => {
         const img = new Image();
         img.onload = () => {
           this.spriteMap[st.id] = buildCutoutCanvas(img);
         };
-        img.src = `${st.spritePath}?v=20261203u`;
+        img.src = `${st.spritePath}?v=${ASSET_VER}`;
       });
 
       // 2) 2층 손그림 아이소메트릭 루프탑·테라스 배경 즉시 프리로드
@@ -590,7 +590,7 @@
         this.bg2FImg = bg2;
         this.bg2FReady = true;
       };
-      bg2.src = `assets/interior_2f_base.jpg?v=${ASSET_VER}`;
+      bg2.src = `assets/interior_2f_base.webp?v=${ASSET_VER}`;
     },
 
     ensure2FSpritesLoaded() {

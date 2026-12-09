@@ -17,16 +17,9 @@
   // ==================== 1) 사천성 퍼즐 패 16종 고시인성 커스텀 SVG ====================
   // 각 타일은 배경 틴트·실루엣·색상 대비를 뚜렷하게 차별화 (48장 보드 60fps 최적화 경량 패스)
   const TILE_SVGS = {
+    // 주천표고 (진안 주천면의 통통하고 신선한 표고버섯 바구니 일러스트)
     americano: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <ellipse cx="32" cy="54" rx="14" ry="3.6" fill="rgba(74,49,35,0.16)"/>
-      <path d="M36 6 L33 24" stroke="#2B7A9E" stroke-width="4" stroke-linecap="round"/>
-      <path d="M18 22 H46 L42 52 Q41.5 55 38 55 H26 Q22.5 55 22 52 Z" fill="#6F3F22" stroke="${STROKE}" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M19.5 22 C19.5 15 25 12 32 12 C39 12 44.5 15 44.5 22 Z" fill="#E3F4FC" stroke="${STROKE}" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M17 22 H47" stroke="${STROKE}" stroke-width="3" stroke-linecap="round"/>
-      <rect x="23" y="27" width="8" height="7" rx="2" fill="#D4EFFA" stroke="#538BA8" stroke-width="1.6"/>
-      <rect x="34" y="31" width="7.5" height="7" rx="2" fill="#D4EFFA" stroke="#538BA8" stroke-width="1.6"/>
-      <path d="M23 41 H41 L40 48 H24 Z" fill="#FFD43B" stroke="${STROKE}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M24 25 V49" stroke="rgba(255,255,255,0.28)" stroke-width="2.2" stroke-linecap="round"/>
+      <image href="assets/tile_jucheon_pyogo.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/>
     </svg>`,
 
     bugwi_meta: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -235,19 +228,9 @@
       <circle cx="35.5" cy="40" r="1.9" fill="#592634"/>
     </svg>`,
 
+    // 안천포도 (진안 안천면의 탐스러운 보라색 포도 송이 일러스트)
     omija: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <path d="M32 9 C35 14 34 19 32 23" fill="none" stroke="#3F823B" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M32 14 C41 9 49 13 48 20 C41 22 36 19 32 14 Z" fill="#5BB554" stroke="${STROKE}" stroke-width="1.9" stroke-linejoin="round"/>
-      <circle cx="24" cy="27" r="6.4" fill="#D92158" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="38" cy="27" r="6.4" fill="#EC366B" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="20" cy="37" r="6.2" fill="#EC366B" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="32" cy="36" r="6.5" fill="#D92158" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="44" cy="37" r="6.2" fill="#C2184C" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="26" cy="47" r="6" fill="#C2184C" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="38" cy="47" r="6" fill="#EC366B" stroke="${STROKE}" stroke-width="2"/>
-      <circle cx="22.5" cy="25" r="1.6" fill="#FFD6E4"/>
-      <circle cx="36.5" cy="25" r="1.6" fill="#FFD6E4"/>
-      <circle cx="30.5" cy="34" r="1.6" fill="#FFD6E4"/>
+      <image href="assets/tile_ancheon_podo.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/>
     </svg>`,
 
     yongdam: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
@@ -277,35 +260,9 @@
       <circle cx="24" cy="32" r="2.2" fill="#FFB36B"/>
     </svg>`,
 
+    // 성수막걸리 (진안 성수주조 전통 막걸리 병/잔 일러스트)
     hipmangi: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">
-      <ellipse cx="32" cy="59" rx="18" ry="3.2" fill="rgba(45,48,58,0.16)"/>
-      <path d="M23 46 H41 V58 H23 Z" fill="#FAF6EC" stroke="#22252E" stroke-width="1.8"/>
-      <path d="M32 49.2 V55.5 M32 51.5 L29.4 55.2 M32 51.5 L34.6 55.2" stroke="#C85530" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M13 58 C13.5 49 17.5 45 25 45 L28 58 Z" fill="#4B678E" stroke="#202836" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M51 58 C50.5 49 46.5 45 39 45 L36 58 Z" fill="#4B678E" stroke="#202836" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M18 52 L22 50 M46 52 L42 50" stroke="#7896BF" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M22 22 C16.8 15 15 8 18 5 C21 5 25 11 26.2 19 Z" fill="#32353D" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M21 18.8 C18.6 14 18 10 19.3 8.6 C21 9.8 22.8 13.2 23.4 17.8 Z" fill="#676A75"/>
-      <path d="M42 22 C47.2 15 49 8 46 5 C43 5 39 11 37.8 19 Z" fill="#32353D" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M43 18.8 C45.4 14 46 10 44.7 8.6 C43 9.8 41.2 13.2 40.6 17.8 Z" fill="#676A75"/>
-      <ellipse cx="32" cy="31.5" rx="15.5" ry="15" fill="#353840" stroke="#1C1E24" stroke-width="2.4"/>
-      <circle cx="32" cy="11.2" r="2.1" fill="#9C2A29" stroke="#1C1E24" stroke-width="1.4"/>
-      <path d="M20 20.8 C20 13.2 25.5 11.2 32 11.2 C38.5 11.2 44 13.2 44 20.8 Z" fill="#C43C3A" stroke="#1C1E24" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M32 12.2 V18.8" stroke="#E86D6B" stroke-width="1.3" opacity="0.65"/>
-      <path d="M16 21.8 Q32 16.4 48 21.8 Q32 19.6 16 21.8 Z" fill="#9E2928" stroke="#1C1E24" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M30.4 20.2 H33.6 L34.3 30.2 H29.7 Z" fill="#FFFFFF"/>
-      <path d="M22.5 23.6 Q25.5 22.3 28.2 23.6 M35.8 23.6 Q38.5 22.3 41.5 23.6" fill="none" stroke="#16181D" stroke-width="1.8" stroke-linecap="round"/>
-      <ellipse cx="25.8" cy="27.4" rx="2.7" ry="3.2" fill="#FFFFFF" stroke="#1C1E24" stroke-width="1.3"/>
-      <circle cx="26.2" cy="27.6" r="1.5" fill="#16181D"/>
-      <circle cx="25.4" cy="26.4" r="0.6" fill="#FFFFFF"/>
-      <ellipse cx="38.2" cy="27.4" rx="2.7" ry="3.2" fill="#FFFFFF" stroke="#1C1E24" stroke-width="1.3"/>
-      <circle cx="37.8" cy="27.6" r="1.5" fill="#16181D"/>
-      <circle cx="37.1" cy="26.4" r="0.6" fill="#FFFFFF"/>
-      <ellipse cx="32" cy="39" rx="13.2" ry="8.8" fill="#EFE8DA" stroke="#1C1E24" stroke-width="2.2"/>
-      <ellipse cx="27.4" cy="36.2" rx="1.7" ry="1.2" transform="rotate(-14 27.4 36.2)" fill="#282A31"/>
-      <ellipse cx="36.6" cy="36.2" rx="1.7" ry="1.2" transform="rotate(14 36.6 36.2)" fill="#282A31"/>
-      <path d="M25.4 40.5 Q32 46.8 38.6 40.5 Q32 42 25.4 40.5 Z" fill="#C95252" stroke="#1C1E24" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M27.2 41.1 Q32 42.5 36.8 41.1" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>
+      <image href="assets/tile_seongsu_makgeolli.webp" x="1.5" y="1.5" width="61" height="61" preserveAspectRatio="xMidYMid meet"/>
     </svg>`,
 
     ppamangi: `<svg class="cb-tile-svg" viewBox="0 0 64 64" aria-hidden="true">

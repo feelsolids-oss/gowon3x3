@@ -554,7 +554,7 @@
             }
 
             const cap = document.createElement('span');
-            cap.className = 'tile-label';
+            cap.className = theme.shortName && theme.shortName.length >= 6 ? 'tile-label is-long-6' : 'tile-label';
             cap.textContent = theme.shortName;
             btn.appendChild(cap);
 

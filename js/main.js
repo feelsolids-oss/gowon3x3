@@ -5689,7 +5689,7 @@
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker
-        .register('./sw.js?v=80', { updateViaCache: 'none' })
+        .register('./sw.js?v=81', { updateViaCache: 'none' })
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -5697,8 +5697,8 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;
         try {
-          if (!sessionStorage.getItem('cb_sw_reloaded_v80')) {
-            sessionStorage.setItem('cb_sw_reloaded_v80', '1');
+          if (!sessionStorage.getItem('cb_sw_reloaded_v81')) {
+            sessionStorage.setItem('cb_sw_reloaded_v81', '1');
             window.location.reload();
           }
         } catch {
