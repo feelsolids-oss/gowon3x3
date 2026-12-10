@@ -2,7 +2,7 @@
 // sw.js — 커피브루 키우기 PWA 서비스 워커 (코드 Network-First + 에셋 캐시 갱신)
 // ============================================================================
 
-const CACHE_VERSION = 'coffeebrew-pwa-v84';
+const CACHE_VERSION = 'coffeebrew-pwa-v85';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -24,9 +24,22 @@ const CORE_ASSETS = [
   './js/franchise.js',
   './js/main.js',
   './assets/app_icon.png',
+  './assets/fever_border.png',
   './assets/tile_seongsu_makgeolli.webp',
   './assets/tile_jucheon_pyogo.webp',
   './assets/tile_ancheon_podo.webp',
+  './assets/tile_jinan_hongsam.webp',
+  './assets/tile_ppamangi.webp',
+  './assets/tile_ancheon_subak.webp',
+  './assets/tile_jeongcheon_gotgam.webp',
+  './assets/tile_maryeong_goguma.webp',
+  './assets/tile_maisan.webp',
+  './assets/tile_yongdamho.webp',
+  './assets/tile_gowon_sagwa.webp',
+  './assets/tile_unilam.webp',
+  './assets/tile_bugwi_meta.webp',
+  './assets/tile_kim_junghoon.webp',
+  './assets/tile_kim_junghyo.webp',
   './assets/special_champion_dahee.webp',
   './assets/interior_room_base.webp',
   './assets/interior_eq_roaster.webp',
