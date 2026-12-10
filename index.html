@@ -556,10 +556,18 @@
               <span>⏱️ 제한 시간</span>
               <strong id="puzzleTimerText">02:00</strong>
             </div>
-            <div class="bar-track timer-track">
+            <div class="bar-track">
               <div id="timerBarFill" class="bar-fill timer-fill" style="width: 100%"></div>
             </div>
           </div>
+
+          <!-- 콤보 유지 게이지 -->
+          <div class="bar-track combo-track">
+            <div id="comboBarFill" class="bar-fill combo-fill" style="width: 0%"></div>
+          </div>
+
+          <!-- 7콤보 피버 타임 실시간 배너 -->
+          <div id="feverBanner" class="fever-banner hidden">🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (6.0초)</div>
         </div>
 
         <!-- 튜토리얼 Step 3: Stage 1 첫 터치 실전 코칭 안내 바 -->
@@ -568,30 +576,11 @@
           <button id="puzzleTutorialSkipBtn" class="tutorial-skip-pill" type="button">건너뛰기 ⏭️</button>
         </div>
 
-        <!-- 사천성 보드 + Canvas 황금 연결선 FX + 피버 알림 오버레이 -->
+        <!-- 사천성 보드 + Canvas 황금 연결선 FX -->
         <div id="boardViewport" class="board-viewport">
-          <div id="feverStartBanner" class="fever-impact-banner hidden" aria-hidden="true">🔥 FEVER TIME START!</div>
-          <div id="feverEndToast" class="fever-end-toast hidden" aria-hidden="true">💨 FEVER 종료!</div>
           <div id="boardStageInner" class="board-stage-inner">
             <div id="tileGrid" class="tile-grid" role="grid"></div>
             <canvas id="puzzleFxCanvas" class="puzzle-fx-canvas" aria-hidden="true"></canvas>
-          </div>
-        </div>
-
-        <!-- 피버타임 양옆 불꽃 테두리 이미지 오버레이 (pointer-events: none) -->
-        <div id="feverSideFlames" class="fever-side-flames" aria-hidden="true">
-          <img src="assets/fever_border.png" alt="" class="fever-border-img" />
-        </div>
-
-        <!-- 보드 하단 대형 콤보·피버 게이지 바 (0콤보 시 반투명 가이드 바 고정) -->
-        <div id="comboFeverWrap" class="combo-fever-wrap is-idle" aria-live="polite">
-          <div class="combo-fever-track">
-            <div id="comboChargeFill" class="combo-charge-fill" style="width: 0%"></div>
-            <div id="comboBarFill" class="bar-fill combo-fill" style="width: 0%"></div>
-            <div class="combo-fever-overlay">
-              <span id="comboFeverLabel" class="cf-label">🔥 COMBO &amp; FEVER</span>
-              <span id="comboFeverMeta" class="cf-meta">0 / 7</span>
-            </div>
           </div>
         </div>
 

@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>어사출두 - 제1장 진안고원 | 2.5D 방치형 필드 액션 RPG</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app-root">
+    <!-- 2.5D 메인 월드 캔버스 -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 어사출두 궁극기 상단 배너 -->
+    <div id="fever-banner" class="fever-banner hidden" aria-live="polite">
+      <div class="fever-banner-inner">
+        <canvas id="banner-mapae-canvas" width="56" height="56"></canvas>
+        <div class="fever-banner-text">
+          <span id="fever-sub-text" class="fever-sub">마패 발동 · 동행 수호령 합동기 발동</span>
+          <strong>암행어사 출두야!</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시스템 알림 토스트 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- 상단 HUD 바 -->
+    <header id="top-hud" class="top-hud">
+      <!-- 좌측: 캐릭터 프로필 / 레벨 / 전투력 / 명중 -->
+      <div class="hud-profile-card">
+        <div class="hero-avatar-box">
+          <canvas id="hud-avatar-canvas" width="52" height="52"></canvas>
+          <span id="hud-tier-badge" class="tier-badge">목마패</span>
+        </div>
+        <div class="hero-info-col">
+          <div class="hero-title-row">
+            <span id="hud-level" class="hero-lv">Lv.1</span>
+            <span class="hero-name">야행어사</span>
+            <span id="hud-cp" class="stat-pill cp-pill">전투력 620</span>
+            <span id="hud-acc" class="stat-pill acc-pill" title="몬스터 회피를 파훼하는 핵심 스탯">명중 100</span>
+          </div>
+          <div class="bar-group">
+            <div class="progress-bar hp-bar">
+              <div id="hud-hp-fill" class="progress-fill" style="width: 100%"></div>
+              <span id="hud-hp-text" class="progress-label">500 / 500</span>
+            </div>
+            <div class="progress-bar exp-bar">
+              <div id="hud-exp-fill" class="progress-fill" style="width: 0%"></div>
+              <span id="hud-exp-text" class="progress-label">EXP 0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 중앙: 제1장 진안고원 사냥터 선택 & 권장 명중 비교 -->
+      <div class="hud-stage-card">
+        <div id="normal-stage-controls" class="stage-controls">
+          <div class="stage-chapter-label">제1장 진안고원</div>
+          <div class="stage-select-row">
+            <select id="stage-select" aria-label="사냥터 선택"></select>
+            <span id="stage-acc-status" class="acc-status-tag ok">권장 명중 95 (적정)</span>
+          </div>
+        </div>
+        <!-- 일일 던전 진행 중 표시 -->
+        <div id="dungeon-stage-controls" class="dungeon-active-bar hidden">
+          <div class="dungeon-title-tag">일일 던전 · 탐관의 비밀 내아</div>
+          <div class="dungeon-timer-row">
+            <span id="dungeon-timer-text" class="dungeon-timer">45.0초</span>
+            <span id="dungeon-gold-text" class="dungeon-loot">+0 엽전</span>
+            <button id="btn-exit-dungeon" class="mini-btn danger">나가기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측: 보유 재화 & 실시간 분당 효율 지표 -->
+      <div class="hud-economy-card">
+        <div class="currency-row">
+          <div class="currency-item" title="엽전 (강화 및 주막 보급 재화)">
+            <span class="coin-icon">🪙</span>
+            <span id="hud-gold">500</span>
+          </div>
+          <div class="currency-item" title="도깨비 혼불 (스탯 비전 강화 및 마패 승급 재화)">
+            <span class="soul-icon">🔥</span>
+            <span id="hud-soul">0</span>
+          </div>
+        </div>
+        <div class="efficiency-row" title="실시간 분당 사냥 수지타산 지표">
+          <span class="eff-item gold-rate">엽전 <strong id="eff-gold-min">0</strong>/분</span>
+          <span class="eff-divider">|</span>
+          <span class="eff-item potion-rate">물약 <strong id="eff-pot-min">0.0</strong>/분</span>
+          <span id="eff-verdict" class="eff-verdict good">안정</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 우측 상단 서브 오버레이: 활성 버프 + 보스 소환 카드 -->
+    <div class="sub-top-overlay">
+      <div id="active-buffs-bar" class="active-buffs-bar"></div>
+
+      <div id="boss-panel" class="boss-panel">
+        <!-- 일반몹 처치 카운트 & 보스 소환 버튼 -->
+        <div id="boss-gauge-box" class="boss-gauge-box">
+          <div class="boss-gauge-info">
+            <span class="boss-label">수배 도깨비 두목</span>
+            <span id="boss-kill-count" class="boss-count">0 / 15</span>
+          </div>
+          <div class="boss-mini-bar">
+            <div id="boss-gauge-fill" class="boss-mini-fill" style="width: 0%"></div>
+          </div>
+          <div class="boss-btn-row">
+            <button id="btn-summon-boss" class="btn-summon-boss" disabled>보스 소환</button>
+            <label class="auto-boss-label" title="게이지 충족 시 자동으로 보스를 소환합니다">
+              <input type="checkbox" id="chk-auto-boss" /> 자동
+            </label>
+          </div>
+        </div>
+
+        <!-- 보스 전투 중 체력바 -->
+        <div id="boss-active-box" class="boss-active-box hidden">
+          <div class="boss-active-header">
+            <span id="boss-active-name" class="boss-name">외다리 씨름꾼 도깨비</span>
+            <span id="boss-active-timer" class="boss-timer">30.0s</span>
+          </div>
+          <div class="boss-hp-bar">
+            <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
+            <span id="boss-hp-text" class="boss-hp-text">2,500 / 2,500</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 우측 세로 메뉴 버튼군 -->
+    <aside id="right-menu" class="right-menu">
+      <button id="btn-open-guardian" class="side-menu-btn">
+        <span class="menu-icon">🎖️</span>
+        <span class="menu-text">마패·수호령</span>
+        <span id="guardian-badge" class="menu-dot hidden"></span>
+      </button>
+      <button id="btn-open-upgrade" class="side-menu-btn">
+        <span class="menu-icon">⚔️</span>
+        <span class="menu-text">스탯 강화</span>
+        <span id="upgrade-badge" class="menu-dot hidden"></span>
+      </button>
+      <button id="btn-open-codex" class="side-menu-btn">
+        <span class="menu-icon">📜</span>
+        <span class="menu-text">도감</span>
+        <span id="codex-badge" class="menu-dot hidden"></span>
+      </button>
+      <button id="btn-open-inn" class="side-menu-btn">
+        <span class="menu-icon">🍶</span>
+        <span class="menu-text">주막 상점</span>
+      </button>
+      <button id="btn-open-dungeon" class="side-menu-btn">
+        <span class="menu-icon">🗝️</span>
+        <span class="menu-text">일일 던전</span>
+        <span id="dungeon-ticket-pill" class="ticket-pill">3/3</span>
+      </button>
+    </aside>
+
+    <!-- 좌측 하단 가상 조이스틱 (마우스 드래그 / 터치 / WASD 겸용) -->
+    <div id="joystick-zone" class="joystick-zone" title="드래그 또는 WASD로 수동 조작">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-stick" class="joystick-stick"></div>
+      </div>
+      <div class="joystick-hint">WASD / 드래그</div>
+    </div>
+
+    <!-- 하단 액션 독 (Dock) -->
+    <footer id="bottom-dock" class="bottom-dock">
+      <!-- 1. 치유 물약 퀵슬롯 & 자동 사용 HP % 조절 -->
+      <div class="dock-potion-group">
+        <button id="btn-use-potion" class="potion-slot" title="진안 홍삼 진액 (클릭 시 즉시 회복 / 단축키 Q)">
+          <div class="potion-icon">🧪</div>
+          <span id="potion-count" class="potion-count">x25</span>
+          <div id="potion-cd-overlay" class="cd-overlay" style="height: 0%"></div>
+        </button>
+        <div class="potion-threshold-ctrl">
+          <div class="threshold-header">
+            <span>자동 홍삼진액</span>
+            <strong id="potion-pct-label">65%</strong>
+          </div>
+          <div class="threshold-presets">
+            <button class="pct-btn" data-pct="0.50">50%</button>
+            <button class="pct-btn active" data-pct="0.65">65%</button>
+            <button class="pct-btn" data-pct="0.80">80%</button>
+            <button class="pct-btn" data-pct="0.90">90%</button>
+          </div>
+          <input id="potion-slider" type="range" min="30" max="95" step="5" value="65" aria-label="물약 자동 사용 체력 비율" />
+        </div>
+      </div>
+
+      <!-- 2. 도술 스킬 3슬롯 -->
+      <div class="dock-skills-group">
+        <div class="skill-slot-wrap" data-skill-id="crescent">
+          <button class="skill-btn" id="btn-skill-crescent" title="청염 반월참: 전방 넓은 부채꼴 250% 청염 검기 폭발 (단축키 1)">
+            <span class="skill-key">1</span>
+            <canvas id="icon-skill-sword" width="40" height="40"></canvas>
+            <span class="skill-name">반월참</span>
+            <div id="cd-crescent" class="cd-overlay" style="height: 0%"></div>
+            <span id="cd-text-crescent" class="cd-text hidden">5.0</span>
+          </button>
+          <button class="skill-auto-toggle on" data-skill-toggle="crescent">AUTO</button>
+        </div>
+
+        <div class="skill-slot-wrap" data-skill-id="talisman">
+          <button class="skill-btn" id="btn-skill-talisman" title="오방 부적진: 주변 적 최대 6기에게 추적 부적 연속 사출 (단축키 2)">
+            <span class="skill-key">2</span>
+            <canvas id="icon-skill-talisman" width="40" height="40"></canvas>
+            <span class="skill-name">부적진</span>
+            <div id="cd-talisman" class="cd-overlay" style="height: 0%"></div>
+            <span id="cd-text-talisman" class="cd-text hidden">8.0</span>
+          </button>
+          <button class="skill-auto-toggle on" data-skill-toggle="talisman">AUTO</button>
+        </div>
+
+        <div class="skill-slot-wrap" data-skill-id="thunder">
+          <button class="skill-btn" id="btn-skill-thunder" title="천벌 사인뢰: 범위 내 적 머리 위 황금 벼락 낙하 + 1.5초 기절 (단축키 3)">
+            <span class="skill-key">3</span>
+            <div class="thunder-glyph">⚡</div>
+            <span class="skill-name">사인뢰</span>
+            <div id="cd-thunder" class="cd-overlay" style="height: 0%"></div>
+            <span id="cd-text-thunder" class="cd-text hidden">12.0</span>
+          </button>
+          <button class="skill-auto-toggle on" data-skill-toggle="thunder">AUTO</button>
+        </div>
+      </div>
+
+      <!-- 3. 마패 어사출두 궁극기 게이지 버튼 -->
+      <div class="dock-ult-group">
+        <button id="btn-ult-mapae" class="ult-btn" title="마패 게이지 100 충전 시 어사출두 피버 발동! (단축키 Space)">
+          <div id="ult-fill-bg" class="ult-fill-bg" style="height: 0%"></div>
+          <canvas id="icon-ult-mapae" width="46" height="46"></canvas>
+          <span id="ult-gauge-text" class="ult-gauge-text">0%</span>
+          <span class="ult-label">어사출두</span>
+        </button>
+        <button id="btn-ult-auto" class="skill-auto-toggle on">AUTO</button>
+      </div>
+
+      <!-- 4. 자동사냥 메인 토글 -->
+      <button id="btn-auto-hunt" class="auto-hunt-btn active" title="자동 추격 및 전투 ON/OFF">
+        <span class="auto-ring"></span>
+        <strong>AUTO</strong>
+        <small id="auto-state-label">자동사냥 중</small>
+      </button>
+    </footer>
+
+    <!-- 비차단(Non-blocking) 모달 레이어: 뒤쪽 캔버스 사냥 실시간 지속 -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <!-- [1] 스탯 강화 & 마패 승급 모달 -->
+      <section id="modal-upgrade" class="game-modal hidden" aria-label="스탯 강화">
+        <div class="modal-header">
+          <div>
+            <h2>⚔️ 어사 무예 단련 & 마패 승급</h2>
+            <p class="modal-sub">엽전과 도깨비 혼불로 기본 능력치와 마패 품계를 높입니다. (사냥은 실시간 진행 중)</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div id="tier-promo-box" class="promo-card"></div>
+          <div id="upgrade-list" class="card-grid"></div>
+        </div>
+      </section>
+
+      <!-- [2] 진안 특산물·전리품 도감 모달 (명중 필터 포함) -->
+      <section id="modal-codex" class="game-modal hidden" aria-label="아이템 및 특산물 도감">
+        <div class="modal-header">
+          <div>
+            <h2>📜 진안고원 특산물 · 전리품 도감</h2>
+            <p class="modal-sub">전리품을 등록하면 영구 능력치(특히 상위 사냥터 필수 <strong>명중</strong>)가 즉시 상승합니다.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="codex-toolbar">
+          <div class="filter-tabs" id="codex-filter-tabs">
+            <button class="filter-tab active" data-filter="all">전체</button>
+            <button class="filter-tab" data-filter="accuracy">🎯 명중</button>
+            <button class="filter-tab" data-filter="atk">⚔️ 공격력</button>
+            <button class="filter-tab" data-filter="maxHp">❤️ 최대체력</button>
+          </div>
+          <div class="codex-summary-right">
+            <span id="codex-bonus-summary" class="codex-bonus-text">도감 보너스: 명중 +0 | 공격력 +0 | 체력 +0</span>
+            <button id="btn-codex-register-all" class="gold-btn small">일괄 등록</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div id="codex-list" class="codex-grid"></div>
+        </div>
+      </section>
+
+      <!-- [3] 주막 보급소 상점 모달 -->
+      <section id="modal-inn" class="game-modal hidden" aria-label="주막 보급소">
+        <div class="modal-header">
+          <div>
+            <h2>🍶 진안 고원 주막 보급소</h2>
+            <p class="modal-sub">자동 사냥 유지용 홍삼 진액 물약과 5분 지속 특선 국밥·주안상 버프를 보급받으세요.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <h3 class="section-heading">🧪 치유 물약 보급</h3>
+          <div id="inn-potion-list" class="card-grid"></div>
+
+          <h3 class="section-heading" style="margin-top: 16px;">🍲 주모의 5분 비전 특식 (중첩 가능)</h3>
+          <div id="inn-food-list" class="card-grid"></div>
+        </div>
+      </section>
+
+      <!-- [4] 일일 던전: 탐관의 비밀 내아 (도깨비 엽전 금고) 모달 -->
+      <section id="modal-dungeon" class="game-modal hidden" aria-label="일일 던전">
+        <div class="modal-header">
+          <div>
+            <h2>🗝️ 일일 던전: 탐관의 비밀 내아 (도깨비 엽전 금고)</h2>
+            <p class="modal-sub">45초 타임어택! 도망치는 엽전 궤짝 도깨비를 추격·타격해 탐관오리의 은닉 엽전을 환수하세요.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="modal-body">
+          <div class="dungeon-hero-card">
+            <div class="dungeon-emblem">🪙</div>
+            <div class="dungeon-desc">
+              <h3>엽전 궤짝 도깨비 토벌전 (45초 제한)</h3>
+              <ul>
+                <li>공격하지 않고 도망다니는 <strong>엽전 궤짝 도깨비</strong> 무리가 출몰하며, <strong>타격할 때마다 엽전</strong>을 흩뿌립니다.</li>
+                <li>회피율이 낮아 <strong>명중 부담 없이</strong> 연타와 도술로 물약값과 강화 자금을 대량 수급할 수 있습니다.</li>
+                <li>일일 입장 가능 횟수: <strong id="modal-dungeon-tickets">3 / 3회</strong> (최고 기록: <span id="modal-dungeon-best">0</span> 엽전)</li>
+              </ul>
+              <div class="dungeon-action-row">
+                <button id="btn-enter-dungeon" class="gold-btn large">금고 토벌 입장하기</button>
+                <button id="btn-refill-ticket" class="sub-btn" title="프로토타입 테스트용 무료 입장권 보충">입장권 보충 (+1)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- [5] 마패 5단계 승급 & 동행 수호령 관리 모달 -->
+      <section id="modal-guardian" class="game-modal hidden" aria-label="마패 승급 및 수호령 관리">
+        <div class="modal-header">
+          <div>
+            <h2>🎖️ 마패 품계 승급 & 동행 수호령</h2>
+            <p class="modal-sub">마패를 5단계 옥마패까지 승급하고 수호령 <strong>힙망 · 효비</strong>와 함께 진안고원을 평정하세요.</p>
+          </div>
+          <button class="modal-close" data-close-modal>×</button>
+        </div>
+        <div class="codex-toolbar">
+          <div class="filter-tabs" id="guardian-modal-tabs">
+            <button class="filter-tab active" data-gtab="mapae">🎖️ 마패 승급</button>
+            <button class="filter-tab" data-gtab="pet">🐯 수호령 관리</button>
+          </div>
+          <div id="guardian-resource-bar" class="codex-bonus-text"></div>
+        </div>
+        <div class="modal-body">
+          <div id="gtab-panel-mapae"></div>
+          <div id="gtab-panel-pet" class="hidden"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

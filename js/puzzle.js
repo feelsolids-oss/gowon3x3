@@ -413,12 +413,7 @@
       this.feverActive = false;
       this.feverUntil = 0;
       this.feverBonusGoldTotal = 0;
-      if (this._feverStartTimer) clearTimeout(this._feverStartTimer);
-      if (this._feverEndTimer) clearTimeout(this._feverEndTimer);
-      if (this.dom && this.dom.feverStartBanner) this.dom.feverStartBanner.classList.add('hidden');
-      if (this.dom && this.dom.feverEndToast) this.dom.feverEndToast.classList.add('hidden');
       this.syncFeverVisual();
-      this.updateComboFeverBar(Date.now());
 
       this.clearFxCanvas();
       this.renderBoard();
@@ -426,94 +421,16 @@
       if (this.callbacks.onStageReady) this.callbacks.onStageReady(this.board, this.ddaActive);
     },
 
-    showFeverStartBanner() {
-      const el = this.dom && this.dom.feverStartBanner;
-      if (!el) return;
-      if (this._feverStartTimer) clearTimeout(this._feverStartTimer);
-      el.classList.remove('hidden', 'is-show');
-      void el.offsetWidth;
-      el.classList.add('is-show');
-      this._feverStartTimer = setTimeout(() => {
-        el.classList.add('hidden');
-        el.classList.remove('is-show');
-      }, 900);
-    },
-
-    showFeverEndToast() {
-      const el = this.dom && this.dom.feverEndToast;
-      if (!el) return;
-      if (this._feverEndTimer) clearTimeout(this._feverEndTimer);
-      el.classList.remove('hidden', 'is-show');
-      void el.offsetWidth;
-      el.classList.add('is-show');
-      this._feverEndTimer = setTimeout(() => {
-        el.classList.add('hidden');
-        el.classList.remove('is-show');
-      }, 800);
-    },
-
-    triggerComboPop() {
-      const el = this.dom && this.dom.comboFeverLabel;
-      if (!el) return;
-      el.classList.remove('is-pop');
-      void el.offsetWidth;
-      el.classList.add('is-pop');
-    },
-
     syncFeverVisual() {
-      const leftMs = this.feverActive ? Math.max(0, this.feverUntil - Date.now()) : 0;
-      const fadeWindowMs = 2200;
-      const intensity = this.feverActive
-        ? (leftMs > fadeWindowMs ? 1 : Math.max(0, leftMs / fadeWindowMs))
-        : 0;
       if (this.dom && this.dom.boardViewport) {
         this.dom.boardViewport.classList.toggle('is-fever', this.feverActive);
-        this.dom.boardViewport.classList.remove('is-fever-ending');
       }
-      if (this.dom && this.dom.comboFeverWrap) {
-        this.dom.comboFeverWrap.classList.toggle('is-fever', this.feverActive);
-        this.dom.comboFeverWrap.classList.remove('is-fever-ending');
-      }
-      if (this.dom && this.dom.feverSideFlames) {
-        this.dom.feverSideFlames.classList.toggle('is-active', this.feverActive);
-        this.dom.feverSideFlames.style.setProperty('--fever-intensity', intensity.toFixed(3));
-      }
-    },
-
-    updateComboFeverBar(now) {
-      if (!this.dom || !this.dom.comboBarFill) return;
-      const gmCfg = GAME_CONFIG.PUZZLE_GIMMICKS || {};
-      const threshold = gmCfg.feverComboThreshold || 7;
-      const wrap = this.dom.comboFeverWrap;
-      const chargeEl = this.dom.comboChargeFill;
-      const labelEl = this.dom.comboFeverLabel;
-      const metaEl = this.dom.comboFeverMeta;
-
-      if (this.feverActive) {
-        const durMs = (gmCfg.feverDurationSec || 6.0) * 1000;
-        const leftMs = Math.max(0, this.feverUntil - now);
-        const pct = Math.max(0, Math.min(100, (leftMs / durMs) * 100));
-        if (wrap) wrap.classList.remove('is-idle');
-        if (chargeEl) chargeEl.style.width = '100%';
-        this.dom.comboBarFill.style.width = `${pct}%`;
-        if (labelEl) labelEl.textContent = '🔥 FEVER TIME! 골드 2배';
-        if (metaEl) metaEl.textContent = `${(leftMs / 1000).toFixed(1)}s`;
-      } else if (this.combo > 0 && now < this.comboExpiresAt) {
-        const winMs = (this.board && this.board.spec && this.board.spec.comboWindowMs) || 4500;
-        const leftMs = Math.max(0, this.comboExpiresAt - now);
-        const timePct = Math.max(0, Math.min(100, (leftMs / winMs) * 100));
-        const chargePct = Math.max(0, Math.min(100, (this.combo / threshold) * 100));
-        if (wrap) wrap.classList.remove('is-idle');
-        if (chargeEl) chargeEl.style.width = `${chargePct}%`;
-        this.dom.comboBarFill.style.width = `${timePct}%`;
-        if (labelEl) labelEl.textContent = `🔥 COMBO x${this.combo}`;
-        if (metaEl) metaEl.textContent = `${Math.min(this.combo, threshold)}/${threshold} · ${(leftMs / 1000).toFixed(1)}s`;
-      } else {
-        if (wrap) wrap.classList.add('is-idle');
-        if (chargeEl) chargeEl.style.width = '0%';
-        this.dom.comboBarFill.style.width = '0%';
-        if (labelEl) labelEl.textContent = '🔥 COMBO & FEVER';
-        if (metaEl) metaEl.textContent = `0 / ${threshold}`;
+      if (this.dom && this.dom.feverBanner) {
+        this.dom.feverBanner.classList.toggle('hidden', !this.feverActive);
+        if (this.feverActive) {
+          const left = Math.max(0, (this.feverUntil - Date.now()) / 1000).toFixed(1);
+          this.dom.feverBanner.textContent = `🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (${left}초)`;
+        }
       }
     },
 
@@ -961,12 +878,12 @@
           this.feverUntil = now + (gmCfg.feverDurationSec || 6.0) * 1000;
           justTriggeredFever = true;
           this.syncFeverVisual();
-          this.showFeverStartBanner();
           AudioFX.feverStart();
           State.recordMissionProgress('fever_trigger', 1);
+          if (this.callbacks.onToast) {
+            this.callbacks.onToast('🔥 7콤보 FEVER TIME! 6초간 장애물 무시 직선 매칭 + 골드 2배!');
+          }
         }
-        this.updateComboFeverBar(now);
-        this.triggerComboPop();
 
         // 피버 중 매칭 시 즉시 2배 보너스 골드 & 템포감 있는 피치 상승음
         if (this.feverActive) {
@@ -1580,8 +1497,6 @@
           this.combo = 0;
           this.comboExpiresAt = 0;
           this.syncFeverVisual();
-          this.updateComboFeverBar(now);
-          this.showFeverEndToast();
           if (!findValidPair(this.board.grid, false)) {
             this.clearHints();
             AudioFX.shuffle();
@@ -1593,16 +1508,17 @@
           }
           this.updateUI();
         } else {
+          const durMs = (GAME_CONFIG.PUZZLE_GIMMICKS.feverDurationSec || 6.0) * 1000;
+          const pct = ((this.feverUntil - now) / durMs) * 100;
+          this.dom.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
           this.syncFeverVisual();
-          this.updateComboFeverBar(now);
         }
       } else if (this.combo > 0 && now < this.comboExpiresAt) {
-        this.updateComboFeverBar(now);
+        const pct = ((this.comboExpiresAt - now) / this.board.spec.comboWindowMs) * 100;
+        this.dom.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
       } else {
-        if (this.combo !== 0) {
-          this.combo = 0;
-        }
-        this.updateComboFeverBar(now);
+        this.combo = 0;
+        this.dom.comboBarFill.style.width = '0%';
       }
 
       // Stage 1~5 초보자 배려: 7초간 매칭이 없으면 무료 자동 힌트 테두리·배지 표시 (화면 디밍은 수동 클릭 시에만 작동!)
@@ -1643,8 +1559,6 @@
       if (isRelax) {
         this.dom.timerText.textContent = '∞ 여유';
         this.dom.timerBarFill.style.width = '100%';
-        this.dom.timerBarFill.classList.remove('is-warn', 'is-danger', 'low');
-        this.dom.timerBarWrap.classList.remove('is-warn', 'is-danger');
         return;
       }
       const s = Math.ceil(this.timeLeftSec);
@@ -1653,13 +1567,7 @@
       this.dom.timerText.textContent = `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
       const pct = Math.max(0, Math.min(100, (this.timeLeftSec / this.timeLimitSec) * 100));
       this.dom.timerBarFill.style.width = `${pct}%`;
-      const isDanger = this.timeLeftSec <= 15;
-      const isWarn = !isDanger && pct < 50;
-      this.dom.timerBarFill.classList.toggle('is-warn', isWarn);
-      this.dom.timerBarFill.classList.toggle('is-danger', isDanger);
-      this.dom.timerBarFill.classList.toggle('low', isDanger);
-      this.dom.timerBarWrap.classList.toggle('is-warn', isWarn);
-      this.dom.timerBarWrap.classList.toggle('is-danger', isDanger);
+      this.dom.timerBarFill.classList.toggle('low', this.timeLeftSec <= 20);
     },
 
     updateUI() {
@@ -1711,10 +1619,8 @@
       this.paused = true;
       this.feverActive = false;
       this.feverUntil = 0;
-      this.combo = 0;
-      this.comboExpiresAt = 0;
       this.syncFeverVisual();
-      this.updateComboFeverBar(Date.now());
+      this.dom.comboBarFill.style.width = '0%';
       AudioFX.stageClear();
 
       const st = State.get();
