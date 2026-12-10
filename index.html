@@ -578,61 +578,63 @@
           </div>
         </div>
 
-        <!-- 피버타임 좌우 타오르는 불꽃 오버레이 (퍼즐판 터치 방해 없음) -->
+        <!-- 피버타임 상·하단 활활 타오르는 불꽃 오버레이 (퍼즐판 터치 방해 없음) -->
         <div id="feverSideFlames" class="fever-side-flames" aria-hidden="true">
-          <svg class="fever-flame-edge is-left" viewBox="0 0 90 600" preserveAspectRatio="none">
+          <svg class="fever-flame-edge is-top" viewBox="0 0 600 110" preserveAspectRatio="none">
             <defs>
-              <linearGradient id="flameOuterGrad" x1="0" y1="1" x2="1" y2="0">
+              <linearGradient id="flameOuterGrad" x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0%" stop-color="#d92626" />
-                <stop offset="55%" stop-color="#f03e3e" />
+                <stop offset="52%" stop-color="#f03e3e" />
                 <stop offset="100%" stop-color="#ff6b2b" stop-opacity="0.88" />
               </linearGradient>
-              <linearGradient id="flameMidGrad" x1="0" y1="1" x2="1" y2="0">
+              <linearGradient id="flameMidGrad" x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0%" stop-color="#f76707" />
-                <stop offset="60%" stop-color="#ff922b" />
+                <stop offset="58%" stop-color="#ff922b" />
                 <stop offset="100%" stop-color="#fcc419" stop-opacity="0.92" />
               </linearGradient>
-              <linearGradient id="flameCoreGrad" x1="0" y1="1" x2="1" y2="0">
+              <linearGradient id="flameCoreGrad" x1="0" y1="1" x2="0" y2="0">
                 <stop offset="0%" stop-color="#ffd43b" />
                 <stop offset="65%" stop-color="#ffec99" />
                 <stop offset="100%" stop-color="#fff9db" stop-opacity="0.95" />
               </linearGradient>
             </defs>
             <g class="flame-layer-outer">
-              <path fill="url(#flameOuterGrad)" d="M0,600 L0,0 C18,22 24,52 12,82 C34,68 42,102 22,134 C46,118 52,158 28,196 C54,182 58,228 30,268 C58,254 62,302 32,344 C60,328 66,382 34,424 C64,408 72,464 38,504 C70,488 82,542 64,600 Z" />
+              <path fill="url(#flameOuterGrad)" d="M0,110 L0,44 C18,62 34,12 56,56 C78,8 102,68 126,22 C148,66 172,10 198,54 C222,16 244,70 270,18 C294,64 320,8 346,56 C370,14 394,68 420,20 C444,64 468,10 494,52 C518,16 544,66 568,24 C584,54 594,38 600,48 L600,110 Z" />
             </g>
             <g class="flame-layer-mid">
-              <path fill="url(#flameMidGrad)" d="M0,600 L0,24 C14,48 18,74 9,102 C26,90 32,124 16,154 C36,142 40,182 20,218 C42,204 46,250 22,288 C44,274 48,324 24,364 C46,348 52,402 26,442 C50,428 58,482 30,522 C54,508 66,556 50,600 Z" />
+              <path fill="url(#flameMidGrad)" d="M0,110 L0,64 C22,78 40,34 62,74 C86,30 108,82 134,42 C158,80 182,32 206,72 C232,36 254,84 280,38 C306,80 330,28 354,74 C380,34 404,82 430,40 C454,78 478,30 504,70 C528,36 552,80 576,44 C588,68 595,58 600,66 L600,110 Z" />
             </g>
             <g class="flame-layer-core">
-              <path fill="url(#flameCoreGrad)" d="M0,600 L0,70 C10,96 12,124 6,150 C18,140 22,172 10,202 C24,190 28,228 12,262 C26,250 30,294 14,332 C28,318 34,366 16,406 C32,392 38,444 18,484 C36,472 44,524 24,562 C38,554 44,578 36,600 Z" />
+              <path fill="url(#flameCoreGrad)" d="M0,110 L0,82 C26,92 46,56 70,90 C94,54 118,94 144,62 C168,94 192,56 218,90 C244,58 268,96 294,60 C318,94 344,54 368,90 C394,58 418,94 444,62 C468,92 492,56 518,88 C542,60 566,94 590,66 L600,82 L600,110 Z" />
             </g>
             <g class="flame-embers" fill="#ffe066">
-              <circle cx="48" cy="110" r="3" />
-              <circle cx="62" cy="215" r="2.5" />
-              <circle cx="52" cy="310" r="3.2" />
-              <circle cx="68" cy="415" r="2.4" />
-              <circle cx="58" cy="510" r="3.5" />
-              <circle cx="40" cy="65" r="2.2" />
+              <circle cx="58" cy="34" r="3.4" />
+              <circle cx="132" cy="22" r="2.8" />
+              <circle cx="210" cy="36" r="3.6" />
+              <circle cx="292" cy="20" r="3.0" />
+              <circle cx="374" cy="32" r="3.5" />
+              <circle cx="458" cy="24" r="2.8" />
+              <circle cx="542" cy="34" r="3.2" />
             </g>
           </svg>
-          <svg class="fever-flame-edge is-right" viewBox="0 0 90 600" preserveAspectRatio="none">
+          <svg class="fever-flame-edge is-bottom" viewBox="0 0 600 110" preserveAspectRatio="none">
             <g class="flame-layer-outer">
-              <path fill="url(#flameOuterGrad)" d="M0,600 L0,0 C18,22 24,52 12,82 C34,68 42,102 22,134 C46,118 52,158 28,196 C54,182 58,228 30,268 C58,254 62,302 32,344 C60,328 66,382 34,424 C64,408 72,464 38,504 C70,488 82,542 64,600 Z" />
+              <path fill="url(#flameOuterGrad)" d="M0,110 L0,44 C18,62 34,12 56,56 C78,8 102,68 126,22 C148,66 172,10 198,54 C222,16 244,70 270,18 C294,64 320,8 346,56 C370,14 394,68 420,20 C444,64 468,10 494,52 C518,16 544,66 568,24 C584,54 594,38 600,48 L600,110 Z" />
             </g>
             <g class="flame-layer-mid">
-              <path fill="url(#flameMidGrad)" d="M0,600 L0,24 C14,48 18,74 9,102 C26,90 32,124 16,154 C36,142 40,182 20,218 C42,204 46,250 22,288 C44,274 48,324 24,364 C46,348 52,402 26,442 C50,428 58,482 30,522 C54,508 66,556 50,600 Z" />
+              <path fill="url(#flameMidGrad)" d="M0,110 L0,64 C22,78 40,34 62,74 C86,30 108,82 134,42 C158,80 182,32 206,72 C232,36 254,84 280,38 C306,80 330,28 354,74 C380,34 404,82 430,40 C454,78 478,30 504,70 C528,36 552,80 576,44 C588,68 595,58 600,66 L600,110 Z" />
             </g>
             <g class="flame-layer-core">
-              <path fill="url(#flameCoreGrad)" d="M0,600 L0,70 C10,96 12,124 6,150 C18,140 22,172 10,202 C24,190 28,228 12,262 C26,250 30,294 14,332 C28,318 34,366 16,406 C32,392 38,444 18,484 C36,472 44,524 24,562 C38,554 44,578 36,600 Z" />
+              <path fill="url(#flameCoreGrad)" d="M0,110 L0,82 C26,92 46,56 70,90 C94,54 118,94 144,62 C168,94 192,56 218,90 C244,58 268,96 294,60 C318,94 344,54 368,90 C394,58 418,94 444,62 C468,92 492,56 518,88 C542,60 566,94 590,66 L600,82 L600,110 Z" />
             </g>
             <g class="flame-embers" fill="#ffe066">
-              <circle cx="48" cy="110" r="3" />
-              <circle cx="62" cy="215" r="2.5" />
-              <circle cx="52" cy="310" r="3.2" />
-              <circle cx="68" cy="415" r="2.4" />
-              <circle cx="58" cy="510" r="3.5" />
-              <circle cx="40" cy="65" r="2.2" />
+              <circle cx="58" cy="34" r="3.4" />
+              <circle cx="132" cy="22" r="2.8" />
+              <circle cx="210" cy="36" r="3.6" />
+              <circle cx="292" cy="20" r="3.0" />
+              <circle cx="374" cy="32" r="3.5" />
+              <circle cx="458" cy="24" r="2.8" />
+              <circle cx="542" cy="34" r="3.2" />
             </g>
           </svg>
         </div>
