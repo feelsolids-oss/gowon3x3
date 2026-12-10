@@ -7047,6 +7047,7 @@
         gimmickBadge: $('puzzleGimmickBadge'),
         feverStartBanner: $('feverStartBanner'),
         feverEndToast: $('feverEndToast'),
+        feverSideFlames: $('feverSideFlames'),
         stageName: $('puzzleStageName'),
         stageSpec: $('puzzleStageSpec'),
         remainText: $('puzzleRemainText'),

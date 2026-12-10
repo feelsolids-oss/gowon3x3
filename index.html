@@ -578,6 +578,65 @@
           </div>
         </div>
 
+        <!-- 피버타임 좌우 타오르는 불꽃 오버레이 (퍼즐판 터치 방해 없음) -->
+        <div id="feverSideFlames" class="fever-side-flames" aria-hidden="true">
+          <svg class="fever-flame-edge is-left" viewBox="0 0 90 600" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="flameOuterGrad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#d92626" />
+                <stop offset="55%" stop-color="#f03e3e" />
+                <stop offset="100%" stop-color="#ff6b2b" stop-opacity="0.88" />
+              </linearGradient>
+              <linearGradient id="flameMidGrad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f76707" />
+                <stop offset="60%" stop-color="#ff922b" />
+                <stop offset="100%" stop-color="#fcc419" stop-opacity="0.92" />
+              </linearGradient>
+              <linearGradient id="flameCoreGrad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#ffd43b" />
+                <stop offset="65%" stop-color="#ffec99" />
+                <stop offset="100%" stop-color="#fff9db" stop-opacity="0.95" />
+              </linearGradient>
+            </defs>
+            <g class="flame-layer-outer">
+              <path fill="url(#flameOuterGrad)" d="M0,600 L0,0 C18,22 24,52 12,82 C34,68 42,102 22,134 C46,118 52,158 28,196 C54,182 58,228 30,268 C58,254 62,302 32,344 C60,328 66,382 34,424 C64,408 72,464 38,504 C70,488 82,542 64,600 Z" />
+            </g>
+            <g class="flame-layer-mid">
+              <path fill="url(#flameMidGrad)" d="M0,600 L0,24 C14,48 18,74 9,102 C26,90 32,124 16,154 C36,142 40,182 20,218 C42,204 46,250 22,288 C44,274 48,324 24,364 C46,348 52,402 26,442 C50,428 58,482 30,522 C54,508 66,556 50,600 Z" />
+            </g>
+            <g class="flame-layer-core">
+              <path fill="url(#flameCoreGrad)" d="M0,600 L0,70 C10,96 12,124 6,150 C18,140 22,172 10,202 C24,190 28,228 12,262 C26,250 30,294 14,332 C28,318 34,366 16,406 C32,392 38,444 18,484 C36,472 44,524 24,562 C38,554 44,578 36,600 Z" />
+            </g>
+            <g class="flame-embers" fill="#ffe066">
+              <circle cx="48" cy="110" r="3" />
+              <circle cx="62" cy="215" r="2.5" />
+              <circle cx="52" cy="310" r="3.2" />
+              <circle cx="68" cy="415" r="2.4" />
+              <circle cx="58" cy="510" r="3.5" />
+              <circle cx="40" cy="65" r="2.2" />
+            </g>
+          </svg>
+          <svg class="fever-flame-edge is-right" viewBox="0 0 90 600" preserveAspectRatio="none">
+            <g class="flame-layer-outer">
+              <path fill="url(#flameOuterGrad)" d="M0,600 L0,0 C18,22 24,52 12,82 C34,68 42,102 22,134 C46,118 52,158 28,196 C54,182 58,228 30,268 C58,254 62,302 32,344 C60,328 66,382 34,424 C64,408 72,464 38,504 C70,488 82,542 64,600 Z" />
+            </g>
+            <g class="flame-layer-mid">
+              <path fill="url(#flameMidGrad)" d="M0,600 L0,24 C14,48 18,74 9,102 C26,90 32,124 16,154 C36,142 40,182 20,218 C42,204 46,250 22,288 C44,274 48,324 24,364 C46,348 52,402 26,442 C50,428 58,482 30,522 C54,508 66,556 50,600 Z" />
+            </g>
+            <g class="flame-layer-core">
+              <path fill="url(#flameCoreGrad)" d="M0,600 L0,70 C10,96 12,124 6,150 C18,140 22,172 10,202 C24,190 28,228 12,262 C26,250 30,294 14,332 C28,318 34,366 16,406 C32,392 38,444 18,484 C36,472 44,524 24,562 C38,554 44,578 36,600 Z" />
+            </g>
+            <g class="flame-embers" fill="#ffe066">
+              <circle cx="48" cy="110" r="3" />
+              <circle cx="62" cy="215" r="2.5" />
+              <circle cx="52" cy="310" r="3.2" />
+              <circle cx="68" cy="415" r="2.4" />
+              <circle cx="58" cy="510" r="3.5" />
+              <circle cx="40" cy="65" r="2.2" />
+            </g>
+          </svg>
+        </div>
+
         <!-- 보드 하단 대형 콤보·피버 게이지 바 (0콤보 시 반투명 가이드 바 고정) -->
         <div id="comboFeverWrap" class="combo-fever-wrap is-idle" aria-live="polite">
           <div class="combo-fever-track">

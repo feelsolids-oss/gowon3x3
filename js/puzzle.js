@@ -462,14 +462,21 @@
 
     syncFeverVisual() {
       const leftMs = this.feverActive ? Math.max(0, this.feverUntil - Date.now()) : 0;
-      const isEnding = this.feverActive && leftMs <= 2000;
+      const fadeWindowMs = 2200;
+      const intensity = this.feverActive
+        ? (leftMs > fadeWindowMs ? 1 : Math.max(0, leftMs / fadeWindowMs))
+        : 0;
       if (this.dom && this.dom.boardViewport) {
         this.dom.boardViewport.classList.toggle('is-fever', this.feverActive);
-        this.dom.boardViewport.classList.toggle('is-fever-ending', isEnding);
+        this.dom.boardViewport.classList.remove('is-fever-ending');
       }
       if (this.dom && this.dom.comboFeverWrap) {
         this.dom.comboFeverWrap.classList.toggle('is-fever', this.feverActive);
-        this.dom.comboFeverWrap.classList.toggle('is-fever-ending', isEnding);
+        this.dom.comboFeverWrap.classList.remove('is-fever-ending');
+      }
+      if (this.dom && this.dom.feverSideFlames) {
+        this.dom.feverSideFlames.classList.toggle('is-active', this.feverActive);
+        this.dom.feverSideFlames.style.setProperty('--fever-intensity', intensity.toFixed(3));
       }
     },
 
