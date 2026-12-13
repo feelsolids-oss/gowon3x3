@@ -184,8 +184,9 @@ declare
   v_winner text;
   v_token text;
   v_existing public.gowon_monthly_claims;
-  v_prev1 text := to_char((now() at time zone 'Asia/Seoul') - interval '1 month', 'YYYY-MM');
-  v_prev2 text := to_char((now() at time zone 'Asia/Seoul') - interval '2 month', 'YYYY-MM');
+  v_base_date date;
+  v_prev1 text;
+  v_prev2 text;
 begin
   if p_player_id is null or char_length(p_player_id) < 4 then
     return jsonb_build_object('ok', false, 'reason', 'bad_player_id');
@@ -193,6 +194,10 @@ begin
   if p_month_key is null or p_month_key !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' then
     return jsonb_build_object('ok', false, 'reason', 'bad_month_key');
   end if;
+
+  v_base_date := to_date(p_month_key || '-01', 'YYYY-MM-DD');
+  v_prev1 := to_char(v_base_date - interval '1 month', 'YYYY-MM');
+  v_prev2 := to_char(v_base_date - interval '2 month', 'YYYY-MM');
 
   -- 2개월 명예 감독관 쿨타임
   if exists (

@@ -260,12 +260,13 @@
     const client = getSupabaseClient();
     if (!client) return { ok: false, offline: true };
     const sess = loadSession();
-    if (!sess) return { ok: false, reason: 'guest' };
+    const playerId = sess ? sess.user_id : (State.getPlayerId ? State.getPlayerId() : '');
+    if (!playerId) return { ok: false, reason: 'guest' };
     try {
       const { data, error } = await withTimeout(
         client.rpc('claim_monthly_coffeevroom', {
           p_month_key: targetMonth,
-          p_player_id: sess.user_id
+          p_player_id: playerId
         })
       );
       me.winnerCheckMonth = targetMonth;

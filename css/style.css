@@ -11763,3 +11763,179 @@ body.is-onboarding #floatingTruckBtn {
   line-height: 1.35;
   word-break: keep-all;
 }
+
+/* ==================== 🚚 월간 커피부릉 이벤트 & 모달 44px 터치/12px 가독성 ==================== */
+.modal-card {
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+#monthlyWinnerModal {
+  z-index: 1400;
+}
+
+.modal-tabs-4 {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.modal-tabs-4 > .modal-tab-btn,
+.monthly-sub-tabs > .modal-tab-btn,
+#rankingModal .modal-tab-btn {
+  min-height: 44px;
+  font-size: max(12px, 0.75rem);
+  padding: 6px 8px;
+}
+
+#rankingModal .modal-close,
+#monthlyWinnerModal .modal-close,
+.modal-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#rankingModal .btn-xs-cream,
+#rankingModal .btn-xs-dark,
+#monthlyWinnerModal .btn-xs-cream,
+#monthlyWinnerModal .btn-xs-dark {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  font-size: max(12px, 0.75rem);
+}
+
+#monthlyWinnerCloseBtn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.monthly-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 12px;
+  margin-top: 5px;
+  border: 1.5px solid #E4D3B4;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #FFF7E8, #FBEBCF);
+  text-align: left;
+  cursor: pointer;
+}
+
+body.is-onboarding #openMonthlyEventBtn {
+  display: none !important;
+}
+
+.monthly-banner-emoji { font-size: 22px; }
+.monthly-banner-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.monthly-banner-text strong { font-size: 14px; color: #5B341C; }
+.monthly-banner-text small { font-size: 12px; color: #7A5438; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monthly-banner-dday { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: #8A4B1E; background: #FFF; border: 1px solid #E4D3B4; border-radius: 999px; padding: 4px 8px; }
+.monthly-sub-tabs { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.monthly-head-box { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: #FFF9EE; border: 1px solid #EFE0C6; }
+.monthly-dday { font-size: 18px; font-weight: 900; color: #8A4B1E; line-height: 1.1; }
+.monthly-dday small { display: block; font-size: 12px; font-weight: 600; color: #8B6F52; }
+.monthly-sub { flex: 1; min-width: 0; font-size: 12px; color: #6B4E37; }
+.monthly-sub small { font-size: 12px; }
+.monthly-rules { margin: 10px 0; padding-left: 18px; font-size: 12px; color: #6B4E37; line-height: 1.5; }
+.monthly-board-head, .monthly-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.35fr) auto; gap: 6px; align-items: center; }
+.monthly-board-head { font-size: 12px; color: #9C7B5C; padding: 6px 4px; }
+.monthly-row { padding: 8px 4px; border-top: 1px solid #F1E5D2; font-size: 12px; }
+.monthly-row.is-me { background: #FFF6E4; border-radius: 8px; }
+.monthly-rank { font-weight: 800; color: #8A4B1E; }
+.monthly-who, .monthly-wish { min-width: 0; }
+.monthly-who strong, .monthly-wish { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monthly-who small, .monthly-wish small { display: block; font-size: 12px; color: #9C7B5C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.monthly-score { font-weight: 800; text-align: right; }
+.monthly-my-line { margin: 8px 0; font-size: 12px; color: #6B4E37; }
+.monthly-form { margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid #EFE0C6; background: #FFFDF7; }
+.monthly-form-title { font-size: 13px; font-weight: 800; color: #5B341C; margin-bottom: 8px; }
+.monthly-toggle { display: flex; gap: 8px; margin-bottom: 8px; }
+.monthly-toggle label { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #E4D3B4; border-radius: 10px; font-size: 12px; color: #6B4E37; cursor: pointer; }
+.monthly-toggle input:checked + span { font-weight: 800; color: #8A4B1E; }
+.monthly-input { width: 100%; min-height: 44px; margin-bottom: 8px; padding: 10px; border: 1px solid #E4D3B4; border-radius: 10px; font-size: 12px; }
+.monthly-form-warn, .monthly-disclaimer { font-size: 12px; color: #9C7B5C; line-height: 1.45; margin: 4px 0; }
+.monthly-save-btn { width: 100%; min-height: 44px; }
+.monthly-empty, .monthly-loading { padding: 18px 8px; text-align: center; font-size: 12px; color: #9C7B5C; }
+.monthly-log-card { padding: 10px; margin-bottom: 10px; border-radius: 12px; border: 1px solid #EFE0C6; background: #FFFDF7; }
+.monthly-log-card header { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #5B341C; }
+.monthly-log-card header small { font-size: 12px; color: #9C7B5C; }
+.monthly-log-place, .monthly-log-body, .monthly-log-card footer { font-size: 12px; color: #6B4E37; margin: 6px 0; }
+.monthly-log-photo { width: 100%; border-radius: 10px; display: block; margin-top: 6px; }
+.monthly-qr-wrap { display: flex; justify-content: center; padding: 8px; }
+.monthly-qr-wrap canvas { width: 220px; height: 220px; image-rendering: pixelated; }
+.monthly-code-box { display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; }
+.monthly-code { font-family: monospace; font-size: 14px; font-weight: 800; letter-spacing: 0.5px; color: #5B341C; }
+.monthly-winner-note { font-size: 12px; color: #9C7B5C; line-height: 1.45; }
+
+/* 전 화면 탭 타깃 >= 44px 보장 및 360×740 1화면(<=740px) 맞춤 */
+.rank-live-badge {
+  font-size: max(12px, 0.75rem);
+}
+
+.res-box,
+#chipBeans,
+#loungeTickerBox,
+.highland-lounge-bar .hlb-ticker-box,
+.icon-circle-btn,
+#openHallOfFameBtn,
+#openDailyMissionBtn,
+#hudStageChip,
+.space-tab-btn,
+.cam-light-btn,
+.cam-roast-btn,
+.cam-mini-btn,
+.cam-info-btn,
+.cam-photo-btn,
+.hlb-bubble-btn,
+.hlb-write-btn,
+.action-tile-btn,
+.rank-season-btn,
+.rank-visit-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 430px) {
+  .icon-circle-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #openHallOfFameBtn,
+  #openDailyMissionBtn,
+  #hudStageChip {
+    min-height: 44px;
+    padding: 4px 8px;
+  }
+
+  .action-tile-btn {
+    min-height: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 400px), (max-height: 760px) {
+  .highland-lounge-bar,
+  .highland-lounge-bar .hlb-ticker-box {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .monthly-banner {
+    min-height: 46px;
+    padding: 5px 10px;
+    margin-top: 4px;
+  }
+
+  .deck-canvas-card {
+    max-height: clamp(100px, calc(100dvh - 598px), 195px);
+  }
+}

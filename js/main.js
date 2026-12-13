@@ -5,6 +5,7 @@
 (function () {
   'use strict';
 
+  const CBConfig = window.CBConfig;
   const {
     GAME_CONFIG,
     BUILDING_STAGES,
@@ -74,7 +75,8 @@
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let furnitureShopFilter = 'all'; // 'all' | 'seating' | 'zone' | 'landscape' | 'signature'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
-  let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe'
+  let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe' | 'monthly'
+  let monthlySubTab = 'board'; // 'board' | 'log'
   let rankingSeasonView = 'current'; // 'current' | 'prev'
   let accountModalTab = 'register'; // 'register' | 'login'
   let pendingCloudLogin = null;
@@ -4486,6 +4488,7 @@
     syncTitleScreenUI();
     startTitleArtLoop();
     refreshTitleLiveStatus();
+    setTimeout(maybeShowMonthlyWinner, 1200);
     showToast('🏠 안전하게 저장하고 오프닝 로비로 나왔어요!');
   }
 
@@ -4538,6 +4541,7 @@
     syncAccountUI();
     syncGachaCountdown();
     syncRankingCountdownNow();
+    syncMonthlyBannerDday();
     if (!$('rankingModal').classList.contains('hidden')) {
       refreshRankingBoards(true);
     }
@@ -4679,6 +4683,16 @@
     $('rankTabIndivBtn').classList.toggle('active', tab === 'indiv');
     $('rankTabRegionBtn').classList.toggle('active', tab === 'region');
     $('rankTabCafeBtn').classList.toggle('active', tab === 'cafe');
+    if ($('rankTabMonthlyBtn')) $('rankTabMonthlyBtn').classList.toggle('active', tab === 'monthly');
+    if ($('monthlySubTabs')) $('monthlySubTabs').classList.toggle('hidden', tab !== 'monthly');
+    if (tab === 'monthly') {
+      if ($('rankingTabDesc')) {
+        $('rankingTabDesc').textContent = CBConfig.MONTHLY_EVENT_CONFIG.resetNote;
+      }
+      if ($('rankingMyFooter')) $('rankingMyFooter').classList.add('hidden');
+      if (reloadRemote) refreshMonthlyView();
+      return;
+    }
     if (reloadRemote) {
       refreshRankingBoards(false);
     } else if (cachedRankingData) {
@@ -5277,9 +5291,174 @@
     initRegionSelectOptions();
     syncAccountUI();
     syncRankingCountdownNow();
+    if (rankingModalTab === 'monthly') {
+      if ($('rankingMyFooter')) $('rankingMyFooter').classList.add('hidden');
+      await refreshMonthlyView();
+      return;
+    }
+    if ($('monthlySubTabs')) $('monthlySubTabs').classList.add('hidden');
     $('rankingContent').innerHTML = '<article class="list-card"><p class="lc-desc">진안군 실시간 순위를 불러오는 중...</p></article>';
     if ($('rankingMyFooter')) $('rankingMyFooter').classList.add('hidden');
     await refreshRankingBoards(false);
+  }
+
+  // ==================== 4-M) 월간 커피부릉 이벤트 (순위 · 출동 일지 · 우승 소환권 QR) ====================
+  function syncMonthlyBannerDday() {
+    const mdInfo = CBConfig.getKstMonthDayInfo();
+    const mdEl = $('monthlyBannerDday');
+    if (mdEl) mdEl.textContent = mdInfo.remainDays === 0 ? 'D-DAY' : 'D-' + mdInfo.remainDays;
+  }
+
+  async function refreshMonthlyView(options = {}) {
+    const info = CBConfig.getKstMonthDayInfo();
+    const box = $('rankingContent');
+    if (!$('rankingModal') || $('rankingModal').classList.contains('hidden')) return;
+    if (rankingModalTab !== 'monthly') return;
+
+    if ($('rankingTabDesc')) {
+      $('rankingTabDesc').textContent = CBConfig.MONTHLY_EVENT_CONFIG.resetNote;
+    }
+
+    if (monthlySubTab === 'log') {
+      $('monthlySubTabs').classList.remove('hidden');
+      $('monthlyBoardTabBtn').classList.toggle('active', false);
+      $('monthlyLogTabBtn').classList.toggle('active', true);
+      box.innerHTML = renderMonthlyLogCards();
+      return;
+    }
+
+    $('monthlySubTabs').classList.remove('hidden');
+    $('monthlyBoardTabBtn').classList.toggle('active', true);
+    $('monthlyLogTabBtn').classList.toggle('active', false);
+    box.innerHTML = '<div class="monthly-loading">순위를 불러오는 중...</div>';
+
+    const me = State.getMonthlyEvent();
+    const force = Boolean(options && options.force);
+    const res = await window.CBRanking.fetchMonthlyStandings(info.monthKey, { force });
+    const rows = res && res.ok && res.monthly ? res.monthly.rows || [] : [];
+    const myRank = res && res.ok && res.monthly ? res.monthly.my_rank : null;
+    const total = res && res.ok && res.monthly ? res.monthly.total_players || 0 : 0;
+    box.innerHTML = renderMonthlyBoard(info, rows, myRank, total, me);
+    bindMonthlyForm();
+    if (window.CBRanking.syncMonthlySnapshot && ((me.pendingDelta || 0) > 0 || force)) {
+      window.CBRanking.syncMonthlySnapshot({ force }).catch(() => {});
+    }
+  }
+
+  function renderMonthlyBoard(info, rows, myRank, total, me) {
+    const cfg = CBConfig.MONTHLY_EVENT_CONFIG;
+    const dday = info.remainDays === 0 ? 'D-DAY' : 'D-' + info.remainDays;
+    const ruleList = cfg.rules.map(function (r) { return '<li>' + r + '</li>'; }).join('');
+    const rowHtml = rows.length
+      ? rows.slice(0, cfg.boardSize).map(function (r) {
+          return '<div class="monthly-row' + (r.is_me ? ' is-me' : '') + '">'
+            + '<span class="monthly-rank">' + r.rank_no + '</span>'
+            + '<span class="monthly-who"><strong>' + escapeHtml(r.nickname) + '</strong>'
+            + '<small>' + escapeHtml(r.town) + (r.is_jinan_local ? '' : ' · 타지역') + '</small></span>'
+            + '<span class="monthly-wish">' + escapeHtml(r.dispatch_place || '희망지 미입력')
+            + '<small>' + escapeHtml(r.dispatch_note || '사연 미입력') + '</small></span>'
+            + '<span class="monthly-score">' + Number(r.monthly_score || 0).toLocaleString() + '</span>'
+            + '</div>';
+        }).join('')
+      : '<div class="monthly-empty">아직 이번 달 기록이 없습니다. 사천성을 한 판 클리어하면 점수가 쌓입니다.</div>';
+
+    const head =
+      '<div class="monthly-head-box">'
+      + '<div class="monthly-dday">' + dday + '<small>' + info.monthKey + ' · 남은 ' + info.remainDays + '일</small></div>'
+      + '<p class="monthly-sub">' + cfg.subtitle + '<br><small>' + cfg.resetNote + '</small></p>'
+      + '</div>'
+      + '<ul class="monthly-rules">' + ruleList + '</ul>'
+      + '<div class="monthly-board-head"><span>순위</span><span>바리스타</span><span>희망지 · 사연</span><span>점수</span></div>'
+      + '<div class="monthly-board">' + rowHtml + '</div>';
+
+    const myLine = (myRank ? '내 순위 <strong>' + myRank + '위</strong> / ' : '')
+      + '참가 ' + total + '명 · 이번 달 ' + Number(me.monthlyScore || 0).toLocaleString() + '점';
+
+    const localChecked = me.isJinanLocal === true ? 'checked' : '';
+    const remoteChecked = me.isJinanLocal === false ? 'checked' : '';
+
+    const form =
+      '<form id="monthlyForm" class="monthly-form">'
+      + '<div class="monthly-form-title">내 출장 희망지 · 사연</div>'
+      + '<div class="monthly-toggle" role="radiogroup" aria-label="지역 구분">'
+      + '<label><input type="radio" name="monthlyLocal" value="local" ' + localChecked + '><span>진안군 관내</span></label>'
+      + '<label><input type="radio" name="monthlyLocal" value="remote" ' + remoteChecked + '><span>타지역</span></label>'
+      + '</div>'
+      + '<input id="monthlyPlaceInput" class="monthly-input" type="text" maxlength="25" placeholder="희망 출장지 (예: 진안읍 중앙로 상가 앞)" value="' + escapeHtml(me.dispatchPlace || '') + '">'
+      + '<input id="monthlyNoteInput" class="monthly-input" type="text" maxlength="35" placeholder="한마디 사연 (35자 이내)" value="' + escapeHtml(me.dispatchNote || '') + '">'
+      + '<p class="monthly-form-warn">전화번호 등 연락처는 적을 수 없습니다. 순위표에는 사연이 운영자 검수 후 표시됩니다.</p>'
+      + '<button type="submit" class="btn-xs-dark monthly-save-btn">저장</button>'
+      + '<p class="monthly-disclaimer">' + cfg.disclaimer + '</p>'
+      + '</form>';
+
+    return head + '<div class="monthly-my-line">' + myLine + '</div>' + form;
+  }
+
+  function renderMonthlyLogCards() {
+    const logs = Array.isArray(CBConfig.COFFEE_VROOM_DISPATCH_LOGS) ? CBConfig.COFFEE_VROOM_DISPATCH_LOGS : [];
+    if (!logs.length) return '<div class="monthly-empty">아직 출동 일지가 없습니다.</div>';
+    return logs.map(function (log) {
+      const photos = (log.photos || []).map(function (p) {
+        return '<img class="monthly-log-photo" src="' + escapeHtml(p.src) + '" alt="' + escapeHtml(p.alt || '')
+          + '" loading="lazy" onerror="this.style.display=\'none\'">';
+      }).join('');
+      return '<article class="monthly-log-card">'
+        + '<header><strong>' + escapeHtml(log.title || '') + '</strong><small>' + escapeHtml(log.dateText || '') + '</small></header>'
+        + '<p class="monthly-log-place">📍 ' + escapeHtml(log.place || '') + '</p>'
+        + '<p class="monthly-log-body">' + escapeHtml(log.body || '') + '</p>'
+        + photos
+        + '<footer>우승자 ' + escapeHtml(log.winnerNickname || '') + '</footer>'
+        + '</article>';
+    }).join('');
+  }
+
+  function bindMonthlyForm() {
+    const form = $('monthlyForm');
+    if (!form) return;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const pick = form.querySelector('input[name="monthlyLocal"]:checked');
+      if (!pick) {
+        showToast('진안군 관내 / 타지역을 선택해 주세요');
+        return;
+      }
+      const res = State.setMonthlyDispatchInfo({
+        isJinanLocal: pick.value === 'local',
+        dispatchPlace: $('monthlyPlaceInput').value,
+        dispatchNote: $('monthlyNoteInput').value
+      });
+      if (!res.ok) {
+        showToast(res.reason || '저장에 실패했습니다');
+        return;
+      }
+      AudioFX.click();
+      showToast('출장 희망지와 사연을 저장했습니다');
+      if (window.CBRanking.syncMonthlySnapshot) {
+        await window.CBRanking.syncMonthlySnapshot({ force: true }).catch(() => {});
+      }
+      refreshMonthlyView({ force: true });
+    });
+  }
+
+  async function maybeShowMonthlyWinner() {
+    if (!$('rankingModal') || !$('rankingModal').classList.contains('hidden')) return;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    const curMe = State.getMonthlyEvent ? State.getMonthlyEvent() : null;
+    let win = curMe && curMe.pendingWin && curMe.pendingWin.code ? curMe.pendingWin : null;
+    if (!win && window.CBRanking && window.CBRanking.checkMonthlyWinner) {
+      const res = await window.CBRanking.checkMonthlyWinner();
+      if (res && res.ok && res.win) win = res.win;
+    }
+    if (!win || !win.code) return;
+    const canvas = $('monthlyWinnerQr');
+    if (canvas && window.CBQr && typeof window.CBQr.renderToCanvas === 'function') {
+      window.CBQr.renderToCanvas(canvas, win.code, { size: 220, quiet: 3, fg: '#1F1711', bg: '#FFFFFF' });
+    }
+    if ($('monthlyWinnerCode')) $('monthlyWinnerCode').textContent = win.code;
+    if ($('monthlyWinnerDesc')) {
+      $('monthlyWinnerDesc').textContent = win.monthKey + ' 우승을 축하합니다! 커피부릉 커피트럭 출장 대상자로 선정되었습니다.';
+    }
+    openModal('monthlyWinnerModal');
   }
 
   // ==================== 5) 내 카페 자랑하기 폴라로이드 포토카드 캡처 & 공유 ====================
@@ -6352,12 +6531,69 @@
     $('rankTabIndivBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('indiv', true); });
     $('rankTabRegionBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('region', true); });
     $('rankTabCafeBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('cafe', true); });
+    if ($('rankTabMonthlyBtn')) {
+      $('rankTabMonthlyBtn').addEventListener('click', () => {
+        AudioFX.click();
+        setRankingTab('monthly', true);
+      });
+    }
+    if ($('monthlyBoardTabBtn')) {
+      $('monthlyBoardTabBtn').addEventListener('click', () => {
+        AudioFX.click();
+        monthlySubTab = 'board';
+        refreshMonthlyView();
+      });
+    }
+    if ($('monthlyLogTabBtn')) {
+      $('monthlyLogTabBtn').addEventListener('click', () => {
+        AudioFX.click();
+        monthlySubTab = 'log';
+        refreshMonthlyView();
+      });
+    }
+    if ($('openMonthlyEventBtn')) {
+      $('openMonthlyEventBtn').addEventListener('click', () => {
+        AudioFX.click();
+        setRankingTab('monthly', false);
+        openModal('rankingModal');
+        renderRankingModal();
+      });
+    }
+    if ($('monthlyCopyCodeBtn')) {
+      $('monthlyCopyCodeBtn').addEventListener('click', async () => {
+        const code = $('monthlyWinnerCode').textContent || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast('인증코드를 복사했습니다');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = code;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('인증코드를 복사했습니다');
+        }
+      });
+    }
+    if ($('monthlyWinnerCloseBtn')) {
+      $('monthlyWinnerCloseBtn').addEventListener('click', () => {
+        closeModal('monthlyWinnerModal');
+        const me = State.ensureMonthlyEvent();
+        me.pendingWin = null;
+        State.save();
+      });
+    }
     $('rankingRefreshBtn').addEventListener('click', async () => {
       AudioFX.click();
       const btn = $('rankingRefreshBtn');
       btn.disabled = true;
       btn.textContent = '🔄 갱신 중...';
-      await refreshRankingBoards(true);
+      if (rankingModalTab === 'monthly') {
+        await refreshMonthlyView({ force: true });
+      } else {
+        await refreshRankingBoards(true);
+      }
       btn.disabled = false;
       btn.textContent = '🔄 새로고침';
       showToast('🔄 최신 진안군 랭킹을 불러왔어요!');
@@ -7319,6 +7555,7 @@
     // 최초 로드 직후 주간 픽업/랭킹 KST 카운트다운 즉시 렌더링 (0일 00:00:00 초기 노출 제거)
     syncGachaCountdown();
     syncRankingCountdownNow();
+    syncMonthlyBannerDday();
 
     // 오프라인 -> 온라인 복구 시 조용히 클라우드 계정·랭킹·날씨 재동기화
     window.addEventListener('online', () => {
@@ -7340,6 +7577,7 @@
     Puzzle.setPaused(true);
     startTitleArtLoop();
     refreshTitleLiveStatus();
+    setTimeout(maybeShowMonthlyWinner, 1200);
 
     if (Account) {
       Account.onChange(syncAccountUI);
@@ -7389,7 +7627,13 @@
 
     let lastTrackedWeekKey = getWeeklyPickupInfo().weekKey;
     let activeTouchTick = 0;
+    let monthlyBannerTick = 0;
     setInterval(() => {
+      monthlyBannerTick += 1;
+      if (monthlyBannerTick >= 60) {
+        monthlyBannerTick = 0;
+        syncMonthlyBannerDday();
+      }
       const vSt = State.getRoyaltyVaultStatus ? State.getRoyaltyVaultStatus(Date.now()) : null;
       if (!vSt) State.tickRoyaltyVault(Date.now());
       if (vSt && $('franchiseVaultFullDot')) {
@@ -7464,6 +7708,7 @@
     window.addEventListener('touchstart', ensureGuardOnGesture, { passive: true });
 
     const DISMISSIBLE_MODALS = [
+      'monthlyWinnerModal',
       'gameGuideModal',
       'cafeInfoModal',
       'roastMiniModal',

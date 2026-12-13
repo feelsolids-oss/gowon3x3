@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261213k" />
+  <link rel="stylesheet" href="css/style.css?v=20261213m" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -312,6 +312,15 @@
           </button>
 
           <!-- 💬 고원 실시간 라운지 (접속자 표시 + 말풍선 ON/OFF + 최근 대화 티커 + 글쓰기) -->
+          <button id="openMonthlyEventBtn" class="monthly-banner" type="button">
+            <span class="monthly-banner-emoji">🚚</span>
+            <span class="monthly-banner-text">
+              <strong>월간 커피부릉이 간다!</strong>
+              <small id="monthlyBannerSub">이번 달 1등에게 커피트럭이 찾아갑니다</small>
+            </span>
+            <span id="monthlyBannerDday" class="monthly-banner-dday">D-0</span>
+          </button>
+
           <section id="highlandLoungeBar" class="highland-lounge-bar" aria-label="고원 실시간 라운지">
             <div class="hlb-head">
               <span id="loungeOnlineText" class="hlb-online-pill">🟢 고원 카페 1명 영업 중</span>
@@ -922,14 +931,19 @@
         </div>
       </div>
 
-      <!-- 3개 리더보드 탭 -->
-      <div class="modal-tabs modal-tabs-3" role="tablist">
+      <!-- 4개 리더보드 탭 (주간 개인전 / 11개 읍·면전 / 베스트 카페 / 월간 커피부릉) -->
+      <div class="modal-tabs modal-tabs-4" role="tablist">
         <button id="rankTabIndivBtn" class="modal-tab-btn active" role="tab">🔥 주간 개인전</button>
         <button id="rankTabRegionBtn" class="modal-tab-btn" role="tab">🏘️ 11개 읍·면전</button>
         <button id="rankTabCafeBtn" class="modal-tab-btn" role="tab">☕ 베스트 카페</button>
+        <button id="rankTabMonthlyBtn" class="modal-tab-btn" role="tab">🚚 월간 커피부릉</button>
       </div>
 
       <p id="rankingTabDesc" class="modal-desc">매주 월요일 00시(KST) 초기화! 진안군 이웃들과 실력을 겨뤄보세요.</p>
+      <div id="monthlySubTabs" class="modal-tabs monthly-sub-tabs hidden">
+        <button id="monthlyBoardTabBtn" class="modal-tab-btn active" role="tab">🏁 이번 달 순위</button>
+        <button id="monthlyLogTabBtn" class="modal-tab-btn" role="tab">📸 역대 출동 일지</button>
+      </div>
       <div id="rankingContent" class="modal-list"></div>
       <div id="rankingMyFooter" class="rank-my-footer hidden"></div>
     </div>
@@ -2109,6 +2123,28 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-C: 🏆 월간 커피부릉 우승 소환권 QR ==================== -->
+  <div id="monthlyWinnerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🏆 지난달 우승 · 황금 커피부릉 소환권</h2>
+        <button class="modal-close" data-close-modal="monthlyWinnerModal" aria-label="닫기">✕</button>
+      </div>
+      <p id="monthlyWinnerDesc" class="modal-desc">축하합니다! 커피부릉 커피트럭 출장 대상자로 선정되었습니다.</p>
+      <div class="monthly-qr-wrap">
+        <canvas id="monthlyWinnerQr" width="240" height="240" aria-label="소환권 QR 코드"></canvas>
+      </div>
+      <div class="monthly-code-box">
+        <span id="monthlyWinnerCode" class="monthly-code">CB-0000-00-0000000000</span>
+        <button id="monthlyCopyCodeBtn" class="btn-xs-cream" type="button">인증코드 복사</button>
+      </div>
+      <p class="monthly-winner-note">현장에서 운영자에게 이 화면을 보여주세요. 인증 코드는 단독 증빙이 아니며, 최종 확인은 운영자가 명단 조회로 진행합니다.</p>
+      <div class="modal-btn-stack">
+        <button id="monthlyWinnerCloseBtn" class="btn-xs-dark" type="button">확인했습니다</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -2131,20 +2167,20 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 14개 JS 모듈 -->
-  <script src="js/config.js?v=20261213k"></script>
+  <script src="js/config.js?v=20261213m"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261213k"></script>
-  <script src="js/ranking.js?v=20261213h"></script>
+  <script src="js/state.js?v=20261213m"></script>
+  <script src="js/ranking.js?v=20261213m"></script>
   <script src="js/lounge.js?v=20261213h"></script>
-  <script src="js/puzzle.js?v=20261213g"></script>
+  <script src="js/puzzle.js?v=20261213m"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261213i"></script>
   <script src="js/interior.js?v=20261209d"></script>
   <script src="js/franchise.js?v=20261209d"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261213k"></script>
+  <script src="js/main.js?v=20261213m"></script>
 </body>
 </html>
