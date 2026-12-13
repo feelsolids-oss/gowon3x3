@@ -273,7 +273,9 @@
       this.renderTicker();
       this.renderModalMessages(false);
 
-      this.fetchServerHistory();
+      // 라운지 히스토리는 채팅 모달을 처음 열 때 1회만 조회하고, 실시간 갱신은 기존 Realtime 구독 재사용
+      this.historyLoaded = false;
+      this.historyPromise = null;
       this.connectRealtime();
 
       if (global.CBAccount && typeof global.CBAccount.onChange === 'function') {
@@ -290,7 +292,9 @@
       }
 
       window.addEventListener('online', () => {
-        this.fetchServerHistory();
+        if (this.historyLoaded) {
+          this.fetchServerHistory({ force: true });
+        }
       });
 
       this.tickTimer = setInterval(() => this.onSecondTick(), 1000);
@@ -330,28 +334,34 @@
       };
     },
 
-    async fetchServerHistory() {
+    async fetchServerHistory(options = {}) {
+      const force = Boolean(options && options.force);
+      if (!force && this.historyLoaded) return;
+      if (!force && this.historyPromise) return this.historyPromise;
+
       const sb = this.getSupabase();
       if (!sb || typeof sb.from !== 'function') return;
 
-      try {
-        const { data, error } = await sb
-          .from(CHAT_TABLE)
-          .select('id, client_msg_id, sender_id, badge, nickname, message, created_at')
-          .order('created_at', { ascending: false })
-          .limit(MAX_CHAT_HISTORY);
+      const run = (async () => {
+        try {
+          const { data, error } = await sb
+            .from(CHAT_TABLE)
+            .select('id, client_msg_id, sender_id, badge, nickname, message, created_at')
+            .order('created_at', { ascending: false })
+            .limit(MAX_CHAT_HISTORY);
 
-        if (error || !Array.isArray(data)) return;
+          if (error || !Array.isArray(data)) return;
+          this.historyLoaded = true;
 
-        const myId = this.getSenderIdentity().senderId;
-        const mergedMap = new Map();
+          const myId = this.getSenderIdentity().senderId;
+          const mergedMap = new Map();
 
-        // 로컬 폴백 메시지도 먼저 보존 후 서버 최신 100개와 병합(중복 제거)
-        this.messages.forEach((m) => {
-          if (m && m.clientMsgId && !isLegacyNpcEntry(m)) {
-            mergedMap.set(m.clientMsgId, m);
-          }
-        });
+          // 로컬 폴백 메시지도 먼저 보존 후 서버 최신 100개와 병합(중복 제거)
+          this.messages.forEach((m) => {
+            if (m && m.clientMsgId && !isLegacyNpcEntry(m)) {
+              mergedMap.set(m.clientMsgId, m);
+            }
+          });
 
         data
           .slice()
@@ -371,12 +381,20 @@
         this.seenIds = new Set(mergedList.map((m) => m.clientMsgId));
         saveLocalHistory(this.messages);
 
-        this.renderTicker();
-        const modal = document.getElementById('loungeChatModal');
-        const isModalOpen = Boolean(modal && !modal.classList.contains('hidden'));
-        this.renderModalMessages(isModalOpen);
-      } catch {
-        // 테이블 미생성 또는 오프라인 환경에서는 로컬스토리지 100개 백업으로 안전 동작
+          this.renderTicker();
+          const modal = document.getElementById('loungeChatModal');
+          const isModalOpen = Boolean(modal && !modal.classList.contains('hidden'));
+          this.renderModalMessages(isModalOpen);
+        } catch {
+          // 테이블 미생성 또는 오프라인 환경에서는 로컬스토리지 100개 백업으로 안전 동작
+        }
+      })();
+
+      this.historyPromise = run;
+      try {
+        await run;
+      } finally {
+        if (this.historyPromise === run) this.historyPromise = null;
       }
     },
 

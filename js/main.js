@@ -4212,9 +4212,9 @@
     }
   }
 
-  async function refreshTitleLiveStatus() {
+  async function refreshTitleLiveStatus(force = false) {
     try {
-      const data = await Ranking.loadBoards();
+      const data = await Ranking.fetchBoards({ force: Boolean(force) });
       cachedRankingData = data;
       applyTitleTickerFromRankingData(data);
     } catch {
@@ -4411,10 +4411,10 @@
     syncGachaCountdown();
     syncRankingCountdownNow();
     if (!$('rankingModal').classList.contains('hidden')) {
-      refreshRankingBoards(false);
+      refreshRankingBoards(true);
     }
     if (inTitleScreen) {
-      refreshTitleLiveStatus();
+      refreshTitleLiveStatus(true);
     }
   }
 
@@ -4448,10 +4448,10 @@
     closeModal('accountModal');
     showToast(`🎉 [${res.session.town}] ${res.session.nickname}님 환영해요! 현재 카페가 클라우드에 영구 보관되었어요!`);
     if (!$('rankingModal').classList.contains('hidden')) {
-      refreshRankingBoards(false);
+      refreshRankingBoards(true);
     }
     if (inTitleScreen) {
-      refreshTitleLiveStatus();
+      refreshTitleLiveStatus(true);
     }
   }
 
@@ -5134,7 +5134,7 @@
     if (Account && Account.isLoggedIn()) {
       await Ranking.syncMyScore({ force: forceSync });
     }
-    cachedRankingData = await Ranking.loadBoards({ season: rankingSeasonView });
+    cachedRankingData = await Ranking.fetchBoards({ season: rankingSeasonView, force: Boolean(forceSync) });
     if (rankingSeasonView === 'current') {
       applyTitleTickerFromRankingData(cachedRankingData);
     }
@@ -6200,7 +6200,7 @@
       const btn = $('rankingRefreshBtn');
       btn.disabled = true;
       btn.textContent = '🔄 갱신 중...';
-      await refreshRankingBoards(false);
+      await refreshRankingBoards(true);
       btn.disabled = false;
       btn.textContent = '🔄 새로고침';
       showToast('🔄 최신 진안군 랭킹을 불러왔어요!');
@@ -6262,7 +6262,7 @@
       AudioFX.coin();
       syncAccountUI();
       showToast(`🏘️ 소속이 [${res.town}](으)로 변경되어 클라우드에 반영되었어요!`);
-      if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(false);
+      if (!$('rankingModal').classList.contains('hidden')) refreshRankingBoards(true);
     });
     $('accountLogoutBtn').addEventListener('click', () => {
       AudioFX.click();
