@@ -157,50 +157,97 @@
     modal.classList.remove('hidden');
   }
 
-  // ==================== 토스트 & 날아가는 재화 (중복 누적 방지 · 항상 최신 1회만 깔끔 표시) ====================
-  let activeToastEl = null;
-  let activeToastFadeTimer = null;
-  let activeToastRemoveTimer = null;
+  // ==================== HUD 높이 CSS 변수 동기화 & 토스트 (최대 2개 · 2.4초 · 조작부 겹침 방어) ====================
+  const TOAST_MAX_VISIBLE = 2;
+  const TOAST_DURATION_MS = 2400;
+  const TOAST_FADE_MS = 220;
+  const TOAST_GUARD_SELECTORS = [
+    '.cafe-action-grid',
+    '.cafe-bottom-controls',
+    '.bottom-nav',
+    '#puzzleBackCafeBtn',
+    '.mode-toggle',
+    '#stageSelect'
+  ];
+
+  function syncHudHeightVar() {
+    const hud = document.querySelector('.top-hud');
+    if (hud && hud.offsetHeight > 0) {
+      document.documentElement.style.setProperty('--hud-h', `${hud.offsetHeight}px`);
+    }
+  }
+
+  function rectsIntersect(a, b) {
+    return (
+      a.width > 0 &&
+      a.height > 0 &&
+      b.width > 0 &&
+      b.height > 0 &&
+      a.left < b.right &&
+      a.right > b.left &&
+      a.top < b.bottom &&
+      a.bottom > b.top
+    );
+  }
+
+  function enforceToastSafePosition(stack) {
+    if (!stack) return;
+    stack.classList.remove('is-toast-fallback-top');
+    const sr = stack.getBoundingClientRect();
+    if (sr.width <= 0 || sr.height <= 0) return;
+
+    for (let i = 0; i < TOAST_GUARD_SELECTORS.length; i++) {
+      const el = document.querySelector(TOAST_GUARD_SELECTORS[i]);
+      if (!el || el.closest('.hidden')) continue;
+      const cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const er = el.getBoundingClientRect();
+      if (rectsIntersect(sr, er)) {
+        stack.classList.add('is-toast-fallback-top');
+        return;
+      }
+    }
+  }
+
+  function removeToastNode(node) {
+    if (!node) return;
+    if (node._fadeTimer) clearTimeout(node._fadeTimer);
+    if (node._removeTimer) clearTimeout(node._removeTimer);
+    node._fadeTimer = null;
+    node._removeTimer = null;
+    if (node.parentNode) node.remove();
+  }
 
   function showToast(msg) {
     const stack = $('toastStack');
     if (!stack) return;
 
-    if (activeToastFadeTimer) {
-      clearTimeout(activeToastFadeTimer);
-      activeToastFadeTimer = null;
-    }
-    if (activeToastRemoveTimer) {
-      clearTimeout(activeToastRemoveTimer);
-      activeToastRemoveTimer = null;
+    if (!document.body.classList.contains('is-puzzle-mode')) {
+      syncHudHeightVar();
     }
 
-    // 기존에 떠 있는 토스트가 있으면 새로 쌓지 않고 1개 알림창만 즉시 교체 갱신!
-    Array.from(stack.children).forEach((ch) => {
-      if (ch !== activeToastEl) ch.remove();
-    });
-
-    if (!activeToastEl || !stack.contains(activeToastEl)) {
-      activeToastEl = document.createElement('div');
-      activeToastEl.className = 'toast';
-      stack.appendChild(activeToastEl);
+    // 동시 표시 최대 2개 유지: 3번째가 오면 가장 오래된 토스트 즉시 제거
+    while (stack.children.length >= TOAST_MAX_VISIBLE) {
+      removeToastNode(stack.firstElementChild);
     }
 
-    activeToastEl.textContent = msg;
-    activeToastEl.style.transition = 'none';
-    activeToastEl.style.opacity = '1';
+    const node = document.createElement('div');
+    node.className = 'toast';
+    node.textContent = msg;
+    node.style.opacity = '1';
+    stack.appendChild(node);
 
-    const dur = document.body.classList.contains('is-puzzle-mode') ? 1650 : 2100;
-    activeToastFadeTimer = setTimeout(() => {
-      if (!activeToastEl) return;
-      const target = activeToastEl;
-      target.style.transition = 'opacity 0.22s ease';
-      target.style.opacity = '0';
-      activeToastRemoveTimer = setTimeout(() => {
-        target.remove();
-        if (activeToastEl === target) activeToastEl = null;
-      }, 240);
-    }, dur);
+    // 토스트 생성 직후 1회 교차 검사(겹치면 화면 최상단 safe-area+4px로 강제 이동)
+    enforceToastSafePosition(stack);
+
+    node._fadeTimer = setTimeout(() => {
+      node.style.transition = `opacity ${TOAST_FADE_MS}ms ease`;
+      node.style.opacity = '0';
+    }, Math.max(0, TOAST_DURATION_MS - TOAST_FADE_MS));
+
+    node._removeTimer = setTimeout(() => {
+      removeToastNode(node);
+    }, TOAST_DURATION_MS);
   }
 
   function popChip(el) {
@@ -2241,7 +2288,11 @@
   }
 
   setInterval(refreshOnboardingGuide, 600);
-  window.addEventListener('resize', scheduleOnboardingRefresh);
+  window.addEventListener('resize', () => {
+    syncHudHeightVar();
+    scheduleOnboardingRefresh();
+  });
+  window.addEventListener('orientationchange', syncHudHeightVar);
   document.addEventListener('scroll', scheduleOnboardingRefresh, true);
 
   function setGuideSlide(idx) {
@@ -6758,6 +6809,7 @@
   }
 
   function init() {
+    syncHudHeightVar();
     const st = State.load();
     AudioFX.setMuted(st.muted);
     if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(st.bgmEnabled !== false);

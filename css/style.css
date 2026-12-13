@@ -15,6 +15,7 @@
   --mint-deep: #488f57;
   --pink: #f68aa3;
   --sky-top: #d2eff2;
+  --hud-h: 152px;
   --shadow-toy: 0 4px 0 #4a3123;
   --shadow-soft: 0 6px 16px rgba(74, 49, 35, 0.14);
 }
@@ -1394,7 +1395,8 @@ button, select, input, textarea {
 
 .toast-stack {
   position: fixed;
-  bottom: 84px;
+  top: calc(env(safe-area-inset-top, 0px) + var(--hud-h) + 8px);
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 160;
@@ -1403,6 +1405,11 @@ button, select, input, textarea {
   flex-direction: column;
   gap: 6px;
   pointer-events: none;
+}
+
+.toast-stack.is-toast-fallback-top {
+  top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+  bottom: auto !important;
 }
 
 .toast {
@@ -1415,12 +1422,13 @@ button, select, input, textarea {
   font-weight: 800;
   text-align: center;
   box-shadow: var(--shadow-soft);
+  pointer-events: none;
   animation: fadeIn 0.2s ease;
 }
 
-/* 사천성 퍼즐 집중 모드: 콤보·피버·보너스 토스트를 화면 최상단(타일 보드 위쪽)에 컴팩트 표시 -> 하단 타일 가림 0% */
+/* 사천성 퍼즐 집중 모드: 상단 툴바(48px) + 8px 아래에 컴팩트 표시 -> 툴바 가림 0% */
 body.is-puzzle-mode .toast-stack {
-  top: max(6px, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
   bottom: auto;
   width: min(94vw, 430px);
   gap: 4px;
