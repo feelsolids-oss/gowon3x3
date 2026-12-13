@@ -1384,6 +1384,53 @@
     };
   }
 
+  // Supabase gowon_rankings CHECK 제약조건(supabase_v82_constraints_update.sql)과 동기화된 안전 클램핑 한계치
+  const RANKING_DB_BOUNDS = {
+    weekly_score: { min: 0, max: 10000000 },
+    max_stage: { min: 1, max: 99999 },
+    cafe_vibe: { min: 0, max: 10000000 },
+    build_level: { min: 0, max: 20 },
+    deck_size: { min: 14, max: 64 },
+    branch_count: { min: 1, max: 30 },
+    equip_total_lv: { min: 0, max: 200 },
+    master_tier: { min: 0, max: 999 },
+    likes_count: { min: 0, max: 10000000 }
+  };
+
+  function clampInt(val, min, max, fallback) {
+    const n = Math.floor(Number(val));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  // Supabase RPC/Upsert 호출 직전 모든 수치 필드를 DB CHECK 허용 범위 내로 안전하게 클램핑
+  function sanitizeRankingPayload(payload) {
+    if (!payload || typeof payload !== 'object') return payload;
+    const rawDeck = clampInt(payload.deck_size, RANKING_DB_BOUNDS.deck_size.min, RANKING_DB_BOUNDS.deck_size.max, 14);
+    const evenDeck = rawDeck % 2 === 0 ? rawDeck : Math.max(14, rawDeck - 1);
+    const out = {
+      ...payload,
+      weekly_score: clampInt(payload.weekly_score, RANKING_DB_BOUNDS.weekly_score.min, RANKING_DB_BOUNDS.weekly_score.max, 0),
+      max_stage: clampInt(payload.max_stage, RANKING_DB_BOUNDS.max_stage.min, RANKING_DB_BOUNDS.max_stage.max, 1),
+      cafe_vibe: clampInt(payload.cafe_vibe, RANKING_DB_BOUNDS.cafe_vibe.min, RANKING_DB_BOUNDS.cafe_vibe.max, 10),
+      build_level: clampInt(payload.build_level, RANKING_DB_BOUNDS.build_level.min, RANKING_DB_BOUNDS.build_level.max, 0),
+      deck_size: evenDeck
+    };
+    if ('branch_count' in out) {
+      out.branch_count = clampInt(out.branch_count, RANKING_DB_BOUNDS.branch_count.min, RANKING_DB_BOUNDS.branch_count.max, 1);
+    }
+    if ('equip_total_lv' in out) {
+      out.equip_total_lv = clampInt(out.equip_total_lv, RANKING_DB_BOUNDS.equip_total_lv.min, RANKING_DB_BOUNDS.equip_total_lv.max, 0);
+    }
+    if ('master_tier' in out) {
+      out.master_tier = clampInt(out.master_tier, RANKING_DB_BOUNDS.master_tier.min, RANKING_DB_BOUNDS.master_tier.max, 0);
+    }
+    if ('likes_count' in out) {
+      out.likes_count = clampInt(out.likes_count, RANKING_DB_BOUNDS.likes_count.min, RANKING_DB_BOUNDS.likes_count.max, 0);
+    }
+    return out;
+  }
+
   // 랭킹 업로드 전 클라이언트 이상치 검증(Sanity Check) 및 안전 직렬화
   function validateAndSanitizeRankingPayload(rawPayload, st) {
     if (!rawPayload || !st) return { ok: false, reason: 'invalid_state' };
@@ -1399,24 +1446,25 @@
       return { ok: false, reason: 'abnormal_currency' };
     }
 
-    const maxStage = Math.max(1, Math.min(9999, Math.floor(Number(rawPayload.max_stage) || 1)));
+    const baseSanitized = sanitizeRankingPayload(rawPayload);
+    const maxStage = baseSanitized.max_stage;
     const cleared = Math.max(0, Math.floor(Number(st.clearedStages) || 0));
     // 스테이지·클리어 횟수 대비 물리적으로 불가능한 주간 점수 급등 방어 캡
     const maxPlausibleWeeklyScore = Math.min(10000000, Math.max(60000, maxStage * 250000 + cleared * 150000));
-    const safeWeeklyScore = Math.max(0, Math.min(maxPlausibleWeeklyScore, Math.round(Number(rawPayload.weekly_score) || 0)));
+    const safeWeeklyScore = Math.max(0, Math.min(maxPlausibleWeeklyScore, baseSanitized.weekly_score));
 
-    const allowedSizes = [14, 18, 22, 26, 30];
-    const safeDeckSize = allowedSizes.includes(Number(rawPayload.deck_size)) ? Number(rawPayload.deck_size) : 14;
-    const safeBuildLv = Math.max(0, Math.min(6, Math.floor(Number(rawPayload.build_level) || 0)));
-    const safeVibe = Math.max(10, Math.min(200000, Math.round(Number(rawPayload.cafe_vibe) || 10)));
-    const safeBranchCount = Math.max(1, Math.min(11, Math.floor(Number(rawPayload.branch_count) || 1)));
-    const safeEquipLv = Math.max(0, Math.min(25, Math.floor(Number(rawPayload.equip_total_lv) || 0)));
-    const safeMasterTier = Math.max(0, Math.min(999, Math.floor(Number(rawPayload.master_tier) || 0)));
+    const safeDeckSize = baseSanitized.deck_size;
+    const safeBuildLv = baseSanitized.build_level;
+    const safeVibe = Math.max(10, baseSanitized.cafe_vibe);
+    const safeBranchCount = baseSanitized.branch_count ?? 1;
+    const safeEquipLv = baseSanitized.equip_total_lv ?? 0;
+    const safeMasterTier = baseSanitized.master_tier ?? 0;
 
     // 데크 스냅샷 내 좌표 범위 검증 (허용 범위 0 ~ size-1 외 좌표 필터링)
     let safeSnap = rawPayload.deck_snapshot;
     if (safeSnap && typeof safeSnap === 'object') {
-      const snapSize = allowedSizes.includes(Number(safeSnap.size)) ? Number(safeSnap.size) : safeDeckSize;
+      const rawSnapSize = clampInt(safeSnap.size, RANKING_DB_BOUNDS.deck_size.min, RANKING_DB_BOUNDS.deck_size.max, safeDeckSize);
+      const snapSize = rawSnapSize % 2 === 0 ? rawSnapSize : safeDeckSize;
       const cleanItems = Array.isArray(safeSnap.items)
         ? safeSnap.items
             .filter((it) => {
@@ -1438,8 +1486,8 @@
 
     return {
       ok: true,
-      payload: {
-        ...rawPayload,
+      payload: sanitizeRankingPayload({
+        ...baseSanitized,
         weekly_score: safeWeeklyScore,
         max_stage: maxStage,
         cafe_vibe: safeVibe,
@@ -1449,7 +1497,7 @@
         equip_total_lv: safeEquipLv,
         master_tier: safeMasterTier,
         deck_snapshot: safeSnap
-      }
+      })
     };
   }
 
@@ -1486,7 +1534,7 @@
         console.warn('[Ranking] Blocked abnormal payload upload:', check.reason);
         return { ok: false, error: '비정상 데이터가 감지되어 랭킹 업로드를 보류했습니다.' };
       }
-      const payload = check.payload;
+      const payload = sanitizeRankingPayload(check.payload);
       lastRankingSyncAt = now;
       try {
         let { error } = await withTimeout(
@@ -1496,7 +1544,7 @@
         );
         // 안전 폴백: DB에 아직 branch_count/equip_total_lv/master_tier/deck_snapshot 컬럼이 없으면 기본 컬럼만으로 즉시 재시도!
         if (error && isMissingColumnError(error)) {
-          const fallbackPayload = stripExtendedRankingCols(payload);
+          const fallbackPayload = sanitizeRankingPayload(stripExtendedRankingCols(payload));
           const retry = await withTimeout(
             client
               .from('gowon_rankings')
