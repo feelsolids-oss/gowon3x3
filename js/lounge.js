@@ -393,6 +393,16 @@
         });
       }
 
+      const loungeBar = document.getElementById('highlandLoungeBar');
+      if (loungeBar) {
+        loungeBar.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('#loungeBubbleToggleBtn, #openLoungeModalBtn, #loungeTickerBox')) {
+            return;
+          }
+          this.openModal();
+        });
+      }
+
       const openBtn = document.getElementById('openLoungeModalBtn');
       if (openBtn) {
         openBtn.addEventListener('click', () => this.openModal());
