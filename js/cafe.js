@@ -1469,76 +1469,13 @@
       if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
     },
 
+    // 커피부릉 출동 로직은 js/events.js (CBEventManager)로 이관됨 — 트럭 애니메이션 상태는 이 엔진이 유지
     dispatchCoffeeTruck() {
-      const st = State.get();
-      if (st.buildingStage < 4) {
-        if (this.callbacks.onOpenTruckModal) {
-          this.callbacks.onOpenTruckModal();
-        } else {
-          this.callbacks.onToast('최종 완공(4차 플래그십) 시 커피부릉 케이터링이 열립니다!');
-        }
-        return false;
-      }
-      const now = Date.now();
-      if (st.truckDispatched && now < st.truckReadyAt) {
-        if (this.callbacks.onOpenTruckModal) {
-          this.callbacks.onOpenTruckModal();
-        } else {
-          const left = Math.ceil((st.truckReadyAt - now) / 1000);
-          this.callbacks.onToast(`🚚 커피부릉이 진안군 케이터링 중이에요! (${left}초 후 귀환)`);
-        }
-        return false;
-      }
-
-      const targetTown = State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍';
-      const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
-      const rewardBeans = GAME_CONFIG.truckRewardBeans || 0;
-
-      // 클릭 즉시 출동 보상 정산 지급 + 쿨타임 진입!
-      st.gold += rewardGold;
-      st.beans += rewardBeans;
-      st.truckDispatched = true;
-      st.truckPreSettled = true;
-      st.truckTargetTown = targetTown;
-      st.truckReadyAt = now + GAME_CONFIG.truckCooldownSec * 1000;
-      State.save();
-
-      this.truckAnimPhase = 'departing';
-      this.truckAnimStart = performance.now();
-      AudioFX.stageClear();
-      const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 10, base.y - 36, `🚚 행사출발! +${rewardGold.toLocaleString()}G`, '#D96A14');
-      const beanSuffix = rewardBeans > 0 ? ` · 🫘+${rewardBeans}` : '';
-      this.callbacks.onToast(`🚚 커피부릉 진안군(${targetTown}) 행사 출동 완료! (+${rewardGold.toLocaleString()}G${beanSuffix})`);
-      if (this.callbacks.onTruckInstantReward) {
-        this.callbacks.onTruckInstantReward(rewardBeans, rewardGold);
-      }
-      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
-      return true;
+      return global.CBEventManager.dispatchCoffeeTruck(this);
     },
 
     completeTruckReturn(ts) {
-      const st = State.get();
-      const targetTown = st.truckTargetTown || (State.pickRandomOpenTown ? State.pickRandomOpenTown() : '진안읍');
-      const wasPreSettled = Boolean(st.truckPreSettled);
-      st.truckDispatched = false;
-      st.truckPreSettled = false;
-      st.truckReadyAt = 0;
-
-      if (!wasPreSettled) {
-        // 구버전 출동 중 세이브 하위 호환: 미정산 출동 건만 귀환 시 1회 지급
-        const rewardGold = State.getTruckRewardGold ? State.getTruckRewardGold() : GAME_CONFIG.truckRewardGold;
-        st.gold += rewardGold;
-        st.beans += GAME_CONFIG.truckRewardBeans;
-      }
-      State.save();
-
-      this.truckAnimPhase = 'returning';
-      this.truckAnimStart = ts;
-      AudioFX.coin();
-      const base = this.getTruckBasePos();
-      this.spawnFloat(base.x - 12, base.y - 38, `🚚 ${targetTown} 귀환 · 재출동 준비!`, '#2B8A3E');
-      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
+      global.CBEventManager.completeTruckReturn(this, ts);
     },
 
     // 실시간 라운지 채팅 수신/발신 시 데크 손님(또는 본채 카운터) 머리 위 6초 말풍선 표시
@@ -1575,35 +1512,9 @@
       }
     },
 
+    // 깜짝 원두 터치 스팟 보상 로직은 js/events.js (CBEventManager)로 이관됨
     claimSurpriseSpotTap() {
-      if (!State.claimSurpriseBeanSpot) return false;
-      const spotPos = this.surpriseSpotCenter || { x: 0, y: 0 };
-      const res = State.claimSurpriseBeanSpot(Date.now());
-      if (!res || !res.ok) return false;
-
-      this.surpriseSpotWorldRect = null;
-      AudioFX.stageClear();
-      this.spawnFloat(spotPos.x, spotPos.y - 26, `🫘 원두 +${res.beansAdded}개!`, '#2B8A3E');
-      for (let i = 0; i < 12; i++) {
-        const ang = (Math.PI * 2 * i) / 12;
-        this.expandSparks.push({
-          x: spotPos.x + Math.cos(ang) * 8,
-          y: spotPos.y - 12 + Math.sin(ang) * 6,
-          vx: Math.cos(ang) * (36 + Math.random() * 28),
-          vy: Math.sin(ang) * 28 - 34,
-          life: 0,
-          maxLife: 0.72,
-          color: i % 2 === 0 ? '#FFD43B' : '#8C5225',
-          size: 4.5
-        });
-      }
-      if (this.callbacks.onSurpriseBeans) {
-        this.callbacks.onSurpriseBeans(res.beansAdded, res.variant);
-      } else if (this.callbacks.onToast && res.variant) {
-        this.callbacks.onToast(res.variant.toast);
-      }
-      if (this.callbacks.onStateChanged) this.callbacks.onStateChanged();
-      return true;
+      return global.CBEventManager.claimSurpriseSpotTap(this);
     },
 
     handleCanvasTap(clientX, clientY) {
@@ -2396,9 +2307,7 @@
       }
 
       // 데크 깜짝 원두 터치 스팟(쿨타임 2분 · 미터치 시 대기 유지) 상태 갱신
-      if (State.tickSurpriseBeanSpot) {
-        State.tickSurpriseBeanSpot(Date.now());
-      }
+      global.CBEventManager.tickSurpriseSpot();
 
       // 1) 손님 말풍선(구조물 반응 & 단골 대사) — 동시 최대 2개, 2.8초 유지 후 페이드아웃
       if (!this.nextChatBubbleAt) this.nextChatBubbleAt = ts + 3200;
