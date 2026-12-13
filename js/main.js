@@ -1772,12 +1772,16 @@
     const opts = [];
     for (let s = 1; s <= maxS; s++) {
       const sp = getStageSpec(s);
-      const txt = sp.isEndless
-        ? `Stage ${s}·무한`
-        : `Stage ${s} (${sp.cols}×${sp.rows})`;
-      opts.push(`<option value="${s}" ${s === curS ? 'selected' : ''}>${txt}</option>`);
+      const txt = `Stage ${s}`;
+      const fullLabel = sp.isEndless ? `Stage ${s} 무한` : `Stage ${s} (${sp.cols}×${sp.rows})`;
+      opts.push(`<option value="${s}" title="${fullLabel}" ${s === curS ? 'selected' : ''}>${txt}</option>`);
     }
-    $('stageSelect').innerHTML = opts.join('');
+    const sel = $('stageSelect');
+    if (sel) {
+      sel.innerHTML = opts.join('');
+      const curSpec = getStageSpec(curS);
+      sel.title = curSpec.isEndless ? `Stage ${curS} 무한` : `Stage ${curS} (${curSpec.cols}×${curSpec.rows})`;
+    }
   }
 
   // ==================== 탭 전환 (사천성 진입 시 게임 집중 모드: 상단 HUD 숨김 & 스크롤 잠금) ====================
@@ -4599,15 +4603,22 @@
     }
     syncRankingCountdownNow();
 
+    const formatWeekChip = (wk) => {
+      const m = String(wk || '').match(/W\d+/i);
+      return m ? m[0].toUpperCase() : String(wk || '');
+    };
+
     const buildSeasonSwitchHtml = () => {
       if (!prevWk) return '';
+      const curChip = formatWeekChip(curWk);
+      const prevChip = formatWeekChip(prevWk);
       return `
         <div class="rank-season-switch" role="group" aria-label="주간 랭킹 시즌 선택">
-          <button type="button" class="rank-season-btn ${!isPrevSeason ? 'active' : ''}" data-rank-season="current">
-            🔥 이번 주 실시간 (${escapeHtml(curWk)})
+          <button type="button" class="rank-season-btn ${!isPrevSeason ? 'active' : ''}" data-rank-season="current" title="이번 주 실시간 (${escapeHtml(curWk)})" aria-label="이번 주 실시간 (${escapeHtml(curWk)})">
+            <span>🔥 이번 주</span><span class="rank-week-chip">${escapeHtml(curChip)}</span>
           </button>
-          <button type="button" class="rank-season-btn ${isPrevSeason ? 'active' : ''}" data-rank-season="prev">
-            👑 지난주 결과 (${escapeHtml(prevWk)})
+          <button type="button" class="rank-season-btn ${isPrevSeason ? 'active' : ''}" data-rank-season="prev" title="지난주 결과 (${escapeHtml(prevWk)})" aria-label="지난주 결과 (${escapeHtml(prevWk)})">
+            <span>👑 지난주</span><span class="rank-week-chip">${escapeHtml(prevChip)}</span>
           </button>
         </div>`;
     };

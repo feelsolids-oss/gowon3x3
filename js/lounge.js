@@ -833,6 +833,9 @@
       recent.forEach((m) => {
         const row = document.createElement('div');
         row.className = 'lounge-ticker-line';
+        const fullMsg = `[${m.badge}] ${m.nickname}: ${m.text}`;
+        row.title = fullMsg;
+        row.setAttribute('aria-label', fullMsg);
 
         const mainWrap = document.createElement('div');
         mainWrap.className = 'lt-main';
