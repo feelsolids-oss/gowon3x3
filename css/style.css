@@ -11690,3 +11690,76 @@ body.is-onboarding #floatingTruckBtn {
   font-weight: 900;
   color: #5c3310;
 }
+
+/* ==================== 🎰 v92 가챠 레벨 연동 단가 · 일일 한도 캡션 (최소 12px · 360px 잘림 방지) ==================== */
+#gachaModal .gacha-btn span,
+#gachaModal .gacha-btn span small,
+#gachaModal .gacha-special-badge,
+#gachaModal .gacha-weekly-note {
+  font-size: max(12px, 0.75rem);
+}
+
+#gachaModal .gacha-btn {
+  min-height: 68px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+#gachaModal .gacha-btn strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px 6px;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.gacha-next-cost {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5c3310;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+.gacha-pricing-captions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(74, 49, 35, 0.24);
+  background: #fffaf0;
+  text-align: center;
+}
+
+.gacha-level-note {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--espresso);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.gacha-daily-note {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.gacha-limit-reason {
+  margin-top: 2px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: #fff0eb;
+  border: 1.4px solid #d9480f;
+  color: #a61e00;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.35;
+  word-break: keep-all;
+}

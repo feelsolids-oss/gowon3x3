@@ -2670,9 +2670,22 @@
   // ==================== 주간 한정 캡슐 가챠 & 스탬프 교환소 ====================
   function syncGachaCountdown() {
     const el = $('gachaCountdownText');
-    if (!el) return;
-    const info = getWeeklyPickupInfo();
-    el.textContent = info.countdownText;
+    if (el) {
+      const info = getWeeklyPickupInfo();
+      el.textContent = info.countdownText;
+    }
+    const dailyEl = $('gachaDailyStatusNote');
+    const gm = $('gachaModal');
+    if (dailyEl && gm && !gm.classList.contains('hidden')) {
+      const prevDateKey = State.get().gachaDaily && State.get().gachaDaily.dateKey;
+      const pricing = State.getGachaPricingInfo();
+      if (prevDateKey && State.get().gachaDaily && State.get().gachaDaily.dateKey !== prevDateKey) {
+        renderGachaModal();
+        return;
+      }
+      dailyEl.textContent =
+        `오늘 골드 뽑기 ${pricing.goldPulls}/${pricing.dailyGoldPullLimit}뽑 · 무료권 ${pricing.freeTickets}장 · ${pricing.resetAtText} 후 초기화`;
+    }
   }
 
   function setGachaTab(tab) {
@@ -2737,38 +2750,85 @@
     if ($('gachaPullPieceText')) $('gachaPullPieceText').textContent = `🔸 스탬프 조각 (${pieces} / ${perStamp})`;
     if ($('gachaPullPieceFill')) $('gachaPullPieceFill').style.width = `${piecePct}%`;
 
-    // 1) 1회 뽑기 버튼 (무료 뽑기권 최우선 차감, 일반 5,000G)
+    // 1) 1회 뽑기 버튼 (무료 뽑기권 최우선 차감, 레벨 연동 단가)
     const pull1Btn = $('gachaPull1Btn');
+    const isOneLimitReached = pricing.goldPullsLeft < 1;
     pull1Btn.classList.toggle('gacha-btn-free', freeTix > 0);
-    if ($('gachaPull1Label')) $('gachaPull1Label').textContent = freeTix > 0 ? '🎟️ 무료 1회 뽑기' : '🎰 1회 뽑기';
+    if ($('gachaPull1Label')) {
+      $('gachaPull1Label').textContent = freeTix > 0
+        ? '🎟️ 무료 1회 뽑기'
+        : isOneLimitReached
+          ? '한도 소진 (1회)'
+          : '🎰 1회 뽑기';
+    }
     if ($('gachaPull1Cost')) {
       $('gachaPull1Cost').textContent = freeTix > 0
         ? `(보유 ${freeTix}장)`
         : `🪙 ${pricing.singleCost.toLocaleString()}G`;
     }
 
-    // 2) 10회 연속 뽑기 버튼 (이번 주 첫 10회 20,000G 60% 특가 vs 사용 후 45,000G 10% 상시 할인)
+    // 2) 10회 연속 뽑기 버튼 (주간 첫 10회 20,000G 특가 / 레벨 연동 10연차 / 무료권 10연차 / 일일 20뽑 한도)
     const pull10Btn = $('gachaPull10Btn');
-    const isSpecial = pricing.isWeeklySpecialAvailable;
+    const isTenLimitReached = pricing.goldPullsLeft < 10 || pricing.isDailyLimitReached;
+    const isSpecial = pricing.isWeeklySpecialAvailable && !isTenLimitReached && freeTix <= 0;
     pull10Btn.classList.toggle('gacha-btn-special', isSpecial);
+    pull10Btn.classList.toggle('gacha-btn-free', freeTix > 0);
     if ($('gachaPull10Badge')) $('gachaPull10Badge').classList.toggle('hidden', !isSpecial);
-    if ($('gachaPull10Sub')) {
-      $('gachaPull10Sub').textContent = isSpecial
-        ? '(주 1회 한정 · SR+ 확정)'
-        : '(10%↓ · SR+ 확정)';
-    }
-    if ($('gachaPull10Cost')) {
-      $('gachaPull10Cost').innerHTML = isSpecial
-        ? `<del class="gacha-strike">${pricing.tenRegularCost.toLocaleString()}G</del> 🪙 ${pricing.tenCost.toLocaleString()}G`
-        : `🪙 ${pricing.tenCost.toLocaleString()}G`;
-    }
-    if ($('gachaWeeklySpecialNote')) {
-      $('gachaWeeklySpecialNote').classList.toggle('hidden', isSpecial);
+
+    const pull10LabelEl = $('gachaPull10Label');
+    const pull10SubEl = $('gachaPull10Sub');
+    if (isTenLimitReached) {
+      if (pull10LabelEl) pull10LabelEl.textContent = '한도 소진 · 무료권으로 뽑기';
+      if (pull10SubEl) {
+        pull10SubEl.textContent = freeTix > 0
+          ? `(무료권 1장 사용 · 보유 ${freeTix}장)`
+          : '(내일 00시 한도 초기화)';
+      }
+    } else if (freeTix > 0) {
+      if (pull10LabelEl) pull10LabelEl.textContent = '🎟️ 무료 10회 연속 뽑기';
+      if (pull10SubEl) pull10SubEl.textContent = `(무료권 1장 · 보유 ${freeTix}장 · SR+ 확정)`;
+    } else {
+      if (pull10LabelEl) pull10LabelEl.textContent = '✨ 10회 연속 뽑기';
+      if (pull10SubEl) {
+        pull10SubEl.textContent = pricing.isWeeklySpecialAvailable
+          ? '(주 1회 한정 · SR+ 확정)'
+          : '(10%↓ · SR+ 확정)';
+      }
     }
 
-    // 보유 골드 부족 판정도 현재 활성화된 실제 가격(5,000G / 20,000G / 45,000G) 기준으로 정확히 동기화
-    pull1Btn.disabled = gachaSpinning || (freeTix <= 0 && st.gold < pricing.singleCost);
-    pull10Btn.disabled = gachaSpinning || st.gold < pricing.tenCost;
+    if ($('gachaPull10Cost')) {
+      if (freeTix > 0) {
+        $('gachaPull10Cost').innerHTML =
+          `🎟️ 무료권 1장 <small class="gacha-next-cost">기준 🪙 ${pricing.tenCost.toLocaleString()}G</small>`;
+      } else if (pricing.isWeeklySpecialAvailable) {
+        $('gachaPull10Cost').innerHTML =
+          `<del class="gacha-strike">${pricing.tenRegularCost.toLocaleString()}G</del> 🪙 ${pricing.tenCost.toLocaleString()}G <small class="gacha-next-cost">다음 ${pricing.tenCostNext.toLocaleString()}G</small>`;
+      } else {
+        $('gachaPull10Cost').innerHTML =
+          `🪙 ${pricing.tenCost.toLocaleString()}G <small class="gacha-next-cost">다음 ${pricing.tenCostNext.toLocaleString()}G</small>`;
+      }
+    }
+
+    if ($('gachaLevelPriceNote')) {
+      $('gachaLevelPriceNote').textContent = `카페 Lv.${pricing.level} 기준 단가`;
+    }
+    if ($('gachaDailyStatusNote')) {
+      $('gachaDailyStatusNote').textContent =
+        `오늘 골드 뽑기 ${pricing.goldPulls}/${pricing.dailyGoldPullLimit}뽑 · 무료권 ${freeTix}장 · ${pricing.resetAtText} 후 초기화`;
+    }
+    if ($('gachaLimitReasonNote')) {
+      const showLimitReason = isTenLimitReached && freeTix <= 0;
+      $('gachaLimitReasonNote').classList.toggle('hidden', !showLimitReason);
+    }
+    if ($('gachaWeeklySpecialNote')) {
+      $('gachaWeeklySpecialNote').classList.toggle('hidden', pricing.isWeeklySpecialAvailable);
+    }
+
+    // 한도 도달 시 무료권이 있으면 티켓 결제 활성, 무료권도 없으면 비활성
+    pull1Btn.disabled =
+      gachaSpinning || (freeTix <= 0 && (isOneLimitReached || st.gold < pricing.singleCost));
+    pull10Btn.disabled =
+      gachaSpinning || (freeTix <= 0 && (isTenLimitReached || st.gold < pricing.tenCost));
 
     setGachaTab(gachaModalTab);
   }

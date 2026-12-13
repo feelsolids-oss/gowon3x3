@@ -141,6 +141,13 @@
       // R등급 ★5 만렙 중복 시 적립되는 스탬프 조각(5조각 = 황금 스탬프 +1 자동 전환) & 스탬프 명예 현판 강화 레벨
       gachaStampPiece: 0,
       gachaHonorPlaqueLv: 0,
+      // KST 일일 골드 뽑기 상한·연속 할증 상태 (매일 00:00 KST 초기화)
+      gachaDaily: {
+        dateKey: getKstDateKey(),
+        goldPulls: 0,
+        tenBlocks: 0,
+        ticketsEarned: 0
+      },
       // 한국 표준시(KST) 매일 자정 갱신 일일 바리스타 미션 3종
       dailyMissions: {
         dateKey: getKstDateKey(),
@@ -299,6 +306,21 @@
       const mergedGachaHonorPlaqueLv = Math.max(0, Math.min(9999, Math.floor(Number(parsed.gachaHonorPlaqueLv) || 0)));
 
       const todayKst = getKstDateKey();
+      const pgd = parsed.gachaDaily && typeof parsed.gachaDaily === 'object' ? parsed.gachaDaily : null;
+      const mergedGachaDaily =
+        pgd && typeof pgd.dateKey === 'string' && pgd.dateKey === todayKst
+          ? {
+              dateKey: todayKst,
+              goldPulls: Math.max(0, Math.floor(Number(pgd.goldPulls) || 0)),
+              tenBlocks: Math.max(0, Math.floor(Number(pgd.tenBlocks) || 0)),
+              ticketsEarned: Math.max(0, Math.floor(Number(pgd.ticketsEarned) || 0))
+            }
+          : {
+              dateKey: todayKst,
+              goldPulls: 0,
+              tenBlocks: 0,
+              ticketsEarned: 0
+            };
       const pdm = parsed.dailyMissions;
       const mergedDaily =
         pdm && pdm.dateKey === todayKst && Array.isArray(pdm.missions) && pdm.missions.length === 3
@@ -650,6 +672,7 @@
         syncedNeighborLikes: mergedSyncedNeighborLikes,
         gachaStampPiece: mergedStampPiece,
         gachaHonorPlaqueLv: mergedGachaHonorPlaqueLv,
+        gachaDaily: mergedGachaDaily,
         beanMarketDate: todayKst,
         beanMarketCount:
           typeof parsed.beanMarketDate === 'string' &&
@@ -712,7 +735,7 @@
       if (Number.isFinite(parsedSeenLv) && parsedSeenLv >= 1) {
         state.lastSeenCafeLevel = Math.min(CAFE_LEVELS.length, parsedSeenLv);
       } else {
-        const initMetrics = getMetrics();
+        const initMetrics = getMetrics({ ignoreDevCafeLv: true });
         state.lastSeenCafeLevel = initMetrics && initMetrics.cafeLevel ? initMetrics.cafeLevel.level : 1;
       }
 
@@ -938,26 +961,91 @@
     };
   }
 
-  // KST 월요일 00:00 주차 키 기준 주간 첫 10연차 특가 및 현재 적용 가격 조회
+  function ensureGachaDaily(nowMs = Date.now()) {
+    const today = getKstDateKey(nowMs);
+    const cur = state.gachaDaily;
+    if (!cur || typeof cur !== 'object' || cur.dateKey !== today) {
+      state.gachaDaily = {
+        dateKey: today,
+        goldPulls: 0,
+        tenBlocks: 0,
+        ticketsEarned: 0
+      };
+      save();
+    } else {
+      cur.goldPulls = Math.max(0, Math.floor(Number(cur.goldPulls) || 0));
+      cur.tenBlocks = Math.max(0, Math.floor(Number(cur.tenBlocks) || 0));
+      cur.ticketsEarned = Math.max(0, Math.floor(Number(cur.ticketsEarned) || 0));
+    }
+    return state.gachaDaily;
+  }
+
+  function resolveGachaUnitCostByLevel(level) {
+    const cfg = GAME_CONFIG.GACHA;
+    const tiers = Array.isArray(cfg.levelPriceTiers) && cfg.levelPriceTiers.length > 0
+      ? cfg.levelPriceTiers
+      : [{ fromLevel: 1, unitCost: cfg.singleCost || 5000 }];
+    let unitCost = tiers[0].unitCost;
+    for (let i = 0; i < tiers.length; i += 1) {
+      if (level >= tiers[i].fromLevel) {
+        unitCost = tiers[i].unitCost;
+      }
+    }
+    return unitCost;
+  }
+
+  // KST 월요일 00:00 주차 키 기준 주간 첫 10연차 특가 및 카페 레벨 연동 가격·일일 한도 조회
   function getGachaPricingInfo() {
     const cfg = GAME_CONFIG.GACHA;
     const gs = state.gachaState || {};
+    const gd = ensureGachaDaily();
+    const m = getMetrics();
+    const level = m && m.cafeLevel ? m.cafeLevel.level : 1;
+    const unitCost = resolveGachaUnitCostByLevel(level);
+
     const weekKey = getKstWeekKey();
-    const isWeeklySpecialAvailable = gs.weeklySpecial10UsedWeek !== weekKey;
-    const singleCost = cfg.singleCost;
-    const tenRegularCost = cfg.tenBaseCost || cfg.singleCost * 10;
-    const normalTenCost = cfg.tenCost;
+    const isWeeklySpecialAvailable = cfg.weeklySpecialKeep !== false && gs.weeklySpecial10UsedWeek !== weekKey;
+    const secondMultBase = cfg.secondBuyMultiplier || 1.6;
+    const tenDiscount = cfg.tenDiscount || 0.9;
+    const singleMarkup = cfg.singleMarkup || 1.15;
+    const dailyLimit = cfg.dailyGoldPullLimit || 20;
+
+    const mult = Math.pow(secondMultBase, gd.tenBlocks);
+    const normalTenCost = Math.round(unitCost * 10 * tenDiscount * mult);
+    const singleCost = Math.round(unitCost * singleMarkup * mult);
+    const tenRegularCost = Math.round(unitCost * 10);
     const specialTenCost = cfg.weeklySpecialTenCost || 20000;
+    // 주간 특가 시에는 배수(mult) 미적용(20,000G 유지), 특가 직후 다음 10연차는 현재 tenBlocks 기준 레벨 단가 적용
     const tenCost = isWeeklySpecialAvailable ? specialTenCost : normalTenCost;
+    const nextBlocks = isWeeklySpecialAvailable ? gd.tenBlocks : gd.tenBlocks + 1;
+    const nextMult = Math.pow(secondMultBase, nextBlocks);
+    const tenCostNext = Math.round(unitCost * 10 * tenDiscount * nextMult);
+
+    const freeTickets = Math.max(0, Math.floor(Number(gs.freePullTickets) || 0));
+    const goldPullsLeft = Math.max(0, dailyLimit - gd.goldPulls);
+    const isDailyLimitReached = goldPullsLeft <= 0;
+    const canUseTicketForTen = freeTickets > 0;
+    const resetAtText = getKstMidnightCountdown().text;
+
     return {
       weekKey,
       isWeeklySpecialAvailable,
+      level,
+      unitCost,
       singleCost,
       tenRegularCost,
       normalTenCost,
       specialTenCost,
       tenCost,
-      freeTickets: gs.freePullTickets || 0
+      tenCostNext,
+      freeTickets,
+      goldPulls: gd.goldPulls,
+      tenBlocks: gd.tenBlocks,
+      dailyGoldPullLimit: dailyLimit,
+      goldPullsLeft,
+      canUseTicketForTen,
+      isDailyLimitReached,
+      resetAtText
     };
   }
 
@@ -965,25 +1053,40 @@
     const cfg = GAME_CONFIG.GACHA;
     const count = times === 10 ? 10 : 1;
     const gs = state.gachaState;
+    const gd = ensureGachaDaily();
     const pricing = getGachaPricingInfo();
-    const useFreeTicket = count === 1 && pricing.freeTickets > 0;
-    const usedWeeklySpecial = count === 10 && pricing.isWeeklySpecialAvailable;
+    const dailyLimit = cfg.dailyGoldPullLimit || 20;
+    const useFreeTicket = pricing.freeTickets > 0;
+    const usedWeeklySpecial = !useFreeTicket && count === 10 && pricing.isWeeklySpecialAvailable;
     const cost = useFreeTicket ? 0 : (count === 10 ? pricing.tenCost : pricing.singleCost);
 
-    if (!useFreeTicket && state.gold < cost) {
-      return {
-        ok: false,
-        reason: `골드가 부족해요! (필요: ${cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
-      };
+    if (!useFreeTicket) {
+      if (gd.goldPulls + count > dailyLimit) {
+        return {
+          ok: false,
+          limitReached: true,
+          reason: `오늘 골드 뽑기 한도(${dailyLimit}뽑)를 다 썼어요. 무료 뽑기권을 쓰거나 내일 다시 오세요.`
+        };
+      }
+      if (state.gold < cost) {
+        return {
+          ok: false,
+          reason: `골드가 부족해요! (필요: ${cost.toLocaleString()}G / 보유: ${Math.floor(state.gold).toLocaleString()}G)`
+        };
+      }
     }
 
     if (useFreeTicket) {
       gs.freePullTickets -= 1;
     } else {
       state.gold -= cost;
-    }
-    if (usedWeeklySpecial) {
-      gs.weeklySpecial10UsedWeek = pricing.weekKey;
+      gd.goldPulls += count;
+      if (count === 10 && !usedWeeklySpecial) {
+        gd.tenBlocks += 1;
+      }
+      if (usedWeeklySpecial) {
+        gs.weeklySpecial10UsedWeek = pricing.weekKey;
+      }
     }
     const pickupInfo = getWeeklyPickupInfo();
     const pickupSsr = pickupInfo.item;
@@ -1161,6 +1264,8 @@
 
     dm.allClearClaimed = true;
     state.gachaState.freePullTickets = (state.gachaState.freePullTickets || 0) + 1;
+    const gd = ensureGachaDaily();
+    gd.ticketsEarned = (gd.ticketsEarned || 0) + 1;
     save();
     return { ok: true, freePullTickets: state.gachaState.freePullTickets };
   }
@@ -3679,7 +3784,7 @@
     };
   }
 
-  function getMetrics() {
+  function getMetrics(opts) {
     const bStage = BUILDING_STAGES[state.buildingStage] || BUILDING_STAGES[0];
     const ib = getInteriorBuffs();
     const sf = getSecondFloorBuffs();
@@ -3756,6 +3861,23 @@
       if (interiorScore >= CAFE_LEVELS[i].minScore) {
         cafeLevel = CAFE_LEVELS[i];
         nextCafeLevel = CAFE_LEVELS[i + 1] || null;
+      }
+    }
+
+    // [개발용 오버라이드] URL ?cafeLv=N 지정 시 세이브 미반영으로 카페 레벨 시뮬레이션 (가챠 가격 검증용)
+    if (!opts || !opts.ignoreDevCafeLv) {
+      try {
+        const qLv = global.location && global.location.search ? new URLSearchParams(global.location.search).get('cafeLv') : null;
+        if (qLv !== null && qLv !== '') {
+          const parsedLv = Math.floor(Number(qLv));
+          if (Number.isFinite(parsedLv) && parsedLv >= 1) {
+            const idx = Math.min(CAFE_LEVELS.length - 1, Math.max(0, parsedLv - 1));
+            cafeLevel = CAFE_LEVELS[idx];
+            nextCafeLevel = CAFE_LEVELS[idx + 1] || null;
+          }
+        }
+      } catch {
+        // ignore
       }
     }
 
@@ -4646,6 +4768,7 @@
     getOwnedSpecial,
     getSpecialDisplayName,
     setSpecialCustomNickname,
+    ensureGachaDaily,
     getGachaPricingInfo,
     pullGacha,
     exchangeStampForSpecial,
@@ -4689,6 +4812,16 @@
     applyCloudSaveData,
     consumeRecoveryNotice,
     checkCafeLevelUp() {
+      // [개발용 오버라이드] ?cafeLv=N 사용 중에는 세이브(lastSeenCafeLevel)에 반영하지 않음
+      try {
+        if (global.location && global.location.search && new URLSearchParams(global.location.search).has('cafeLv')) {
+          const devM = getMetrics();
+          const devLv = devM && devM.cafeLevel ? devM.cafeLevel.level : 1;
+          return { leveledUp: false, prevLevel: devLv, newLevel: devLv };
+        }
+      } catch {
+        // ignore
+      }
       const m = getMetrics();
       const curLv = m && m.cafeLevel ? m.cafeLevel.level : 1;
       const prevLv = Math.max(1, Math.floor(Number(state.lastSeenCafeLevel) || 1));

@@ -112,6 +112,18 @@
       tenBaseCost: 50000,           // 10회 정가 (취소선 표기용)
       tenCost: 45000,               // 일반 10회 연속 뽑기 (10% 상시 할인 + SR+ 확정)
       weeklySpecialTenCost: 20000,  // 이번 주 첫 10회 연속 뽑기 60% 특가 (KST 월요일 00:00 초기화)
+      levelPriceTiers: [
+        { fromLevel: 1,  unitCost: 5000 },
+        { fromLevel: 4,  unitCost: 12000 },
+        { fromLevel: 7,  unitCost: 30000 },
+        { fromLevel: 10, unitCost: 70000 },
+        { fromLevel: 13, unitCost: 150000 }
+      ],
+      tenDiscount: 0.9,
+      singleMarkup: 1.15,
+      dailyGoldPullLimit: 20,
+      secondBuyMultiplier: 1.6,
+      weeklySpecialKeep: true,
       ssrRate: 0.035,               // 이번 주 한정 SSR 3.5%
       srRate: 0.165,                // 희귀 SR 16.5%
       rRate: 0.80,                  // 일반 R 80.0%

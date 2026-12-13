@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261213j" />
+  <link rel="stylesheet" href="css/style.css?v=20261213k" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -739,17 +739,22 @@
           </div>
         </div>
 
-        <!-- 1회 / 10회 연속 뽑기 버튼 (주간 첫 10연차 60% 특가 연동) -->
+        <!-- 1회 / 10회 연속 뽑기 버튼 (카페 레벨 연동 단가 · 일일 20뽑 한도 · 주간 첫 10연차 특가 연동) -->
         <div class="gacha-pull-btns">
           <button id="gachaPull1Btn" class="gacha-btn gacha-btn-1" type="button">
             <span id="gachaPull1Label">🎰 1회 뽑기</span>
-            <strong id="gachaPull1Cost">🪙 5,000G</strong>
+            <strong id="gachaPull1Cost">🪙 5,750G</strong>
           </button>
           <button id="gachaPull10Btn" class="gacha-btn gacha-btn-10" type="button">
             <em id="gachaPull10Badge" class="gacha-special-badge hidden">🔥 이번 주 첫 10회 60% 특가!</em>
-            <span id="gachaPull10Title">✨ 10회 연속 뽑기 <small id="gachaPull10Sub">(주 1회 한정 · SR+ 확정)</small></span>
+            <span id="gachaPull10Title"><span id="gachaPull10Label">✨ 10회 연속 뽑기</span> <small id="gachaPull10Sub">(주 1회 한정 · SR+ 확정)</small></span>
             <strong id="gachaPull10Cost">🪙 20,000G</strong>
           </button>
+        </div>
+        <div class="gacha-pricing-captions">
+          <div id="gachaLevelPriceNote" class="gacha-level-note">카페 Lv.1 기준 단가</div>
+          <div id="gachaDailyStatusNote" class="gacha-daily-note">오늘 골드 뽑기 0/20뽑 · 무료권 0장 · 00:00:00 후 초기화</div>
+          <div id="gachaLimitReasonNote" class="gacha-limit-reason hidden">오늘 골드 뽑기 한도(20뽑)를 다 썼어요. 무료 뽑기권을 쓰거나 내일 다시 오세요.</div>
         </div>
         <div id="gachaWeeklySpecialNote" class="gacha-weekly-note hidden">✅ 이번 주 첫 특가 사용 완료 (월요일 00시 초기화)</div>
 
@@ -2126,12 +2131,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 14개 JS 모듈 -->
-  <script src="js/config.js?v=20261213j"></script>
+  <script src="js/config.js?v=20261213k"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261213j"></script>
+  <script src="js/state.js?v=20261213k"></script>
   <script src="js/ranking.js?v=20261213h"></script>
   <script src="js/lounge.js?v=20261213h"></script>
   <script src="js/puzzle.js?v=20261213g"></script>
@@ -2140,6 +2145,6 @@
   <script src="js/interior.js?v=20261209d"></script>
   <script src="js/franchise.js?v=20261209d"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261213j"></script>
+  <script src="js/main.js?v=20261213k"></script>
 </body>
 </html>
