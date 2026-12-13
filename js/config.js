@@ -2588,8 +2588,29 @@
     { level: 3, title: 'Lv.3 마이산 테라스 명소', minScore: 180 },
     { level: 4, title: 'Lv.4 용담호 브런치 카페', minScore: 340 },
     { level: 5, title: 'Lv.5 BREWCOFFEE 플래그십', minScore: 560 },
-    { level: 6, title: 'Lv.6 진안고원 전설의 카페', minScore: 820 }
+    { level: 6, title: 'Lv.6 진안고원 전설의 카페', minScore: 820 },
+    { level: 7, title: 'Lv.7 마이산 바람길 카페', minScore: 1000 },
+    { level: 8, title: 'Lv.8 정천 곶감 다락방', minScore: 1400 },
+    { level: 9, title: 'Lv.9 용담호 물빛 라운지', minScore: 1900 },
+    { level: 10, title: 'Lv.10 주천 표고 숲정원', minScore: 2600 },
+    { level: 11, title: 'Lv.11 성수 막걸리 골목', minScore: 3500 },
+    { level: 12, title: 'Lv.12 백운 노을 마당', minScore: 4800 },
+    { level: 13, title: 'Lv.13 안천 포도밭 테라스', minScore: 6500 },
+    { level: 14, title: 'Lv.14 운일암 바위정원', minScore: 9000 },
+    { level: 15, title: 'Lv.15 진안고원 커피왕좌', minScore: 13000 }
   ];
+
+  const CAFE_LEVEL_REWARDS = {
+    7: { gold: 3000, label: '🪙 골드 +3,000G' },
+    8: { beans: 40, label: '🫘 원두 +40개' },
+    9: { freePullTickets: 1, label: '🎟️ 무료 가챠권 +1장' },
+    10: { gold: 10000, label: '🪙 골드 +10,000G' },
+    11: { freePullTickets: 1, label: '🎟️ 무료 가챠권 +1장' },
+    12: { beans: 200, label: '🫘 원두 +200개' },
+    13: { gold: 40000, label: '🪙 골드 +40,000G' },
+    14: { freePullTickets: 2, label: '🎟️ 무료 가챠권 +2장' },
+    15: { gold: 100000, titleBadge: '👑커피왕', label: '👑 칭호 [진안고원 커피왕] + 🪙 골드 +100,000G' }
+  };
 
   function getStageSpec(stageNum) {
     if (stageNum <= GAME_CONFIG.basicStageCount) {
@@ -2857,6 +2878,7 @@
     getHonorDonationCost,
     QUEST_LIST,
     CAFE_LEVELS,
+    CAFE_LEVEL_REWARDS,
     getStageSpec
   };
 })(window);

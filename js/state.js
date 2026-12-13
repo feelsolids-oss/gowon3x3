@@ -249,6 +249,9 @@
       tutorialCompleted: false,
       // 첫 3분 3단계 원클릭 가이드 진행도 (0: ①사천성 1판 / 1: ②원두 로스팅 / 2: ③본채 1단계 건축 / 99: 완료)
       onboardingStep: 0,
+      // 카페 레벨업 축하 감지 및 레벨별 1회성 보상 수령 기록 (레벨 자체는 분위기에서 파생)
+      lastSeenCafeLevel: 1,
+      claimedCafeLevelRewards: {},
       // 설정 & 오프라인 수익
       muted: false,
       bgmEnabled: true,
@@ -696,6 +699,23 @@
         applyRecommendedLayout(state.deckLevel, { ...bp.main });
         save();
       }
+      // 기존 세이브에 lastSeenCafeLevel이 없으면 현재 계산된 레벨로 초기화 (업데이트 직후 축하 팝업 폭주 방지)
+      const rawClaimedLv =
+        parsed.claimedCafeLevelRewards && typeof parsed.claimedCafeLevelRewards === 'object'
+          ? parsed.claimedCafeLevelRewards
+          : {};
+      state.claimedCafeLevelRewards = {};
+      Object.keys(rawClaimedLv).forEach((k) => {
+        if (rawClaimedLv[k]) state.claimedCafeLevelRewards[k] = true;
+      });
+      const parsedSeenLv = Math.floor(Number(parsed.lastSeenCafeLevel));
+      if (Number.isFinite(parsedSeenLv) && parsedSeenLv >= 1) {
+        state.lastSeenCafeLevel = Math.min(CAFE_LEVELS.length, parsedSeenLv);
+      } else {
+        const initMetrics = getMetrics();
+        state.lastSeenCafeLevel = initMetrics && initMetrics.cafeLevel ? initMetrics.cafeLevel.level : 1;
+      }
+
       // 기존 세이브(구 수식)에 과다 적립된 로열티 금고가 있으면 새 6시간 최대 보관 한도(Max Cap)로 안전하게 클램핑
       if (state.royaltyVault) {
         const initVaultCap = getRoyaltyVaultCap();
@@ -2375,7 +2395,7 @@
       if (approxTotalVibe >= lvObj.minScore) cafeLvNum = lvObj.level;
     });
     const hqSynergyAddPct =
-      Math.max(0, cafeLvNum - 1) * 0.02 +
+      Math.min(0.10, Math.max(0, cafeLvNum - 1) * 0.02) +
       (ib.totalLevel || 0) * 0.0032 +
       (rb.maxStarCount || 0) * 0.005;
 
@@ -3717,6 +3737,19 @@
     // ♥ 하트 경험치도 인테리어 점수에 소량 가산 (10하트당 +1점)
     interiorScore += Math.floor((state.hearts || 0) / 10);
 
+    // [개발용 오버라이드] URL ?vibe=N 지정 시 세이브 미반영으로 분위기 점수 시뮬레이션
+    try {
+      const qVibe = global.location && global.location.search ? new URLSearchParams(global.location.search).get('vibe') : null;
+      if (qVibe !== null && qVibe !== '') {
+        const parsedVibe = Number(qVibe);
+        if (Number.isFinite(parsedVibe) && parsedVibe >= 0) {
+          interiorScore = Math.floor(parsedVibe);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     let cafeLevel = CAFE_LEVELS[0];
     let nextCafeLevel = null;
     for (let i = 0; i < CAFE_LEVELS.length; i++) {
@@ -4655,6 +4688,52 @@
     },
     applyCloudSaveData,
     consumeRecoveryNotice,
+    checkCafeLevelUp() {
+      const m = getMetrics();
+      const curLv = m && m.cafeLevel ? m.cafeLevel.level : 1;
+      const prevLv = Math.max(1, Math.floor(Number(state.lastSeenCafeLevel) || 1));
+      if (curLv <= prevLv) {
+        return { leveledUp: false, prevLevel: prevLv, newLevel: curLv };
+      }
+      state.lastSeenCafeLevel = curLv;
+      save();
+      const rewardsCfg = global.CBConfig && global.CBConfig.CAFE_LEVEL_REWARDS ? global.CBConfig.CAFE_LEVEL_REWARDS : {};
+      const claimed = state.claimedCafeLevelRewards || {};
+      const unclaimedLevels = [];
+      for (let lv = prevLv + 1; lv <= curLv; lv += 1) {
+        if (rewardsCfg[lv] && !claimed[lv]) unclaimedLevels.push(lv);
+      }
+      return {
+        leveledUp: true,
+        prevLevel: prevLv,
+        newLevel: curLv,
+        jumped: curLv - prevLv > 1,
+        cafeLevel: m.cafeLevel,
+        nextCafeLevel: m.nextCafeLevel,
+        interiorScore: m.interiorScore,
+        unclaimedLevels
+      };
+    },
+    claimCafeLevelReward(level) {
+      const lv = Math.floor(Number(level) || 0);
+      const rewardsCfg = global.CBConfig && global.CBConfig.CAFE_LEVEL_REWARDS ? global.CBConfig.CAFE_LEVEL_REWARDS : {};
+      const rw = rewardsCfg[lv];
+      if (!rw) return { ok: false, reason: '보상 정보가 없습니다.' };
+      if (!state.claimedCafeLevelRewards || typeof state.claimedCafeLevelRewards !== 'object') {
+        state.claimedCafeLevelRewards = {};
+      }
+      if (state.claimedCafeLevelRewards[lv]) {
+        return { ok: false, alreadyClaimed: true, reason: '이미 수령한 보상입니다.' };
+      }
+      if (rw.gold) state.gold = (Number(state.gold) || 0) + rw.gold;
+      if (rw.beans) state.beans = (Number(state.beans) || 0) + rw.beans;
+      if (rw.freePullTickets && state.gachaState) {
+        state.gachaState.freePullTickets = (Number(state.gachaState.freePullTickets) || 0) + rw.freePullTickets;
+      }
+      state.claimedCafeLevelRewards[lv] = true;
+      save();
+      return { ok: true, level: lv, reward: rw };
+    },
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,

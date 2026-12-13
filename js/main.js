@@ -302,22 +302,90 @@
     return Boolean(next && st.beans >= next.beanCost && st.gold >= next.goldCost);
   }
 
+  let pendingCafeLevelUpInfo = null;
+
+  function showCafeLevelUpModal(info) {
+    if (!info || !info.leveledUp) return;
+    pendingCafeLevelUpInfo = info;
+    if (AudioFX && AudioFX.build) AudioFX.build();
+    if (info.jumped) {
+      showToast(`🎉 Lv.${info.newLevel}까지 한 번에 상승!`);
+    }
+    if ($('cafeLvUpBadge')) $('cafeLvUpBadge').textContent = `🎉 Lv.${info.newLevel}`;
+    if ($('cafeLvUpTitle')) $('cafeLvUpTitle').textContent = info.cafeLevel.title;
+    if ($('cafeLvUpNext')) {
+      $('cafeLvUpNext').textContent = info.nextCafeLevel
+        ? `다음 목표: Lv.${info.nextCafeLevel.level} (vibe ${info.interiorScore.toLocaleString()} / ${info.nextCafeLevel.minScore.toLocaleString()})`
+        : '🏆 진안고원 최고 레벨 달성!';
+    }
+
+    const rewardsCfg = window.CBConfig && window.CBConfig.CAFE_LEVEL_REWARDS ? window.CBConfig.CAFE_LEVEL_REWARDS : {};
+    const unclaimed = Array.isArray(info.unclaimedLevels) ? info.unclaimedLevels : [];
+    const rwBox = $('cafeLvUpRewardBox');
+    const rwTxt = $('cafeLvUpRewardText');
+    const claimBtn = $('cafeLvUpClaimBtn');
+    if (rwBox && rwTxt && claimBtn) {
+      if (unclaimed.length > 0) {
+        const labels = unclaimed.map((lv) => (rewardsCfg[lv] ? `Lv.${lv}: ${rewardsCfg[lv].label}` : '')).filter(Boolean);
+        rwTxt.textContent = labels.join(' · ');
+        claimBtn.disabled = false;
+        claimBtn.textContent = '🎁 보상 받기';
+        rwBox.classList.remove('hidden');
+      } else {
+        rwBox.classList.add('hidden');
+      }
+    }
+    openModal('cafeLevelUpModal');
+  }
+
   function syncHud() {
     const st = State.get();
     const m = State.getMetrics();
     const stageNum = Puzzle.board ? Puzzle.board.stageNum : st.currentStage;
     const spec = getStageSpec(stageNum);
 
-    $('hudCafeSubtitle').textContent = `${m.cafeLevel.title} · 진안군`;
+    const kingSuffix = st.claimedCafeLevelRewards && st.claimedCafeLevelRewards[15] ? ' · 👑커피왕' : '';
+    $('hudCafeSubtitle').textContent = `${m.cafeLevel.title}${kingSuffix} · 진안군`;
     $('hudStageTxt').textContent = spec.isEndless ? `Stage ${stageNum} · 무한` : `Stage ${stageNum}`;
     $('hudMultTxt').textContent = `${spec.rewardMultiplier}x`;
     $('hudStageChip').classList.toggle('is-endless', spec.isEndless);
 
     $('hudBeans').textContent = Math.floor(st.beans).toLocaleString();
     $('hudGold').textContent = `${Math.floor(st.gold).toLocaleString()}G`;
-    $('hudScore').textContent = m.interiorScore;
+    $('hudScore').textContent = m.interiorScore.toLocaleString();
     $('hudLvShort').textContent = `Lv.${m.cafeLevel.level}`;
+    const vibePill = $('hudScore') && ($('hudScore').closest('.res-chip, .res-pill, .res-col') || $('hudScore').parentElement);
+    if (vibePill) {
+      vibePill.title = m.nextCafeLevel
+        ? `다음 Lv.${m.nextCafeLevel.level}까지 vibe ${m.interiorScore.toLocaleString()} / ${m.nextCafeLevel.minScore.toLocaleString()}`
+        : '최고 레벨';
+    }
     $('muteBtn').textContent = st.muted ? '🔇' : '🔊';
+
+    // 매장정보 모달 카페 레벨 & 진행바 동기화
+    if ($('cafeInfoLevelTitle')) {
+      const cleanName = m.cafeLevel.title.replace(/^Lv\.\d+\s*/, '');
+      $('cafeInfoLevelTitle').textContent = `카페 레벨 Lv.${m.cafeLevel.level} · ${cleanName}`;
+    }
+    if ($('cafeInfoLevelProgressText') && $('cafeInfoLevelBarFill')) {
+      if (m.nextCafeLevel) {
+        const curMin = m.cafeLevel.minScore || 0;
+        const nextMin = m.nextCafeLevel.minScore || curMin + 1;
+        const pct = Math.max(4, Math.min(100, Math.round(((m.interiorScore - curMin) / Math.max(1, nextMin - curMin)) * 100)));
+        $('cafeInfoLevelProgressText').textContent = `vibe ${m.interiorScore.toLocaleString()} / ${nextMin.toLocaleString()}`;
+        $('cafeInfoLevelBarFill').style.width = `${pct}%`;
+      } else {
+        $('cafeInfoLevelProgressText').textContent = `최고 레벨 (vibe ${m.interiorScore.toLocaleString()})`;
+        $('cafeInfoLevelBarFill').style.width = '100%';
+      }
+    }
+
+    if (!inTitleScreen && State.checkCafeLevelUp) {
+      const lvInfo = State.checkCafeLevelUp();
+      if (lvInfo && lvInfo.leveledUp) {
+        showCafeLevelUpModal(lvInfo);
+      }
+    }
 
     // 매장 상태 데이터 (📊 매장정보 팝업 내부 스펙 & 알림 점 동기화)
     const deckSpec = State.getDeckSpec();
@@ -4568,7 +4636,7 @@
   function rankingMasterBadgeHtml(masterTier) {
     const t = Number(masterTier) || 0;
     if (t >= 4) {
-      const honorExtra = t > 4 ? ` · 🌟Lv.${t - 4}` : '';
+      const honorExtra = t > 4 ? ` · 🌟명예 ${t - 4}` : '';
       return `<span class="rank-master-badge tier-4">💎고원 레전드${honorExtra}</span>`;
     }
     if (t === 3) return '<span class="rank-master-badge tier-3">👑진안 커피왕</span>';
@@ -5796,6 +5864,35 @@
     if ($('claimGuideQuestBtn')) {
       $('claimGuideQuestBtn').addEventListener('click', () => handleGuideQuestAction());
     }
+    if ($('cafeLvUpClaimBtn')) {
+      $('cafeLvUpClaimBtn').addEventListener('click', () => {
+        if (!pendingCafeLevelUpInfo || !Array.isArray(pendingCafeLevelUpInfo.unclaimedLevels)) return;
+        let claimedAny = false;
+        const labels = [];
+        pendingCafeLevelUpInfo.unclaimedLevels.forEach((lv) => {
+          const r = State.claimCafeLevelReward(lv);
+          if (r && r.ok) {
+            claimedAny = true;
+            if (r.reward && r.reward.label) labels.push(r.reward.label);
+          }
+        });
+        if (claimedAny) {
+          AudioFX.coin();
+          $('cafeLvUpClaimBtn').disabled = true;
+          $('cafeLvUpClaimBtn').textContent = '✅ 수령 완료';
+          showToast(`🎁 레벨업 보상 수령! ${labels.join(' · ')}`);
+          syncHud();
+          if (Account) Account.scheduleAutoSave();
+        }
+      });
+    }
+    if ($('cafeLvUpContinueBtn')) {
+      $('cafeLvUpContinueBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('cafeLevelUpModal');
+      });
+    }
+
     if ($('openCafeInfoBtn')) {
       $('openCafeInfoBtn').addEventListener('click', () => {
         AudioFX.click();

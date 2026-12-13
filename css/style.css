@@ -11595,3 +11595,98 @@ body.is-onboarding #floatingTruckBtn {
     white-space: nowrap;
   }
 }
+
+/* ==================== 🎉 v91 카페 레벨업 축하 모달 & 매장정보 레벨 진행바 ==================== */
+.cafe-info-level-card {
+  background: linear-gradient(135deg, #fffdf6 0%, #fff2c6 100%);
+  border: 2px solid var(--espresso);
+  border-radius: 14px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+}
+
+.cil-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cil-top strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.cil-progress-txt {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--espresso-soft);
+  white-space: nowrap;
+}
+
+.cil-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(74, 49, 35, 0.14);
+  overflow: hidden;
+}
+
+.cil-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffbe3d 0%, #ff7b29 100%);
+  transition: width 0.3s ease;
+}
+
+.cafe-lvup-card {
+  gap: 10px;
+  text-align: center;
+}
+
+.cafe-lvup-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe46b 0%, var(--yellow) 100%);
+  border: 2.4px solid var(--espresso);
+  box-shadow: 0 3px 0 var(--espresso);
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.cafe-lvup-title {
+  margin: 2px 0 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--espresso);
+}
+
+.cafe-lvup-next {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--espresso-soft);
+}
+
+.cafe-lvup-reward-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff9e6;
+  border: 2px solid #e09f1f;
+}
+
+.cafe-lvup-reward-txt {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #5c3310;
+}

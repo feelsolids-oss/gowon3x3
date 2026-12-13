@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261213f" />
+  <link rel="stylesheet" href="css/style.css?v=20261213j" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -1707,6 +1707,17 @@
         <button class="modal-close" data-close-modal="cafeInfoModal" aria-label="닫기">✕</button>
       </div>
 
+      <!-- 카페 레벨 & 다음 레벨 진행바 -->
+      <div class="cafe-info-level-card">
+        <div class="cil-top">
+          <strong id="cafeInfoLevelTitle">카페 레벨 Lv.1 · 데크 스타터</strong>
+          <span id="cafeInfoLevelProgressText" class="cil-progress-txt">vibe 10 / 70</span>
+        </div>
+        <div class="cil-bar-track" aria-hidden="true">
+          <div id="cafeInfoLevelBarFill" class="cil-bar-fill" style="width: 14%"></div>
+        </div>
+      </div>
+
       <!-- 상단: 실시간 진안군 날씨 & 현재 적용 버프 한 줄 요약 -->
       <div class="cafe-info-weather-bar">
         <div class="ciw-left">
@@ -2079,6 +2090,20 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-B: 🎉 카페 레벨업 축하 & 1회성 보상 ==================== -->
+  <div id="cafeLevelUpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cafeLvUpTitle">
+    <div class="modal-card center-card cafe-lvup-card">
+      <div class="cafe-lvup-badge" id="cafeLvUpBadge">🎉 Lv.2</div>
+      <h2 id="cafeLvUpTitle" class="cafe-lvup-title">Lv.2 진안읍 루키 카페</h2>
+      <p id="cafeLvUpNext" class="modal-desc cafe-lvup-next">다음 목표: Lv.3 (vibe 70 / 180)</p>
+      <div id="cafeLvUpRewardBox" class="cafe-lvup-reward-box hidden">
+        <div id="cafeLvUpRewardText" class="cafe-lvup-reward-txt">🪙 골드 +3,000G</div>
+        <button id="cafeLvUpClaimBtn" class="btn-primary-wide" type="button">🎁 보상 받기</button>
+      </div>
+      <button id="cafeLvUpContinueBtn" class="btn-secondary-wide" type="button">계속 영업하기</button>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -2101,12 +2126,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 14개 JS 모듈 -->
-  <script src="js/config.js?v=20261209d"></script>
+  <script src="js/config.js?v=20261213j"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261204q"></script>
-  <script src="js/state.js?v=20261213i"></script>
+  <script src="js/state.js?v=20261213j"></script>
   <script src="js/ranking.js?v=20261213h"></script>
   <script src="js/lounge.js?v=20261213h"></script>
   <script src="js/puzzle.js?v=20261213g"></script>
@@ -2115,6 +2140,6 @@
   <script src="js/interior.js?v=20261209d"></script>
   <script src="js/franchise.js?v=20261209d"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261213i"></script>
+  <script src="js/main.js?v=20261213j"></script>
 </body>
 </html>
