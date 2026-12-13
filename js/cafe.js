@@ -1478,7 +1478,90 @@
       global.CBEventManager.completeTruckReturn(this, ts);
     },
 
-    // 실시간 라운지 채팅 수신/발신 시 데크 손님(또는 본채 카운터) 머리 위 6초 말풍선 표시
+    clearAllSpeechBubbles() {
+      if (Array.isArray(this.guests)) {
+        this.guests.forEach((gg) => {
+          gg.chatBubble = null;
+        });
+      }
+      this.liveCounterBubble = null;
+    },
+
+    wrapBubbleLines(ctx, text, maxInnerW, maxLines = 2) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return [''];
+      if (ctx.measureText(clean).width <= maxInnerW) return [clean];
+      const lines = [];
+      let cur = '';
+      for (let i = 0; i < clean.length; i += 1) {
+        const ch = clean[i];
+        const test = cur + ch;
+        if (ctx.measureText(test).width <= maxInnerW || cur.length === 0) {
+          cur = test;
+        } else {
+          lines.push(cur);
+          cur = ch === ' ' ? '' : ch;
+          if (lines.length === maxLines - 1) {
+            let tail = cur + clean.slice(i + 1);
+            if (ctx.measureText(tail).width > maxInnerW) {
+              while (tail.length > 1 && ctx.measureText(`${tail}…`).width > maxInnerW) {
+                tail = tail.slice(0, -1);
+              }
+              tail = `${tail.trimEnd()}…`;
+            }
+            lines.push(tail);
+            return lines;
+          }
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines.slice(0, maxLines);
+    },
+
+    getSignAvoidanceWorldRect() {
+      const ma = this.getMainAnchors();
+      const ax = ma && ma.anchor ? ma.anchor.x : 0;
+      const ay = ma && ma.anchor ? ma.anchor.y : 0;
+      // 본채 전면 'BREWCOFFEE' 간판 영역 (Stage 0~6 공통 안전 보호 박스)
+      return {
+        x1: ax - 64,
+        y1: ay - 168,
+        x2: ax + 68,
+        y2: ay - 88
+      };
+    },
+
+    computeSafeBubblePlacement(ctx, worldCenterX, worldTopY, cw, ch, localOriginX = 0) {
+      let wx = worldCenterX;
+      const sign = this.getSignAvoidanceWorldRect();
+      const overlapsSign =
+        wx + cw / 2 > sign.x1 &&
+        wx - cw / 2 < sign.x2 &&
+        worldTopY + ch > sign.y1 &&
+        worldTopY < sign.y2;
+
+      if (overlapsSign) {
+        const pushLeft = sign.x1 - cw / 2 - 8;
+        const pushRight = sign.x2 + cw / 2 + 8;
+        wx = Math.abs(worldCenterX - pushLeft) <= Math.abs(worldCenterX - pushRight) ? pushLeft : pushRight;
+      }
+
+      // 360px 화면 밖으로 나가지 않도록 현재 캔버스 변환 행렬 기준 좌우 클램프
+      let localX = wx - localOriginX;
+      if (this.canvas && typeof ctx.getTransform === 'function') {
+        const m = ctx.getTransform();
+        const scaleX = Math.abs(m.a) || 1;
+        const marginPx = 8 * (window.devicePixelRatio || 1);
+        const minLocalX = (marginPx - m.e) / scaleX + cw / 2;
+        const maxLocalX = (this.canvas.width - marginPx - m.e) / scaleX - cw / 2;
+        if (minLocalX <= maxLocalX) {
+          localX = Math.max(minLocalX, Math.min(maxLocalX, localX));
+        }
+      }
+      return localX;
+    },
+
+    // 실시간 라운지 채팅 수신/발신 시 데크 손님(또는 본채 카운터) 머리 위 2.5초 말풍선 (동시 1개 제한)
     showLiveLoungeBubble(badgeLabel, nickname, messageText, isNpc = false) {
       const st = State.get();
       if (st.chatBubbleEnabled === false) return;
@@ -1487,6 +1570,8 @@
       const prefix = badgeLabel ? `[${badgeLabel}] ${nickname}: ` : `${nickname}: `;
       const fullTxt = `${prefix}${cleanMsg}`;
       const nowTs = performance.now();
+
+      this.clearAllSpeechBubbles();
 
       const candidates = this.guests.filter(
         (gg) => !gg.giftBadge && gg.state !== 'entering_stairs' && gg.state !== 'exiting_stairs'
@@ -1497,16 +1582,15 @@
         picked.chatBubble = {
           text: fullTxt,
           startTs: nowTs,
-          durationMs: 6000,
+          durationMs: 2500,
           isLiveChat: true,
           isNpc: Boolean(isNpc)
         };
-        this.liveCounterBubble = null;
       } else {
         this.liveCounterBubble = {
           text: fullTxt,
           startTs: nowTs,
-          durationMs: 6000,
+          durationMs: 2500,
           isNpc: Boolean(isNpc)
         };
       }
@@ -2309,22 +2393,18 @@
       // 데크 깜짝 원두 터치 스팟(쿨타임 2분 · 미터치 시 대기 유지) 상태 갱신
       global.CBEventManager.tickSurpriseSpot();
 
-      // 1) 손님 말풍선(구조물 반응 & 단골 대사) — 동시 최대 2개, 2.8초 유지 후 페이드아웃
+      // 1) 손님 말풍선(구조물 반응 & 단골 대사) — 동시 최대 1개, 새 말풍선 시 기존 즉시 제거, 2.5초 유지
       if (!this.nextChatBubbleAt) this.nextChatBubbleAt = ts + 3200;
       if (ts >= this.nextChatBubbleAt) {
         this.nextChatBubbleAt = ts + 4200 + Math.random() * 2400;
-        let activeChats = 0;
         this.guests.forEach((gg) => {
-          if (gg.chatBubble && ts - gg.chatBubble.startTs < gg.chatBubble.durationMs) {
-            activeChats += 1;
-          } else {
+          if (gg.chatBubble && ts - gg.chatBubble.startTs >= gg.chatBubble.durationMs) {
             gg.chatBubble = null;
           }
         });
-        if (activeChats < 2 && this.guests.length > 0) {
+        if (this.guests.length > 0) {
           const candidates = this.guests.filter(
             (gg) =>
-              !gg.chatBubble &&
               !gg.giftBadge &&
               gg.state !== 'entering_stairs' &&
               gg.state !== 'exiting_stairs'
@@ -2333,7 +2413,8 @@
             const picked = candidates[Math.floor(Math.random() * candidates.length)];
             const text = this.pickStructureReactionText(picked);
             if (text) {
-              picked.chatBubble = { text, startTs: ts, durationMs: 2800 };
+              this.clearAllSpeechBubbles();
+              picked.chatBubble = { text, startTs: ts, durationMs: 2500 };
             }
           }
         }
@@ -6911,32 +6992,47 @@
           });
         }
       } else if (g.chatBubble && ts - g.chatBubble.startTs < g.chatBubble.durationMs) {
-        // B) 구조물 반응 & 실시간 라운지 채팅 말풍선 (실시간 채팅은 6초 유지 후 부드러운 페이드아웃)
+        // B) 구조물 반응 & 실시간 라운지 채팅 말풍선 (동시 1개, 2.5초, 머리 위 12px, 최대 45vw, 2줄 클램프, 간판 회피 + 좌우 클램프)
         const elapsed = ts - g.chatBubble.startTs;
         const remain = g.chatBubble.durationMs - elapsed;
-        const alpha = elapsed < 220 ? elapsed / 220 : remain < 520 ? Math.max(0, remain / 520) : 1;
+        const alpha = elapsed < 180 ? elapsed / 180 : remain < 420 ? Math.max(0, remain / 420) : 1;
         const isLive = Boolean(g.chatBubble.isLiveChat);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = isLive ? '900 9.8px "Noto Sans KR", sans-serif' : '800 9.5px "Noto Sans KR", sans-serif';
-        const txt = g.chatBubble.text;
-        const maxW = isLive ? 256 : 182;
-        const cw = Math.min(maxW, Math.max(82, Math.ceil(ctx.measureText(txt).width) + 20));
-        const ch = isLive ? 24 : 22;
-        const cy = headTopY - (g.bubbleIcon ? 56 : 30);
+        ctx.font = isLive ? '900 9.6px "Noto Sans KR", sans-serif' : '800 9.4px "Noto Sans KR", sans-serif';
+        const dpr = window.devicePixelRatio || 1;
+        const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : { a: dpr, e: 0 };
+        const cssScaleX = Math.max(0.25, Math.abs(m.a) / dpr);
+        const maxCssW = Math.max(120, Math.min(230, (window.innerWidth || 360) * 0.45));
+        const maxW = Math.max(96, Math.floor(maxCssW / cssScaleX));
+        const lines = this.wrapBubbleLines(ctx, g.chatBubble.text, maxW - 18, 2);
+        const widest = lines.reduce((acc, ln) => Math.max(acc, ctx.measureText(ln).width), 0);
+        const cw = Math.min(maxW, Math.max(76, Math.ceil(widest) + 18));
+        const lineH = 12.5;
+        const ch = lines.length > 1 ? 10 + lineH * lines.length : 22;
+        const cy = headTopY - 12 - ch;
+
+        // 월드 기준 간판 회피 + 화면 좌우 클램프 적용 (ctx는 현재 pt.x, pt.y로 translate 상태)
+        const bx = this.computeSafeBubblePlacement(ctx, pt.x, pt.y + cy, cw, ch, pt.x);
+
         ctx.fillStyle = isLive ? 'rgba(255, 252, 236, 0.98)' : 'rgba(255, 253, 245, 0.96)';
         ctx.strokeStyle = isLive
           ? (g.chatBubble.isNpc ? '#2B8A3E' : '#E67700')
           : (g.regularDef ? g.regularDef.accentColor : OUTLINE);
-        ctx.lineWidth = isLive ? 2.1 : 1.7;
+        ctx.lineWidth = isLive ? 2.0 : 1.7;
         ctx.beginPath();
-        ctx.roundRect(-cw / 2, cy, cw, ch, 11);
+        ctx.roundRect(bx - cw / 2, cy, cw, ch, 10);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#3B2314';
         ctx.textAlign = 'center';
-        ctx.fillText(txt, 0, cy + (isLive ? 15.5 : 14.5), cw - 12);
+        if (lines.length === 1) {
+          ctx.fillText(lines[0], bx, cy + 14.5, cw - 12);
+        } else {
+          ctx.fillText(lines[0], bx, cy + 13.5, cw - 12);
+          ctx.fillText(lines[1], bx, cy + 13.5 + lineH, cw - 12);
+        }
         ctx.textAlign = 'left';
         ctx.restore();
       }
@@ -6955,25 +7051,39 @@
       const anchor = ma.anchor;
       const elapsed = ts - b.startTs;
       const remain = b.durationMs - elapsed;
-      const alpha = elapsed < 220 ? elapsed / 220 : remain < 520 ? Math.max(0, remain / 520) : 1;
+      const alpha = elapsed < 180 ? elapsed / 180 : remain < 420 ? Math.max(0, remain / 420) : 1;
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = '900 10px "Noto Sans KR", sans-serif';
-      const cw = Math.min(264, Math.max(92, Math.ceil(ctx.measureText(b.text).width) + 22));
-      const ch = 25;
-      const bx = anchor.x;
-      const by = anchor.y - 128 - Math.sin(ts * 0.004) * 2;
+      ctx.font = '900 9.8px "Noto Sans KR", sans-serif';
+      const dpr = window.devicePixelRatio || 1;
+      const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : { a: dpr, e: 0 };
+      const cssScaleX = Math.max(0.25, Math.abs(m.a) / dpr);
+      const maxCssW = Math.max(120, Math.min(230, (window.innerWidth || 360) * 0.45));
+      const maxW = Math.max(96, Math.floor(maxCssW / cssScaleX));
+      const lines = this.wrapBubbleLines(ctx, b.text, maxW - 18, 2);
+      const widest = lines.reduce((acc, ln) => Math.max(acc, ctx.measureText(ln).width), 0);
+      const cw = Math.min(maxW, Math.max(82, Math.ceil(widest) + 18));
+      const lineH = 12.5;
+      const ch = lines.length > 1 ? 10 + lineH * lines.length : 23;
+      const topY = anchor.y - 112 - ch - Math.sin(ts * 0.004) * 1.5;
+      const bx = this.computeSafeBubblePlacement(ctx, anchor.x, topY, cw, ch);
+
       ctx.fillStyle = 'rgba(255, 252, 236, 0.98)';
       ctx.strokeStyle = b.isNpc ? '#2B8A3E' : '#E67700';
-      ctx.lineWidth = 2.1;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.roundRect(bx - cw / 2, by - ch / 2, cw, ch, 12);
+      ctx.roundRect(bx - cw / 2, topY, cw, ch, 10);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#3B2314';
       ctx.textAlign = 'center';
-      ctx.fillText(b.text, bx, by + 3.8, cw - 12);
+      if (lines.length === 1) {
+        ctx.fillText(lines[0], bx, topY + 15, cw - 12);
+      } else {
+        ctx.fillText(lines[0], bx, topY + 13.5, cw - 12);
+        ctx.fillText(lines[1], bx, topY + 13.5 + lineH, cw - 12);
+      }
       ctx.restore();
     },
 

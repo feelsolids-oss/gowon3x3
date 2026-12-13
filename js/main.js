@@ -6822,6 +6822,9 @@
   function init() {
     syncHudHeightVar();
     const st = State.load();
+    if (State.consumeRecoveryNotice && State.consumeRecoveryNotice() === 'restored_from_backup') {
+      setTimeout(() => showToast('이전 저장본으로 복구했어요'), 550);
+    }
     AudioFX.setMuted(st.muted);
     if (AudioFX.setBgmEnabled) AudioFX.setBgmEnabled(st.bgmEnabled !== false);
     if (AudioFX.setBgmVolume) {

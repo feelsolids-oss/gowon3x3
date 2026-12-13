@@ -257,17 +257,16 @@
     };
   }
 
+  const BACKUP_STORAGE_KEY = `${GAME_CONFIG.storageKey}_bak`;
+  let lastRecoveryStatus = null;
   let state = createDefaultState();
 
-  function load() {
-    try {
-      const raw = localStorage.getItem(GAME_CONFIG.storageKey);
-      if (!raw) {
-        state = createDefaultState();
-        return state;
-      }
-      const parsed = JSON.parse(raw);
-      const def = createDefaultState();
+  function hydrateFromRaw(raw) {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid save root object');
+    }
+    const def = createDefaultState();
       const maxDeckLv = GAME_CONFIG.DECK_EXPANSIONS.length;
       const migratedDeckLv = Math.max(1, Math.min(maxDeckLv, Number(parsed.deckLevel) || 1));
       const pPos = parsed.buildingPositions || {};
@@ -707,10 +706,53 @@
         }
       }
       return state;
+  }
+
+  function load() {
+    lastRecoveryStatus = null;
+    let raw = null;
+    try {
+      raw = localStorage.getItem(GAME_CONFIG.storageKey);
+      if (!raw) {
+        state = createDefaultState();
+        return state;
+      }
+      return hydrateFromRaw(raw);
     } catch {
+      // 1) 직전 정상 백업(coffeebrew_tycoon_v1_bak)에서 복구 시도
+      try {
+        const bakRaw = localStorage.getItem(BACKUP_STORAGE_KEY);
+        if (bakRaw) {
+          const recovered = hydrateFromRaw(bakRaw);
+          try {
+            localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(recovered));
+          } catch {
+            // ignore quota error
+          }
+          lastRecoveryStatus = 'restored_from_backup';
+          return recovered;
+        }
+      } catch {
+        // 백업도 손상됨 → 2) 원문 보관 후 기본값 시작
+      }
+
+      if (typeof raw === 'string' && raw.length > 0) {
+        try {
+          localStorage.setItem(`${GAME_CONFIG.storageKey}_corrupt_${Date.now()}`, raw);
+        } catch {
+          // ignore quota error
+        }
+      }
+      lastRecoveryStatus = 'corrupt_reset';
       state = createDefaultState();
       return state;
     }
+  }
+
+  function consumeRecoveryNotice() {
+    const notice = lastRecoveryStatus;
+    lastRecoveryStatus = null;
+    return notice;
   }
 
   function save() {
@@ -720,7 +762,29 @@
       state.lastActiveAt = now;
     }
     try {
-      localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(state));
+      const prevRaw = localStorage.getItem(GAME_CONFIG.storageKey);
+      const nextRaw = JSON.stringify(state);
+      localStorage.setItem(GAME_CONFIG.storageKey, nextRaw);
+      // 새 값이 정상 파싱될 때만 직전 정상 값을 로컬 전용 백업 키에 보관
+      const verifyNext = JSON.parse(nextRaw);
+      if (verifyNext && typeof verifyNext === 'object') {
+        let validPrev = null;
+        if (prevRaw) {
+          try {
+            const parsedPrev = JSON.parse(prevRaw);
+            if (parsedPrev && typeof parsedPrev === 'object' && !Array.isArray(parsedPrev)) {
+              validPrev = prevRaw;
+            }
+          } catch {
+            validPrev = null;
+          }
+        }
+        if (validPrev) {
+          localStorage.setItem(BACKUP_STORAGE_KEY, validPrev);
+        } else if (!localStorage.getItem(BACKUP_STORAGE_KEY)) {
+          localStorage.setItem(BACKUP_STORAGE_KEY, nextRaw);
+        }
+      }
     } catch {
       // ignore quota error
     }
@@ -4590,6 +4654,7 @@
       return n;
     },
     applyCloudSaveData,
+    consumeRecoveryNotice,
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,
