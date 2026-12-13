@@ -4449,6 +4449,8 @@
         setTimeout(() => checkAndShowOfflineReceipt(preEvaluatedReceipt), 320);
       } else if (!State.get().tutorialCompleted) {
         setTimeout(() => maybeStartOnboardingTutorial(), 260);
+      } else {
+        setTimeout(() => maybeOpenMonthlyEventNotice(), 400);
       }
     }, 380);
   }
@@ -5283,6 +5285,92 @@
       }
       refreshMonthlyView({ force: true });
     });
+  }
+
+  const NOTICE_HIDE_DATE_KEY = 'coffeebrew_notice_hide_date';
+
+  function closeMonthlyNoticeModal() {
+    const chk = $('monthlyNoticeHideTodayChk');
+    if (chk && chk.checked) {
+      try {
+        localStorage.setItem(NOTICE_HIDE_DATE_KEY, CBConfig.getKstDateKey());
+      } catch {
+        // ignore storage quota error
+      }
+    }
+    closeModal('monthlyNoticeModal');
+  }
+
+  function maybeOpenMonthlyEventNotice() {
+    if (inTitleScreen) return;
+    if (!State.get().tutorialCompleted) return;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    const me = State.getMonthlyEvent ? State.getMonthlyEvent() : null;
+    if (me && me.pendingWin && me.pendingWin.code) return;
+    try {
+      const hiddenDate = localStorage.getItem(NOTICE_HIDE_DATE_KEY);
+      if (hiddenDate && hiddenDate === CBConfig.getKstDateKey()) return;
+    } catch {
+      // ignore
+    }
+    openMonthlyEventNoticeModal();
+  }
+
+  async function openMonthlyEventNoticeModal() {
+    const modal = $('monthlyNoticeModal');
+    if (!modal) return;
+    const info = CBConfig.getKstMonthDayInfo();
+    const ddayEl = $('monthlyNoticeDday');
+    if (ddayEl) ddayEl.textContent = info.remainDays === 0 ? 'D-DAY' : `D-${info.remainDays}`;
+    const monthEl = $('monthlyNoticeMonthTxt');
+    if (monthEl) monthEl.textContent = info.monthKey;
+    const chk = $('monthlyNoticeHideTodayChk');
+    if (chk) chk.checked = false;
+
+    const listEl = $('monthlyNoticeTop3List');
+    if (listEl) {
+      listEl.innerHTML =
+        '<div class="mn-skel-row"></div><div class="mn-skel-row"></div><div class="mn-skel-row"></div>';
+    }
+    openModal('monthlyNoticeModal');
+
+    try {
+      const res = window.CBRanking && window.CBRanking.fetchMonthlyStandings
+        ? await window.CBRanking.fetchMonthlyStandings(info.monthKey)
+        : { ok: false, offline: true };
+      if (!listEl) return;
+      if (!res || !res.ok || !res.monthly) {
+        listEl.innerHTML =
+          '<div class="mn-empty">지금은 오프라인 상태예요. 온라인 연결 시 이번 달 실시간 TOP 3 순위가 표시됩니다 ☕</div>';
+        return;
+      }
+      const rows = (res.monthly.rows || []).slice(0, 3);
+      if (!rows.length) {
+        listEl.innerHTML =
+          '<div class="mn-empty">아직 이번 달 첫 도전자가 없어요! 지금 사천성 1판 클리어로 1위에 올라보세요 🏆</div>';
+        return;
+      }
+      const medals = ['🥇', '🥈', '🥉'];
+      listEl.innerHTML = rows
+        .map((r, i) => {
+          const place = r.dispatch_place ? escapeHtml(r.dispatch_place) : '희망 출장지 미입력';
+          return `
+            <div class="mn-top3-row ${r.is_me ? 'is-me' : ''}">
+              <span class="mn-rank">${medals[i] || `${r.rank_no}위`}</span>
+              <span class="mn-who">
+                <strong>${escapeHtml(r.nickname || '바리스타')}</strong>
+                <small>📍 ${place}</small>
+              </span>
+              <span class="mn-score">${Number(r.monthly_score || 0).toLocaleString()}점</span>
+            </div>`;
+        })
+        .join('');
+    } catch {
+      if (listEl) {
+        listEl.innerHTML =
+          '<div class="mn-empty">지금은 오프라인 상태예요. 온라인 연결 시 이번 달 실시간 TOP 3 순위가 표시됩니다 ☕</div>';
+      }
+    }
   }
 
   async function maybeShowMonthlyWinner() {
@@ -6427,6 +6515,27 @@
         State.save();
       });
     }
+    if ($('monthlyNoticeCloseBtn')) {
+      $('monthlyNoticeCloseBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeMonthlyNoticeModal();
+      });
+    }
+    if ($('monthlyNoticeCloseX')) {
+      $('monthlyNoticeCloseX').addEventListener('click', () => {
+        AudioFX.click();
+        closeMonthlyNoticeModal();
+      });
+    }
+    if ($('monthlyNoticeGoRankBtn')) {
+      $('monthlyNoticeGoRankBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeMonthlyNoticeModal();
+        setRankingTab('monthly', false);
+        openModal('rankingModal');
+        renderRankingModal();
+      });
+    }
     $('rankingRefreshBtn').addEventListener('click', async () => {
       AudioFX.click();
       const btn = $('rankingRefreshBtn');
@@ -7551,6 +7660,7 @@
     window.addEventListener('touchstart', ensureGuardOnGesture, { passive: true });
 
     const DISMISSIBLE_MODALS = [
+      'monthlyNoticeModal',
       'monthlyWinnerModal',
       'gameGuideModal',
       'cafeInfoModal',

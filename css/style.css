@@ -11981,3 +11981,225 @@ body.is-onboarding #openMonthlyEventBtn {
     max-height: clamp(100px, calc(100dvh - 598px), 195px);
   }
 }
+
+/* ==================== 📢 v93 월간 커피부릉 접속 공지 모달 (360px 1화면 컴팩트) ==================== */
+.monthly-notice-card {
+  padding: 14px 13px 13px;
+  gap: 10px;
+}
+
+.monthly-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe27a 0%, #ffb74d 100%);
+  border: 2px solid var(--espresso);
+}
+
+.mn-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mn-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--espresso);
+  color: #fffdf7;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.mn-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: #3b200d;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.mn-dday {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #fffdf7;
+  border: 1.8px solid var(--espresso);
+  color: #b84a00;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mn-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #fff9ec;
+  border: 1.6px solid #e6c589;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5b341c;
+  word-break: keep-all;
+}
+
+.mn-summary-card strong {
+  font-size: 13px;
+  font-weight: 900;
+  color: #4a260e;
+}
+
+.mn-top3-wrap {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1.6px solid #e4d3b4;
+}
+
+.mn-top3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #5b341c;
+}
+
+.mn-month-txt {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8a5a36;
+}
+
+.mn-top3-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mn-top3-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #fdf6e9;
+  border: 1px solid #efe0c6;
+  font-size: 12px;
+}
+
+.mn-top3-row.is-me {
+  background: #fff0c2;
+  border-color: #d99b1e;
+}
+
+.mn-rank {
+  font-size: 15px;
+  text-align: center;
+}
+
+.mn-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mn-who strong,
+.mn-who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mn-who strong {
+  font-size: 12px;
+  font-weight: 900;
+  color: #3b2314;
+}
+
+.mn-who small {
+  font-size: 12px;
+  color: #7c5c43;
+}
+
+.mn-score {
+  font-size: 12px;
+  font-weight: 900;
+  color: #8a4b1e;
+  white-space: nowrap;
+}
+
+.mn-skel-row {
+  height: 36px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #f3e8d6 25%, #fbf5ea 50%, #f3e8d6 75%);
+  background-size: 200% 100%;
+  animation: mnSkelPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mnSkelPulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.mn-empty {
+  padding: 12px 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c5c43;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.mn-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mn-hide-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #5b341c;
+  cursor: pointer;
+}
+
+.mn-hide-today input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #d97706;
+  cursor: pointer;
+}
+
+.mn-btn-row {
+  display: grid;
+  grid-template-columns: 1.55fr 0.75fr;
+  gap: 8px;
+}
+
+.mn-go-btn,
+.mn-close-btn {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
