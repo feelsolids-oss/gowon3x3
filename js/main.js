@@ -5371,6 +5371,9 @@
       + '<div class="monthly-board-head"><span>순위</span><span>바리스타</span><span>희망지 · 사연</span><span>점수</span></div>'
       + '<div class="monthly-board">' + rowHtml + '</div>';
 
+    const helpRows = (cfg.scoreHelp || []).map(function (line) { return '<li>' + line + '</li>'; }).join('');
+    const helpBox = '<details class="monthly-help"><summary>점수는 어떻게 계산되나요?</summary><ul>' + helpRows + '</ul></details>';
+
     const myLine = (myRank ? '내 순위 <strong>' + myRank + '위</strong> / ' : '')
       + '참가 ' + total + '명 · 이번 달 ' + Number(me.monthlyScore || 0).toLocaleString() + '점';
 
@@ -5391,7 +5394,7 @@
       + '<p class="monthly-disclaimer">' + cfg.disclaimer + '</p>'
       + '</form>';
 
-    return head + '<div class="monthly-my-line">' + myLine + '</div>' + form;
+    return head + helpBox + '<div class="monthly-my-line">' + myLine + '</div>' + form;
   }
 
   function renderMonthlyLogCards() {
