@@ -10802,3 +10802,284 @@ summary,
     font-size: 0.63rem;
   }
 }
+
+/* ==================== 🧭 첫 3분 3단계 원클릭 화살표 가이드 (js/main.js · onboardingStep) ==================== */
+.onboard-coach {
+  position: fixed;
+  z-index: 1300;
+  display: none;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: 12px 14px 12px;
+  background: #fffdf7;
+  color: var(--espresso);
+  border: 3px solid var(--espresso);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--espresso), 0 12px 26px rgba(42, 27, 18, 0.3);
+  pointer-events: auto;
+  animation: obCoachPop 0.28s ease-out;
+}
+
+.onboard-coach.is-on {
+  display: block;
+}
+
+.onboard-coach.is-compact {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff3a8 0%, #ffd43b 100%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.oc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.oc-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--espresso);
+  color: #fff3b0;
+  font-size: 0.74rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.oc-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.oc-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--espresso);
+  background: #fff;
+}
+
+.oc-dot.is-done {
+  background: #2f9e53;
+}
+
+.oc-dot.is-now {
+  background: #ffd43b;
+  animation: obDotPulse 1s ease-in-out infinite;
+}
+
+.oc-title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.3;
+  color: #3b2314;
+}
+
+.onboard-coach.is-compact .oc-title {
+  font-size: 1rem;
+}
+
+.oc-desc {
+  margin: 3px 0 9px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #4a3123;
+  word-break: keep-all;
+}
+
+.oc-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.oc-btn {
+  flex: 1 1 0%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2.4px solid var(--espresso);
+  background: var(--cream);
+  color: var(--espresso);
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--espresso);
+}
+
+.oc-btn.is-primary {
+  flex: 1.5 1 0%;
+  background: linear-gradient(180deg, #ffe266 0%, var(--yellow) 100%);
+}
+
+.oc-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--espresso);
+}
+
+.oc-skip {
+  margin-left: auto;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--espresso-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 대상 버튼을 가리키는 바운스 손가락 (말풍선 위쪽 배치 시 👇, 아래쪽 배치 시 👆) */
+.oc-finger {
+  position: absolute;
+  left: var(--oc-finger-x, 50%);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.oc-finger::before {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 30px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 0 rgba(74, 49, 35, 0.45));
+  animation: obFingerBob 0.75s ease-in-out infinite;
+}
+
+.onboard-coach[data-pos='above'] .oc-finger {
+  bottom: -6px;
+}
+
+.onboard-coach[data-pos='above'] .oc-finger::before {
+  content: '👇';
+  top: 4px;
+}
+
+.onboard-coach[data-pos='below'] .oc-finger {
+  top: -6px;
+}
+
+.onboard-coach[data-pos='below'] .oc-finger::before {
+  content: '👆';
+  bottom: 4px;
+}
+
+.onboard-coach[data-pos='none'] .oc-finger {
+  display: none;
+}
+
+.onboard-target-glow {
+  outline: 4px solid #ff6b3d !important;
+  outline-offset: 3px;
+  animation: obGlowPulse 1s ease-in-out infinite !important;
+}
+
+@keyframes obCoachPop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes obFingerBob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: 7px; }
+}
+
+@keyframes obDotPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
+@keyframes obGlowPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 61, 0.65); }
+  50% { box-shadow: 0 0 0 10px rgba(255, 107, 61, 0); }
+}
+
+/* 첫 3분 동안은 3단계 루프(퍼즐 → 로스팅 → 건축)에 집중하도록 부가 메뉴를 숨김 */
+body.is-onboarding #highlandLoungeBar,
+body.is-onboarding #openHallOfFameBtn,
+body.is-onboarding #openDailyMissionBtn,
+body.is-onboarding #floatingRoastBtn,
+body.is-onboarding #floatingTruckBtn {
+  display: none !important;
+}
+
+/* ==================== 📱 모바일 360px 시니어 친화 보완 (하단 네비 · 주요 액션 버튼 터치 영역/대비) ==================== */
+@media (max-width: 400px) {
+  .bottom-nav {
+    gap: 8px;
+    padding: 8px 10px calc(max(env(safe-area-inset-bottom, 0px), 4px) + 10px);
+  }
+
+  .bnav-btn {
+    min-height: 54px;
+    padding: 8px 6px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    color: var(--espresso);
+    font-size: clamp(0.92rem, 4.3vw, 1rem);
+    letter-spacing: -0.02em;
+  }
+
+  .bnav-ico {
+    font-size: 1.3rem;
+  }
+
+  .nav-stage-pill {
+    font-size: 0.74rem;
+    padding: 2px 7px;
+  }
+
+  .nav-dot {
+    font-size: 0.7rem;
+  }
+
+  .app-viewport {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .action-tile-btn {
+    min-height: 68px;
+    gap: 3px;
+  }
+
+  .act-lbl {
+    font-size: 0.86rem;
+    color: #3b2314;
+  }
+
+  .act-ico {
+    font-size: 1.4rem;
+  }
+
+  .act-dot {
+    font-size: 0.68rem;
+  }
+
+  .btn-primary-wide,
+  .btn-secondary-wide,
+  .btn-sage-wide {
+    min-height: 50px;
+    font-size: 0.98rem;
+  }
+
+  .space-tab-btn {
+    min-height: 44px;
+  }
+
+  .tutorial-skip-pill {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+
+  .oc-desc {
+    font-size: 0.92rem;
+  }
+}

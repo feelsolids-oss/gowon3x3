@@ -246,6 +246,8 @@
       surpriseSpotActive: null,
       // 초보자 4단계 인터랙티브 튜토리얼 완료 여부 (기존 진행도가 있는 계정은 load()에서 자동 true 보호)
       tutorialCompleted: false,
+      // 첫 3분 3단계 원클릭 가이드 진행도 (0: ①사천성 1판 / 1: ②원두 로스팅 / 2: ③본채 1단계 건축 / 99: 완료)
+      onboardingStep: 0,
       // 설정 & 오프라인 수익
       muted: false,
       bgmEnabled: true,
@@ -582,12 +584,29 @@
         Object.values(mergedFloor2Equipments).some((v) => v > 0) ||
         Object.keys(mergedTdOwned).length > 0
       );
-      const mergedTutorialCompleted = Boolean(parsed.tutorialCompleted === true || hasExistingProgress);
+      // 3단계 원클릭 가이드 진행도 마이그레이션 방어:
+      //  - 이미 tutorialCompleted === true 인 기존 유저 / 진행 이력이 있는 구버전 세이브 -> 자동 완료(99)
+      //  - 가이드 진행 중(onboardingStep 0~2) 세이브는 첫 클리어 이력이 있어도 완료 처리하지 않고 이어서 진행
+      const rawOnboardingStep = Number(parsed.onboardingStep);
+      const isOnboardingInProgress =
+        parsed.tutorialCompleted !== true &&
+        parsed.onboardingStep !== undefined &&
+        parsed.onboardingStep !== null &&
+        Number.isFinite(rawOnboardingStep) &&
+        rawOnboardingStep >= 0 &&
+        rawOnboardingStep < 3;
+      const mergedTutorialCompleted = Boolean(
+        parsed.tutorialCompleted === true || (hasExistingProgress && !isOnboardingInProgress)
+      );
+      const mergedOnboardingStep = mergedTutorialCompleted
+        ? 99
+        : Math.max(0, Math.min(2, Math.floor(rawOnboardingStep) || 0));
 
       state = {
         ...def,
         ...parsed,
         tutorialCompleted: mergedTutorialCompleted,
+        onboardingStep: mergedOnboardingStep,
         player_id: savedPlayerId,
         buildingStage: mergedBuildingStage,
         deckLevel: migratedDeckLv,
@@ -4536,8 +4555,21 @@
     hasMeaningfulGuestProgress,
     completeTutorial() {
       state.tutorialCompleted = true;
+      state.onboardingStep = 99;
       save();
       return true;
+    },
+    getOnboardingStep() {
+      if (state.tutorialCompleted === true) return 99;
+      const n = Math.floor(Number(state.onboardingStep));
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, 99) : 0;
+    },
+    setOnboardingStep(step) {
+      const n = Math.max(0, Math.min(99, Math.floor(Number(step)) || 0));
+      if (state.onboardingStep === n) return n;
+      state.onboardingStep = n;
+      save();
+      return n;
     },
     applyCloudSaveData,
     ensureWeeklyRecord,

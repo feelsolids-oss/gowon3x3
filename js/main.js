@@ -1768,25 +1768,14 @@
     }
     syncHud();
 
-    // 첫 퍼즐 클리어 후 매장 탭으로 돌아온 신규 유저에게 Step 4 카페 성장 연결 코칭 표시
-    if (
-      isCafe &&
-      !inTitleScreen &&
-      !State.get().tutorialCompleted &&
-      (State.get().clearedStages >= 1 || tutorialRuntimeStep === 35) &&
-      tutorialRuntimeStep !== 4
-    ) {
-      setTimeout(() => {
-        if (activeTab === 'cafe' && !inTitleScreen && !State.get().tutorialCompleted) {
-          openTutorialStep(4);
-        }
-      }, 240);
-    }
+    // 첫 3분 3단계 원클릭 가이드: 탭 전환 직후 현재 화면에 맞는 화살표 코칭으로 즉시 갱신
+    refreshOnboardingGuide();
   }
 
   // ==================== 모달 오픈/클로즈 & 렌더 ====================
   function openModal(id) {
     $(id).classList.remove('hidden');
+    refreshOnboardingGuide();
   }
   function closeModal(id) {
     if (id === 'neighborVisitModal' && Cafe && typeof Cafe.stopNeighborPreview === 'function') {
@@ -1802,6 +1791,7 @@
       guidePausedPuzzle = false;
     }
     $(id).classList.add('hidden');
+    refreshOnboardingGuide();
   }
 
   // ==================== 초보자 4단계 인터랙티브 튜토리얼 & [📖 게임 방법] 가이드북 ====================
@@ -1884,7 +1874,8 @@
       return;
     }
     if (tutorialRuntimeStep === 0) {
-      openTutorialStep(1);
+      // 구 4단계 설명 모달 대신 '첫 3분 3단계 원클릭 화살표 가이드'로 압축 진행
+      refreshOnboardingGuide();
     }
   }
 
@@ -1893,6 +1884,7 @@
     tutorialRuntimeStep = 0;
     clearTutorialVisuals();
     if (State.completeTutorial) State.completeTutorial();
+    refreshOnboardingGuide();
     if (Account) Account.scheduleAutoSave();
     showToast('☕ 튜토리얼을 건너뛰었어요! ⚙️ 설정의 [📖 게임 방법]에서 언제든 다시 볼 수 있어요.');
   }
@@ -1907,6 +1899,350 @@
     launchGoldenConfetti();
     showToast('🚀 커피브루 정식 영업 시작! 사천성으로 원두와 골드를 모아 매장을 키워보세요!');
   }
+
+  // ==================== 🧭 첫 3분 3단계 원클릭 화살표 가이드 ====================
+  // ① 사천성 1판 클리어 → ② 원두 로스팅(메뉴) → ③ 본채 1단계 건축
+  // - 진행도는 CBState.onboardingStep(0~2, 완료 99)에 저장되며 기존 tutorialCompleted 세이브와 완전 호환
+  // - 말풍선은 .app-viewport 폭 안으로 clamp 되어 360px 화면에서도 잘리지 않고, 퍼즐 보드 위에는 띄우지 않음
+  const ONBOARD_DONE_STEP = 99;
+  let onboardCoachEl = null;
+  let onboardGlowTarget = null;
+  let onboardRenderKey = '';
+  let onboardScrollKey = '';
+  let onboardActions = {};
+  let onboardRaf = 0;
+
+  function isOnboardingActive() {
+    if (inTitleScreen || !State || typeof State.getOnboardingStep !== 'function') return false;
+    return !State.get().tutorialCompleted && State.getOnboardingStep() < ONBOARD_DONE_STEP;
+  }
+
+  function getVisibleOnboardEl(selector) {
+    const el = typeof selector === 'string' ? document.querySelector(selector) : selector;
+    if (!el || el.closest('.hidden')) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return null;
+    return el;
+  }
+
+  function ensureOnboardCoachEl() {
+    if (onboardCoachEl) return onboardCoachEl;
+    const el = document.createElement('div');
+    el.id = 'onboardCoach';
+    el.className = 'onboard-coach';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ob-act]');
+      if (!btn) return;
+      const fn = onboardActions[btn.getAttribute('data-ob-act')];
+      if (typeof fn === 'function') fn();
+    });
+    document.body.appendChild(el);
+    onboardCoachEl = el;
+    return el;
+  }
+
+  function setOnboardGlow(target) {
+    if (onboardGlowTarget === target) return;
+    if (onboardGlowTarget) onboardGlowTarget.classList.remove('onboard-target-glow');
+    onboardGlowTarget = target || null;
+    if (onboardGlowTarget) onboardGlowTarget.classList.add('onboard-target-glow');
+  }
+
+  function hideOnboardCoach() {
+    setOnboardGlow(null);
+    onboardRenderKey = '';
+    onboardScrollKey = '';
+    if (onboardCoachEl) onboardCoachEl.classList.remove('is-on');
+  }
+
+  function completeOnboardingGuide() {
+    tutorialRuntimeStep = 0;
+    if (State.completeTutorial) State.completeTutorial();
+    hideOnboardCoach();
+    document.body.classList.remove('is-onboarding');
+    if (AudioFX.gachaSsrFanfare) AudioFX.gachaSsrFanfare();
+    else AudioFX.coin();
+    launchGoldenConfetti();
+    showToast('🎉 첫 3분 가이드 완료! 이제 꾸미기·땅 확장·주간 뽑기까지 마음껏 즐겨보세요!');
+    if (Account) Account.scheduleAutoSave();
+  }
+
+  // 저장된 진행도로부터 단계를 자동 승급 (이미 해낸 단계는 건너뜀)
+  function advanceOnboardingProgress() {
+    const st = State.get();
+    let step = State.getOnboardingStep();
+    if (step === 0 && ((Number(st.clearedStages) || 0) >= 1 || (Number(st.highestStage) || 1) > 1)) {
+      step = State.setOnboardingStep(1);
+      applyProgressiveDisclosure(false); // 첫 클리어 직후 [메뉴] 버튼이 확실히 보이도록 해금 상태 즉시 반영
+      showToast('🎉 ① 사천성 클리어! 원두와 골드를 받았어요. 이제 원두를 볶아 볼까요?');
+    }
+    if (step === 1 && (Number(st.totalRoasts) || 0) >= 1) {
+      step = State.setOnboardingStep(2);
+      showToast('☕ ② 로스팅 완료! 재고가 있으면 판매가가 2배예요. 마지막은 건축!');
+    }
+    if (step === 2 && (Number(st.buildingStage) || 0) >= 1) {
+      completeOnboardingGuide();
+      return ONBOARD_DONE_STEP;
+    }
+    return step;
+  }
+
+  function buildOnboardPlan(step) {
+    const st = State.get();
+    const openIds = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)')).map((m) => m.id);
+    const onlyModal = (id) => openIds.length === 1 && openIds[0] === id;
+    const inCafeDeck = activeTab === 'cafe' && cafeSpaceTab === 'deck';
+    const skip = () => skipOnboardingTutorial();
+    const goPuzzle = () => {
+      AudioFX.click();
+      closeModal('buildModal');
+      closeModal('menuModal');
+      switchTab('puzzle');
+    };
+    const goDeck = () => {
+      AudioFX.click();
+      switchCafeSpaceTab('deck');
+    };
+
+    // 퍼즐 클리어 결과창: 매장 복귀 버튼을 화살표로 안내 (step 1·2)
+    if (step >= 1 && onlyModal('clearModal')) {
+      const t = getVisibleOnboardEl('#clearGoCafeBtn');
+      if (!t) return null;
+      return {
+        key: `${step}:clear`,
+        compact: true,
+        target: t,
+        title: step === 1 ? '② 매장으로 가서 원두를 볶아요!' : '③ 매장으로 가서 건축해요!',
+        actions: {}
+      };
+    }
+
+    // 데크 외 공간(내부 바·지점)에 있으면 데크 복귀 안내
+    if (activeTab === 'cafe' && cafeSpaceTab !== 'deck' && openIds.length === 0) {
+      return {
+        key: `${step}:deckback`,
+        compact: false,
+        target: getVisibleOnboardEl('#spaceTabDeckBtn'),
+        step,
+        title: '먼저 [데크] 화면으로 돌아와요',
+        desc: '첫 3분 가이드는 데크 화면에서 진행돼요.',
+        primary: '🌳 데크로 가기',
+        actions: { primary: goDeck, skip }
+      };
+    }
+
+    if (step === 0) {
+      if (openIds.length > 0 || !inCafeDeck) return null;
+      return {
+        key: '0:cafe',
+        compact: false,
+        target: getVisibleOnboardEl('#tabPuzzleBtn'),
+        step,
+        title: '① 사천성 1판만 깨 볼까요?',
+        desc: '같은 그림 2개를 이으면 사라져요. 한 판만 클리어하면 원두와 골드가 들어와요!',
+        primary: '🧩 지금 시작',
+        secondary: '규칙 보기',
+        actions: {
+          primary: () => {
+            AudioFX.click();
+            openTutorialStep(3);
+          },
+          secondary: () => {
+            AudioFX.click();
+            openTutorialStep(2);
+          },
+          skip
+        }
+      };
+    }
+
+    if (step === 1) {
+      if (onlyModal('menuModal')) {
+        if (menuModalTab !== 'roast') {
+          const tab = getVisibleOnboardEl('#menuTabRoastBtn');
+          if (!tab) return null;
+          return { key: '1:menu-tab', compact: true, target: tab, title: '👆 [로스팅] 탭을 눌러요', actions: {} };
+        }
+        const btn = getVisibleOnboardEl('#menuShopList [data-roast-menu]:not([disabled])');
+        if (!btn) return null;
+        return { key: '1:menu-roast', compact: true, target: btn, scroll: true, title: '👆 눌러서 +8잔 로스팅!', actions: {} };
+      }
+      if (openIds.length > 0 || !inCafeDeck) return null;
+      const roastNeed = 15;
+      if (st.beans < roastNeed) {
+        return {
+          key: '1:cafe-beans',
+          compact: false,
+          target: getVisibleOnboardEl('#tabPuzzleBtn'),
+          step,
+          title: '② 원두가 조금 모자라요',
+          desc: `로스팅에는 🫘${roastNeed}개가 필요해요. 사천성을 한 판 더 깨면 모여요!`,
+          primary: '🧩 사천성 가기',
+          actions: { primary: goPuzzle, skip }
+        };
+      }
+      return {
+        key: '1:cafe',
+        compact: false,
+        target: getVisibleOnboardEl('#openMenuModalBtn'),
+        step,
+        title: '② 원두를 볶아 커피 재고 만들기',
+        desc: '[메뉴]에서 아메리카노 +8잔을 볶아 두면 판매 가격이 2배가 돼요! (🫘15 사용)',
+        primary: '☕ 메뉴 열기',
+        actions: {
+          primary: () => {
+            AudioFX.click();
+            renderMenuModal();
+            openModal('menuModal');
+          },
+          skip
+        }
+      };
+    }
+
+    // step === 2 : 본채 1단계 건축
+    const b1 = BUILDING_STAGES[1];
+    if (onlyModal('buildModal')) {
+      const buildBtn = getVisibleOnboardEl('#buildStageList [data-build-stage="1"]');
+      if (buildBtn && !buildBtn.disabled) {
+        return { key: '2:build-btn', compact: true, target: buildBtn, scroll: true, title: '👆 눌러서 건축 시작!', actions: {} };
+      }
+      const closeBtn = getVisibleOnboardEl('#buildModal [data-close-modal="buildModal"]');
+      if (!closeBtn) return null;
+      return { key: '2:build-short', compact: true, target: closeBtn, title: '자금이 모자라요! 닫고 사천성 1판 더', actions: {} };
+    }
+    if (openIds.length > 0 || !inCafeDeck) return null;
+    if (b1 && (st.beans < b1.beanCost || st.gold < b1.goldCost)) {
+      return {
+        key: '2:cafe-short',
+        compact: false,
+        target: getVisibleOnboardEl('#tabPuzzleBtn'),
+        step,
+        title: '③ 건축 자금을 모아요',
+        desc: `🫘${b1.beanCost} · 🪙${b1.goldCost}G 가 필요해요. (보유 🫘${Math.floor(st.beans)} · 🪙${Math.floor(st.gold)}G) 사천성을 한 판 더!`,
+        primary: '🧩 사천성 가기',
+        actions: { primary: goPuzzle, skip }
+      };
+    }
+    return {
+      key: '2:cafe',
+      compact: false,
+      target: getVisibleOnboardEl('#openBuildModalBtn'),
+      step,
+      title: '③ 본채 1단계 건축하기',
+      desc: '[건축]에서 미니 브루 컨테이너를 지으면 나만의 첫 가게가 완성돼요!',
+      primary: '🏗️ 건축 열기',
+      actions: {
+        primary: () => {
+          AudioFX.click();
+          renderBuildModal();
+          openModal('buildModal');
+        },
+        skip
+      }
+    };
+  }
+
+  function renderOnboardCoach(plan) {
+    const el = ensureOnboardCoachEl();
+    onboardActions = plan.actions || {};
+    if (onboardRenderKey !== plan.key) {
+      onboardRenderKey = plan.key;
+      el.className = `onboard-coach${plan.compact ? ' is-compact' : ''}`;
+      if (plan.compact) {
+        el.innerHTML = `<div class="oc-title">${plan.title}</div><span class="oc-finger" aria-hidden="true"></span>`;
+      } else {
+        const dots = [0, 1, 2].map((i) => `<i class="oc-dot${i < plan.step ? ' is-done' : ''}${i === plan.step ? ' is-now' : ''}"></i>`).join('');
+        el.innerHTML = `
+          <div class="oc-head"><span class="oc-badge">첫 3분 가이드 ${plan.step + 1}/3</span><span class="oc-dots" aria-hidden="true">${dots}</span><button type="button" class="oc-skip" data-ob-act="skip">건너뛰기</button></div>
+          <div class="oc-title">${plan.title}</div>
+          <p class="oc-desc">${plan.desc}</p>
+          <div class="oc-actions">
+            <button type="button" class="oc-btn is-primary" data-ob-act="primary">${plan.primary}</button>
+            ${plan.secondary ? `<button type="button" class="oc-btn" data-ob-act="secondary">${plan.secondary}</button>` : ''}
+          </div>
+          <span class="oc-finger" aria-hidden="true"></span>`;
+      }
+    }
+    el.classList.add('is-on');
+    setOnboardGlow(plan.target);
+
+    if (plan.target && plan.scroll && onboardScrollKey !== plan.key) {
+      onboardScrollKey = plan.key;
+      try {
+        plan.target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } catch (_) {
+        plan.target.scrollIntoView();
+      }
+    }
+    positionOnboardCoach(el, plan);
+  }
+
+  // 말풍선을 대상 버튼 위(공간 부족 시 아래)에 배치하고 .app-viewport 폭 안으로 clamp (360px 잘림 방지)
+  function positionOnboardCoach(el, plan) {
+    const vpEl = document.querySelector('.app-viewport');
+    const vp = vpEl ? vpEl.getBoundingClientRect() : { left: 0, right: window.innerWidth, width: window.innerWidth };
+    const margin = 8;
+    const width = Math.max(220, Math.min(vp.width - margin * 2, plan.compact ? 250 : 330));
+    el.style.width = `${width}px`;
+    const h = el.offsetHeight;
+    const vh = window.innerHeight;
+    const fingerRoom = 34;
+
+    if (!plan.target) {
+      const hud = document.querySelector('.top-hud');
+      const hudBottom = hud && !hud.closest('.hidden') ? hud.getBoundingClientRect().bottom : 56;
+      el.style.left = `${Math.round(vp.left + (vp.width - width) / 2)}px`;
+      el.style.top = `${Math.round(Math.min(vh - h - margin, hudBottom + 8))}px`;
+      el.dataset.pos = 'none';
+      return;
+    }
+
+    const tr = plan.target.getBoundingClientRect();
+    const cx = tr.left + tr.width / 2;
+    const left = Math.max(vp.left + margin, Math.min(cx - width / 2, vp.right - margin - width));
+    const aboveTop = tr.top - h - fingerRoom;
+    const placeAbove = aboveTop >= 52;
+    let top = placeAbove ? aboveTop : tr.bottom + fingerRoom;
+    top = Math.max(margin, Math.min(top, vh - h - margin));
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+    el.dataset.pos = placeAbove ? 'above' : 'below';
+    const fingerX = Math.max(22, Math.min(cx - left, width - 22));
+    el.style.setProperty('--oc-finger-x', `${Math.round(fingerX)}px`);
+  }
+
+  function refreshOnboardingGuide() {
+    if (!State || typeof State.getOnboardingStep !== 'function') return;
+    const active = isOnboardingActive();
+    document.body.classList.toggle('is-onboarding', active);
+    if (!active) {
+      hideOnboardCoach();
+      return;
+    }
+    const step = advanceOnboardingProgress();
+    if (step >= ONBOARD_DONE_STEP) return;
+    const plan = buildOnboardPlan(step);
+    if (!plan) {
+      hideOnboardCoach();
+      return;
+    }
+    renderOnboardCoach(plan);
+  }
+
+  function scheduleOnboardingRefresh() {
+    if (onboardRaf) return;
+    onboardRaf = requestAnimationFrame(() => {
+      onboardRaf = 0;
+      refreshOnboardingGuide();
+    });
+  }
+
+  setInterval(refreshOnboardingGuide, 600);
+  window.addEventListener('resize', scheduleOnboardingRefresh);
+  document.addEventListener('scroll', scheduleOnboardingRefresh, true);
 
   function setGuideSlide(idx) {
     const safeIdx = Math.max(0, Math.min(2, Number(idx) || 0));
