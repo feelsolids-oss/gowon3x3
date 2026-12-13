@@ -5316,47 +5316,35 @@
     openMonthlyEventNoticeModal();
   }
 
-  function buildPodiumTrophySvg(rank) {
-    const pal =
-      rank === 1
-        ? { main: '#ffd43b', dark: '#d98a00', leaf: '#e6a800', num: '#7a3e00' }
-        : rank === 2
-          ? { main: '#dee2e6', dark: '#868e96', leaf: '#adb5bd', num: '#495057' }
-          : { main: '#e6a26c', dark: '#a65d28', leaf: '#c97b42', num: '#5c2c0c' };
-    const sz = rank === 1 ? 66 : 54;
-    return `<svg viewBox="0 0 80 72" width="${sz}" height="${Math.round(sz * 0.9)}" aria-hidden="true">
-      <path d="M16,52 Q4,38 14,16 M64,52 Q76,38 66,16" fill="none" stroke="${pal.leaf}" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 5" />
-      <path d="M24,14 H56 V32 Q56,48 40,50 Q24,48 24,32 Z" fill="${pal.main}" stroke="#4a2c16" stroke-width="2.6" />
-      <path d="M24,20 H15 Q14,34 25,35 M56,20 H65 Q66,34 55,35" fill="none" stroke="${pal.dark}" stroke-width="3" stroke-linecap="round" />
-      <rect x="35" y="49" width="10" height="9" fill="${pal.dark}" stroke="#4a2c16" stroke-width="2" />
-      <rect x="26" y="57" width="28" height="8" rx="3" fill="${pal.main}" stroke="#4a2c16" stroke-width="2.2" />
-      <text x="40" y="36" text-anchor="middle" font-size="16" font-weight="900" fill="${pal.num}">${rank}</text>
-    </svg>`;
-  }
-
   function renderMonthlyNoticePodiumHtml(rows, isOffline) {
     const slots = [
-      { rank: 2, cls: 'is-rank2', ped: 'is-silver', rib: 'is-silver', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
-      { rank: 1, cls: 'is-rank1', ped: 'is-gold', rib: 'is-red', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
-      { rank: 3, cls: 'is-rank3', ped: 'is-bronze', rib: 'is-bronze', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
+      { rank: 2, cls: 'is-rank2', badgeCls: 'is-silver', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
+      { rank: 1, cls: 'is-rank1', badgeCls: 'is-gold', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
+      { rank: 3, cls: 'is-rank3', badgeCls: 'is-bronze', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
     ];
     return slots
       .map((s) => {
         const r = s.row;
+        const scoreNum = r ? Number(r.monthly_score || 0) : 0;
+        const hasEntry = Boolean(r && scoreNum > 0);
         const place = r && r.dispatch_place ? escapeHtml(r.dispatch_place) : (r ? escapeHtml(r.town || '진안군') : '');
         const nick = r ? escapeHtml(r.nickname || '바리스타') : '';
-        const ribbonTxt = r
-          ? `<span class="mn-ped-place">${s.rank}위: ${place}</span><span class="mn-ped-nick">[${nick}]</span>`
-          : `<span class="mn-ped-place">${s.rank}위: ${isOffline ? '오프라인' : '도전자 모집 중!'}</span>`;
-        const scoreTxt = r ? `${Number(r.monthly_score || 0).toLocaleString()}점` : '도전 대기';
+        let nameplateHtml = '';
+        if (hasEntry) {
+          if (s.rank === 1) {
+            nameplateHtml = `<span class="mn-slot-l1">[1위] ${place}</span><span class="mn-slot-l2">${nick}</span>`;
+          } else {
+            nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${nick}</span><span class="mn-slot-l2">(${place})</span>`;
+          }
+        } else {
+          nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${isOffline ? '오프라인' : '도전자 모집'}</span>`;
+        }
+        const scoreTxt = hasEntry ? `${scoreNum.toLocaleString()}점` : '첫 도전 대기!';
         return `
-          <div class="mn-podium-col ${s.cls}">
-            <div class="mn-trophy-wrap">${buildPodiumTrophySvg(s.rank)}</div>
-            <div class="mn-pedestal ${s.ped}">
-              <div class="mn-ped-ribbon ${s.rib}">${ribbonTxt}</div>
-              <div class="mn-ped-score">${scoreTxt}</div>
-              <div class="mn-ped-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
-            </div>
+          <div class="mn-slot ${s.cls}">
+            <div class="mn-slot-badge ${s.badgeCls}">${nameplateHtml}</div>
+            <div class="mn-slot-score">${scoreTxt}</div>
+            <div class="mn-slot-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
           </div>`;
       })
       .join('');

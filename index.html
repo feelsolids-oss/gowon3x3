@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261213q" />
+  <link rel="stylesheet" href="css/style.css?v=20261213r" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -2143,120 +2143,33 @@
     </div>
   </div>
 
-  <!-- ==================== 모달 9-D: 🏆 냥코 스타일 시상대형 월간 커피부릉 접속 공지 (실시간 TOP 3) ==================== -->
+  <!-- ==================== 모달 9-D: 🏆 일러스트 하이브리드 월간 커피부릉 접속 공지 (실시간 TOP 3) ==================== -->
   <div id="monthlyNoticeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="monthlyNoticeTitle">
-    <div class="modal-card monthly-notice-card mn-podium-shell">
-      <!-- 상단 파티 가랜드 & 떠다니는 색종이 장식 (pointer-events: none) -->
-      <div class="mn-bunting" aria-hidden="true">
-        <svg viewBox="0 0 400 36" preserveAspectRatio="none">
-          <path d="M0,4 Q95,30 175,6" fill="none" stroke="#6b4226" stroke-width="2" />
-          <polygon points="10,7 28,12 16,25" fill="#ff6b6b" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="36,13 55,16 44,30" fill="#ffd43b" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="65,17 85,18 75,32" fill="#51cf66" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="95,18 115,17 106,31" fill="#4dabf7" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="124,15 144,12 136,26" fill="#ff922b" stroke="#5b341c" stroke-width="1.2" />
-          <path d="M225,6 Q305,30 400,4" fill="none" stroke="#6b4226" stroke-width="2" />
-          <polygon points="256,12 276,15 264,26" fill="#ff922b" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="285,17 305,18 294,31" fill="#4dabf7" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="315,18 335,17 325,32" fill="#51cf66" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="345,16 364,13 356,30" fill="#ffd43b" stroke="#5b341c" stroke-width="1.2" />
-          <polygon points="372,12 390,7 384,25" fill="#ff6b6b" stroke="#5b341c" stroke-width="1.2" />
-        </svg>
-      </div>
-      <div class="mn-confetti-layer" aria-hidden="true">
-        <span class="mn-cf c1"></span><span class="mn-cf c2"></span><span class="mn-cf c3"></span>
-        <span class="mn-cf c4"></span><span class="mn-cf c5"></span><span class="mn-cf c6"></span>
-        <span class="mn-cf c7"></span><span class="mn-cf c8"></span>
-      </div>
+    <div class="mn-hybrid-wrap">
+      <h2 id="monthlyNoticeTitle" class="mn-sr-only">커피부릉이 간다! 월간 랭킹 TOP 3</h2>
+      <div class="mn-illust-stage">
+        <!-- 우측 상단 X 원형 투명 닫기 영역 -->
+        <button id="monthlyNoticeCloseX" class="mn-hit-close" type="button" aria-label="공지 닫기"></button>
 
-      <!-- 우측 상단 원형 X 닫기 버튼 -->
-      <button id="monthlyNoticeCloseX" class="mn-close-x" type="button" aria-label="닫기">✕</button>
+        <!-- 중앙 3단 시상대 실시간 오버레이 (2위 좌 · 1위 중앙 · 3위 우) -->
+        <div id="monthlyNoticePodium" class="mn-podium-overlay" aria-live="polite"></div>
 
-      <!-- 상단 타이틀 & 리본 -->
-      <div class="mn-podium-header">
-        <div class="mn-brand-sub">커피브루 &amp; 진안고원 사천성</div>
-        <h2 id="monthlyNoticeTitle" class="mn-hero-title">🚚 커피부릉이 간다! 월간 랭킹 TOP 3 🚚</h2>
-        <div class="mn-ribbon-banner">
-          <span>이번 달 1등의 학교·직장·마을로 실제 커피부릉 트럭이 출동한다! ☕</span>
+        <!-- 하단 갈색 알약 바 D-Day 오버레이 -->
+        <div class="mn-timer-overlay">
+          <span id="monthlyNoticeTimerText">⏱️ 남은 시간: D-0 (매월 말일 24:00 마감!)</span>
         </div>
+
+        <!-- 하단 좌측 노란 버튼 / 우측 연두 버튼 투명 클릭 영역 -->
+        <button id="monthlyNoticeGoRankBtn" class="mn-hit-btn is-gold" type="button">
+          <span class="mn-hit-btn-label">내 출장지 등록하기</span>
+        </button>
+        <button id="monthlyNoticeGoPuzzleBtn" class="mn-hit-btn is-green" type="button">
+          <span class="mn-hit-btn-label">사천성 도전하기!</span>
+        </button>
       </div>
 
-      <!-- 중앙 3단 시상대 (2위 좌측 · 1위 중앙 · 3위 우측) -->
-      <div id="monthlyNoticePodium" class="mn-podium-stage" aria-live="polite">
-        <div class="mn-podium-col is-rank2">
-          <div class="mn-trophy-wrap" aria-hidden="true">🥈</div>
-          <div class="mn-pedestal is-silver">
-            <div class="mn-ped-ribbon is-silver">2위: 불러오는 중...</div>
-            <div class="mn-ped-score">-</div>
-            <div class="mn-ped-reward">럭키 가챠 10회권<br />+ 원두 500개</div>
-          </div>
-        </div>
-        <div class="mn-podium-col is-rank1">
-          <div class="mn-trophy-wrap" aria-hidden="true">🏆</div>
-          <div class="mn-pedestal is-gold">
-            <div class="mn-ped-ribbon is-red">1위: 불러오는 중...</div>
-            <div class="mn-ped-score">-</div>
-            <div class="mn-ped-reward is-gold-reward">🚚 실제 커피차<br />출동 확정 대기!</div>
-          </div>
-        </div>
-        <div class="mn-podium-col is-rank3">
-          <div class="mn-trophy-wrap" aria-hidden="true">🥉</div>
-          <div class="mn-pedestal is-bronze">
-            <div class="mn-ped-ribbon is-bronze">3위: 불러오는 중...</div>
-            <div class="mn-ped-score">-</div>
-            <div class="mn-ped-reward">럭키 가챠 5회권<br />+ 원두 300개</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 하단 좌·우 캐릭터 연출 (좌: 커피부릉 트럭 / 우: 힙망이 & 빠망이 + 말풍선) -->
-      <div class="mn-mascots-strip" aria-hidden="true">
-        <div class="mn-truck-mini">
-          <svg viewBox="0 0 88 54" width="66" height="40">
-            <rect x="6" y="14" width="54" height="30" rx="6" fill="#ffe066" stroke="#4a2c16" stroke-width="2.5" />
-            <rect x="14" y="6" width="32" height="10" rx="4" fill="#6b3e1e" stroke="#4a2c16" stroke-width="2" />
-            <text x="30" y="13.5" text-anchor="middle" font-size="7" font-weight="900" fill="#fffdf7">커피부릉</text>
-            <rect x="13" y="20" width="26" height="14" rx="3" fill="#fffdf7" stroke="#4a2c16" stroke-width="2" />
-            <path d="M60,20 L76,20 Q82,20 82,27 L82,44 L60,44 Z" fill="#ffd43b" stroke="#4a2c16" stroke-width="2.5" />
-            <rect x="64" y="24" width="13" height="10" rx="2" fill="#d0ebff" stroke="#4a2c16" stroke-width="1.8" />
-            <circle cx="24" cy="45" r="7" fill="#3b2314" stroke="#fffdf7" stroke-width="2" />
-            <circle cx="70" cy="45" r="7" fill="#3b2314" stroke="#fffdf7" stroke-width="2" />
-          </svg>
-        </div>
-        <div class="mn-mascot-right">
-          <div class="mn-speech">우리 동네·학교에 커피차 부르자! ☕🚚</div>
-          <div class="mn-mascot-pair">
-            <svg viewBox="0 0 74 44" width="58" height="34">
-              <!-- 힙망이 미니 배지 -->
-              <circle cx="22" cy="24" r="15" fill="#7c6a5c" stroke="#3b2314" stroke-width="2.2" />
-              <ellipse cx="14" cy="10" rx="4" ry="8" fill="#5c4b3e" stroke="#3b2314" stroke-width="2" />
-              <ellipse cx="30" cy="10" rx="4" ry="8" fill="#5c4b3e" stroke="#3b2314" stroke-width="2" />
-              <path d="M12,17 L32,17 L30,10 L14,10 Z" fill="#e03131" stroke="#3b2314" stroke-width="1.8" />
-              <circle cx="17" cy="23" r="2.2" fill="#2b1810" />
-              <circle cx="27" cy="23" r="2.2" fill="#2b1810" />
-              <ellipse cx="22" cy="30" rx="7" ry="4.5" fill="#f3e5d8" stroke="#3b2314" stroke-width="1.5" />
-              <!-- 빠망이 미니 배지 -->
-              <ellipse cx="55" cy="26" rx="12" ry="14" fill="#fa5252" stroke="#3b2314" stroke-width="2.2" />
-              <path d="M55,12 Q50,5 46,9 M55,12 Q60,5 64,9" fill="none" stroke="#37b24d" stroke-width="2.6" stroke-linecap="round" />
-              <circle cx="51" cy="24" r="2" fill="#2b1810" />
-              <circle cx="59" cy="24" r="2" fill="#2b1810" />
-              <path d="M51,30 Q55,34 59,30" fill="none" stroke="#2b1810" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      <!-- 남은 시간 바 -->
-      <div class="mn-timer-bar">
-        <span id="monthlyNoticeTimerText">⏱️ 남은 시간: D-0 (매월 말일 24:00 마감!)</span>
-      </div>
-
-      <!-- 하단 액션 버튼 2개 + 오늘 하루 보지 않기 -->
-      <div class="mn-footer">
-        <div class="mn-btn-row">
-          <button id="monthlyNoticeGoRankBtn" class="mn-btn-gold" type="button">🚚 내 출장지 등록하기</button>
-          <button id="monthlyNoticeGoPuzzleBtn" class="mn-btn-green" type="button">🧩 사천성 도전하기!</button>
-        </div>
+      <!-- 배경 액자 바로 아래 하단 바: 오늘 하루 보지 않기 -->
+      <div class="mn-below-bar">
         <label class="mn-hide-today">
           <input id="monthlyNoticeHideTodayChk" type="checkbox" />
           <span>오늘 하루 보지 않기</span>
@@ -2301,6 +2214,6 @@
   <script src="js/interior.js?v=20261209d"></script>
   <script src="js/franchise.js?v=20261209d"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261213q"></script>
+  <script src="js/main.js?v=20261213r"></script>
 </body>
 </html>
