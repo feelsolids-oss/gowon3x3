@@ -1779,8 +1779,8 @@
         const selectCols = resolvedRankingSelectCols || EXT_COLS;
         const weekKeysToFetch = season === 'current' && prevWeekKey !== weekKey ? [weekKey, prevWeekKey] : [weekKey];
 
-        const runSinglePair = async (cols, queryTownView) => {
-          const rankingsQuery = client
+        const runRankingsQuery = async (cols) =>
+          client
             .from('gowon_rankings')
             .select(cols)
             .in('week_key', weekKeysToFetch)
@@ -1788,34 +1788,22 @@
             .order('max_stage', { ascending: false })
             .limit(250);
 
-          const townsQuery = queryTownView
-            ? client.from('gowon_town_standings').select(TOWN_EXT_COLS).eq('week_key', weekKey)
-            : Promise.resolve({ data: null, error: null, skipped: true });
-
-          return Promise.all([rankingsQuery, townsQuery]);
-        };
-
         try {
-          let [rankRes, townRes] = await withTimeout(runSinglePair(selectCols, !useTownViewFallback));
+          let rankRes = await withTimeout(runRankingsQuery(selectCols));
 
           if (rankRes.error && isMissingColumnError(rankRes.error)) {
             if (selectCols === EXT_COLS) {
               resolvedRankingSelectCols = EXT_COLS_NO_SNAP;
-              [rankRes, townRes] = await withTimeout(runSinglePair(EXT_COLS_NO_SNAP, !useTownViewFallback && Boolean(townRes.error)));
+              rankRes = await withTimeout(runRankingsQuery(EXT_COLS_NO_SNAP));
             }
             if (rankRes.error && isMissingColumnError(rankRes.error)) {
               resolvedRankingSelectCols = BASE_COLS;
-              [rankRes, townRes] = await withTimeout(runSinglePair(BASE_COLS, false));
+              rankRes = await withTimeout(runRankingsQuery(BASE_COLS));
             }
           }
 
-          if (townRes && townRes.error && isMissingColumnError(townRes.error)) {
-            useTownViewFallback = true;
-            townRes = { data: null, error: null, skipped: true };
-          }
-
-          if (rankRes.error || (townRes && townRes.error)) {
-            throw new Error((rankRes.error || townRes.error).message);
+          if (rankRes.error) {
+            throw new Error(rankRes.error.message);
           }
 
           const normalizeRow = (r) => ({
@@ -1893,10 +1881,7 @@
             (stProf && stProf.registered && (stProf.town || stProf.region)) ||
             '';
 
-          const towns =
-            townRes && Array.isArray(townRes.data)
-              ? normalizeAndSortTownStandings(townRes.data, myTown)
-              : computeTownStandingsFromRows(scoredTargetRows, myTown);
+          const towns = computeTownStandingsFromRows(scoredTargetRows, myTown);
 
           let prevChampion = null;
           let prevTopTown = null;

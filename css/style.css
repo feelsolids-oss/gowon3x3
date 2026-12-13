@@ -11774,18 +11774,53 @@ body.is-onboarding #floatingTruckBtn {
   z-index: 1400;
 }
 
+.modal-tabs-2,
 .modal-tabs-4 {
   display: grid !important;
   grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 
+.modal-tabs-2 > .modal-tab-btn,
 .modal-tabs-4 > .modal-tab-btn,
 .monthly-sub-tabs > .modal-tab-btn,
 #rankingModal .modal-tab-btn {
   min-height: 44px;
   font-size: max(12px, 0.75rem);
   padding: 6px 8px;
+}
+
+.rank-weekly-perk-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1.8px solid #d99b1e;
+  background: linear-gradient(135deg, #fffdf4 0%, #fff1c2 100%);
+  color: var(--espresso);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.rank-weekly-perk-banner .rwp-ico {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.rank-indiv-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rank-indiv-actions .rank-like-btn {
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 12px;
 }
 
 #rankingModal .modal-close,

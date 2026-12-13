@@ -75,7 +75,7 @@
   let furnitureModalTab = 'shop'; // 'shop' | 'special'
   let furnitureShopFilter = 'all'; // 'all' | 'seating' | 'zone' | 'landscape' | 'signature'
   let gachaModalTab = 'pull'; // 'pull' | 'stamp'
-  let rankingModalTab = 'indiv'; // 'indiv' | 'region' | 'cafe' | 'monthly'
+  let rankingModalTab = 'indiv'; // 'indiv' | 'monthly'
   let monthlySubTab = 'board'; // 'board' | 'log'
   let rankingSeasonView = 'current'; // 'current' | 'prev'
   let accountModalTab = 'register'; // 'register' | 'login'
@@ -4679,13 +4679,12 @@
   }
 
   function setRankingTab(tab, reloadRemote = false) {
-    rankingModalTab = tab;
-    $('rankTabIndivBtn').classList.toggle('active', tab === 'indiv');
-    $('rankTabRegionBtn').classList.toggle('active', tab === 'region');
-    $('rankTabCafeBtn').classList.toggle('active', tab === 'cafe');
-    if ($('rankTabMonthlyBtn')) $('rankTabMonthlyBtn').classList.toggle('active', tab === 'monthly');
-    if ($('monthlySubTabs')) $('monthlySubTabs').classList.toggle('hidden', tab !== 'monthly');
-    if (tab === 'monthly') {
+    const safeTab = tab === 'monthly' ? 'monthly' : 'indiv';
+    rankingModalTab = safeTab;
+    if ($('rankTabIndivBtn')) $('rankTabIndivBtn').classList.toggle('active', safeTab === 'indiv');
+    if ($('rankTabMonthlyBtn')) $('rankTabMonthlyBtn').classList.toggle('active', safeTab === 'monthly');
+    if ($('monthlySubTabs')) $('monthlySubTabs').classList.toggle('hidden', safeTab !== 'monthly');
+    if (safeTab === 'monthly') {
       if ($('rankingTabDesc')) {
         $('rankingTabDesc').textContent = CBConfig.MONTHLY_EVENT_CONFIG.resetNote;
       }
@@ -4780,9 +4779,14 @@
 
     if (rankingModalTab === 'indiv') {
       $('rankingTabDesc').textContent = isPrevSeason
-        ? `👑 지난주(${data.weekKey}) 진안고원 사천성 최종 누적 점수 TOP 50 명예 기록입니다!`
-        : '매주 월요일 00시(KST) 새 시즌 시작! 진안고원 사천성 주간 누적 점수 TOP 50 순위입니다.';
+        ? `👑 지난주(${data.weekKey}) 진안고원 사천성 최종 개인 순위 TOP 50 명예 기록입니다!`
+        : '매주 월요일 00시(KST) 초기화! 이번 주 최고 단일 판 점수로 겨루는 개인전 순위입니다.';
       const seasonBarHtml = buildSeasonSwitchHtml();
+      const weeklyPerkBannerHtml = `
+        <div class="rank-weekly-perk-banner">
+          <span class="rwp-ico" aria-hidden="true">👑</span>
+          <span class="rwp-txt">이번 주 1등 특전: 다음 주 럭키 캡슐 <strong>한정 SSR 동상 모델</strong>로 선정!</span>
+        </div>`;
 
       if (!data.individual || data.individual.length === 0) {
         const prevChampLine = data.prevChampion && !isPrevSeason
@@ -4790,6 +4794,7 @@
           : '';
         el.innerHTML = `
           ${seasonBarHtml}
+          ${weeklyPerkBannerHtml}
           <article class="list-card rank-new-week-card">
             <div class="lc-top">
               <span class="lc-title">${isPrevSeason ? '📋 지난주 기록 없음' : `🌅 새 주간 시즌(${escapeHtml(curWk)}) 시작!`}</span>
@@ -4813,23 +4818,32 @@
           </article>`;
         bindSeasonSwitchEvents();
       } else {
+        const cheerSt = State.getDailyCheerStatus ? State.getDailyCheerStatus() : { used: 0, max: 5, remaining: 5 };
         const rowsHtml = data.individual
-          .map(
-            (row, idx) => `
+          .map((row, idx) => {
+            const likedToday = State.hasLikedCafeToday ? State.hasLikedCafeToday(row.player_id) : false;
+            const isOutOfCheers = !row.isMe && !likedToday && cheerSt.remaining <= 0;
+            const cheerBtnHtml = row.isMe
+              ? ''
+              : `<button class="rank-like-btn ${likedToday ? 'liked' : ''}" type="button" data-like-player="${escapeHtml(row.player_id)}" data-like-week="${escapeHtml(row.week_key || curWk)}" ${likedToday || isOutOfCheers ? 'disabled' : ''}>${likedToday ? '💗 완료' : isOutOfCheers ? '🔒 마감' : `💗 응원${row.likes_count > 0 ? ` ${row.likes_count}` : ''}`}</button>`;
+            return `
               <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
                 <div class="lc-top">
-                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
+                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">[${escapeHtml(row.town)}]</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
                   <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
                 </div>
                 <div class="rank-indiv-bottom">
                   <span class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
-                  <button class="rank-visit-btn ${row.isMe ? 'is-me' : ''}" type="button" data-visit-list="indiv" data-visit-idx="${idx}">${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
+                  <div class="rank-indiv-actions">
+                    <button class="rank-visit-btn ${row.isMe ? 'is-me' : ''}" type="button" data-visit-list="indiv" data-visit-idx="${idx}">${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
+                    ${cheerBtnHtml}
+                  </div>
                 </div>
-              </article>`
-          )
+              </article>`;
+          })
           .join('');
 
-        el.innerHTML = `${seasonBarHtml}${rowsHtml}`;
+        el.innerHTML = `${seasonBarHtml}${weeklyPerkBannerHtml}${rowsHtml}`;
         bindSeasonSwitchEvents();
 
         el.querySelectorAll('[data-visit-list="indiv"]').forEach((btn) => {
@@ -4839,6 +4853,32 @@
             if (row) {
               AudioFX.click();
               openNeighborVisitModal(row);
+            }
+          });
+        });
+
+        el.querySelectorAll('[data-like-player]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const targetId = btn.getAttribute('data-like-player');
+            const targetWeek = btn.getAttribute('data-like-week');
+            btn.disabled = true;
+            const res = await Ranking.likeCafe(targetId, targetWeek);
+            if (!res.ok) {
+              AudioFX.wrong();
+              showToast(res.reason);
+              drawRankingList(cachedRankingData);
+              return;
+            }
+            if (res.allClearBonus > 0) AudioFX.fanfare();
+            else AudioFX.coin();
+            incrementCachedLikes(targetId);
+            syncUI();
+            if (Account) Account.scheduleAutoSave();
+            drawRankingList(cachedRankingData);
+            if (res.allClearBonus > 0) {
+              showToast(`🎉 오늘의 응원 5/5 올클리어! 🪙 +${res.totalGoldGain.toLocaleString()}G (보너스 +1,000G) · 🫘 원두 +${res.beansGain}개!`);
+            } else {
+              showToast(`💗 이웃 카페 응원 완료! 🪙 +${res.goldGain}G · 🫘 원두 +${res.beansGain}개 지급 (${res.used}/${res.max})`);
             }
           });
         });
@@ -4870,204 +4910,6 @@
         }
         footerEl.classList.remove('hidden');
       }
-    } else if (rankingModalTab === 'region') {
-      $('rankingTabDesc').textContent = isPrevSeason
-        ? `👑 지난주(${data.weekKey}) 진안군 11개 읍·면 상위 3인 평균 최종 순위입니다!`
-        : '🏘️ 각 읍·면 상위 3명의 평균 점수로 공정하게 겨룹니다! (3명 미만 시 빈자리는 0점 계산 · 매주 월요일 00시 초기화)';
-      if (footerEl) footerEl.classList.add('hidden');
-      const seasonBarHtml = buildSeasonSwitchHtml();
-
-      const towns = Array.isArray(data.towns) ? data.towns : [];
-      const myTownRow = towns.find((t) => t.hasMe) || null;
-      let inviteBannerHtml = '';
-      if (myTownRow && (myTownRow.participant_count || 0) < 3) {
-        const curCnt = Number(myTownRow.participant_count) || 0;
-        const needCnt = Math.max(1, 3 - curCnt);
-        const bannerMsg =
-          curCnt > 0
-            ? `🌱 <strong>[${escapeHtml(myTownRow.town)}]</strong> 대표 ${curCnt}/3명 출전 중! 이웃 <strong>${needCnt}명</strong> 더 합류 시 전력 완성!`
-            : `☕ <strong>[${escapeHtml(myTownRow.town)}]</strong> 첫 대표 출전 대기 중! 이웃과 함께 3인 대표팀을 꾸려보세요`;
-        inviteBannerHtml = `
-          <div class="town-invite-callout">
-            <span class="tic-text">${bannerMsg}</span>
-            <button type="button" class="town-invite-btn" data-open-town-invite="${escapeHtml(myTownRow.town)}">📤 동네 이웃 초대</button>
-          </div>`;
-      } else if (!myTownRow && towns.some((t) => (t.participant_count || 0) < 3)) {
-        inviteBannerHtml = `
-          <div class="town-invite-callout is-soft">
-            <span class="tic-text">🏘️ 우리 읍·면 이웃과 3인 대표팀을 꾸려 평균 점수 1위에 도전해 보세요!</span>
-            <button type="button" class="town-invite-btn" data-open-town-invite="">📤 동네 이웃 초대</button>
-          </div>`;
-      }
-
-      const cardsHtml = towns
-        .map((r, idx) => {
-          const count = Math.max(0, Number(r.participant_count) || 0);
-          const avgScore = Math.max(0, Number(r.avg_score ?? r.top3_avg_score) || 0);
-          const aceScore = Math.max(0, Number(r.ace_score) || 0);
-          const top3Names =
-            Array.isArray(r.top3_nicknames) && r.top3_nicknames.length > 0
-              ? r.top3_nicknames
-              : count > 0 && r.ace_nickname
-                ? [r.ace_nickname]
-                : [];
-
-          let rosterBadgeHtml = '';
-          let footHtml = '';
-
-          if (count >= 3) {
-            rosterBadgeHtml = `<span class="town-roster-badge is-full">🔥 정예 3인 완성 (총 ${count}명 참여)</span>`;
-            footHtml = `
-              <div class="town-card-foot">
-                <span class="town-top3-names">👑 상위 3인: <strong>${top3Names.map(escapeHtml).join(' · ')}</strong></span>
-              </div>`;
-          } else if (count >= 1) {
-            const need = 3 - count;
-            rosterBadgeHtml = `<span class="town-roster-badge is-growing">🌱 대표 ${count}/3명 출전 중 (${need}명 더 합류 시 전력 완성!)</span>`;
-            footHtml = `
-              <div class="town-card-foot">
-                <span class="town-top3-names">☕ 출전 대표: <strong>${top3Names.map(escapeHtml).join(' · ')}</strong>${aceScore > 0 ? ` <span class="town-ace-sub">(에이스 ${aceScore.toLocaleString()}점)</span>` : ''}</span>
-                ${r.hasMe ? `<button type="button" class="town-invite-btn is-inline" data-open-town-invite="${escapeHtml(r.town)}">📤 동네 이웃 초대</button>` : ''}
-              </div>`;
-          } else {
-            rosterBadgeHtml = '<span class="town-roster-badge is-empty">☕ 첫 대표 바리스타 대기 중</span>';
-            if (r.hasMe) {
-              footHtml = `
-                <div class="town-card-foot">
-                  <span class="town-top3-names is-muted">사천성 1판 클리어 시 첫 대표로 등록돼요!</span>
-                  <button type="button" class="town-invite-btn is-inline" data-open-town-invite="${escapeHtml(r.town)}">📤 동네 이웃 초대</button>
-                </div>`;
-            }
-          }
-
-          return `
-            <article class="list-card town-rank-card ${r.hasMe ? 'done is-my-town' : ''} ${count === 0 ? 'is-waiting-town' : ''}">
-              <div class="lc-top town-lc-top">
-                <span class="lc-title town-lc-title">${medalBadgeHtml(idx)}<span>${escapeHtml(r.town)}</span>${r.hasMe ? '<em class="town-me-chip">우리 동네</em>' : ''}</span>
-                <span class="lc-tag town-avg-tag ${r.hasMe ? 'ok' : ''}">평균 ${avgScore.toLocaleString()}점</span>
-              </div>
-              <div class="town-roster-row">${rosterBadgeHtml}</div>
-              ${footHtml}
-            </article>`;
-        })
-        .join('');
-
-      el.innerHTML = `${seasonBarHtml}${ !isPrevSeason ? inviteBannerHtml : '' }${cardsHtml}`;
-      bindSeasonSwitchEvents();
-
-      el.querySelectorAll('[data-open-town-invite]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          openShareQrModal();
-        });
-      });
-    } else {
-      const cheerSt = State.getDailyCheerStatus
-        ? State.getDailyCheerStatus()
-        : { remaining: 5, max: 5, used: 0 };
-      $('rankingTabDesc').textContent =
-        `이웃 카페를 구경하고 응원해 보세요! (오늘 남은 응원 ${cheerSt.remaining}/${cheerSt.max} · 응원당 🪙500G+🫘3개, 5회 완료 +1,000G)`;
-      if (footerEl) footerEl.classList.add('hidden');
-
-      const buildCafeCardHtml = (row, idx, listKey) => {
-        const likedToday = State.hasLikedCafeToday(row.player_id);
-        const stageLabel = Ranking.getBuildStageLabel(row.build_level);
-        const isOutOfCheers = !row.isMe && !likedToday && cheerSt.remaining <= 0;
-        const btnLabel = row.isMe
-          ? `♥ ${row.likes_count}`
-          : likedToday
-            ? `♥ 완료 (${row.likes_count})`
-            : `♥ ${row.likes_count}`;
-        const leadBadge = row.isNpcShowcase
-          ? '<span class="rank-showcase-badge">✨ 시범 매장</span>'
-          : medalBadgeHtml(idx);
-
-        return `
-          <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
-            <div class="lc-top">
-              <span class="lc-title">${leadBadge}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">${escapeHtml(row.town)}</span>${escapeHtml(row.nickname)}${row.isMe ? ' (내 카페)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
-              <span class="lc-tag ${row.isMe ? 'ok' : ''}">✨ ${row.cafe_vibe.toLocaleString()}</span>
-            </div>
-            <div class="rank-cafe-bottom">
-              <span class="lc-desc">🏗️ ${escapeHtml(stageLabel)} · 📐 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
-              <div class="rank-row-actions">
-                <button
-                  class="rank-visit-btn ${row.isMe ? 'is-me' : ''}"
-                  type="button"
-                  data-visit-list="${listKey}"
-                  data-visit-idx="${idx}"
-                >${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
-                <button
-                  class="rank-like-btn ${likedToday ? 'is-liked' : ''}"
-                  type="button"
-                  data-like-player="${escapeHtml(row.player_id)}"
-                  data-like-week="${escapeHtml(row.week_key)}"
-                  ${row.isMe || likedToday || isOutOfCheers ? 'disabled' : ''}
-                >${btnLabel}</button>
-              </div>
-            </div>
-          </article>`;
-      };
-
-      const cafeCardsHtml =
-        data.cafes && data.cafes.length > 0
-          ? data.cafes.map((row, idx) => buildCafeCardHtml(row, idx, 'cafe')).join('')
-          : '<article class="list-card"><p class="lc-desc">등록된 이웃 카페가 아직 없어요! 아래 진안군 NPC 시범 쇼케이스 카페를 구경하고 응원해 보세요 ☕</p></article>';
-
-      const showcases = Array.isArray(data.showcases) ? data.showcases : [];
-      const showcaseHtml =
-        showcases.length > 0
-          ? `
-            <div class="rank-showcase-divider">
-              <span>🌟 진안군 NPC 시범 쇼케이스 카페</span>
-              <span>언제든 방문 &amp; 응원 가능!</span>
-            </div>
-            ${showcases.map((row, idx) => buildCafeCardHtml(row, idx, 'showcase')).join('')}
-          `
-          : '';
-
-      el.innerHTML = `${cafeCardsHtml}${showcaseHtml}`;
-
-      el.querySelectorAll('[data-visit-list]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const listKey = btn.getAttribute('data-visit-list');
-          const idx = Number(btn.getAttribute('data-visit-idx'));
-          const source = listKey === 'showcase' ? showcases : data.cafes || [];
-          const row = source[idx];
-          if (row) {
-            AudioFX.click();
-            openNeighborVisitModal(row);
-          }
-        });
-      });
-
-      el.querySelectorAll('[data-like-player]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const targetId = btn.getAttribute('data-like-player');
-          const targetWeek = btn.getAttribute('data-like-week');
-          btn.disabled = true;
-          const res = await Ranking.likeCafe(targetId, targetWeek);
-          if (!res.ok) {
-            AudioFX.wrong();
-            showToast(res.reason);
-            drawRankingList(cachedRankingData);
-            return;
-          }
-          if (res.allClearBonus > 0) {
-            AudioFX.fanfare();
-          } else {
-            AudioFX.coin();
-          }
-          incrementCachedLikes(targetId);
-          syncUI();
-          if (Account) Account.scheduleAutoSave();
-          drawRankingList(cachedRankingData);
-          if (res.allClearBonus > 0) {
-            showToast(`🎉 오늘의 응원 5/5 올클리어! 🪙 +${res.totalGoldGain.toLocaleString()}G (보너스 +1,000G) · 🫘 원두 +${res.beansGain}개!`);
-          } else {
-            showToast(`💗 이웃 카페 응원 완료! 🪙 +${res.goldGain}G · 🫘 원두 +${res.beansGain}개 지급 (${res.used}/${res.max})`);
-          }
-        });
-      });
     }
   }
 
@@ -6532,8 +6374,6 @@
 
     // 진안군 3탭 랭킹 & 간편 아이디 연동 (미로그인 시 랭킹 등록 -> 간편 아이디 만들기 모달 즉시 오픈)
     $('rankTabIndivBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('indiv', true); });
-    $('rankTabRegionBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('region', true); });
-    $('rankTabCafeBtn').addEventListener('click', () => { AudioFX.click(); setRankingTab('cafe', true); });
     if ($('rankTabMonthlyBtn')) {
       $('rankTabMonthlyBtn').addEventListener('click', () => {
         AudioFX.click();
@@ -6693,7 +6533,7 @@
     });
     $('titleTownTicker').addEventListener('click', () => {
       AudioFX.click();
-      rankingModalTab = 'region';
+      setRankingTab('indiv', false);
       renderRankingModal();
       openModal('rankingModal');
     });
