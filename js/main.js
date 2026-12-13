@@ -7033,7 +7033,10 @@
           $('clearTitle').textContent = res.spec.isEndless
             ? `Stage ${res.clearedStage} · 무한 완료!`
             : `Stage ${res.clearedStage} 완료!`;
-          $('clearSub').textContent = `"${res.spec.name}" · ${res.isOpenRun ? '오픈런 1.35x' : '여유 1.0x'} · 스테이지 ${res.spec.rewardMultiplier}x`;
+          const runScoreTxt = Number.isFinite(res.runScore)
+            ? ` · 이번 판 ${res.runScore.toLocaleString()}점${res.isNewWeeklyBest ? ' (🏆 최고 갱신!)' : ''}`
+            : '';
+          $('clearSub').textContent = `"${res.spec.name}" · ${res.isOpenRun ? '오픈런 1.35x' : '여유 1.0x'} · 스테이지 ${res.spec.rewardMultiplier}x${runScoreTxt}`;
           $('rwBase').textContent = `🫘 +${res.baseBeans} · 🪙 +${res.baseGold}G`;
           $('rwTime').textContent = res.isOpenRun
             ? `🫘 +${res.timeBeans} · 🪙 +${res.timeGold}G`

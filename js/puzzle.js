@@ -1671,9 +1671,15 @@
       st.currentStage = clearedStage + 1;
       if (st.currentStage > st.highestStage) st.highestStage = st.currentStage;
       if (justUnlockedEndless) st.endlessUnlocked = true;
-      // 주간 사천성 개인전 & 진안 11개 읍·면 대항전 점수 자동 합산
-      const weeklyGain = Math.round(totalGold + totalBeans * 5 + this.maxCombo * 40 + (this.feverBonusGoldTotal || 0));
-      State.recordWeeklyPuzzleScore(clearedStage, weeklyGain);
+      // 주간 사천성 개인전 & 진안 11개 읍·면 대항전: 누적 폐지 → 최고 단일 판 점수 계산
+      const base = 400 + 160 * Math.min(clearedStage, 10);
+      const timeBonus = isOpenRun ? Math.max(0, Math.round(this.timeLeftSec || 0)) * 4 : 0;
+      const comboBonus = Math.min(20, Math.max(0, Math.round(this.maxCombo || 0))) * 60;
+      const runScore = base + timeBonus + comboBonus;
+      const prevWr = State.ensureWeeklyRecord ? State.ensureWeeklyRecord() : { weeklyScore: 0 };
+      const prevWeeklyBest = prevWr.scoreMode === 'best_run' ? (prevWr.weeklyScore || 0) : 0;
+      State.recordWeeklyPuzzleScore(clearedStage, runScore);
+      const isNewWeeklyBest = runScore > prevWeeklyBest;
       State.recordMissionProgress('stage_clear', 1);
       State.save();
 
@@ -1697,7 +1703,12 @@
           sigBeanBonusPct,
           totalBeans,
           totalGold,
-          justUnlockedEndless
+          justUnlockedEndless,
+          runScore,
+          weeklyBaseScore: base,
+          weeklyTimeBonus: timeBonus,
+          weeklyComboBonus: comboBonus,
+          isNewWeeklyBest
         });
       }
     }

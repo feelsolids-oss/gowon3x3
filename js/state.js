@@ -161,7 +161,8 @@
         weekKey: getKstWeekKey(),
         weekIndex: getCurrentWeekIndex(),
         bestStage: 1,
-        weeklyScore: 0
+        weeklyScore: 0,
+        scoreMode: 'best_run'
       },
       // 본점 내부 로스팅·바 5대 바리스타 설비 (Lv.0 미설치 -> Lv.1 ~ Lv.5)
       interiorEquipments: {
@@ -330,18 +331,25 @@
       const sameWeek =
         (typeof pw.weekKey === 'string' && pw.weekKey === curWeekKey) ||
         (!pw.weekKey && Number(pw.weekIndex) === curWeek);
+      const isBestRunMode = pw.scoreMode === 'best_run';
+      const rawWeeklyScore = Math.max(0, Number(pw.weeklyScore) || 0);
+      const migratedWeeklyScore = isBestRunMode
+        ? Math.min(10000, rawWeeklyScore)
+        : (rawWeeklyScore <= 10000 ? rawWeeklyScore : 0);
       const mergedWeekly = sameWeek
         ? {
             weekKey: curWeekKey,
             weekIndex: curWeek,
             bestStage: Math.max(1, Number(pw.bestStage) || 1),
-            weeklyScore: Math.max(0, Number(pw.weeklyScore) || 0)
+            weeklyScore: migratedWeeklyScore,
+            scoreMode: 'best_run'
           }
         : {
             weekKey: curWeekKey,
             weekIndex: curWeek,
             bestStage: 1,
-            weeklyScore: 0
+            weeklyScore: 0,
+            scoreMode: 'best_run'
           };
 
       const pie = (parsed.interiorEquipments && typeof parsed.interiorEquipments === 'object')
@@ -1131,7 +1139,14 @@
     const curWeekKey = getKstWeekKey();
     if (!state.weeklyRecord || state.weeklyRecord.weekKey !== curWeekKey) {
       // 주간 시즌 키가 바뀌면 주간 랭킹 점수만 0으로 초기화 (매장·건물·골드·원두·최고스테이지는 절대 유지!)
-      state.weeklyRecord = { weekKey: curWeekKey, weekIndex: curWeek, bestStage: 1, weeklyScore: 0 };
+      state.weeklyRecord = { weekKey: curWeekKey, weekIndex: curWeek, bestStage: 1, weeklyScore: 0, scoreMode: 'best_run' };
+      save();
+    } else if (state.weeklyRecord.scoreMode !== 'best_run') {
+      // 구버전 누적 점수(상한 1,000만) → 최고 단일 판 점수 체계로 안전 전환
+      if ((Number(state.weeklyRecord.weeklyScore) || 0) > 10000) {
+        state.weeklyRecord.weeklyScore = 0;
+      }
+      state.weeklyRecord.scoreMode = 'best_run';
       save();
     }
     return state.weeklyRecord;
@@ -1154,9 +1169,12 @@
     return { ok: true, profile: state.profile, player_id: state.player_id };
   }
 
-  function recordWeeklyPuzzleScore(stageNum, scoreGain) {
+  function recordWeeklyPuzzleScore(stageNum, runScore) {
     const wr = ensureWeeklyRecord();
-    wr.weeklyScore = Math.min(10000000, wr.weeklyScore + Math.max(0, Math.round(scoreGain || 0)));
+    const safeRun = Math.min(10000, Math.max(0, Math.round(runScore || 0)));
+    // 누적 방식 폐지: 이번 주 최고 단일 판 점수로만 갱신
+    wr.weeklyScore = Math.max(wr.weeklyScore || 0, safeRun);
+    wr.scoreMode = 'best_run';
     if (stageNum > wr.bestStage) wr.bestStage = stageNum;
     save();
     return wr;
