@@ -1679,6 +1679,9 @@
       const prevWr = State.ensureWeeklyRecord ? State.ensureWeeklyRecord() : { weeklyScore: 0 };
       const prevWeeklyBest = prevWr.scoreMode === 'best_run' ? (prevWr.weeklyScore || 0) : 0;
       State.recordWeeklyPuzzleScore(clearedStage, runScore);
+      const monthlyGain = State.recordMonthlyPuzzleScore
+        ? State.recordMonthlyPuzzleScore(runScore)
+        : { gained: 0 };
       const isNewWeeklyBest = runScore > prevWeeklyBest;
       State.recordMissionProgress('stage_clear', 1);
       State.save();
@@ -1708,7 +1711,8 @@
           weeklyBaseScore: base,
           weeklyTimeBonus: timeBonus,
           weeklyComboBonus: comboBonus,
-          isNewWeeklyBest
+          isNewWeeklyBest,
+          monthlyGain
         });
       }
     }

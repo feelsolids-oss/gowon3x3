@@ -2688,6 +2688,55 @@
     return `${y}-${m}-${d}`;
   }
 
+  function getKstMonthKey(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    return kst.getUTCFullYear() + '-' + String(kst.getUTCMonth() + 1).padStart(2, '0');
+  }
+
+  // 이번 달 남은 일수(D-Day) 계산: KST 기준
+  function getKstMonthDayInfo(nowMs = Date.now()) {
+    const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+    const y = kst.getUTCFullYear();
+    const m = kst.getUTCMonth();
+    const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const day = kst.getUTCDate();
+    return { monthKey: getKstMonthKey(nowMs), day, lastDay, remainDays: lastDay - day };
+  }
+
+  const MONTHLY_EVENT_CONFIG = {
+    title: '월간 커피부릉이 간다!',
+    subtitle: '매달 1등에게 커피브루 커피트럭이 직접 찾아갑니다',
+    resetNote: '매월 1일 00:00(KST) 초기화 · 하루 최고 기록 1회만 반영',
+    dailyCapPerDay: 10000,
+    monthlyScoreCap: 400000,
+    boardSize: 10,
+    cooldownMonths: 2,
+    honorTitle: '🚚 명예 감독관',
+    rules: [
+      '진안군 관내(1읍 10면) 1위: 커피부릉 커피트럭이 희망 출장지로 직접 방문합니다.',
+      '타지역 1위: 고향사랑기부제 답례품 세트로 대체 증정합니다.',
+      '월간 우승자는 2개월간 명예 감독관이 되며, 그 기간에는 순위 대상에서 제외됩니다.',
+      '점수는 하루 최고 기록 1회만 반영됩니다. 몰아치기보다 매일 조금씩이 이깁니다.',
+      '11개 읍·면 대표(각 면 1위)에게는 별도 답례품과 칭호가 지급됩니다.'
+    ],
+    disclaimer: '희망 출장지와 사연은 이벤트 운영 목적으로만 사용하며, 우승자 발표 시에만 공개됩니다. 참가 시 수집·이용에 동의한 것으로 봅니다.'
+  };
+
+  const COFFEE_VROOM_DISPATCH_LOGS = [
+    {
+      id: 'dispatch-2026-11-jinan',
+      monthKey: '2026-11',
+      title: '11월 우승자 · 진안읍 중앙로',
+      place: '진안읍 중앙로 상가 앞',
+      dateText: '2026-11-08 오후 2시',
+      winnerNickname: '고원의바리스타',
+      body: '첫 출동이었습니다. 90잔을 준비했고 2시간 만에 모두 나갔습니다. 현장에서 게임 닉네임을 말씀해 주신 손님들이 가장 반가웠습니다.',
+      photos: [
+        { src: 'assets/dispatch/2026-11-jinan-01.jpg', alt: '진안읍 중앙로 출동 현장' }
+      ]
+    }
+  ];
+
   // KST 매일 밤 12시(00:00:00) 단가 초기화까지 남은 시간 HH:MM:SS 반환
   function getKstMidnightCountdown(nowMs = Date.now()) {
     const safeNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
@@ -2891,6 +2940,10 @@
     QUEST_LIST,
     CAFE_LEVELS,
     CAFE_LEVEL_REWARDS,
+    getKstMonthKey,
+    getKstMonthDayInfo,
+    MONTHLY_EVENT_CONFIG,
+    COFFEE_VROOM_DISPATCH_LOGS,
     getStageSpec
   };
 })(window);

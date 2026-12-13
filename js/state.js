@@ -6,6 +6,7 @@
 (function (global) {
   'use strict';
 
+  const CBConfig = global.CBConfig;
   const {
     GAME_CONFIG,
     ASSET_PATHS,
@@ -171,6 +172,21 @@
         weeklyScore: 0,
         scoreMode: 'best_run'
       },
+      monthlyEvent: {
+        monthKey: CBConfig.getKstMonthKey(),
+        prevMonthKey: '',
+        monthlyScore: 0,
+        dailyBestDay: '',
+        dailyBestScore: 0,
+        serverScore: 0,
+        pendingDelta: 0,
+        isJinanLocal: null,
+        dispatchPlace: '',
+        dispatchNote: '',
+        claimedWinMonths: [],
+        winnerCheckMonth: '',
+        pendingWin: null
+      },
       // 본점 내부 로스팅·바 5대 바리스타 설비 (Lv.0 미설치 -> Lv.1 ~ Lv.5)
       interiorEquipments: {
         roaster: 0,
@@ -304,6 +320,25 @@
         mergedGacha.stamps += pieceCarryStamps;
       }
       const mergedGachaHonorPlaqueLv = Math.max(0, Math.min(9999, Math.floor(Number(parsed.gachaHonorPlaqueLv) || 0)));
+
+      const pme = parsed.monthlyEvent || {};
+      const mergedMonthly = {
+        monthKey: typeof pme.monthKey === 'string' && pme.monthKey ? pme.monthKey : def.monthlyEvent.monthKey,
+        prevMonthKey: typeof pme.prevMonthKey === 'string' ? pme.prevMonthKey : '',
+        monthlyScore: Math.max(0, Math.min(400000, Math.floor(Number(pme.monthlyScore) || 0))),
+        dailyBestDay: typeof pme.dailyBestDay === 'string' ? pme.dailyBestDay : '',
+        dailyBestScore: Math.max(0, Math.min(10000, Math.floor(Number(pme.dailyBestScore) || 0))),
+        serverScore: Math.max(0, Math.min(400000, Math.floor(Number(pme.serverScore) || 0))),
+        pendingDelta: Math.max(0, Math.min(10000, Math.floor(Number(pme.pendingDelta) || 0))),
+        isJinanLocal: typeof pme.isJinanLocal === 'boolean' ? pme.isJinanLocal : null,
+        dispatchPlace: String(pme.dispatchPlace || '').slice(0, 25),
+        dispatchNote: String(pme.dispatchNote || '').slice(0, 35),
+        claimedWinMonths: Array.isArray(pme.claimedWinMonths)
+          ? pme.claimedWinMonths.filter((m) => typeof m === 'string').slice(-12)
+          : [],
+        winnerCheckMonth: typeof pme.winnerCheckMonth === 'string' ? pme.winnerCheckMonth : '',
+        pendingWin: pme.pendingWin && typeof pme.pendingWin === 'object' ? pme.pendingWin : null
+      };
 
       const todayKst = getKstDateKey();
       const pgd = parsed.gachaDaily && typeof parsed.gachaDaily === 'object' ? parsed.gachaDaily : null;
@@ -673,6 +708,7 @@
         gachaStampPiece: mergedStampPiece,
         gachaHonorPlaqueLv: mergedGachaHonorPlaqueLv,
         gachaDaily: mergedGachaDaily,
+        monthlyEvent: mergedMonthly,
         beanMarketDate: todayKst,
         beanMarketCount:
           typeof parsed.beanMarketDate === 'string' &&
@@ -1367,6 +1403,68 @@
     if (stageNum > wr.bestStage) wr.bestStage = stageNum;
     save();
     return wr;
+  }
+
+  function ensureMonthlyEvent() {
+    if (!state.monthlyEvent || typeof state.monthlyEvent !== 'object') {
+      state.monthlyEvent = createDefaultState().monthlyEvent;
+    }
+    const me = state.monthlyEvent;
+    const curMonth = CBConfig.getKstMonthKey();
+    if (me.monthKey !== curMonth) {
+      // 월 롤오버: 점수만 초기화, 사연·지역 설정은 유지
+      me.prevMonthKey = me.monthKey || '';
+      me.monthKey = curMonth;
+      me.monthlyScore = 0;
+      me.dailyBestDay = '';
+      me.dailyBestScore = 0;
+      me.serverScore = 0;
+      me.pendingDelta = 0;
+      save();
+    }
+    return me;
+  }
+
+  // 일별 최고 기록 1회만 월간 점수에 반영
+  function recordMonthlyPuzzleScore(runScore) {
+    const me = ensureMonthlyEvent();
+    const safeRun = Math.min(10000, Math.max(0, Math.round(Number(runScore) || 0)));
+    const today = CBConfig.getKstDateKey();
+    if (me.dailyBestDay !== today) {
+      me.dailyBestDay = today;
+      me.dailyBestScore = 0;
+    }
+    if (safeRun <= me.dailyBestScore) {
+      return { gained: 0, monthlyScore: me.monthlyScore };
+    }
+    const gained = Math.min(10000, safeRun - me.dailyBestScore);
+    me.dailyBestScore = safeRun;
+    me.monthlyScore = Math.min(400000, me.monthlyScore + gained);
+    me.pendingDelta = Math.min(10000, (me.pendingDelta || 0) + gained);
+    save();
+    return { gained, monthlyScore: me.monthlyScore };
+  }
+
+  function setMonthlyDispatchInfo(raw) {
+    const me = ensureMonthlyEvent();
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const place = String(src.dispatchPlace || '').trim().slice(0, 25);
+    const note = String(src.dispatchNote || '').trim().slice(0, 35);
+    if (place && /[0-9]{2,4}-?[0-9]{3,4}-?[0-9]{4}/.test(place)) {
+      return { ok: false, reason: '출장지에는 전화번호를 적을 수 없습니다.' };
+    }
+    if (note && /[0-9]{2,4}-?[0-9]{3,4}-?[0-9]{4}/.test(note)) {
+      return { ok: false, reason: '사연에는 전화번호를 적을 수 없습니다.' };
+    }
+    if (typeof src.isJinanLocal === 'boolean') me.isJinanLocal = src.isJinanLocal;
+    me.dispatchPlace = place;
+    me.dispatchNote = note;
+    save();
+    return { ok: true, monthlyEvent: { ...me } };
+  }
+
+  function getMonthlyEvent() {
+    return { ...ensureMonthlyEvent() };
   }
 
   // ==================== 이웃 카페 일일 하트(♥) 응원 (KST 00:00 초기화, 하루 최대 5회 / 카페당 1회) ====================
@@ -4870,6 +4968,10 @@
     ensureWeeklyRecord,
     updateProfile,
     recordWeeklyPuzzleScore,
+    ensureMonthlyEvent,
+    recordMonthlyPuzzleScore,
+    setMonthlyDispatchInfo,
+    getMonthlyEvent,
     getDailyCheerStatus,
     hasLikedCafeToday,
     canCheerCafeToday,

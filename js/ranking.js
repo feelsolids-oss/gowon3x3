@@ -8,6 +8,7 @@
 (function (global) {
   'use strict';
 
+  const CBConfig = global.CBConfig;
   const {
     GAME_CONFIG,
     SUPABASE_URL,
@@ -130,6 +131,164 @@
     Object.keys(boardCacheBySeason).forEach((k) => {
       delete boardCacheBySeason[k];
     });
+  }
+
+  // 월간 커피부릉 이벤트 동기화 & 30초 메모리 캐시
+  let lastMonthlySyncAt = 0;
+  const MONTHLY_CACHE_TTL_MS = 30000;
+  const monthlyStandingsCache = {};
+  const inFlightMonthlyByKey = {};
+
+  function clearMonthlyMemoryCache() {
+    Object.keys(monthlyStandingsCache).forEach((k) => {
+      delete monthlyStandingsCache[k];
+    });
+  }
+
+  function previousMonthKey(monthKey) {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(monthKey || ''));
+    if (!m) return '';
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`;
+  }
+
+  async function syncMonthlySnapshot(options = {}) {
+    const force = Boolean(options && options.force);
+    const now = Date.now();
+    if (!force && now - lastMonthlySyncAt < 20000) return { ok: true, skipped: true };
+    if (!isSupabaseConfigured()) return { ok: false, offline: true };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, offline: true };
+
+    const me = State.ensureMonthlyEvent();
+    const sess = loadSession();
+    const playerId = sess ? sess.user_id : State.getPlayerId();
+    const prof = State.get().profile || {};
+    const delta = Math.max(0, Math.min(10000, Math.round(me.pendingDelta || 0)));
+    const nickname = sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
+    const town = sess ? sess.town : (prof.town || '진안읍');
+
+    try {
+      const { data, error } = await withTimeout(
+        client.rpc('upsert_monthly_coffeevroom', {
+          p_player_id: playerId,
+          p_nickname: nickname,
+          p_town: town,
+          p_is_jinan_local: typeof me.isJinanLocal === 'boolean' ? me.isJinanLocal : null,
+          p_dispatch_place: me.dispatchPlace || '',
+          p_dispatch_note: me.dispatchNote || '',
+          p_score_delta: delta
+        })
+      );
+      if (error) {
+        console.warn('[Monthly] sync failed:', error.message);
+        return { ok: false, error: error.message };
+      }
+      lastMonthlySyncAt = now;
+      const payload = data || {};
+      if (payload.ok) {
+        // 서버가 자른 양만큼만 차감 (재시도 시 중복 누적 방지)
+        const applied = Math.max(0, Number(payload.applied_delta) || 0);
+        me.pendingDelta = Math.max(0, (me.pendingDelta || 0) - applied);
+        me.serverScore = Math.max(0, Number(payload.monthly_score) || 0);
+        if (me.serverScore > me.monthlyScore) me.monthlyScore = me.serverScore;
+        State.save();
+        if (applied > 0 || force) {
+          clearMonthlyMemoryCache();
+        }
+      }
+      return { ok: true, monthly: payload };
+    } catch (err) {
+      return { ok: false, offline: true, error: err && err.message };
+    }
+  }
+
+  async function fetchMonthlyStandings(monthKey, options = {}) {
+    const force = Boolean(options && options.force);
+    const key = String(monthKey || CBConfig.getKstMonthKey());
+    if (!force) {
+      const cached = monthlyStandingsCache[key];
+      if (cached && Date.now() - cached.fetchedAt < MONTHLY_CACHE_TTL_MS) {
+        return cached.res;
+      }
+      if (inFlightMonthlyByKey[key]) {
+        return inFlightMonthlyByKey[key];
+      }
+    }
+    if (!isSupabaseConfigured()) return { ok: false, offline: true };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, offline: true };
+    const sess = loadSession();
+
+    const runner = (async () => {
+      try {
+        const { data, error } = await withTimeout(
+          client.rpc('get_monthly_coffeevroom_standings', {
+            p_month_key: monthKey || null,
+            p_player_id: sess ? sess.user_id : State.getPlayerId()
+          })
+        );
+        if (error) return { ok: false, error: error.message };
+        const out = { ok: true, monthly: data };
+        monthlyStandingsCache[key] = { fetchedAt: Date.now(), res: out };
+        return out;
+      } catch (err) {
+        return { ok: false, offline: true, error: err && err.message };
+      }
+    })();
+
+    inFlightMonthlyByKey[key] = runner;
+    try {
+      return await runner;
+    } finally {
+      if (inFlightMonthlyByKey[key] === runner) {
+        delete inFlightMonthlyByKey[key];
+      }
+    }
+  }
+
+  // 월초 1회: 지난달 우승 확인 → 서버 토큰 발급. 오프라인이면 다음 접속으로 미룬다.
+  async function checkMonthlyWinner(options = {}) {
+    const me = State.ensureMonthlyEvent();
+    const info = CBConfig.getKstMonthDayInfo();
+    const targetMonth = me.prevMonthKey || previousMonthKey(info.monthKey);
+    if (!targetMonth) return { ok: false, reason: 'no_prev_month' };
+    if (!options.force && me.winnerCheckMonth === targetMonth) return { ok: false, reason: 'already_checked' };
+    if (me.claimedWinMonths.includes(targetMonth)) return { ok: false, reason: 'already_claimed' };
+    if (!isSupabaseConfigured()) return { ok: false, offline: true };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, offline: true };
+    const sess = loadSession();
+    if (!sess) return { ok: false, reason: 'guest' };
+    try {
+      const { data, error } = await withTimeout(
+        client.rpc('claim_monthly_coffeevroom', {
+          p_month_key: targetMonth,
+          p_player_id: sess.user_id
+        })
+      );
+      me.winnerCheckMonth = targetMonth;
+      if (error) {
+        State.save();
+        return { ok: false, error: error.message };
+      }
+      const payload = data || {};
+      if (!payload.ok) {
+        State.save();
+        return { ok: false, reason: payload.reason || 'not_winner' };
+      }
+      me.pendingWin = {
+        monthKey: payload.month_key || targetMonth,
+        token: String(payload.token || ''),
+        code: 'CB-' + (payload.month_key || targetMonth) + '-' + (payload.token || '')
+      };
+      me.claimedWinMonths = [...new Set([...(me.claimedWinMonths || []), targetMonth])].slice(-12);
+      State.save();
+      return { ok: true, win: me.pendingWin };
+    } catch (err) {
+      return { ok: false, offline: true, error: err && err.message };
+    }
   }
 
   // 진안군 11개 읍·면 오프라인 연습 리그 시드 주민 (네트워크 단절 시 폴백용 · 인원 편차 반영)
@@ -1527,6 +1686,7 @@
     async syncMyScore(options = {}) {
       const sess = loadSession();
       if (!sess) {
+        syncMonthlySnapshot({ force: false }).catch(() => {});
         return { ok: false, guest: true };
       }
 
@@ -1570,6 +1730,7 @@
           return { ok: false, error: error.message };
         }
         clearBoardsMemoryCache();
+        syncMonthlySnapshot({ force: false }).catch(() => {});
         return { ok: true, online: true, payload };
       } catch (err) {
         console.warn('[Ranking] Network error on upsert:', err && err.message);
@@ -1866,6 +2027,9 @@
     }
   };
 
+  RankingService.syncMonthlySnapshot = syncMonthlySnapshot;
+  RankingService.fetchMonthlyStandings = fetchMonthlyStandings;
+  RankingService.checkMonthlyWinner = checkMonthlyWinner;
   AccountService.getSupabaseClient = getSupabaseClient;
   AccountService.getSessionUser = AccountService.getSession;
   global.CBAccount = AccountService;
