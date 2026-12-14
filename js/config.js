@@ -191,6 +191,7 @@
       golden_roaster: 'assets/special_golden_roaster.webp',
       golden_hipmangi: 'assets/special_golden_hipmangi.webp',
       champion_boss_dahee: 'assets/special_champion_dahee.webp',
+      statue_week2_dahee: './assets/statue_week2_dahee.webp',
       yongdam_campfire: 'assets/special_yongdam_campfire.webp'
     },
     tileSheets: [
@@ -1273,6 +1274,37 @@
       accent: '#EA580C',
       buffLabel: '분위기 +220✨ · 야외 착석 +3명 · 손님마다 추가 +28G 드롭',
       desc: '용담호 물안개를 바라보며 타닥타닥 불멍을 즐기는 감성 화로존! 인테리어 점수와 추가 골드 드롭이 폭발합니다.'
+    },
+    {
+      id: 'statue_week2_dahee',
+      weekOrder: 5,
+      rarity: 'SSR',
+      isLimited: true,
+      isSpecial: true,
+      useCanvasPickupPreview: true,
+      imagePath: './assets/statue_week2_dahee.webp',
+      titleTag: '2주챔피언',
+      nickname: '2주차 다희상',
+      badgeColor: '#B45309',
+      name: '2주차 챔피언 동상 다희',
+      shortName: '2주차 다희 동상',
+      icon: '🏆',
+      spanR: 2,
+      spanC: 2,
+      maxPlaceCount: 1,
+      allowedZones: ['plaza', 'terrace', 'hall', 'counter', 'expanded'],
+      reqStage: 0,
+      interiorScore: 240,
+      tipBonus: 0.10,
+      salesBonus: 32,
+      extraDropGold: 30,
+      isPhotoZone: true,
+      photoTipMult: 1.6,
+      seats: 0,
+      accent: '#B45309',
+      tapSpeech: "🏆 2주차 진안 챔피언 '다희'님 기념 동상!",
+      buffLabel: '분위기 +240✨ · 단가 +32G · 팁 +10% · 챔피언 포토존 1.6배',
+      desc: "2주차 진안 랭킹전 챔피언 '다희'님을 기념해 제작된 황금 커피잔 동상! 월계관 대리석 단상 포토존으로 손님 팁과 매장 분위기가 크게 상승합니다."
     }
   ];
 
@@ -1563,7 +1595,8 @@
 
   // 특정 주차 특별 기념 SSR 픽업 고정 매핑 (해당 주차에는 지정 SSR이 확정 픽업되며, 이후에도 주간 풀 & 스탬프 교환소에서 영구 순환)
   const SPECIAL_WEEK_PICKUP_MAP = {
-    '2026-W50': 'champion_boss_dahee'
+    '2026-W50': 'champion_boss_dahee',
+    '2026-W51': 'statue_week2_dahee'
   };
 
   function getWeeklyPickupInfo(nowMs = Date.now()) {

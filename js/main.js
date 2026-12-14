@@ -2768,9 +2768,11 @@
     syncGachaCountdown();
 
     $('gachaWeekLabel').textContent =
-      item.id === 'champion_boss_dahee'
-        ? '👑 지난주 1위 기념 한정 SSR · 3.5%'
-        : `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
+      item.id === 'statue_week2_dahee'
+        ? '🏆 2주차 챔피언 기념 한정 SSR · 3.5%'
+        : item.id === 'champion_boss_dahee'
+          ? '👑 지난주 1위 기념 한정 SSR · 3.5%'
+          : `Week ${pickup.poolIndex + 1} 픽업 한정 SSR · 3.5%`;
     $('gachaPickupName').textContent = `${item.name} (${item.spanR}×${item.spanC})`;
     $('gachaPickupNameplate').innerHTML = renderNameplateBadgeHtml(item, owned ? owned.stars : 1, true);
     $('gachaPickupBuff').textContent = item.buffLabel;

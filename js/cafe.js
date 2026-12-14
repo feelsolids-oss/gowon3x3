@@ -1679,7 +1679,7 @@
         }
       }
 
-      // 3) 평상시 데크 위 한정판 SSR 구조물 또는 전용 닉네임 배지 클릭 -> 정보 & [✏️ 애칭 바꾸기] 팝업
+      // 3) 평상시 데크 위 한정판 SSR 구조물 또는 전용 닉네임 배지 클릭 -> 말풍선 반응 & 정보/[✏️ 애칭 바꾸기] 팝업
       if (!this.decorateMode) {
         if (this.specialNameplateHits && this.specialNameplateHits.length > 0) {
           const plateHit = this.specialNameplateHits.find(
@@ -1691,14 +1691,49 @@
           }
         }
         const N = State.getGridSize();
-        if (r >= 0 && r < N && c >= 0 && c < N) {
-          const hitFurn = State.findPlacedAtCell(r, c);
-          if (hitFurn) {
-            const def = FURNITURE_MAP[hitFurn.itemId];
-            if (def && def.isLimited && this.callbacks.onSpecialInspect) {
-              this.callbacks.onSpecialInspect(hitFurn, def);
+        let hitFurn = r >= 0 && r < N && c >= 0 && c < N ? State.findPlacedAtCell(r, c) : null;
+        if (!hitFurn && Array.isArray(st.placedFurniture)) {
+          // 2.5D 동상 상단 본체(발판 위 캐릭터 영역) 탭도 정확히 감지
+          for (let i = st.placedFurniture.length - 1; i >= 0; i--) {
+            const pfCand = st.placedFurniture[i];
+            const defCand = FURNITURE_MAP[pfCand.itemId];
+            if (!defCand || !defCand.tapSpeech) continue;
+            const sr = defCand.spanR || 1;
+            const sc = defCand.spanC || 1;
+            const pt = gridToIso(pfCand.r + sr / 2, pfCand.c + sc / 2);
+            if (x >= pt.x - 36 && x <= pt.x + 36 && y >= pt.y - 98 && y <= pt.y + 18) {
+              hitFurn = pfCand;
+              break;
+            }
+          }
+        }
+        if (hitFurn) {
+          const def = FURNITURE_MAP[hitFurn.itemId];
+          if (def && def.tapSpeech) {
+            const nowTs = performance.now();
+            const curB = this.structureTapBubble;
+            const alreadyShowingSame =
+              curB && curB.uid === hitFurn.uid && nowTs - curB.startTs < curB.durationMs;
+            if (!alreadyShowingSame) {
+              if (AudioFX && AudioFX.click) AudioFX.click();
+              const sr = def.spanR || 1;
+              const sc = def.spanC || 1;
+              const pt = gridToIso(hitFurn.r + sr / 2, hitFurn.c + sc / 2);
+              this.structureTapBubble = {
+                uid: hitFurn.uid,
+                itemId: hitFurn.itemId,
+                x: pt.x,
+                y: pt.y,
+                text: def.tapSpeech,
+                startTs: nowTs,
+                durationMs: 3000
+              };
               return;
             }
+          }
+          if (def && def.isLimited && this.callbacks.onSpecialInspect) {
+            this.callbacks.onSpecialInspect(hitFurn, def);
+            return;
           }
         }
         return;
@@ -2120,6 +2155,7 @@
         if (nearDef.id === 'deco_zone_08') return '통기타 버스킹 선율 좋다♪';
         if (nearDef.id === 'deco_zone_09' || nearDef.id === 'hipmangi_standee') return '힙망이랑 인증샷 찍자📸';
         if (nearDef.id === 'deco_zone_10') return '미니 커피부릉 너무 귀여워🚐';
+        if (nearDef.id === 'statue_week2_dahee') return "🏆 2주차 진안 챔피언 '다희'님 기념 동상!";
         if (nearDef.isSpecial) return `${nearDef.name} 진짜 멋지다✨`;
       }
       if (guest.regularDef && Array.isArray(guest.regularDef.quotes) && guest.regularDef.quotes.length) {
@@ -2225,11 +2261,13 @@
           const def = FURNITURE_MAP[pf.itemId] || {};
           const sr = def.spanR || 1;
           const sc = def.spanC || 1;
+          const isChampId = pf.itemId === 'champion_boss_dahee' || pf.itemId === 'statue_week2_dahee';
           return {
             r: pf.r + sr / 2,
             c: pf.c + sc / 2,
-            isGolden: pf.itemId === 'golden_hipmangi' || pf.itemId === 'champion_boss_dahee',
-            isChampionStatue: pf.itemId === 'champion_boss_dahee',
+            isGolden: pf.itemId === 'golden_hipmangi' || isChampId,
+            isChampionStatue: isChampId,
+            championItemId: isChampId ? pf.itemId : null,
             isMusic: Boolean(def.isMusicStage),
             isHipmangiZone: pf.itemId === 'deco_zone_09',
             isMiniTruck: pf.itemId === 'deco_zone_10',
@@ -2278,7 +2316,7 @@
       // 2배 팁 골드 (황금 힙망이는 성급 배율까지 추가 적용!) + 분홍 하트 즉시 드롭
       let tipGold = State.getMenuUnitPrice(g.menu.id, true);
       if (near.isChampionStatue) {
-        const owned = State.getOwnedSpecial('champion_boss_dahee');
+        const owned = State.getOwnedSpecial(near.championItemId || 'champion_boss_dahee');
         const mult = (owned ? owned.multiplier : 1.0) * 1.6;
         tipGold = Math.round(tipGold * mult);
       } else if (near.isGolden) {
@@ -2835,9 +2873,10 @@
         this.drawCoffeeVroomTruck(ctx, ts);
       }
 
-      // 6.2. 살아있는 데크 [🐿️ 깜짝 터치 스팟 (원두 +30개 확정)] & 본채 카운터 실시간 채팅 말풍선
+      // 6.2. 살아있는 데크 [🐿️ 깜짝 터치 스팟 (원두 +30개 확정)] & 본채 카운터 실시간 채팅 말풍선 & 기념 동상 터치 말풍선
       this.drawSurpriseBeanSpotOnDeck(ctx, N, ts);
       this.drawLiveCounterBubbleOnDeck(ctx, ts);
+      this.drawStructureTapBubbleOnDeck(ctx, ts);
 
       // 6.5. 날씨별 지붕 적설(Snow-cap) & 야간/비 오는 날 따뜻한 창문·헤드라이트 조명 대비
       this.drawWeatherRoofAndLights(ctx, bStage, N, ts);
@@ -5280,21 +5319,37 @@
         this.drawFiveStarAura(ctx, 0, 2, rx, ts);
       }
 
-      // 하이브리드 PNG 자동 교체 지원 (ASSET_PATHS.specials에 이미지 추가 시 즉시 반영)
+      // 하이브리드 PNG/WebP 자동 교체 지원 (ASSET_PATHS.specials에 이미지 추가 시 즉시 반영)
       const specialPath = ASSET_PATHS.specials && ASSET_PATHS.specials[itemId];
       const specialPng = specialPath ? SpriteLoader.get(specialPath) : null;
       if (specialPng) {
+        if (itemId === 'statue_week2_dahee') {
+          ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(0, 6, 30, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
         const isSmall = itemId === 'golden_hipmangi' || itemId === 'sr_neon_sign' || itemId === 'r_mini_pot';
-        const targetW = itemId === 'champion_boss_dahee' ? 92 : (isSmall ? 64 : 108);
+        const targetW =
+          itemId === 'statue_week2_dahee'
+            ? 56
+            : itemId === 'champion_boss_dahee'
+              ? 92
+              : (isSmall ? 64 : 108);
         const targetH = Math.round((specialPng.height / specialPng.width) * targetW);
-        const footY = itemId === 'champion_boss_dahee' ? 0.81 : 0.78;
+        const footY =
+          itemId === 'statue_week2_dahee'
+            ? 0.87
+            : itemId === 'champion_boss_dahee'
+              ? 0.81
+              : 0.78;
         ctx.drawImage(specialPng, Math.round(-targetW / 2), Math.round(-targetH * footY), targetW, targetH);
         ctx.restore();
         return;
       }
 
       // 기본 그림자
-      const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
+      const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'statue_week2_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
       ctx.fillStyle = 'rgba(74, 49, 35, 0.24)';
       ctx.beginPath();
       ctx.ellipse(0, 4, isBig ? 34 : 18, isBig ? 16 : 8.5, 0, 0, Math.PI * 2);
@@ -5417,6 +5472,17 @@
         const glint = 0.5 + Math.sin(ts * 0.01) * 0.5;
         ctx.fillStyle = `rgba(255, 255, 255, ${glint})`;
         ctx.beginPath(); ctx.arc(7, -49, 3, 0, Math.PI * 2); ctx.fill();
+      } else if (itemId === 'statue_week2_dahee') {
+        // 2주차 챔피언 동상 다희 폴백 벡터 (WebP 로드 전 즉시 표시용)
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.fillStyle = '#F3ECE0';
+        ctx.beginPath(); ctx.roundRect(-24, -12, 48, 16, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#EAB308';
+        ctx.beginPath(); ctx.ellipse(0, -14, 17, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.roundRect(-10, -40, 20, 24, 6); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -52, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (itemId === 'champion_boss_dahee') {
         // 주간 1위 카페사장 기념 동상 폴백 벡터 (이미지 로드 전 즉시 표시용)
         ctx.strokeStyle = OUTLINE;
@@ -5687,9 +5753,19 @@
         const w = canvasEl.width;
         const h = canvasEl.height;
         ctx.clearRect(0, 0, w, h);
-        const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
-        const sc = itemId === 'champion_boss_dahee' ? (Math.min(w, h) / 96) : (isBig ? (w / 122) : (w / 78));
-        const anchorY = itemId === 'champion_boss_dahee' ? h * 0.81 : h * 0.74;
+        const isBig = ['maisan_fountain', 'golden_roaster', 'champion_boss_dahee', 'statue_week2_dahee', 'yongdam_campfire', 'sr_oak_sofa', 'golden_vroom_trophy'].includes(itemId);
+        const sc =
+          itemId === 'statue_week2_dahee'
+            ? (Math.min(w, h) / 118)
+            : itemId === 'champion_boss_dahee'
+              ? (Math.min(w, h) / 96)
+              : (isBig ? (w / 122) : (w / 78));
+        const anchorY =
+          itemId === 'statue_week2_dahee'
+            ? h * 0.86
+            : itemId === 'champion_boss_dahee'
+              ? h * 0.81
+              : h * 0.74;
         this.drawSpecialStructureArt(ctx, itemId, w / 2, anchorY, sc, performance.now(), stars);
       };
       drawOnce();
@@ -7120,6 +7196,61 @@
       ctx.textAlign = 'center';
       if (lines.length === 1) {
         ctx.fillText(lines[0], bx, topY + 15, cw - 12);
+      } else {
+        ctx.fillText(lines[0], bx, topY + 13.5, cw - 12);
+        ctx.fillText(lines[1], bx, topY + 13.5 + lineH, cw - 12);
+      }
+        ctx.restore();
+    },
+
+    drawStructureTapBubbleOnDeck(ctx, ts) {
+      const b = this.structureTapBubble;
+      if (!b || ts - b.startTs >= b.durationMs) {
+        this.structureTapBubble = null;
+        return;
+      }
+      const elapsed = ts - b.startTs;
+      const remain = b.durationMs - elapsed;
+      const alpha = elapsed < 160 ? elapsed / 160 : remain < 380 ? Math.max(0, remain / 380) : 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '900 10.2px "Noto Sans KR", sans-serif';
+      const dpr = window.devicePixelRatio || 1;
+      const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : { a: dpr, e: 0 };
+      const cssScaleX = Math.max(0.25, Math.abs(m.a) / dpr);
+      const maxCssW = Math.max(150, Math.min(260, (window.innerWidth || 360) * 0.58));
+      const maxW = Math.max(120, Math.floor(maxCssW / cssScaleX));
+      const lines = this.wrapBubbleLines(ctx, b.text, maxW - 18, 2);
+      const widest = lines.reduce((acc, ln) => Math.max(acc, ctx.measureText(ln).width), 0);
+      const cw = Math.min(maxW, Math.max(96, Math.ceil(widest) + 18));
+      const lineH = 13;
+      const ch = lines.length > 1 ? 10 + lineH * lines.length : 24;
+      const topY = b.y - 102 - ch - Math.sin(ts * 0.005) * 1.5;
+      const bx = this.computeSafeBubblePlacement(ctx, b.x, topY, cw, ch);
+
+      ctx.fillStyle = 'rgba(255, 251, 230, 0.98)';
+      ctx.strokeStyle = '#D97706';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - cw / 2, topY, cw, ch, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 하단 말풍선 꼬리
+      const tailX = Math.max(bx - cw / 2 + 12, Math.min(bx + cw / 2 - 12, b.x));
+      ctx.beginPath();
+      ctx.moveTo(tailX - 5, topY + ch - 1);
+      ctx.lineTo(tailX, topY + ch + 5);
+      ctx.lineTo(tailX + 5, topY + ch - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#3B2314';
+      ctx.textAlign = 'center';
+      if (lines.length === 1) {
+        ctx.fillText(lines[0], bx, topY + 15.5, cw - 12);
       } else {
         ctx.fillText(lines[0], bx, topY + 13.5, cw - 12);
         ctx.fillText(lines[1], bx, topY + 13.5 + lineH, cw - 12);
