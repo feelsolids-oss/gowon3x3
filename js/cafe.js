@@ -186,6 +186,7 @@
       const entry = { ok: false, canvas: null };
       this.cache.set(path, entry);
       const img = new Image();
+      img.decoding = 'async';
       img.onload = () => {
         entry.canvas = this.preprocessWhiteKey(img, 244);
         entry.ok = true;
@@ -206,6 +207,7 @@
       this.namedSprites.set(rightKey, null);
 
       const img = new Image();
+      img.decoding = 'async';
       img.onload = () => {
         const w = img.naturalWidth || img.width;
         const h = img.naturalHeight || img.height;
@@ -550,14 +552,7 @@
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersYoung, 'young_woman', 'kid');
       SpriteLoader.loadSplitPair(ASSET_PATHS.characters.customersLocal, 'hiker', 'senior');
 
-      // 주간 한정 SSR 5종 에셋 프리로드 + 흰 배경 자동 투명화 전처리
-      if (ASSET_PATHS.specials) {
-        SpriteLoader.get(ASSET_PATHS.specials.maisan_fountain);
-        SpriteLoader.get(ASSET_PATHS.specials.golden_roaster);
-        SpriteLoader.get(ASSET_PATHS.specials.golden_hipmangi);
-        SpriteLoader.get(ASSET_PATHS.specials.champion_boss_dahee);
-        SpriteLoader.get(ASSET_PATHS.specials.yongdam_campfire);
-      }
+      // 주간 한정 SSR 5종 에셋은 실제 배치·렌더링 시점(SpriteLoader.get)에 온디맨드 지연 로드
 
       // 현재 데크 크기에 맞는 기본 카메라 세팅
       this.resetCameraView(true);
@@ -569,24 +564,29 @@
       }
 
       this.resizeCanvas();
-      window.addEventListener('resize', () => this.resizeCanvas());
+      window.addEventListener('resize', () => {
+        if (this.active) this.resizeCanvas();
+      });
 
       this.bindViewportInputs();
 
       this.idleElapsedMs = 0;
       this.nextSpawnAt = performance.now() + 700;
       this.lastTs = performance.now();
+      this.rafId = null;
 
-      const loop = (ts) => {
-        const dt = Math.min(0.08, (ts - this.lastTs) / 1000);
-        this.lastTs = ts;
-        if (!this.lobbyPaused) {
-          this.update(dt, ts);
-          if (this.active) this.render(ts);
+      this._loopFn = (ts) => {
+        if (!this.active || this.lobbyPaused) {
+          this.rafId = null;
+          return;
         }
-        this.rafId = requestAnimationFrame(loop);
+        const dt = Math.min(0.08, Math.max(0.001, (ts - this.lastTs) / 1000));
+        this.lastTs = ts;
+        this.update(dt, ts);
+        this.render(ts);
+        this.rafId = requestAnimationFrame(this._loopFn);
       };
-      this.rafId = requestAnimationFrame(loop);
+      this._syncLoop();
     },
 
     bindViewportInputs() {
@@ -1305,9 +1305,37 @@
       }
     },
 
+    _syncLoop() {
+      if (!this._loopFn) return;
+      const shouldRun = Boolean(this.active && !this.lobbyPaused);
+      if (shouldRun) {
+        if (!this.rafId) {
+          const nowTs = performance.now();
+          this.lastTs = nowTs;
+          if (!this.nextSpawnAt || this.nextSpawnAt < nowTs) {
+            this.nextSpawnAt = nowTs + 600;
+          }
+          this.rafId = requestAnimationFrame(this._loopFn);
+        }
+      } else if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    },
+
     setActive(flag) {
-      this.active = flag;
-      if (flag) this.resizeCanvas();
+      const next = Boolean(flag);
+      this.active = next;
+      if (next) this.resizeCanvas();
+      this._syncLoop();
+    },
+
+    pause() {
+      this.setActive(false);
+    },
+
+    resume() {
+      this.setActive(true);
     },
 
     resizeCanvas() {
@@ -1727,7 +1755,7 @@
         }
         const newUid = st.nextFurnUid++;
         st.placedFurniture.push({ uid: newUid, itemId: def.id, r, c });
-        State.save();
+        State.save({ immediate: true });
         AudioFX.coin();
         const sr = def.spanR || 1;
         const sc = def.spanC || 1;
@@ -1879,7 +1907,19 @@
       if (!this.lobbyPaused) {
         this.lastTs = performance.now();
         this.nextSpawnAt = performance.now() + 900;
-        this.resizeCanvas();
+        if (this.active) this.resizeCanvas();
+      }
+      this._syncLoop();
+    },
+
+    tickBackgroundPassive(elapsedMs = 1000) {
+      if (this.lobbyPaused || this.rafId) return;
+      const m = State.getMetrics();
+      this.idleElapsedMs = (this.idleElapsedMs || 0) + elapsedMs;
+      const idleInterval = m.idleIntervalMs || GAME_CONFIG.idleTickMs;
+      if (this.idleElapsedMs >= idleInterval) {
+        this.idleElapsedMs -= idleInterval;
+        this.tickIdleRevenue();
       }
     },
 

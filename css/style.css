@@ -12009,7 +12009,7 @@ body.is-onboarding #openMonthlyEventBtn {
   width: 100%;
   aspect-ratio: 1024 / 768;
   container-type: inline-size;
-  background-image: url('../assets/monthly_notice_bg.webp');
+  background-color: #f8eed8;
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
@@ -12017,6 +12017,10 @@ body.is-onboarding #openMonthlyEventBtn {
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(32, 16, 4, 0.52);
   user-select: none;
+}
+
+#monthlyNoticeModal:not(.hidden) .mn-illust-stage {
+  background-image: url('../assets/monthly_notice_bg.webp');
 }
 
 /* 우측 상단 X 원형 투명 클릭 영역 */

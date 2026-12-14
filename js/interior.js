@@ -558,7 +558,7 @@
       this.ctx = canvasEl.getContext('2d');
       this.callbacks = callbacks || {};
 
-      this.preloadAssets();
+      // 실내 1F/2F 고용량 에셋은 실제 실내 바 탭 진입 시점에 지연 로드(초기 부팅 부하 단축)
 
       canvasEl.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
       window.addEventListener('resize', () => {
@@ -568,8 +568,16 @@
     },
 
     preloadAssets() {
-      // 1) 1층 손그림 아이소메트릭 실내 배경 + 5대 설비 로드
+      this.ensure1FAssetsLoaded();
+    },
+
+    ensure1FAssetsLoaded() {
+      if (this.lazy1FLoaded) return;
+      this.lazy1FLoaded = true;
+
+      // 1) 1층 손그림 아이소메트릭 실내 배경 + 5대 설비 지연 로드
       const bg = new Image();
+      bg.decoding = 'async';
       bg.onload = () => {
         this.bgImg = bg;
         this.bgReady = true;
@@ -578,28 +586,30 @@
 
       EQUIP_STATIONS.forEach((st) => {
         const img = new Image();
+        img.decoding = 'async';
         img.onload = () => {
           this.spriteMap[st.id] = buildCutoutCanvas(img);
         };
         img.src = `${st.spritePath}?v=${ASSET_VER}`;
       });
-
-      // 2) 2층 손그림 아이소메트릭 루프탑·테라스 배경 즉시 프리로드
-      const bg2 = new Image();
-      bg2.onload = () => {
-        this.bg2FImg = bg2;
-        this.bg2FReady = true;
-      };
-      bg2.src = `assets/interior_2f_base.webp?v=${ASSET_VER}`;
     },
 
     ensure2FSpritesLoaded() {
       if (this.lazy2FLoaded) return;
       this.lazy2FLoaded = true;
 
+      const bg2 = new Image();
+      bg2.decoding = 'async';
+      bg2.onload = () => {
+        this.bg2FImg = bg2;
+        this.bg2FReady = true;
+      };
+      bg2.src = `assets/interior_2f_base.webp?v=${ASSET_VER}`;
+
       [...FLOOR2_STATIONS, ...TERRACE_DECOR_SPOTS].forEach((item) => {
         if (!item.spritePath) return;
         const img = new Image();
+        img.decoding = 'async';
         img.onload = () => {
           this.spriteMap[item.id] = buildCutoutCanvas(img);
         };
@@ -620,28 +630,41 @@
 
     setActive(isActive) {
       const next = Boolean(isActive);
-      if (this.active === next) return;
+      if (this.active === next && Boolean(this.rafId) === next) return;
       this.active = next;
       if (next) {
-        this.ensure2FSpritesLoaded();
+        this.ensure1FAssetsLoaded();
+        if (this.currentFloor === 2) {
+          this.ensure2FSpritesLoaded();
+        }
         this.resizeCanvas();
         this.lastTs = performance.now();
-        const loop = (ts) => {
-          if (!this.active) {
-            this.rafId = null;
-            return;
-          }
-          const dt = Math.min(0.06, Math.max(0.001, (ts - this.lastTs) / 1000));
-          this.lastTs = ts;
-          this.update(dt, ts);
-          this.render(ts);
+        if (!this.rafId) {
+          const loop = (ts) => {
+            if (!this.active) {
+              this.rafId = null;
+              return;
+            }
+            const dt = Math.min(0.06, Math.max(0.001, (ts - this.lastTs) / 1000));
+            this.lastTs = ts;
+            this.update(dt, ts);
+            this.render(ts);
+            this.rafId = requestAnimationFrame(loop);
+          };
           this.rafId = requestAnimationFrame(loop);
-        };
-        this.rafId = requestAnimationFrame(loop);
+        }
       } else if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+    },
+
+    pause() {
+      this.setActive(false);
+    },
+
+    resume() {
+      this.setActive(true);
     },
 
     setFloor(floorNum) {

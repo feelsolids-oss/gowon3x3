@@ -118,6 +118,7 @@
     activeConfirmState = null;
     const el = $('appConfirmModal');
     if (el) el.classList.add('hidden');
+    syncCanvasPowerState();
     if (cur && cur.resumePuzzleOnCancel && runCancel && activeTab === 'puzzle' && Puzzle && Puzzle.board && Puzzle.board.remainingTiles > 0) {
       Puzzle.setPaused(false);
     }
@@ -157,6 +158,7 @@
     }
 
     modal.classList.remove('hidden');
+    syncCanvasPowerState();
   }
 
   // ==================== HUD 높이 CSS 변수 동기화 & 토스트 (최대 2개 · 2.4초 · 조작부 겹침 방어) ====================
@@ -538,7 +540,7 @@
       st.claimedQuests[q.id] = true;
       st.beans += q.rewardBeans;
       st.gold += q.rewardGold;
-      State.save();
+      State.save({ immediate: true });
       AudioFX.coin();
       flyRewards(q.rewardBeans, q.rewardGold);
       showToast(`🎁 가이드 목표 보상! 🫘 +${q.rewardBeans} · 🪙 +${q.rewardGold.toLocaleString()}G`);
@@ -814,12 +816,8 @@
       Cafe.setDecorateMode(false);
     }
     syncCafeSpaceTabs(true);
-    // 외부 데크 시뮬레이션·수익 타이머는 계속 유지하고, 캔버스 렌더만 효율적으로 전환!
-    if (activeTab === 'cafe' && !inTitleScreen) {
-      Cafe.setActive(isDeck);
-      if (Interior) Interior.setActive(space === 'interior');
-      if (FranchiseView) FranchiseView.setActive(space === 'franchise');
-    }
+    // 선택된 탭 캔버스 1개만 활성화하고 나머지 2개는 requestAnimationFrame 일시정지
+    syncCanvasPowerState();
   }
 
   function syncFranchiseVaultLive() {
@@ -1877,9 +1875,7 @@
       AudioFX.setBgmTrack(inTitleScreen ? 'welcome' : (isCafe ? 'cafe' : 'puzzle'));
     }
 
-    Cafe.setActive(isCafe && cafeSpaceTab === 'deck');
-    if (Interior) Interior.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'interior');
-    if (FranchiseView) FranchiseView.setActive(!inTitleScreen && isCafe && cafeSpaceTab === 'franchise');
+    syncCanvasPowerState();
     Puzzle.setPaused(isCafe);
     if (!isCafe) {
       renderStageSelect();
@@ -1899,9 +1895,59 @@
     refreshOnboardingGuide();
   }
 
+  // ==================== 비활성 캔버스 rAF 절전 컨트롤러 ====================
+  function hasBlockingModalOpen() {
+    return Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+  }
+
+  function syncCanvasPowerState() {
+    const docHidden = typeof document !== 'undefined' && Boolean(document.hidden);
+    const modalOpen = hasBlockingModalOpen();
+
+    if (inTitleScreen) {
+      Cafe.pause();
+      if (Interior) Interior.pause();
+      if (FranchiseView) FranchiseView.pause();
+      if (window.CBWeather && window.CBWeather.pause) window.CBWeather.pause();
+      if (docHidden || modalOpen) {
+        stopTitleArtLoop();
+      } else if (!titleArtRaf) {
+        startTitleArtLoop();
+      }
+      return;
+    }
+
+    const canRunCafeCanvas = !docHidden && !modalOpen && activeTab === 'cafe';
+    if (!canRunCafeCanvas) {
+      Cafe.pause();
+      if (Interior) Interior.pause();
+      if (FranchiseView) FranchiseView.pause();
+      if (window.CBWeather && window.CBWeather.pause) window.CBWeather.pause();
+      return;
+    }
+
+    if (cafeSpaceTab === 'deck') Cafe.resume();
+    else Cafe.pause();
+
+    if (Interior) {
+      if (cafeSpaceTab === 'interior') Interior.resume();
+      else Interior.pause();
+    }
+
+    if (FranchiseView) {
+      if (cafeSpaceTab === 'franchise') FranchiseView.resume();
+      else FranchiseView.pause();
+    }
+
+    if (window.CBWeather && window.CBWeather.resume) {
+      window.CBWeather.resume();
+    }
+  }
+
   // ==================== 모달 오픈/클로즈 & 렌더 ====================
   function openModal(id) {
     $(id).classList.remove('hidden');
+    syncCanvasPowerState();
     refreshOnboardingGuide();
   }
   function closeModal(id) {
@@ -1918,12 +1964,14 @@
       guidePausedPuzzle = false;
     }
     $(id).classList.add('hidden');
+    syncCanvasPowerState();
     refreshOnboardingGuide();
   }
 
   // ==================== 초보자 4단계 인터랙티브 튜토리얼 & [📖 게임 방법] 가이드북 ====================
   function clearTutorialVisuals() {
     if ($('tutorialModal')) $('tutorialModal').classList.add('hidden');
+    syncCanvasPowerState();
     if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.add('hidden');
     if ($('tutorialStep4Overlay')) $('tutorialStep4Overlay').classList.add('hidden');
     if ($('hintBtn')) $('hintBtn').classList.remove('tutorial-pulse-hint');
@@ -1951,6 +1999,7 @@
       if ($('tutorialStep1Pane')) $('tutorialStep1Pane').classList.remove('hidden');
       if ($('tutorialStep2Pane')) $('tutorialStep2Pane').classList.add('hidden');
       if ($('tutorialModal')) $('tutorialModal').classList.remove('hidden');
+      syncCanvasPowerState();
       return;
     }
 
@@ -1960,6 +2009,7 @@
       if ($('tutorialStep1Pane')) $('tutorialStep1Pane').classList.add('hidden');
       if ($('tutorialStep2Pane')) $('tutorialStep2Pane').classList.remove('hidden');
       if ($('tutorialModal')) $('tutorialModal').classList.remove('hidden');
+      syncCanvasPowerState();
       return;
     }
 
@@ -2414,6 +2464,7 @@
     }
     setGuideSlide(initialSlide);
     modal.classList.remove('hidden');
+    syncCanvasPowerState();
   }
 
   function closeGameGuideModal() {
@@ -2475,7 +2526,7 @@
         if (targetStage === 6) {
           s.secondFloorSeenUnlock = false;
         }
-        State.save();
+        State.save({ immediate: true });
 
         closeModal('buildModal');
         switchTab('cafe');
@@ -4060,7 +4111,7 @@
       const upCost = Math.round(m.upgradeGoldBase * Math.pow(1.45, ms.level - 1));
       const iconUrl = State.TileAtlas && m.tileId ? State.TileAtlas.getDataUrl(m.tileId) : '';
       const iconHtml = iconUrl
-        ? `<img src="${iconUrl}" alt="${m.shortName}" class="menu-icon-img" />`
+        ? `<img src="${iconUrl}" alt="${m.shortName}" class="menu-icon-img" loading="lazy" decoding="async" />`
         : `<span class="menu-icon-emoji">${m.icon}</span>`;
 
       if (!ms.unlocked) {
@@ -4145,7 +4196,7 @@
         s.gold -= m.unlockGold;
         s.menus[id].unlocked = true;
         s.menus[id].stock = 3;
-        State.save();
+        State.save({ immediate: true });
         AudioFX.coin();
         renderMenuModal();
         syncHud();
@@ -4166,7 +4217,7 @@
         s.beans -= beanCost;
         s.menus[id].stock += cups;
         s.totalRoasts += 1;
-        State.save();
+        State.save({ immediate: true });
         AudioFX.coin();
         renderMenuModal();
         syncHud();
@@ -4185,7 +4236,7 @@
         if (s.gold < upCost) return;
         s.gold -= upCost;
         ms.level += 1;
-        State.save();
+        State.save({ immediate: true });
         AudioFX.coin();
         renderMenuModal();
         syncHud();
@@ -4474,7 +4525,7 @@
 
     // 현재 진행도 로컬 + 클라우드 즉시 안전 저장 (마지막 활동 시각을 먼저 기록 후 로비 대기 모드로 잠금)
     if (State.touchLastActiveAt) State.touchLastActiveAt(Date.now(), false, true);
-    State.save();
+    State.save({ immediate: true });
     if (State.setOfflineSessionArmed) State.setOfflineSessionArmed(false);
     if (Account && Account.isLoggedIn()) {
       Account.syncSave({ force: true });
@@ -4487,9 +4538,7 @@
     if (AudioFX && AudioFX.setBgmTrack) AudioFX.setBgmTrack('welcome');
     syncTitleBgmPill();
     Cafe.setLobbyPaused(true);
-    Cafe.setActive(false);
-    if (Interior) Interior.setActive(false);
-    if (FranchiseView) FranchiseView.setActive(false);
+    syncCanvasPowerState();
     document.documentElement.classList.remove('is-puzzle-mode');
     document.body.classList.remove('is-puzzle-mode');
     const vp = document.querySelector('.app-viewport');
@@ -5260,7 +5309,7 @@
     return logs.map(function (log) {
       const photos = (log.photos || []).map(function (p) {
         return '<img class="monthly-log-photo" src="' + escapeHtml(p.src) + '" alt="' + escapeHtml(p.alt || '')
-          + '" loading="lazy" onerror="this.style.display=\'none\'">';
+          + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">';
       }).join('');
       return '<article class="monthly-log-card">'
         + '<header><strong>' + escapeHtml(log.title || '') + '</strong><small>' + escapeHtml(log.dateText || '') + '</small></header>'
@@ -7564,11 +7613,8 @@
 
     // 최초 실행 시 오프닝 타이틀(로비)에서 안전 대기 (인게임·퍼즐 타이머 일시정지)
     Cafe.setLobbyPaused(true);
-    Cafe.setActive(false);
-    if (Interior) Interior.setActive(false);
-    if (FranchiseView) FranchiseView.setActive(false);
     Puzzle.setPaused(true);
-    startTitleArtLoop();
+    syncCanvasPowerState();
     refreshTitleLiveStatus();
     setTimeout(maybeShowMonthlyWinner, 1200);
 
@@ -7585,9 +7631,10 @@
 
     // 커피부릉 쿨타임 · 프랜차이즈 로열티 금고 · 주간 가챠/랭킹 KST 카운트다운 1초마다 갱신
     // 탭 이탈/복귀 및 창 닫힘(visibilitychange / pagehide / beforeunload) 시
-    // 1) 마지막 활동 시각 기록 + 클라우드 즉시 전송(keepalive)으로 PC↔스마트폰 유실 차단
-    // 2) 복귀 시 다른 기기에서 플레이한 최신 클라우드 데이터가 있으면 즉시 자동 반영!
+    // 1) 예약된 쓰로틀 저장 즉시 플러시 + 마지막 활동 시각 기록 + 클라우드 즉시 전송(keepalive)
+    // 2) 비활성 시 모든 배경 캔버스 rAF 루프 일시정지 후 복귀 시 활성 탭 1개만 즉시 재개!
     const recordLeaveTimestamp = () => {
+      if (State.flushSave) State.flushSave();
       if (!inTitleScreen && State.touchLastActiveAt) {
         State.touchLastActiveAt(Date.now(), true);
       }
@@ -7599,6 +7646,7 @@
       if (document.hidden) {
         recordLeaveTimestamp();
         if (AudioFX && AudioFX.pauseBgmForVisibility) AudioFX.pauseBgmForVisibility();
+        syncCanvasPowerState();
       } else {
         if (AudioFX && AudioFX.resumeBgmFromVisibility) AudioFX.resumeBgmFromVisibility();
         if (Account && Account.isLoggedIn && Account.isLoggedIn()) {
@@ -7613,6 +7661,7 @@
         if (!inTitleScreen) {
           checkAndShowOfflineReceipt();
         }
+        syncCanvasPowerState();
       }
     });
     window.addEventListener('pagehide', recordLeaveTimestamp);
@@ -7622,6 +7671,9 @@
     let activeTouchTick = 0;
     let monthlyBannerTick = 0;
     setInterval(() => {
+      if (!inTitleScreen && !document.hidden && activeTab === 'cafe' && Cafe.tickBackgroundPassive) {
+        Cafe.tickBackgroundPassive(1000);
+      }
       monthlyBannerTick += 1;
       if (monthlyBannerTick >= 60) {
         monthlyBannerTick = 0;

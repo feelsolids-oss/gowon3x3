@@ -197,25 +197,32 @@
       this.ctx = canvasEl.getContext('2d');
       this.callbacks = callbacks || {};
 
-      Object.keys(SPRITE_PATHS).forEach((k) => {
-        const img = new Image();
-        img.onload = () => {
-          this.sprites[k] = buildCutout(img);
-        };
-        img.src = SPRITE_PATHS[k];
-      });
+      // 11개 지점 캔버스 스프라이트는 실제 지점 탭 활성화 시점에 지연 로드
 
       // 11개 지점 캔버스는 좌우/대각선 드래그 패닝 없이 고정 뷰로 유지 (모바일 세로 스크롤 및 슬롯 탭만 매끄럽게 허용)
       canvasEl.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
       canvasEl.addEventListener('pointermove', (e) => this.handlePointerMove(e));
       canvasEl.addEventListener('pointerup', (e) => this.handlePointerUp(e));
-      canvasEl.addEventListener('pointercancel', (e) => {
+      canvasEl.addEventListener('pointercancel', () => {
         this.panDrag = null;
       });
       window.addEventListener('resize', () => {
         if (this.active) this.resizeCanvas();
       });
       this.resizeCanvas();
+    },
+
+    ensureAssetsLoaded() {
+      if (this._assetsLoaded) return;
+      this._assetsLoaded = true;
+      Object.keys(SPRITE_PATHS).forEach((k) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          this.sprites[k] = buildCutout(img);
+        };
+        img.src = SPRITE_PATHS[k];
+      });
     },
 
     clampCamera(x, y, zoom) {
@@ -280,27 +287,38 @@
 
     setActive(isActive) {
       const next = Boolean(isActive);
-      if (this.active === next) return;
+      if (this.active === next && Boolean(this.rafId) === next) return;
       this.active = next;
       if (next) {
+        this.ensureAssetsLoaded();
         this.resizeCanvas();
         this.lastTs = performance.now();
-        const loop = (ts) => {
-          if (!this.active) {
-            this.rafId = null;
-            return;
-          }
-          const dt = Math.min(0.06, Math.max(0.001, (ts - this.lastTs) / 1000));
-          this.lastTs = ts;
-          this.update(dt, ts);
-          this.render(ts);
+        if (!this.rafId) {
+          const loop = (ts) => {
+            if (!this.active) {
+              this.rafId = null;
+              return;
+            }
+            const dt = Math.min(0.06, Math.max(0.001, (ts - this.lastTs) / 1000));
+            this.lastTs = ts;
+            this.update(dt, ts);
+            this.render(ts);
+            this.rafId = requestAnimationFrame(loop);
+          };
           this.rafId = requestAnimationFrame(loop);
-        };
-        this.rafId = requestAnimationFrame(loop);
+        }
       } else if (this.rafId) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+    },
+
+    pause() {
+      this.setActive(false);
+    },
+
+    resume() {
+      this.setActive(true);
     },
 
     triggerPop(slotId, newLv) {
@@ -1786,4 +1804,5 @@
   };
 
   global.CBFranchiseView = FranchiseView;
+  global.CBFranchise = FranchiseView;
 })(window);

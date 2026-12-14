@@ -358,6 +358,7 @@
         const theme = TILE_MAP[id];
         artWrap.innerHTML = '';
         const imgEl = document.createElement('img');
+        imgEl.decoding = 'async';
         imgEl.src = dataUrl;
         imgEl.alt = theme ? theme.name : id;
         imgEl.className = 'tile-png';
@@ -1487,6 +1488,7 @@
 
     onTick() {
       if (!this.board || this.paused || this.board.remainingTiles <= 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
 
       const now = Date.now();
       // 피버 타임 6초 종료 판정 (무한 리셋 없이 깔끔하게 종료 후 다시 콤보 누적)
@@ -1608,7 +1610,7 @@
         st.ddaStage = this.board.stageNum;
         st.ddaConsecutiveFails = 1;
       }
-      State.save();
+      State.save({ immediate: true });
       AudioFX.wrong();
       if (this.callbacks.onTimeout) {
         this.callbacks.onTimeout(this.board.stageNum, st.ddaConsecutiveFails);
@@ -1684,7 +1686,7 @@
         : { gained: 0 };
       const isNewWeeklyBest = runScore > prevWeeklyBest;
       State.recordMissionProgress('stage_clear', 1);
-      State.save();
+      State.save({ immediate: true });
 
       if (this.callbacks.onClear) {
         this.callbacks.onClear({

@@ -756,7 +756,7 @@
         ((bp.main.r === lv1Main.r && bp.main.c === lv1Main.c) || (bp.main.r === 1 && bp.main.c === 3));
       if (isStuckAtLv1) {
         applyRecommendedLayout(state.deckLevel, { ...bp.main });
-        save();
+        save({ immediate: true });
       }
       // 기존 세이브에 lastSeenCafeLevel이 없으면 현재 계산된 레벨로 초기화 (업데이트 직후 축하 팝업 폭주 방지)
       const rawClaimedLv =
@@ -781,13 +781,18 @@
         const curAccrued = Math.max(0, Number(state.royaltyVault.accruedGold) || 0);
         if (curAccrued > initVaultCap) {
           state.royaltyVault.accruedGold = initVaultCap;
-          save();
+          save({ immediate: true });
         }
       }
       return state;
   }
 
   function load() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    saveDirty = false;
     lastRecoveryStatus = null;
     let raw = null;
     try {
@@ -834,12 +839,12 @@
     return notice;
   }
 
-  function save() {
-    const now = Date.now();
-    state.lastSavedAt = now;
-    if (offlineSessionArmed && (!state.lastActiveAt || now > state.lastActiveAt)) {
-      state.lastActiveAt = now;
-    }
+  const SAVE_THROTTLE_MS = 2500;
+  let saveTimer = null;
+  let saveDirty = false;
+
+  function commitSaveToDisk() {
+    saveDirty = false;
     try {
       const prevRaw = localStorage.getItem(GAME_CONFIG.storageKey);
       const nextRaw = JSON.stringify(state);
@@ -867,6 +872,51 @@
     } catch {
       // ignore quota error
     }
+  }
+
+  function flushSave() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    if (saveDirty) {
+      commitSaveToDisk();
+    }
+  }
+
+  function save(options) {
+    const now = Date.now();
+    state.lastSavedAt = now;
+    if (offlineSessionArmed && (!state.lastActiveAt || now > state.lastActiveAt)) {
+      state.lastActiveAt = now;
+    }
+    const isImmediate =
+      options === true || Boolean(options && typeof options === 'object' && options.immediate);
+    if (isImmediate) {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      commitSaveToDisk();
+      return;
+    }
+    saveDirty = true;
+    if (!saveTimer) {
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        if (saveDirty) commitSaveToDisk();
+      }, SAVE_THROTTLE_MS);
+    }
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('beforeunload', flushSave);
+    global.addEventListener('pagehide', flushSave);
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushSave();
+    });
   }
 
   function get() {
@@ -1229,7 +1279,7 @@
       }
     }
 
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       cost,
@@ -1288,7 +1338,7 @@
     if (rw.type === 'beans') state.beans += rw.amount;
     else if (rw.type === 'gold') state.gold += rw.amount;
     else if (rw.type === 'hint_ticket') state.gachaState.hintTickets += rw.amount;
-    save();
+    save({ immediate: true });
     return { ok: true, mission: m, reward: rw };
   }
 
@@ -1302,7 +1352,7 @@
     state.gachaState.freePullTickets = (state.gachaState.freePullTickets || 0) + 1;
     const gd = ensureGachaDaily();
     gd.ticketsEarned = (gd.ticketsEarned || 0) + 1;
-    save();
+    save({ immediate: true });
     return { ok: true, freePullTickets: state.gachaState.freePullTickets };
   }
 
@@ -1355,7 +1405,7 @@
     };
     localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(base));
     load();
-    save();
+    save({ immediate: true });
     return state;
   }
 
@@ -1401,7 +1451,7 @@
     wr.weeklyScore = Math.max(wr.weeklyScore || 0, safeRun);
     wr.scoreMode = 'best_run';
     if (stageNum > wr.bestStage) wr.bestStage = stageNum;
-    save();
+    save({ immediate: true });
     return wr;
   }
 
@@ -1441,7 +1491,7 @@
     me.dailyBestScore = safeRun;
     me.monthlyScore = Math.min(400000, me.monthlyScore + gained);
     me.pendingDelta = Math.min(10000, (me.pendingDelta || 0) + gained);
-    save();
+    save({ immediate: true });
     return { gained, monthlyScore: me.monthlyScore };
   }
 
@@ -1849,7 +1899,7 @@
     }
     state.gachaState.stamps -= cfg.stampExchangeCost;
     const grant = grantSpecialCopy(item);
-    save();
+    save({ immediate: true });
     return { ok: true, item, grant };
   }
 
@@ -1866,7 +1916,7 @@
     }
     state.gachaState.stamps -= cost;
     state.gachaHonorPlaqueLv = Math.max(0, Math.floor(Number(state.gachaHonorPlaqueLv) || 0)) + 1;
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       cost,
@@ -1996,7 +2046,7 @@
     state.beans = Math.max(0, Math.round((Number(state.beans) || 0) + addedBeans));
     state.beanMarketDate = getKstDateKey();
     state.beanMarketCount = curCount + safePacks;
-    save();
+    save({ immediate: true });
 
     return {
       ok: true,
@@ -2072,7 +2122,7 @@
     state.gold -= nextSpec.goldCost;
     state.beans -= nextSpec.beanCost;
     state.interiorEquipments[equipId] = curLv + 1;
-    save();
+    save({ immediate: true });
     const buffs = getInteriorBuffs();
     return {
       ok: true,
@@ -2284,7 +2334,7 @@
     state.beans -= needBeans;
     state.floor2Equipments[equipId] = curLv + 1;
     state.secondFloorSeenUnlock = true;
-    save();
+    save({ immediate: true });
 
     const afterBuffs = getSecondFloorBuffs();
     return {
@@ -2317,7 +2367,7 @@
       if (isFloor) state.terraceThemes.activeFloor = themeId;
       else state.terraceThemes.activeRailing = themeId;
       state.secondFloorSeenUnlock = true;
-      save();
+      save({ immediate: true });
       return { ok: true, action: 'selected', category, theme: def };
     }
 
@@ -2335,7 +2385,7 @@
     if (isFloor) state.terraceThemes.activeFloor = themeId;
     else state.terraceThemes.activeRailing = themeId;
     state.secondFloorSeenUnlock = true;
-    save();
+    save({ immediate: true });
     return { ok: true, action: 'purchased', category, theme: def, vibeGain: def.vibe || 0 };
   }
 
@@ -2363,7 +2413,7 @@
     state.terraceDecors.owned[decorId] = true;
     state.terraceDecors.placed[decorId] = true;
     state.secondFloorSeenUnlock = true;
-    save();
+    save({ immediate: true });
 
     const afterBuffs = getSecondFloorBuffs();
     return {
@@ -2727,7 +2777,7 @@
     }
     state.gold += accrued;
     state.royaltyVault.accruedGold = Math.max(0, (state.royaltyVault.accruedGold || 0) - accrued);
-    save();
+    save({ immediate: true });
     return { ok: true, collected: accrued };
   }
 
@@ -2770,7 +2820,7 @@
     state.gold -= cost.goldCost;
     state.beans -= cost.beanCost;
     bs[sDef.field] = nextLv;
-    save();
+    save({ immediate: true });
 
     const nowComplete = isBranchCompleteLandmark(branchId);
     const tierSpec = sDef.tiers[nextLv - 1] || null;
@@ -2821,7 +2871,7 @@
     state.beans -= cost.beanCost;
     state.gold -= cost.goldCost;
     bs.signatureLv = nextLv;
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       branch: br,
@@ -2899,7 +2949,7 @@
     const baseTime = Math.max(now, Number(state.supplyBoostUntil) || 0);
     const maxCap = now + 60 * 60 * 1000; // 연속 보급 시 최대 60분까지 누적 허용
     state.supplyBoostUntil = Math.min(maxCap, baseTime + 30 * 60 * 1000);
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       beanCost: info.beanCost,
@@ -3035,7 +3085,7 @@
       state.goldenAuraEnabled = true;
     }
 
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       achievement: target,
@@ -3077,7 +3127,7 @@
     state.beans -= cost.beanCost;
     state.honorDonationLv = nextLv;
     state.gachaState.stamps = (state.gachaState.stamps || 0) + cost.stampReward;
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       newLv: nextLv,
@@ -3634,7 +3684,7 @@
     if (!state.lastActiveAt || now > state.lastActiveAt) {
       state.lastActiveAt = now;
     }
-    if (persist) save();
+    if (persist) save({ immediate: true });
   }
 
   function getOfflineElapsedInfo(now = Date.now()) {
@@ -3798,7 +3848,7 @@
     if (!state.pendingOfflineReceipt) return { ok: false };
     state.pendingOfflineReceipt.status = 'openrun_boost';
     state.lastActiveAt = Date.now();
-    save();
+    save({ immediate: true });
     return { ok: true, receipt: state.pendingOfflineReceipt };
   }
 
@@ -3813,7 +3863,7 @@
     state.hearts += r.giftHearts || 0;
     state.pendingOfflineReceipt = null;
     state.lastActiveAt = Date.now();
-    save();
+    save({ immediate: true });
 
     return {
       ok: true,
@@ -4209,7 +4259,7 @@
     state.gold -= nextSpec.cost;
     state.deckLevel = nextSpec.level;
     applyRecommendedLayout(nextSpec.level, prevMain);
-    save();
+    save({ immediate: true });
     const newlyUnlockedItems = (FURNITURE_CATALOG || []).filter(
       (f) => f.reqDeckGrid && f.reqDeckGrid > prevSpec.gridSize && f.reqDeckGrid <= nextSpec.gridSize
     );
@@ -4711,7 +4761,7 @@
       state.roastBuffUntil = now + ROAST_BUFF_DURATION_MS;
       buffApplied = true;
     }
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       grade: norm,
@@ -4781,7 +4831,7 @@
     state.beans = Math.max(0, Math.round((Number(state.beans) || 0) + beansAdded));
     state.surpriseSpotActive = null;
     state.surpriseSpotNextAt = now + SURPRISE_SPOT_COOLDOWN_MS;
-    save();
+    save({ immediate: true });
     return {
       ok: true,
       beansAdded,
@@ -4794,6 +4844,7 @@
   global.CBState = {
     load,
     save,
+    flushSave,
     get,
     getUnlockState,
     getMetrics,
@@ -4892,7 +4943,7 @@
     completeTutorial() {
       state.tutorialCompleted = true;
       state.onboardingStep = 99;
-      save();
+      save({ immediate: true });
       return true;
     },
     getOnboardingStep() {
@@ -4962,7 +5013,7 @@
         state.gachaState.freePullTickets = (Number(state.gachaState.freePullTickets) || 0) + rw.freePullTickets;
       }
       state.claimedCafeLevelRewards[lv] = true;
-      save();
+      save({ immediate: true });
       return { ok: true, level: lv, reward: rw };
     },
     ensureWeeklyRecord,

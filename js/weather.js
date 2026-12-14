@@ -424,7 +424,13 @@
     ctx.restore();
   }
 
+  let overlayActive = true;
+
   function renderOverlayFrame(ts) {
+    if (!overlayActive) {
+      rafId = null;
+      return;
+    }
     rafId = requestAnimationFrame(renderOverlayFrame);
     if (!overlayCanvas || !overlayCtx) return;
 
@@ -679,6 +685,29 @@
     getVisualState,
     getBadgeInfo,
     getKstTimePhase,
+
+    setActive(flag) {
+      const next = Boolean(flag);
+      if (overlayActive === next && Boolean(rafId) === next) return;
+      overlayActive = next;
+      if (next) {
+        if (overlayCanvas && !rafId) {
+          lastTs = performance.now();
+          rafId = requestAnimationFrame(renderOverlayFrame);
+        }
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    },
+
+    pause() {
+      this.setActive(false);
+    },
+
+    resume() {
+      this.setActive(true);
+    },
 
     onChange(fn) {
       if (typeof fn === 'function') listeners.push(fn);
