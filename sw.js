@@ -5,7 +5,7 @@
 // v91: 월간 커피부릉 이벤트 추가 (월간 랭킹 탭 / 출동 일지 / 우승 소환권 QR)
 // 배포 전 Supabase SQL Editor에서 supabase_monthly_coffeevroom.sql을 실행해야 월간 순위가 표시됩니다.
 // 출동 사진(assets/dispatch/*)은 CORE_ASSETS에 넣지 않습니다(초기 로드 용량 보호).
-const CACHE_VERSION = 'coffeebrew-pwa-v95-notice-illust';
+const CACHE_VERSION = 'coffeebrew-pwa-v96-notice-first';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -1889,6 +1889,12 @@
     }
     syncHud();
 
+    // 퍼즐 직행으로 보류된 오프라인 영수증: 카페 복귀 시 표시
+    if (isCafe && window.__deferOfflineReceipt && !inTitleScreen) {
+      window.__deferOfflineReceipt = false;
+      setTimeout(() => checkAndShowOfflineReceipt(), 300);
+    }
+
     // 첫 3분 3단계 원클릭 가이드: 탭 전환 직후 현재 화면에 맞는 화살표 코칭으로 즉시 갱신
     refreshOnboardingGuide();
   }
@@ -4446,7 +4452,14 @@
       Cafe.resetCameraView(true);
       syncHud();
       if (preEvaluatedReceipt) {
-        setTimeout(() => checkAndShowOfflineReceipt(preEvaluatedReceipt), 320);
+        // 월간 공지가 1순위: 공지를 먼저 띄우고 영수증은 보류(공지 종료 시 이어서 표시)
+        setTimeout(() => {
+          window.__deferOfflineReceipt = true;
+          if (!maybeOpenMonthlyEventNotice()) {
+            window.__deferOfflineReceipt = false;
+            checkAndShowOfflineReceipt(preEvaluatedReceipt);
+          }
+        }, 320);
       } else if (!State.get().tutorialCompleted) {
         setTimeout(() => maybeStartOnboardingTutorial(), 260);
       } else {
@@ -5289,7 +5302,8 @@
 
   const NOTICE_HIDE_DATE_KEY = 'coffeebrew_monthly_notice_hide_date';
 
-  function closeMonthlyNoticeModal() {
+  function closeMonthlyNoticeModal(opts) {
+    const toPuzzle = Boolean(opts && opts.toPuzzle);
     const chk = $('monthlyNoticeHideTodayChk');
     if (chk && chk.checked) {
       try {
@@ -5299,21 +5313,28 @@
       }
     }
     closeModal('monthlyNoticeModal');
+    // 보류된 오프라인 정산 영수증 이어 띄우기 (퍼즐 직행 시에는 퍼즐 종료 후 카페 복귀 때 표시)
+    if (window.__deferOfflineReceipt && !toPuzzle) {
+      window.__deferOfflineReceipt = false;
+      setTimeout(() => checkAndShowOfflineReceipt(), 200);
+    }
   }
 
+  // 반환값: 공지 팝업을 실제로 열었으면 true
   function maybeOpenMonthlyEventNotice() {
-    if (inTitleScreen) return;
-    if (!State.get().tutorialCompleted) return;
-    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    if (inTitleScreen) return false;
+    if (!State.get().tutorialCompleted) return false;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return false;
     const me = State.getMonthlyEvent ? State.getMonthlyEvent() : null;
-    if (me && me.pendingWin && me.pendingWin.code) return;
+    if (me && me.pendingWin && me.pendingWin.code) return false;
     try {
       const hiddenDate = localStorage.getItem(NOTICE_HIDE_DATE_KEY);
-      if (hiddenDate && hiddenDate === CBConfig.getKstDateKey()) return;
+      if (hiddenDate && hiddenDate === CBConfig.getKstDateKey()) return false;
     } catch {
       // ignore
     }
     openMonthlyEventNoticeModal();
+    return true;
   }
 
   function renderMonthlyNoticePodiumHtml(rows, isOffline) {
@@ -6552,7 +6573,7 @@
     if ($('monthlyNoticeGoPuzzleBtn')) {
       $('monthlyNoticeGoPuzzleBtn').addEventListener('click', () => {
         AudioFX.click();
-        closeMonthlyNoticeModal();
+        closeMonthlyNoticeModal({ toPuzzle: true });
         switchTab('puzzle');
       });
     }
