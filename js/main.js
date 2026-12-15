@@ -365,6 +365,7 @@
         : '최고 레벨';
     }
     $('muteBtn').textContent = st.muted ? '🔇' : '🔊';
+    syncHudAvatarBadge();
 
     // 매장정보 모달 카페 레벨 & 진행바 동기화
     if ($('cafeInfoLevelTitle')) {
@@ -1903,6 +1904,10 @@
   function syncCanvasPowerState() {
     const docHidden = typeof document !== 'undefined' && Boolean(document.hidden);
     const modalOpen = hasBlockingModalOpen();
+    if (window.CBAvatarRenderer && typeof window.CBAvatarRenderer.setPaused === 'function') {
+      const avatarModalOpen = Boolean($('avatarCustomModal') && !$('avatarCustomModal').classList.contains('hidden'));
+      window.CBAvatarRenderer.setPaused(docHidden || (activeTab !== 'cafe' && !avatarModalOpen));
+    }
 
     if (inTitleScreen) {
       Cafe.pause();
@@ -4885,6 +4890,51 @@
         bindSeasonSwitchEvents();
       } else {
         const cheerSt = State.getDailyCheerStatus ? State.getDailyCheerStatus() : { used: 0, max: 5, remaining: 5 };
+        const AvR = window.CBAvatarRenderer;
+        const buildRowAvatarHtml = (r, sizePx = 44, modeName = 'mini') =>
+          AvR && typeof AvR.renderAvatarHtml === 'function'
+            ? AvR.renderAvatarHtml(r.avatar_config, {
+                mode: modeName,
+                size: sizePx,
+                seed: r.player_id || r.nickname || 'jinan'
+              })
+            : '';
+        const buildRowTitleBadgeHtml = (r) =>
+          AvR && typeof AvR.renderTitleBadgeHtml === 'function'
+            ? AvR.renderTitleBadgeHtml(r.avatar_config, r.player_id || r.nickname || 'jinan')
+            : '';
+
+        // TOP 3 커스텀 아바타 시상대 (2위 좌 · 1위 중앙 · 3위 우)
+        const topSlots = [
+          { rank: 2, cls: 'is-2nd', label: '2nd', sz: 54, idx: 1, row: data.individual[1] || null },
+          { rank: 1, cls: 'is-1st', label: '👑 1st', sz: 64, idx: 0, row: data.individual[0] || null },
+          { rank: 3, cls: 'is-3rd', label: '3rd', sz: 52, idx: 2, row: data.individual[2] || null }
+        ];
+        const podiumHtml =
+          data.individual.length > 0
+            ? `<div class="rank-avatar-podium" aria-label="주간 TOP 3 바리스타 시상대">
+                ${topSlots
+                  .map((sl) => {
+                    if (!sl.row) {
+                      return `<div class="rap-col ${sl.cls}">
+                        <span class="rap-medal-tag">${sl.label}</span>
+                        <div class="rap-card-base"><span class="rap-nick">도전자 대기</span><span class="rap-score">-</span></div>
+                      </div>`;
+                    }
+                    return `<div class="rap-col ${sl.cls}" data-visit-list="indiv" data-visit-idx="${sl.idx}" role="button" tabindex="0" title="${escapeHtml(sl.row.nickname)}님 카페 구경하기">
+                      <span class="rap-medal-tag">${sl.label}</span>
+                      ${buildRowAvatarHtml(sl.row, sl.sz, 'podium')}
+                      <div class="rap-card-base">
+                        ${buildRowTitleBadgeHtml(sl.row)}
+                        <span class="rap-nick">${escapeHtml(sl.row.nickname)}${sl.row.isMe ? ' (나)' : ''}</span>
+                        <span class="rap-score">${sl.row.weekly_score.toLocaleString()}점</span>
+                      </div>
+                    </div>`;
+                  })
+                  .join('')}
+              </div>`
+            : '';
+
         const rowsHtml = data.individual
           .map((row, idx) => {
             const likedToday = State.hasLikedCafeToday ? State.hasLikedCafeToday(row.player_id) : false;
@@ -4894,22 +4944,27 @@
               : `<button class="rank-like-btn ${likedToday ? 'liked' : ''}" type="button" data-like-player="${escapeHtml(row.player_id)}" data-like-week="${escapeHtml(row.week_key || curWk)}" ${likedToday || isOutOfCheers ? 'disabled' : ''}>${likedToday ? '💗 완료' : isOutOfCheers ? '🔒 마감' : `💗 응원${row.likes_count > 0 ? ` ${row.likes_count}` : ''}`}</button>`;
             return `
               <article class="list-card ${row.isMe ? 'done' : ''} ${(row.master_tier || 0) >= 3 ? 'is-master-gold' : ''}">
-                <div class="lc-top">
-                  <span class="lc-title">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">[${escapeHtml(row.town)}]</span>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}${rankingBranchPillHtml(row.branch_count)}</span>
-                  <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
-                </div>
-                <div class="rank-indiv-bottom">
-                  <span class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
-                  <div class="rank-indiv-actions">
-                    <button class="rank-visit-btn ${row.isMe ? 'is-me' : ''}" type="button" data-visit-list="indiv" data-visit-idx="${idx}">${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
-                    ${cheerBtnHtml}
+                <div class="rank-row-with-avatar">
+                  ${buildRowAvatarHtml(row, 44, 'mini')}
+                  <div class="rank-row-body">
+                    <div class="lc-top">
+                      <span class="lc-title rank-title-line">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">[${escapeHtml(row.town)}]</span><strong>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}</strong>${buildRowTitleBadgeHtml(row)}${rankingBranchPillHtml(row.branch_count)}</span>
+                      <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
+                    </div>
+                    <div class="rank-indiv-bottom">
+                      <span class="lc-desc">최고 Stage <strong>${row.max_stage}</strong>${row.max_stage > 10 ? ' (무한)' : ''} · 데크 ${row.deck_size}×${row.deck_size}${row.equip_total_lv ? ` · 실내 Lv.${row.equip_total_lv}/25` : ''}</span>
+                      <div class="rank-indiv-actions">
+                        <button class="rank-visit-btn ${row.isMe ? 'is-me' : ''}" type="button" data-visit-list="indiv" data-visit-idx="${idx}">${row.isMe ? '🏡 내 카페' : '🏡 구경하기'}</button>
+                        ${cheerBtnHtml}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </article>`;
           })
           .join('');
 
-        el.innerHTML = `${seasonBarHtml}${weeklyPerkBannerHtml}${rowsHtml}`;
+        el.innerHTML = `${seasonBarHtml}${weeklyPerkBannerHtml}${podiumHtml}${rowsHtml}`;
         bindSeasonSwitchEvents();
 
         el.querySelectorAll('[data-visit-list="indiv"]').forEach((btn) => {
@@ -4950,21 +5005,37 @@
         });
       }
 
-      // 목록 하단 고정 바: 로그인 시 내 순위/점수, 게스트 시 아이디 만들기 유도
+      // 목록 하단 고정 바: 내 미니 아바타 + 순위/점수 + 나만의 아바타 꾸미기 버튼
       if (footerEl) {
+        const myAvHtml =
+          window.CBAvatarRenderer && window.CBAvatarConfig
+            ? window.CBAvatarRenderer.renderAvatarHtml(window.CBAvatarConfig.getEquippedConfig(), {
+                mode: 'mini',
+                size: 38
+              })
+            : '';
         if (Account && Account.isLoggedIn() && data.myRow) {
           const myScore = Number(data.myRow.weekly_score) || 0;
           const rankTxt = isPrevSeason
-            ? (data.myIndivRank ? `지난주 최종 ${data.myIndivRank}위` : '지난주 미참여')
-            : (myScore > 0 && data.myIndivRank ? `내 현재 순위 ${data.myIndivRank}위` : '이번 주 첫 퍼즐 도전 대기');
+            ? (data.myIndivRank ? `지난주 ${data.myIndivRank}위` : '지난주 미참여')
+            : (myScore > 0 && data.myIndivRank ? `내 순위 ${data.myIndivRank}위` : '첫 도전 대기');
           footerEl.innerHTML = `
-            <span>🏅 ${rankTxt} · [${escapeHtml(data.myRow.town)}] ${escapeHtml(data.myRow.nickname)}</span>
-            <strong>${myScore.toLocaleString()}점</strong>
+            <div class="rank-footer-avatar-row">
+              ${myAvHtml}
+              <span><strong>${rankTxt}</strong> · [${escapeHtml(data.myRow.town)}] ${escapeHtml(data.myRow.nickname)} (${myScore.toLocaleString()}점)</span>
+            </div>
+            <button id="footerOpenAvatarBtn" class="btn-xs-cream" type="button">🧥 아바타 꾸미기</button>
           `;
         } else {
           footerEl.innerHTML = `
-            <span>☁️ 게스트 모드 (조회 전용) · 아이디를 만들면 내 순위도 바로 집계돼요!</span>
-            <button id="footerOpenAccountBtn" class="btn-xs-cream">✨ 가입</button>
+            <div class="rank-footer-avatar-row">
+              ${myAvHtml}
+              <span>☁️ 게스트 조회 중</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button id="footerOpenAvatarBtn" class="btn-xs-cream" type="button">🧥 아바타 꾸미기</button>
+              <button id="footerOpenAccountBtn" class="btn-xs-cream" type="button">✨ 가입</button>
+            </div>
           `;
           const fBtn = footerEl.querySelector('#footerOpenAccountBtn');
           if (fBtn) {
@@ -4973,6 +5044,13 @@
               openAccountModal('register');
             });
           }
+        }
+        const avFooterBtn = footerEl.querySelector('#footerOpenAvatarBtn');
+        if (avFooterBtn) {
+          avFooterBtn.addEventListener('click', () => {
+            AudioFX.click();
+            openAvatarCustomModal();
+          });
         }
         footerEl.classList.remove('hidden');
       }
@@ -5259,10 +5337,18 @@
     const ruleList = cfg.rules.map(function (r) { return '<li>' + r + '</li>'; }).join('');
     const rowHtml = rows.length
       ? rows.slice(0, cfg.boardSize).map(function (r) {
+          const miniAv =
+            window.CBAvatarRenderer && typeof window.CBAvatarRenderer.renderAvatarHtml === 'function'
+              ? window.CBAvatarRenderer.renderAvatarHtml(r.avatar_config, {
+                  mode: 'mini',
+                  size: 36,
+                  seed: r.nickname || 'jinan'
+                })
+              : '';
           return '<div class="monthly-row' + (r.is_me ? ' is-me' : '') + '">'
             + '<span class="monthly-rank">' + r.rank_no + '</span>'
-            + '<span class="monthly-who"><strong>' + escapeHtml(r.nickname) + '</strong>'
-            + '<small>' + escapeHtml(r.town) + (r.is_jinan_local ? '' : ' · 타지역') + '</small></span>'
+            + '<span class="monthly-who monthly-who-wrap">' + miniAv + '<span><strong>' + escapeHtml(r.nickname) + '</strong>'
+            + '<small style="display:block;">' + escapeHtml(r.town) + (r.is_jinan_local ? '' : ' · 타지역') + '</small></span></span>'
             + '<span class="monthly-wish">' + escapeHtml(r.dispatch_place || '희망지 미입력')
             + '<small>' + escapeHtml(r.dispatch_note || '사연 미입력') + '</small></span>'
             + '<span class="monthly-score">' + Number(r.monthly_score || 0).toLocaleString() + '</span>'
@@ -6015,6 +6101,177 @@
     }
   }
 
+  // ==================== 4-N) 나만의 아바타 꾸미기 & 8색 헤어 팔레트 & 파트너 펫 부티크 ====================
+  let avatarActiveTab = 'hair'; // 'hair' | 'outfit' | 'pet' | 'frame' | 'title'
+  let avatarDraftConfig = null;
+  let avatarStageZoomed = false;
+
+  function syncHudAvatarBadge() {
+    const slot = $('hudAvatarMiniSlot');
+    if (!slot || !window.CBAvatarConfig || !window.CBAvatarRenderer) return;
+    const eq = window.CBAvatarConfig.getEquippedConfig();
+    slot.innerHTML = window.CBAvatarRenderer.renderAvatarHtml(eq, {
+      mode: 'mini',
+      size: 40
+    });
+  }
+
+  function renderAvatarStagePreview() {
+    const AvCfg = window.CBAvatarConfig;
+    const AvR = window.CBAvatarRenderer;
+    if (!AvCfg || !AvR) return;
+    const cfg = avatarDraftConfig || AvCfg.getEquippedConfig();
+    const stageEl = $('avatarStagePreview');
+    if (stageEl) {
+      stageEl.innerHTML = AvR.renderAvatarHtml(cfg, {
+        mode: 'stage',
+        size: 158,
+        zoomed: avatarStageZoomed
+      });
+    }
+    const titleChip = $('avatarStageTitleChip');
+    if (titleChip) {
+      const tPart = AvCfg.getTitlePart(cfg);
+      titleChip.textContent = tPart ? (tPart.badgeText || tPart.name) : '새내기 바리스타';
+    }
+    const zoomLbl = $('avatarZoomBtnLbl');
+    if (zoomLbl) {
+      zoomLbl.textContent = avatarStageZoomed ? '전신보기' : '확대보기';
+    }
+  }
+
+  function renderAvatarCustomModal() {
+    const AvCfg = window.CBAvatarConfig;
+    const AvR = window.CBAvatarRenderer;
+    if (!AvCfg || !AvR) return;
+    if (!avatarDraftConfig) {
+      avatarDraftConfig = AvCfg.getEquippedConfig();
+    }
+    const st = State.get();
+    if ($('avatarModalBeans')) $('avatarModalBeans').textContent = Math.floor(Number(st.beans) || 0).toLocaleString();
+    if ($('avatarModalGold')) $('avatarModalGold').textContent = Math.floor(Number(st.gold) || 0).toLocaleString();
+
+    const cntInfo = AvCfg.getOwnedCountInfo();
+    if ($('avatarOwnedCounter')) {
+      $('avatarOwnedCounter').textContent = `획득한 파츠: ${cntInfo.ownedCount} / ${cntInfo.totalCount}`;
+    }
+
+    if ($('avatarCategoryTabs')) {
+      $('avatarCategoryTabs').querySelectorAll('[data-av-tab]').forEach((btn) => {
+        const isAct = btn.getAttribute('data-av-tab') === avatarActiveTab;
+        btn.classList.toggle('active', isAct);
+        btn.setAttribute('aria-selected', String(isAct));
+      });
+    }
+
+    renderAvatarStagePreview();
+
+    // [머리] 탭 전용: 8색상 헤어 컬러 팔레트 바 + 4종 얼굴 표정 선택 바 노출
+    const isHairTab = avatarActiveTab === 'hair';
+    const palWrap = $('avatarHairPaletteWrap');
+    const faceWrap = $('avatarFaceQuickWrap');
+    if (palWrap) palWrap.classList.toggle('hidden', !isHairTab);
+    if (faceWrap) faceWrap.classList.toggle('hidden', !isHairTab);
+
+    if (isHairTab && $('avatarHairColorList')) {
+      const curHex = AvCfg.normalizeHairColor(avatarDraftConfig.hairColor);
+      $('avatarHairColorList').innerHTML = AvCfg.HAIR_COLORS.map((c) => {
+        const sel = c.hex.toUpperCase() === curHex;
+        return `<button type="button" class="av-color-swatch ${sel ? 'is-selected' : ''}" data-av-hair-hex="${escapeHtml(c.hex)}" role="radio" aria-checked="${sel}" aria-label="헤어 컬러 ${escapeHtml(c.name)}" title="${escapeHtml(c.name)}">
+          <span class="av-color-swatch-dot" style="--swatch-hex:${escapeHtml(c.hex)};">${sel ? '✓' : ''}</span>
+        </button>`;
+      }).join('');
+
+      $('avatarHairColorList').querySelectorAll('[data-av-hair-hex]').forEach((swBtn) => {
+        swBtn.addEventListener('click', () => {
+          const nextHex = swBtn.getAttribute('data-av-hair-hex');
+          if (!nextHex) return;
+          AudioFX.click();
+          avatarDraftConfig.hairColor = AvCfg.normalizeHairColor(nextHex);
+          renderAvatarCustomModal();
+        });
+      });
+    }
+
+    if (isHairTab && $('avatarFaceChipList')) {
+      $('avatarFaceChipList').innerHTML = (AvCfg.AVATAR_PARTS.face || [])
+        .map((fp) => {
+          const owned = AvCfg.isPartOwned(fp.id);
+          const eq = avatarDraftConfig.face === fp.id;
+          const label = owned ? fp.name : `${fp.name} (🪙${fp.costGold.toLocaleString()})`;
+          return `<button type="button" class="av-face-chip ${eq ? 'is-equipped' : ''}" data-av-part-id="${escapeHtml(fp.id)}">${escapeHtml(label)}</button>`;
+        })
+        .join('');
+
+      $('avatarFaceChipList').querySelectorAll('[data-av-part-id]').forEach((fBtn) => {
+        fBtn.addEventListener('click', () => handleAvatarPartCardClick(fBtn.getAttribute('data-av-part-id')));
+      });
+    }
+
+    // 선택된 카테고리 파츠 카드 그리드 (썸네일에도 현재 선택 헤어 컬러 실시간 반영!)
+    const gridEl = $('avatarPartsGrid');
+    if (!gridEl) return;
+    const list = AvCfg.AVATAR_PARTS[avatarActiveTab] || [];
+    gridEl.innerHTML = list
+      .map((part) => {
+        const owned = AvCfg.isPartOwned(part.id);
+        const equipped = avatarDraftConfig[avatarActiveTab] === part.id;
+        const stars = '⭐'.repeat(Math.max(1, Math.min(3, Number(part.rarityStars) || 1)));
+        const badgeHtml = equipped
+          ? '<span class="av-part-badge is-on">착용중</span>'
+          : owned
+            ? ''
+            : `<span class="av-part-badge is-price">🪙 ${Number(part.costGold || 0).toLocaleString()}</span>`;
+        const thumbHtml = AvR.renderPartThumbnailHtml(part, avatarDraftConfig.hairColor);
+        return `<button type="button" class="av-part-card ${equipped ? 'is-equipped' : ''} ${!owned ? 'is-locked' : ''}" data-av-part-id="${escapeHtml(part.id)}" title="${escapeHtml(part.desc || part.name)}">
+          ${badgeHtml}
+          <div class="av-part-thumb">${thumbHtml}</div>
+          <div class="av-part-stars" aria-hidden="true">${stars}</div>
+          <div class="av-part-name">${escapeHtml(part.name)}</div>
+        </button>`;
+      })
+      .join('');
+
+    gridEl.querySelectorAll('[data-av-part-id]').forEach((cardBtn) => {
+      cardBtn.addEventListener('click', () => handleAvatarPartCardClick(cardBtn.getAttribute('data-av-part-id')));
+    });
+  }
+
+  function handleAvatarPartCardClick(partId) {
+    const AvCfg = window.CBAvatarConfig;
+    if (!AvCfg || !partId) return;
+    const part = AvCfg.getPartById(partId);
+    if (!part) return;
+
+    if (!AvCfg.isPartOwned(partId)) {
+      const buyRes = AvCfg.buyAvatarPart(partId);
+      if (!buyRes.ok) {
+        AudioFX.wrong();
+        showToast(buyRes.reason);
+        return;
+      }
+      AudioFX.coin();
+      avatarDraftConfig[part.category] = part.id;
+      AvCfg.setEquippedConfig(avatarDraftConfig, true);
+      syncHud();
+      renderAvatarCustomModal();
+      showToast(`🎉 [${part.name}] 구매 및 착용 완료!`);
+      return;
+    }
+
+    AudioFX.click();
+    avatarDraftConfig[part.category] = part.id;
+    renderAvatarCustomModal();
+  }
+
+  function openAvatarCustomModal() {
+    if (!window.CBAvatarConfig) return;
+    avatarDraftConfig = window.CBAvatarConfig.getEquippedConfig();
+    avatarStageZoomed = false;
+    openModal('avatarCustomModal');
+    renderAvatarCustomModal();
+  }
+
   // ==================== 이벤트 연결 & 부트스트랩 ====================
   function bindEvents() {
     const handleReturnToCafe = () => {
@@ -6610,6 +6867,79 @@
       $('monthlyNoticeCloseX').addEventListener('click', () => {
         AudioFX.click();
         closeMonthlyNoticeModal();
+      });
+    }
+
+    // ==================== 나만의 아바타 꾸미기 모달 바인딩 ====================
+    ['openAvatarModalHudBtn', 'openAvatarProfileTextBtn', 'titleAvatarOpenBtn', 'rankingOpenAvatarBtn'].forEach((btnId) => {
+      const elBtn = $(btnId);
+      if (!elBtn) return;
+      elBtn.addEventListener('click', () => {
+        AudioFX.click();
+        openAvatarCustomModal();
+      });
+      if (btnId === 'openAvatarProfileTextBtn') {
+        elBtn.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            AudioFX.click();
+            openAvatarCustomModal();
+          }
+        });
+      }
+    });
+    if ($('avatarModalBackBtn')) {
+      $('avatarModalBackBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('avatarCustomModal');
+      });
+    }
+    if ($('avatarToggleZoomBtn')) {
+      $('avatarToggleZoomBtn').addEventListener('click', () => {
+        AudioFX.click();
+        avatarStageZoomed = !avatarStageZoomed;
+        renderAvatarStagePreview();
+      });
+    }
+    if ($('avatarRandomBtn')) {
+      $('avatarRandomBtn').addEventListener('click', () => {
+        if (!window.CBAvatarConfig) return;
+        AudioFX.click();
+        avatarDraftConfig = window.CBAvatarConfig.buildRandomOwnedConfig();
+        renderAvatarCustomModal();
+        showToast('🔀 보유 중인 아바타 파츠와 헤어 컬러를 랜덤 조합했어요!');
+      });
+    }
+    if ($('avatarSaveApplyBtn')) {
+      $('avatarSaveApplyBtn').addEventListener('click', async () => {
+        if (!window.CBAvatarConfig) return;
+        AudioFX.coin();
+        window.CBAvatarConfig.setEquippedConfig(avatarDraftConfig, true);
+        syncHudAvatarBadge();
+        closeModal('avatarCustomModal');
+        showToast('✨ 나만의 아바타와 파트너 펫을 저장했어요!');
+        if (Account && Account.isLoggedIn && Account.isLoggedIn()) {
+          Account.scheduleAutoSave();
+          if (Ranking && Ranking.syncMyScore) {
+            await Ranking.syncMyScore({ force: true });
+          }
+        } else if (Ranking && Ranking.syncMonthlySnapshot) {
+          Ranking.syncMonthlySnapshot({ force: true }).catch(() => {});
+        }
+        if ($('rankingModal') && !$('rankingModal').classList.contains('hidden')) {
+          renderRankingModal();
+        }
+      });
+    }
+    if ($('avatarCategoryTabs')) {
+      $('avatarCategoryTabs').querySelectorAll('[data-av-tab]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const nextTab = tabBtn.getAttribute('data-av-tab') || 'hair';
+          if (avatarActiveTab === nextTab) return;
+          AudioFX.click();
+          avatarActiveTab = nextTab;
+          renderAvatarCustomModal();
+        });
       });
     }
     if ($('monthlyNoticeGoRankBtn')) {

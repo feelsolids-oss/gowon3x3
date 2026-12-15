@@ -170,6 +170,10 @@
     const town = sess ? sess.town : (prof.town || '진안읍');
 
     try {
+      const myAvatar =
+        global.CBAvatarConfig && typeof global.CBAvatarConfig.getEquippedConfig === 'function'
+          ? global.CBAvatarConfig.getEquippedConfig()
+          : null;
       const { data, error } = await withTimeout(
         client.rpc('upsert_monthly_coffeevroom', {
           p_player_id: playerId,
@@ -181,6 +185,14 @@
           p_score_delta: delta
         })
       );
+      if (!error && myAvatar) {
+        client
+          .rpc('update_monthly_avatar_config', {
+            p_player_id: playerId,
+            p_avatar_config: myAvatar
+          })
+          .catch(() => {});
+      }
       if (error) {
         console.warn('[Monthly] sync failed:', error.message);
         return { ok: false, error: error.message };
@@ -1300,6 +1312,11 @@
     const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { totalLevel: 0 };
     const ms = State.getMasterStatus ? State.getMasterStatus() : { rankingMasterTier: 0 };
 
+    const myAvatar =
+      global.CBAvatarConfig && typeof global.CBAvatarConfig.getEquippedConfig === 'function'
+        ? global.CBAvatarConfig.getEquippedConfig()
+        : null;
+
     return {
       player_id: sess ? sess.user_id : State.getPlayerId(),
       week_key: wr.weekKey || getKstWeekKey(),
@@ -1314,16 +1331,18 @@
       equip_total_lv: Math.max(0, Math.min(25, Number(ib.totalLevel) || 0)),
       master_tier: Math.max(0, Number(ms.rankingMasterTier) || 0),
       deck_snapshot: buildMyDeckSnapshot(),
+      avatar_config: myAvatar,
       updated_at: new Date().toISOString()
     };
   }
 
   function stripExtendedRankingCols(payload) {
-    const { branch_count, equip_total_lv, master_tier, deck_snapshot, ...base } = payload;
+    const { branch_count, equip_total_lv, master_tier, deck_snapshot, avatar_config, ...base } = payload;
     void branch_count;
     void equip_total_lv;
     void master_tier;
     void deck_snapshot;
+    void avatar_config;
     return base;
   }
 
@@ -1336,7 +1355,8 @@
       msg.includes('schema cache') ||
       msg.includes('branch_count') ||
       msg.includes('master_tier') ||
-      msg.includes('deck_snapshot')
+      msg.includes('deck_snapshot') ||
+      msg.includes('avatar_config')
     );
   }
 
@@ -1657,6 +1677,13 @@
       };
     }
 
+    const safeAvatar =
+      rawPayload.avatar_config && typeof rawPayload.avatar_config === 'object'
+        ? (global.CBAvatarConfig && typeof global.CBAvatarConfig.sanitizeAvatarConfig === 'function'
+          ? global.CBAvatarConfig.sanitizeAvatarConfig(rawPayload.avatar_config)
+          : rawPayload.avatar_config)
+        : null;
+
     return {
       ok: true,
       payload: sanitizeRankingPayload({
@@ -1669,7 +1696,8 @@
         branch_count: safeBranchCount,
         equip_total_lv: safeEquipLv,
         master_tier: safeMasterTier,
-        deck_snapshot: safeSnap
+        deck_snapshot: safeSnap,
+        avatar_config: safeAvatar
       })
     };
   }
@@ -1716,15 +1744,27 @@
             .from('gowon_rankings')
             .upsert(payload, { onConflict: 'player_id,week_key' })
         );
-        // 안전 폴백: DB에 아직 branch_count/equip_total_lv/master_tier/deck_snapshot 컬럼이 없으면 기본 컬럼만으로 즉시 재시도!
+        // 안전 폴백: DB에 아직 avatar_config 또는 확장 컬럼이 없으면 단계적으로 제거해 즉시 재시도!
         if (error && isMissingColumnError(error)) {
-          const fallbackPayload = sanitizeRankingPayload(stripExtendedRankingCols(payload));
-          const retry = await withTimeout(
-            client
-              .from('gowon_rankings')
-              .upsert(fallbackPayload, { onConflict: 'player_id,week_key' })
-          );
-          error = retry.error;
+          if ('avatar_config' in payload) {
+            const { avatar_config: _avDrop, ...noAvatarPayload } = payload;
+            void _avDrop;
+            const retryNoAv = await withTimeout(
+              client
+                .from('gowon_rankings')
+                .upsert(sanitizeRankingPayload(noAvatarPayload), { onConflict: 'player_id,week_key' })
+            );
+            error = retryNoAv.error;
+          }
+          if (error && isMissingColumnError(error)) {
+            const fallbackPayload = sanitizeRankingPayload(stripExtendedRankingCols(payload));
+            const retry = await withTimeout(
+              client
+                .from('gowon_rankings')
+                .upsert(fallbackPayload, { onConflict: 'player_id,week_key' })
+            );
+            error = retry.error;
+          }
         }
         if (error) {
           console.warn('[Ranking] Supabase upsert failed:', error.message);
@@ -1773,10 +1813,11 @@
         const BASE_COLS = 'player_id, week_key, nickname, town, weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count';
         const EXT_COLS_NO_SNAP = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
         const EXT_COLS = `${EXT_COLS_NO_SNAP}, deck_snapshot`;
+        const EXT_COLS_AVATAR = `${EXT_COLS}, avatar_config`;
         const TOWN_EXT_COLS =
           'week_key, town, top5_score, participant_count, ace_nickname, top3_avg_score, ace_score, top3_nicknames';
 
-        const selectCols = resolvedRankingSelectCols || EXT_COLS;
+        const selectCols = resolvedRankingSelectCols || EXT_COLS_AVATAR;
         const weekKeysToFetch = season === 'current' && prevWeekKey !== weekKey ? [weekKey, prevWeekKey] : [weekKey];
 
         const runRankingsQuery = async (cols) =>
@@ -1792,7 +1833,11 @@
           let rankRes = await withTimeout(runRankingsQuery(selectCols));
 
           if (rankRes.error && isMissingColumnError(rankRes.error)) {
-            if (selectCols === EXT_COLS) {
+            if (selectCols === EXT_COLS_AVATAR) {
+              resolvedRankingSelectCols = EXT_COLS;
+              rankRes = await withTimeout(runRankingsQuery(EXT_COLS));
+            }
+            if (rankRes.error && isMissingColumnError(rankRes.error)) {
               resolvedRankingSelectCols = EXT_COLS_NO_SNAP;
               rankRes = await withTimeout(runRankingsQuery(EXT_COLS_NO_SNAP));
             }
@@ -1806,23 +1851,33 @@
             throw new Error(rankRes.error.message);
           }
 
-          const normalizeRow = (r) => ({
-            player_id: r.player_id,
-            week_key: r.week_key || weekKey,
-            nickname: r.nickname || '익명 바리스타',
-            town: JINAN_REGIONS.includes(r.town) ? r.town : '진안읍',
-            weekly_score: Number(r.weekly_score) || 0,
-            max_stage: Number(r.max_stage) || 1,
-            cafe_vibe: Number(r.cafe_vibe) || 10,
-            build_level: Number(r.build_level) || 0,
-            deck_size: Number(r.deck_size) || 14,
-            branch_count: Math.max(1, Math.min(11, Number(r.branch_count) || 1)),
-            equip_total_lv: Math.max(0, Math.min(25, Number(r.equip_total_lv) || 0)),
-            master_tier: Math.max(0, Number(r.master_tier) || 0),
-            likes_count: Number(r.likes_count) || 0,
-            deck_snapshot: r.deck_snapshot && typeof r.deck_snapshot === 'object' ? r.deck_snapshot : null,
-            isMe: Boolean(sess && r.player_id === myId)
-          });
+          const normalizeRow = (r) => {
+            const isMeRow = Boolean(sess && r.player_id === myId);
+            const rawAv =
+              r.avatar_config && typeof r.avatar_config === 'object'
+                ? r.avatar_config
+                : isMeRow && global.CBAvatarConfig && global.CBAvatarConfig.getEquippedConfig
+                  ? global.CBAvatarConfig.getEquippedConfig()
+                  : null;
+            return {
+              player_id: r.player_id,
+              week_key: r.week_key || weekKey,
+              nickname: r.nickname || '익명 바리스타',
+              town: JINAN_REGIONS.includes(r.town) ? r.town : '진안읍',
+              weekly_score: Number(r.weekly_score) || 0,
+              max_stage: Number(r.max_stage) || 1,
+              cafe_vibe: Number(r.cafe_vibe) || 10,
+              build_level: Number(r.build_level) || 0,
+              deck_size: Number(r.deck_size) || 14,
+              branch_count: Math.max(1, Math.min(11, Number(r.branch_count) || 1)),
+              equip_total_lv: Math.max(0, Math.min(25, Number(r.equip_total_lv) || 0)),
+              master_tier: Math.max(0, Number(r.master_tier) || 0),
+              likes_count: Number(r.likes_count) || 0,
+              deck_snapshot: r.deck_snapshot && typeof r.deck_snapshot === 'object' ? r.deck_snapshot : null,
+              avatar_config: rawAv,
+              isMe: isMeRow
+            };
+          };
 
           const allRows = (rankRes.data || []).map(normalizeRow);
           const targetWeekRows = allRows.filter((r) => r.week_key === weekKey);

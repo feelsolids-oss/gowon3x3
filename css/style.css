@@ -11871,7 +11871,7 @@ body.is-onboarding #openMonthlyEventBtn {
 .monthly-banner-text strong { font-size: 14px; color: #5B341C; }
 .monthly-banner-text small { font-size: 12px; color: #7A5438; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .monthly-banner-dday { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: #8A4B1E; background: #FFF; border: 1px solid #E4D3B4; border-radius: 999px; padding: 4px 8px; }
-.monthly-sub-tabs { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.monthly-sub-tabs:not(.hidden) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .monthly-head-box { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: #FFF9EE; border: 1px solid #EFE0C6; }
 .monthly-dday { font-size: 18px; font-weight: 900; color: #8A4B1E; line-height: 1.1; }
 .monthly-dday small { display: block; font-size: 12px; font-weight: 600; color: #8B6F52; }
@@ -12278,4 +12278,789 @@ body.is-onboarding #openMonthlyEventBtn {
   height: 18px;
   accent-color: #d97706;
   cursor: pointer;
+}
+
+
+/* ==================== 🧥 v99 나만의 아바타 꾸미기 & 8색 헤어 팔레트 & 랭킹 미니 아바타 ==================== */
+
+/* 퍼즐 플레이 중 & 백그라운드 절전 시 아바타 애니메이션 완전 일시정지 (프레임 저하 방지) */
+body.is-puzzle-mode .av-root *,
+body.is-avatar-paused .av-root *,
+.av-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes avFloatIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.4px); }
+}
+
+@keyframes avPetHover {
+  0%, 100% { transform: translate(101px, 52px) scale(0.88); }
+  50% { transform: translate(101px, 46.5px) scale(0.9); }
+}
+
+.av-anim-float {
+  animation: avFloatIdle 2.8s ease-in-out infinite;
+}
+
+.av-mode-stage .av-anim-pet {
+  animation: avPetHover 2.3s ease-in-out infinite;
+}
+
+/* HUD 상단 프로필 아바타 트리거 */
+.brand-avatar-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-avatar-btn:active {
+  transform: scale(0.95);
+}
+
+.hud-avatar-mini-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-avatar-edit-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe066 0%, #f59f00 100%);
+  border: 1.5px solid #4a2c16;
+  font-size: 10px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.brand-text-clickable {
+  cursor: pointer;
+}
+
+/* 5레이어 아바타 공통 프레임 (44×44 미니 / 68×68 시상대 / 164×164 스테이지) */
+.av-root {
+  position: relative;
+  width: var(--av-sz, 44px);
+  height: var(--av-sz, 44px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.av-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.av-img-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.av-mode-mini,
+.av-mode-podium {
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #fff9ec 0%, #efe0c8 100%);
+  overflow: hidden;
+}
+
+.av-mode-mini.is-frame_wood,
+.av-mode-podium.is-frame_wood {
+  border: 2.5px solid #9c6644;
+  box-shadow: inset 0 0 0 1.5px #f3d5b5, 0 2px 5px rgba(59, 35, 20, 0.22);
+}
+
+.av-mode-mini.is-frame_bean,
+.av-mode-podium.is-frame_bean {
+  border: 2.8px solid #582f0e;
+  background: radial-gradient(circle at 50% 35%, #fff6e5 0%, #e6ccb2 100%);
+  box-shadow: inset 0 0 0 2px #c68b59, 0 2px 6px rgba(58, 30, 10, 0.3);
+}
+
+.av-mode-mini.is-frame_golden_maisan,
+.av-mode-podium.is-frame_golden_maisan {
+  border: 3px solid #d97706;
+  background: radial-gradient(circle at 50% 32%, #fffbeb 0%, #fde68a 100%);
+  box-shadow:
+    inset 0 0 0 1.8px #fffbeb,
+    0 0 0 1.5px #78350f,
+    0 2px 8px rgba(217, 119, 6, 0.42);
+}
+
+.av-mode-stage.is-zoomed .av-svg {
+  transform: scale(1.24) translateY(8px);
+  transition: transform 0.22s ease;
+}
+
+.av-mode-stage .av-svg {
+  transition: transform 0.22s ease;
+}
+
+/* ==================== 아바타 부티크 모달 (360px~430px 최적화) ==================== */
+.avatar-boutique-sheet {
+  width: min(96vw, 440px);
+  max-height: min(92dvh, 780px);
+  padding: 0 !important;
+  border-radius: 22px;
+  border: 3px solid #8c5a32;
+  background: #fbf3e4;
+  box-shadow: 0 16px 40px rgba(35, 18, 6, 0.48);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.av-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #fff8eb 0%, #f3e3c8 100%);
+  border-bottom: 2px solid #dec39b;
+}
+
+.av-back-btn {
+  min-height: 44px;
+  min-width: 56px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  border: 1.8px solid #b08052;
+  background: #fffdf8;
+  color: #5b341c;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.av-back-ico {
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.av-back-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.av-modal-title {
+  margin: 0;
+  font-size: clamp(15px, 4.3vw, 18px);
+  font-weight: 900;
+  color: #4a2810;
+  letter-spacing: -0.03em;
+  text-align: center;
+  text-shadow: 0 1px 0 #fffdf7;
+}
+
+.av-coin-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.av-coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fffdf9;
+  border: 1.5px solid #cfa97e;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4a2c16;
+  min-width: 68px;
+  justify-content: space-between;
+}
+
+.av-coin-pill.is-gold {
+  background: #fff9db;
+  border-color: #e09f3e;
+}
+
+/* 상단 스포트라이트 프리뷰 무대 */
+.av-stage-box {
+  position: relative;
+  height: 182px;
+  flex-shrink: 0;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 249, 219, 0.95) 0%, rgba(245, 224, 188, 0.55) 55%, rgba(216, 179, 132, 0.85) 100%);
+  border-bottom: 2px solid #cfa97e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+  overflow: hidden;
+}
+
+.av-spotlight-beam {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 210px;
+  height: 195px;
+  background: linear-gradient(180deg, rgba(255, 252, 230, 0.78) 0%, rgba(255, 244, 198, 0.12) 100%);
+  clip-path: polygon(32% 0%, 68% 0%, 100% 100%, 0% 100%);
+  pointer-events: none;
+}
+
+.av-stage-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff9db;
+  font-size: 15px;
+  text-shadow: 0 0 6px rgba(245, 159, 0, 0.65);
+}
+
+.av-stage-sparkles span:nth-child(1) { position: absolute; left: 24%; top: 28%; }
+.av-stage-sparkles span:nth-child(2) { position: absolute; right: 24%; top: 22%; }
+.av-stage-sparkles span:nth-child(3) { position: absolute; left: 30%; bottom: 26%; }
+
+.av-stage-title-chip {
+  position: relative;
+  z-index: 3;
+  margin-bottom: -4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(74, 44, 22, 0.85);
+  border: 1.5px solid #ffd43b;
+  color: #fff9db;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.av-stage-character-slot {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-stage-pedestal {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 148px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f6e4c6 0%, #cfa06e 100%);
+  border: 2px solid #8c5a32;
+  box-shadow: 0 4px 0 #8c5a32, 0 7px 14px rgba(58, 30, 10, 0.25);
+  z-index: 1;
+}
+
+.av-stage-side-btn {
+  position: absolute;
+  bottom: 10px;
+  z-index: 4;
+  min-width: 58px;
+  min-height: 46px;
+  padding: 4px 8px;
+  border-radius: 13px;
+  border: 2px solid #9c6b3f;
+  background: linear-gradient(180deg, #fffdf8 0%, #f1dfc4 100%);
+  box-shadow: 0 2.5px 0 #8c5a32;
+  color: #4a2810;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.av-stage-side-btn.is-left { left: 10px; }
+.av-stage-side-btn.is-right { right: 10px; }
+.av-stage-side-btn:active { transform: translateY(1.5px); }
+.av-side-ico { font-size: 15px; line-height: 1; }
+
+/* 5개 폴더 탭 [머리 / 의상 / 펫 / 테두리 / 칭호] */
+.av-folder-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  padding: 7px 8px 0;
+  background: #DFC39D;
+  border-bottom: 2px solid #b88b5a;
+  flex-shrink: 0;
+}
+
+.av-folder-tab {
+  min-height: 46px;
+  padding: 4px 2px;
+  border-radius: 12px 12px 0 0;
+  border: 2px solid #a87b4c;
+  border-bottom: 0;
+  background: #ead4b5;
+  color: #5c3a1e;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.av-folder-tab.active {
+  background: #fffaf0;
+  color: #3b200d;
+  border-color: #8c5a32;
+  transform: translateY(2px);
+  padding-bottom: 6px;
+}
+
+.av-tab-ico {
+  font-size: 15px;
+  line-height: 1.05;
+}
+
+/* 쇼룸 본문 & 8색상 헤어 컬러 팔레트 바 */
+.av-closet-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px 10px;
+  background: #fffaf0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.av-hair-palette-bar,
+.av-face-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  background: #f7ebd7;
+  border: 1.5px solid #dec39b;
+}
+
+.av-palette-lbl {
+  font-size: 12px;
+  font-weight: 900;
+  color: #5b341c;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.av-color-chip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px;
+  flex: 1 1 auto;
+}
+
+.av-color-chip-row::-webkit-scrollbar,
+.av-face-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.av-color-swatch {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-color-swatch-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch-hex, #4A3222);
+  border: 2.2px solid rgba(59, 35, 20, 0.45);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  font-size: 13px;
+  font-weight: 900;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.av-color-swatch.is-selected .av-color-swatch-dot {
+  border: 2.6px solid #f59f00;
+  box-shadow: 0 0 0 2px #fff9db, 0 2px 6px rgba(217, 119, 6, 0.55);
+  color: #fffdf7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.78);
+  transform: scale(1.08);
+}
+
+.av-face-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1 1 auto;
+}
+
+.av-face-chip {
+  min-height: 40px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.6px solid #cfa97e;
+  background: #fffdf8;
+  color: #4a2c16;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.av-face-chip.is-equipped {
+  background: linear-gradient(180deg, #ffe066 0%, #fab005 100%);
+  border-color: #9c5708;
+  color: #3b200d;
+}
+
+/* 파츠 카드 그리드 */
+.av-parts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 410px) {
+  .av-parts-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.av-part-card {
+  position: relative;
+  min-height: 112px;
+  padding: 8px 5px 7px;
+  border-radius: 14px;
+  border: 2px solid #d8be98;
+  background: #fffdf8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.av-part-card:active {
+  transform: scale(0.97);
+}
+
+.av-part-card.is-equipped {
+  border-color: #e69500;
+  background: linear-gradient(180deg, #fff9db 0%, #fff3bf 100%);
+  box-shadow: 0 0 0 1.5px #ffd43b, 0 3px 8px rgba(217, 119, 6, 0.22);
+}
+
+.av-part-card.is-locked {
+  background: #f9f3e8;
+}
+
+.av-part-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.av-part-badge.is-on {
+  background: #8c5a32;
+  color: #fffdf7;
+}
+
+.av-part-badge.is-price {
+  background: #a67c52;
+  color: #fff9db;
+}
+
+.av-part-thumb {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.av-thumb-empty {
+  font-size: 24px;
+}
+
+.av-thumb-frame {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: #fff9ec;
+}
+
+.av-thumb-frame.is-frame_wood { border: 3px solid #9c6644; }
+.av-thumb-frame.is-frame_bean { border: 3px solid #582f0e; box-shadow: inset 0 0 0 2px #c68b59; }
+.av-thumb-frame.is-frame_golden_maisan { border: 3px solid #d97706; background: #fef3c7; box-shadow: 0 0 6px rgba(217, 119, 6, 0.45); }
+
+.av-title-pill,
+.av-rank-title-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  border: 1px solid rgba(91, 52, 28, 0.35);
+  background: #f8edeb;
+  color: #5b341c;
+  white-space: nowrap;
+}
+
+.av-title-pill.is-title_roaster,
+.av-rank-title-badge.is-title_roaster { background: #feebc8; color: #9c4221; border-color: #dd6b20; }
+.av-title-pill.is-title_vroom_rider,
+.av-rank-title-badge.is-title_vroom_rider { background: #fefcbf; color: #975a16; border-color: #d69e2e; }
+.av-title-pill.is-title_maisan_guardian,
+.av-rank-title-badge.is-title_maisan_guardian { background: #ebf8ff; color: #2b6cb0; border-color: #63b3ed; }
+.av-title-pill.is-title_gowon_champion,
+.av-rank-title-badge.is-title_gowon_champion {
+  background: linear-gradient(180deg, #fff9db 0%, #ffe066 100%);
+  color: #6b2d00;
+  border-color: #d97706;
+}
+
+.av-part-stars {
+  font-size: 12px;
+  line-height: 1;
+  color: #f59f00;
+  letter-spacing: -1px;
+}
+
+.av-part-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3b2314;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+
+/* 하단 저장 버튼 바 */
+.av-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #f3e3c8;
+  border-top: 2px solid #dec39b;
+  flex-shrink: 0;
+}
+
+.av-save-cta-btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 2.2px solid #8c5319;
+  background: linear-gradient(180deg, #ffd966 0%, #eea228 100%);
+  box-shadow: 0 3px 0 #8c5319;
+  color: #3b1f08;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.av-save-cta-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8c5319;
+}
+
+.av-owned-counter {
+  font-size: 12px;
+  font-weight: 800;
+  color: #6b4e37;
+  white-space: nowrap;
+}
+
+/* ==================== 🏆 랭킹판 TOP 3 아바타 시상대 & 44×44 미니 아바타 연동 ==================== */
+.rank-avatar-podium {
+  display: grid;
+  grid-template-columns: 1fr 1.14fr 1fr;
+  align-items: end;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  border: 2px solid #c9964c;
+  background: radial-gradient(circle at 50% 25%, #fff8e6 0%, #ead3b0 100%);
+}
+
+.rap-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+.rap-medal-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fffdf7;
+  background: #7f5539;
+}
+
+.rap-col.is-1st .rap-medal-tag { background: linear-gradient(180deg, #f59f00 0%, #b45309 100%); }
+.rap-col.is-2nd .rap-medal-tag { background: linear-gradient(180deg, #868e96 0%, #495057 100%); }
+.rap-col.is-3rd .rap-medal-tag { background: linear-gradient(180deg, #c97b42 0%, #7c4218 100%); }
+
+.rap-card-base {
+  width: 100%;
+  padding: 6px 4px;
+  border-radius: 11px;
+  background: rgba(255, 253, 247, 0.92);
+  border: 1.5px solid #d4b48c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rap-col.is-1st .rap-card-base {
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+  border-color: #d97706;
+}
+
+.rap-card-base .av-rank-title-badge {
+  max-width: 100%;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rap-nick {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 900;
+  color: #3b2314;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rap-score {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8a4b1e;
+}
+
+.rank-row-with-avatar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rank-row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rank-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.monthly-who-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rank-footer-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rank-footer-avatar-row > span {
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#rankingContent {
+  overflow-x: hidden;
 }

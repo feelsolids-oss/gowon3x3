@@ -275,6 +275,8 @@
       // 카페 레벨업 축하 감지 및 레벨별 1회성 보상 수령 기록 (레벨 자체는 분위기에서 파생)
       lastSeenCafeLevel: 1,
       claimedCafeLevelRewards: {},
+      // 나만의 아바타 꾸미기 클라우드 미러 스냅샷 (주 저장소는 localStorage 'gowon_avatar_state')
+      avatarState: null,
       // 설정 & 오프라인 수익
       muted: false,
       bgmEnabled: true,
@@ -784,6 +786,8 @@
           save({ immediate: true });
         }
       }
+      state.avatarState =
+        parsed.avatarState && typeof parsed.avatarState === 'object' ? parsed.avatarState : null;
       return state;
   }
 
@@ -1405,6 +1409,9 @@
     };
     localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(base));
     load();
+    if (global.CBAvatarConfig && typeof global.CBAvatarConfig.loadAvatarState === 'function') {
+      global.CBAvatarConfig.loadAvatarState();
+    }
     save({ immediate: true });
     return state;
   }

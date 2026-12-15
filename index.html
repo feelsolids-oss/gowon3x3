@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261214b" />
+  <link rel="stylesheet" href="css/style.css?v=20261215a" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -84,6 +84,10 @@
           <button id="titleRankingBtn" class="title-glass-ico" title="우리동네 랭킹전">
             <span class="tgi-em">🏆</span>
             <span class="tgi-lbl">랭킹</span>
+          </button>
+          <button id="titleAvatarOpenBtn" class="title-glass-ico" title="나만의 아바타 꾸미기">
+            <span class="tgi-em">🧥</span>
+            <span class="tgi-lbl">아바타</span>
           </button>
           <button id="titleShareBtn" class="title-glass-ico" title="주소 공유 및 QR 코드">
             <span class="tgi-em">🔗</span>
@@ -170,8 +174,11 @@
     <header class="top-hud">
       <div class="hud-row-top">
         <div class="brand-lockup">
-          <div class="brand-badge">☕</div>
-          <div class="brand-text">
+          <button id="openAvatarModalHudBtn" class="brand-badge brand-avatar-btn" type="button" title="나만의 아바타 꾸미기 열기" aria-label="나만의 아바타 꾸미기 열기">
+            <span id="hudAvatarMiniSlot" class="hud-avatar-mini-slot">☕</span>
+            <span class="hud-avatar-edit-dot" aria-hidden="true">✨</span>
+          </button>
+          <div id="openAvatarProfileTextBtn" class="brand-text brand-text-clickable" role="button" tabindex="0" title="터치하여 나만의 아바타 꾸미기">
             <div class="app-title-row">
               <h1 class="app-title">커피브루 &amp; 진안고원 사천성</h1>
               <span id="hudTitleBadge" class="hud-title-badge hidden"></span>
@@ -2178,6 +2185,95 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-E: 🧥 나만의 아바타 꾸미기 & 파트너 펫 (5레이어 + 8색 헤어 염색) ==================== -->
+  <div id="avatarCustomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
+    <div class="modal-sheet avatar-boutique-sheet">
+      <!-- 상단 헤더: 뒤로가기 + 타이틀 + 보유 원두/골드 표시 -->
+      <div class="av-modal-header">
+        <button id="avatarModalBackBtn" class="av-back-btn" type="button" aria-label="뒤로가기">
+          <span class="av-back-ico" aria-hidden="true">↩</span>
+          <span class="av-back-lbl">뒤로가기</span>
+        </button>
+        <h2 id="avatarModalTitle" class="av-modal-title">나만의 아바타 꾸미기</h2>
+        <div class="av-coin-stack">
+          <div class="av-coin-pill">
+            <span aria-hidden="true">🫘</span>
+            <strong id="avatarModalBeans">0</strong>
+          </div>
+          <div class="av-coin-pill is-gold">
+            <span aria-hidden="true">🪙</span>
+            <strong id="avatarModalGold">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 상단 스포트라이트 쇼케이스 스테이지 + 줌/랜덤 버튼 -->
+      <div class="av-stage-box">
+        <div class="av-spotlight-beam" aria-hidden="true"></div>
+        <div class="av-stage-sparkles" aria-hidden="true">
+          <span>✦</span><span>✧</span><span>✦</span>
+        </div>
+        <div id="avatarStageTitleChip" class="av-stage-title-chip">새내기 바리스타</div>
+        <div id="avatarStagePreview" class="av-stage-character-slot"></div>
+        <div class="av-stage-pedestal" aria-hidden="true"></div>
+
+        <button id="avatarToggleZoomBtn" class="av-stage-side-btn is-left" type="button" title="확대/전신 전환">
+          <span class="av-side-ico" aria-hidden="true">🔍</span>
+          <span id="avatarZoomBtnLbl">확대보기</span>
+        </button>
+        <button id="avatarRandomBtn" class="av-stage-side-btn is-right" type="button" title="보유 파츠 랜덤 조합">
+          <span class="av-side-ico" aria-hidden="true">🔀</span>
+          <span>랜덤</span>
+        </button>
+      </div>
+
+      <!-- 5개 폴더형 카테고리 탭: [머리 / 의상 / 펫 / 테두리 / 칭호] -->
+      <div id="avatarCategoryTabs" class="av-folder-tabs" role="tablist" aria-label="아바타 파츠 카테고리">
+        <button type="button" class="av-folder-tab active" data-av-tab="hair" role="tab" aria-selected="true">
+          <span class="av-tab-ico" aria-hidden="true">💇</span>
+          <span>머리</span>
+        </button>
+        <button type="button" class="av-folder-tab" data-av-tab="outfit" role="tab" aria-selected="false">
+          <span class="av-tab-ico" aria-hidden="true">👕</span>
+          <span>의상</span>
+        </button>
+        <button type="button" class="av-folder-tab" data-av-tab="pet" role="tab" aria-selected="false">
+          <span class="av-tab-ico" aria-hidden="true">🐾</span>
+          <span>펫</span>
+        </button>
+        <button type="button" class="av-folder-tab" data-av-tab="frame" role="tab" aria-selected="false">
+          <span class="av-tab-ico" aria-hidden="true">🖼️</span>
+          <span>테두리</span>
+        </button>
+        <button type="button" class="av-folder-tab" data-av-tab="title" role="tab" aria-selected="false">
+          <span class="av-tab-ico" aria-hidden="true">🏷️</span>
+          <span>칭호</span>
+        </button>
+      </div>
+
+      <!-- 쇼룸 본문: [머리] 탭 전용 8색 헤어 컬러 팔레트 바 + 얼굴 표정 선택 바 + 파츠 카드 그리드 -->
+      <div class="av-closet-panel">
+        <div id="avatarHairPaletteWrap" class="av-hair-palette-bar">
+          <span class="av-palette-lbl">헤어 컬러</span>
+          <div id="avatarHairColorList" class="av-color-chip-row" role="radiogroup" aria-label="8색상 헤어 컬러 선택"></div>
+        </div>
+
+        <div id="avatarFaceQuickWrap" class="av-face-quick-bar">
+          <span class="av-palette-lbl">표정</span>
+          <div id="avatarFaceChipList" class="av-face-chip-row" role="group" aria-label="얼굴 표정 선택"></div>
+        </div>
+
+        <div id="avatarPartsGrid" class="av-parts-grid"></div>
+      </div>
+
+      <!-- 하단 저장 액션 바 -->
+      <div class="av-modal-footer">
+        <button id="avatarSaveApplyBtn" class="av-save-cta-btn" type="button">변경사항 저장하기</button>
+        <span id="avatarOwnedCounter" class="av-owned-counter">획득한 파츠: 6 / 28</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9: 공통 2차 확인 커스텀 모달 (오터치 이탈 방지) ==================== -->
   <div id="appConfirmModal" class="modal-backdrop hidden confirm-modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmDesc">
     <div class="modal-card center-card confirm-modal-card">
@@ -2199,14 +2295,16 @@
   <!-- Supabase JS v2 CDN (오프라인/미연동 시 자동 폴백) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-  <!-- 명확히 분리된 14개 JS 모듈 -->
+  <!-- 명확히 분리된 16개 JS 모듈 -->
   <script src="js/config.js?v=20261214c"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261214b"></script>
-  <script src="js/state.js?v=20261214b"></script>
-  <script src="js/ranking.js?v=20261213o"></script>
+  <script src="js/state.js?v=20261215a"></script>
+  <script src="js/avatarConfig.js?v=20261215a"></script>
+  <script src="js/avatarRenderer.js?v=20261215a"></script>
+  <script src="js/ranking.js?v=20261215a"></script>
   <script src="js/lounge.js?v=20261213h"></script>
   <script src="js/puzzle.js?v=20261214b"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
@@ -2214,6 +2312,6 @@
   <script src="js/interior.js?v=20261214b"></script>
   <script src="js/franchise.js?v=20261214b"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261214c"></script>
+  <script src="js/main.js?v=20261215a"></script>
 </body>
 </html>
