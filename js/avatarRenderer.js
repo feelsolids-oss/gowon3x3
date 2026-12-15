@@ -59,7 +59,16 @@
     if (src) loadedImgUrls.add(src);
     imgEl.classList.add('is-loaded');
     const slot = imgEl.closest('.av-layer-slot, .av-thumb-img-wrap');
-    if (slot) slot.classList.add('has-img');
+    if (slot) {
+      slot.classList.add('has-img');
+      const svgFallback = slot.querySelector('.av-layer-svg, .av-thumb-fallback');
+      if (svgFallback) svgFallback.remove();
+    }
+    if (imgEl.classList.contains('is-layer-hair')) {
+      const charWrap = imgEl.closest('.av-char-layers');
+      const backHair = charWrap ? charWrap.querySelector('.is-layer-back-hair') : null;
+      if (backHair) backHair.remove();
+    }
   }
 
   function _onImgError(imgEl) {
@@ -388,7 +397,7 @@
     const hasSrc = Boolean(imgSrc) && !failedImgUrls.has(imgSrc);
     const isLoaded = hasSrc && loadedImgUrls.has(imgSrc);
     const slotCls = `av-layer-slot is-layer-${escapeAttr(layerName)}${extraCls}${isLoaded ? ' has-img' : ''}`;
-    const svgHtml = fallbackSvgInner
+    const svgHtml = (!isLoaded && fallbackSvgInner)
       ? `<svg class="av-layer-svg" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true">${fallbackSvgInner}</svg>`
       : '';
     const imgHtml = hasSrc
@@ -454,7 +463,10 @@
       : '';
 
     const baseLayer = buildLayerSlotHtml('base', baseImgSrc, '', { vb, size });
-    const backHairLayer = buildLayerSlotHtml('back-hair', null, renderBackHairSvg(activeHairId, shades), { vb, size });
+    const needsBackHairFallback = !hairImgSrc || failedImgUrls.has(hairImgSrc);
+    const backHairLayer = needsBackHairFallback
+      ? buildLayerSlotHtml('back-hair', null, renderBackHairSvg(activeHairId, shades), { vb, size })
+      : '';
     const faceLayer = buildLayerSlotHtml('face', faceImgSrc, renderHeadAndFaceSvg(cfg.face, false), { vb, size });
     const outfitLayer = buildLayerSlotHtml('outfit', outfitImgSrc, renderOutfitSvg(cfg.outfit, isPortrait), { vb, size });
     const hairLayer = buildLayerSlotHtml('hair', hairImgSrc, renderFrontHairSvg(activeHairId, shades), {
@@ -501,7 +513,7 @@
       })
       .join('');
     return `<div class="av-thumb-img-wrap is-cat-${escapeAttr(category)}${allLoaded ? ' has-img' : ''}">
-      <div class="av-thumb-fallback">${fallbackHtml}</div>
+      ${allLoaded ? '' : `<div class="av-thumb-fallback">${fallbackHtml}</div>`}
       ${imgsHtml}
     </div>`;
   }
