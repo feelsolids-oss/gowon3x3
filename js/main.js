@@ -16,6 +16,7 @@
     SPECIAL_ITEMS_LIST,
     ALL_FURNITURE_MAP,
     JINAN_REGIONS,
+    PROFILE_REGIONS,
     getWeeklyPickupInfo,
     MENU_CATALOG,
     INTERIOR_EQUIPMENTS,
@@ -4259,10 +4260,19 @@
   }
 
   // ==================== 4) 간편 아이디 · 클라우드 자동 저장 & 3탭 진안군 주간 랭킹전 ====================
+  const VALID_PROFILE_REGIONS =
+    Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : [...JINAN_REGIONS, '진안 방문객'];
+
+  function verifiedBadgeHtml(isVerified) {
+    return isVerified
+      ? '<span class="jinan-verified-badge" title="진안 오프라인 매장 QR 인증 완료">📍진안인증</span>'
+      : '';
+  }
+
   function fillTownSelect(selEl, selectedTown = '진안읍') {
     if (!selEl) return;
-    selEl.innerHTML = JINAN_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
-    selEl.value = JINAN_REGIONS.includes(selectedTown) ? selectedTown : '진안읍';
+    selEl.innerHTML = VALID_PROFILE_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
+    selEl.value = VALID_PROFILE_REGIONS.includes(selectedTown) ? selectedTown : '진안읍';
   }
 
   function initRegionSelectOptions() {
@@ -4271,6 +4281,7 @@
     const curTown = (sess && sess.town) || (st.profile && (st.profile.town || st.profile.region)) || '진안읍';
     fillTownSelect($('accRegTownSelect'), curTown);
     fillTownSelect($('accountTownChangeSelect'), curTown);
+    fillTownSelect($('dispatchRegionSelect'), curTown);
   }
 
   function formatKstTimeShort(ms) {
@@ -4931,8 +4942,9 @@
                       <span class="rap-medal-tag">${sl.label}</span>
                       ${buildRowAvatarHtml(sl.row, sl.sz, 'podium')}
                       <div class="rap-card-base">
+                        <span class="rap-town-badge">[${escapeHtml(sl.row.region || sl.row.town || '진안읍')}]</span>
                         ${buildRowTitleBadgeHtml(sl.row)}
-                        <span class="rap-nick">${escapeHtml(sl.row.nickname)}${sl.row.isMe ? ' (나)' : ''}</span>
+                        <span class="rap-nick">${escapeHtml(sl.row.nickname)}${sl.row.isMe ? ' (나)' : ''}${verifiedBadgeHtml(sl.row.is_verified)}</span>
                         <span class="rap-score">${sl.row.weekly_score.toLocaleString()}점</span>
                       </div>
                     </div>`;
@@ -4954,7 +4966,7 @@
                   ${buildRowAvatarHtml(row, 44, 'mini')}
                   <div class="rank-row-body">
                     <div class="lc-top">
-                      <span class="lc-title rank-title-line">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">[${escapeHtml(row.town)}]</span><strong>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}</strong>${buildRowTitleBadgeHtml(row)}${rankingBranchPillHtml(row.branch_count)}</span>
+                      <span class="lc-title rank-title-line">${medalBadgeHtml(idx)}${rankingMasterBadgeHtml(row.master_tier)}<span class="rank-town-pill">[${escapeHtml(row.region || row.town)}]</span><strong>${escapeHtml(row.nickname)}${row.isMe ? ' (나)' : ''}</strong>${verifiedBadgeHtml(row.is_verified)}${buildRowTitleBadgeHtml(row)}${rankingBranchPillHtml(row.branch_count)}</span>
                       <span class="lc-tag ${row.isMe ? 'ok' : ''}">${row.weekly_score.toLocaleString()}점</span>
                     </div>
                     <div class="rank-indiv-bottom">
@@ -5351,12 +5363,14 @@
                   seed: r.nickname || 'jinan'
                 })
               : '';
+          const rowRegion = r.region || r.town || '진안읍';
+          const rowPlace = r.target_place || r.dispatch_place || '';
           return '<div class="monthly-row' + (r.is_me ? ' is-me' : '') + '">'
             + '<span class="monthly-rank">' + r.rank_no + '</span>'
-            + '<span class="monthly-who monthly-who-wrap">' + miniAv + '<span><strong>' + escapeHtml(r.nickname) + '</strong>'
-            + '<small style="display:block;">' + escapeHtml(r.town) + (r.is_jinan_local ? '' : ' · 타지역') + '</small></span></span>'
-            + '<span class="monthly-wish">' + escapeHtml(r.dispatch_place || '희망지 미입력')
-            + '<small>' + escapeHtml(r.dispatch_note || '사연 미입력') + '</small></span>'
+            + '<span class="monthly-who monthly-who-wrap">' + miniAv + '<span><span class="monthly-town-pill">[' + escapeHtml(rowRegion) + ']</span><strong>' + escapeHtml(r.nickname) + '</strong>' + verifiedBadgeHtml(r.is_verified)
+            + '</span></span>'
+            + '<span class="monthly-wish">' + (rowPlace ? '📍 ' + escapeHtml(rowPlace) : '희망지 미입력')
+            + '<small>' + escapeHtml(r.dispatch_note || '') + '</small></span>'
             + '<span class="monthly-score">' + Number(r.monthly_score || 0).toLocaleString() + '</span>'
             + '</div>';
         }).join('')
@@ -5381,18 +5395,13 @@
     const remoteChecked = me.isJinanLocal === false ? 'checked' : '';
 
     const form =
-      '<form id="monthlyForm" class="monthly-form">'
-      + '<div class="monthly-form-title">내 출장 희망지 · 사연</div>'
-      + '<div class="monthly-toggle" role="radiogroup" aria-label="지역 구분">'
-      + '<label><input type="radio" name="monthlyLocal" value="local" ' + localChecked + '><span>진안군 관내</span></label>'
-      + '<label><input type="radio" name="monthlyLocal" value="remote" ' + remoteChecked + '><span>타지역</span></label>'
-      + '</div>'
-      + '<input id="monthlyPlaceInput" class="monthly-input" type="text" maxlength="25" placeholder="희망 출장지 (예: 진안읍 중앙로 상가 앞)" value="' + escapeHtml(me.dispatchPlace || '') + '">'
-      + '<input id="monthlyNoteInput" class="monthly-input" type="text" maxlength="35" placeholder="한마디 사연 (35자 이내)" value="' + escapeHtml(me.dispatchNote || '') + '">'
-      + '<p class="monthly-form-warn">전화번호 등 연락처는 적을 수 없습니다. 순위표에는 사연이 운영자 검수 후 표시됩니다.</p>'
-      + '<button type="submit" class="btn-xs-dark monthly-save-btn">저장</button>'
-      + '<p class="monthly-disclaimer">' + cfg.disclaimer + '</p>'
-      + '</form>';
+      '<div class="monthly-form" style="text-align:center;">'
+      + '<div class="monthly-form-title">🚚 내 출장지 · 비공개 연락처 등록</div>'
+      + '<p class="monthly-form-warn" style="margin-bottom:10px;">현재 등록된 출장지: <strong>' + escapeHtml(me.dispatchPlace ? '📍 ' + me.dispatchPlace : '미등록') + '</strong>'
+      + (me.deliveryContact ? ' · 연락처 🔒 저장됨' : '') + '</p>'
+      + '<button id="monthlyOpenDispatchModalBtn" type="button" class="dispatch-btn-save" style="width:100%;min-height:46px;">🚚 내 출장지 등록 / 수정하기</button>'
+      + '<p class="monthly-disclaimer" style="margin-top:8px;">' + cfg.disclaimer + '</p>'
+      + '</div>';
 
     return head + helpBox + '<div class="monthly-my-line">' + myLine + '</div>' + form;
   }
@@ -5415,32 +5424,69 @@
     }).join('');
   }
 
+  function openDispatchRegisterModal() {
+    initRegionSelectOptions();
+    const me = State.ensureMonthlyEvent ? State.ensureMonthlyEvent() : {};
+    const sess = Account ? Account.getSession() : null;
+    const st = State.get();
+    const curRegion = (sess && sess.town) || (st.profile && (st.profile.town || st.profile.region)) || '진안읍';
+    const sel = $('dispatchRegionSelect');
+    if (sel) {
+      fillTownSelect(sel, curRegion);
+    }
+    const placeInput = $('dispatchTargetPlaceInput');
+    if (placeInput) {
+      placeInput.value = me.dispatchPlace || '';
+    }
+    const contactInput = $('dispatchContactInput');
+    if (contactInput) {
+      contactInput.value = me.deliveryContact || '';
+    }
+    const verBox = $('dispatchVerifiedNotice');
+    if (verBox) {
+      verBox.classList.toggle('hidden', !(State.isQrVerified && State.isQrVerified()));
+    }
+    openModal('dispatchRegisterModal');
+  }
+
+  function handleQrCheckinParam() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const raw = String(params.get('checkin') || '').trim().toLowerCase();
+      if (raw !== 'brewlab' && raw !== 'coffeebrew') return;
+      if (State && typeof State.markQrVerified === 'function') {
+        const res = State.markQrVerified(raw);
+        // 새로고침 시 중복 토스트 방지를 위해 URL 쿼리 파라미터만 깔끔하게 정리
+        params.delete('checkin');
+        const nextSearch = params.toString();
+        const nextUrl = window.location.pathname + (nextSearch ? `?${nextSearch}` : '') + (window.location.hash || '');
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', nextUrl);
+        }
+        const label = raw === 'brewlab' ? '브루랩' : '커피브루·커피부릉';
+        setTimeout(() => {
+          showToast(
+            res && res.newlyVerified
+              ? `📍 ${label} 매장 QR 인증 완료! 랭킹판에 [📍진안인증] 배지가 부여되었어요!`
+              : `📍 ${label} 오프라인 매장 QR 인증이 확인되었어요! ([📍진안인증] 활성)`
+          );
+        }, 600);
+        if (Ranking && Ranking.syncMyScore) Ranking.syncMyScore({ force: true }).catch(() => {});
+        if (Ranking && Ranking.syncMonthlySnapshot) Ranking.syncMonthlySnapshot({ force: true }).catch(() => {});
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }
+
   function bindMonthlyForm() {
-    const form = $('monthlyForm');
-    if (!form) return;
-    form.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const pick = form.querySelector('input[name="monthlyLocal"]:checked');
-      if (!pick) {
-        showToast('진안군 관내 / 타지역을 선택해 주세요');
-        return;
-      }
-      const res = State.setMonthlyDispatchInfo({
-        isJinanLocal: pick.value === 'local',
-        dispatchPlace: $('monthlyPlaceInput').value,
-        dispatchNote: $('monthlyNoteInput').value
+    const openBtn = $('monthlyOpenDispatchModalBtn');
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        AudioFX.click();
+        openDispatchRegisterModal();
       });
-      if (!res.ok) {
-        showToast(res.reason || '저장에 실패했습니다');
-        return;
-      }
-      AudioFX.click();
-      showToast('출장 희망지와 사연을 저장했습니다');
-      if (window.CBRanking.syncMonthlySnapshot) {
-        await window.CBRanking.syncMonthlySnapshot({ force: true }).catch(() => {});
-      }
-      refreshMonthlyView({ force: true });
-    });
+    }
   }
 
   const NOTICE_HIDE_DATE_KEY = 'coffeebrew_monthly_notice_hide_date';
@@ -5530,14 +5576,16 @@
         const r = s.row;
         const scoreNum = r ? Number(r.monthly_score || 0) : 0;
         const hasEntry = Boolean(r && scoreNum > 0);
-        const place = r && r.dispatch_place ? escapeHtml(r.dispatch_place) : (r ? escapeHtml(r.town || '진안군') : '');
+        const regionName = r ? escapeHtml(r.region || r.town || '진안읍') : '';
+        const targetPlace = r ? escapeHtml((r.target_place || r.dispatch_place || '').trim()) : '';
         const nick = r ? escapeHtml(r.nickname || '바리스타') : '';
+        const verHtml = r && r.is_verified ? verifiedBadgeHtml(true) : '';
         let nameplateHtml = '';
         if (hasEntry) {
           if (s.rank === 1) {
-            nameplateHtml = `<span class="mn-slot-l1">[1위] ${place}</span><span class="mn-slot-l2">${nick}</span>`;
+            nameplateHtml = `<span class="mn-slot-l1">[1위] ${regionName}</span><span class="mn-slot-l2">${nick}${verHtml}</span>${targetPlace ? `<span class="mn-slot-place">📍 ${targetPlace}</span>` : ''}`;
           } else {
-            nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${nick}</span><span class="mn-slot-l2">(${place})</span>`;
+            nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] [${regionName}] ${nick}${verHtml}</span>${targetPlace ? `<span class="mn-slot-place">📍 ${targetPlace}</span>` : ''}`;
           }
         } else {
           nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${isOffline ? '오프라인' : '도전자 모집'}</span>`;
@@ -7034,9 +7082,60 @@
       $('monthlyNoticeGoRankBtn').addEventListener('click', () => {
         AudioFX.click();
         closeMonthlyNoticeModal();
-        setRankingTab('monthly', false);
-        openModal('rankingModal');
-        renderRankingModal();
+        openDispatchRegisterModal();
+      });
+    }
+    if ($('dispatchRegCloseBtn')) {
+      $('dispatchRegCloseBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('dispatchRegisterModal');
+      });
+    }
+    if ($('dispatchRegCancelBtn')) {
+      $('dispatchRegCancelBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('dispatchRegisterModal');
+      });
+    }
+    if ($('dispatchRegisterForm')) {
+      $('dispatchRegisterForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const region = $('dispatchRegionSelect') ? $('dispatchRegionSelect').value : '진안읍';
+        const targetPlace = $('dispatchTargetPlaceInput') ? $('dispatchTargetPlaceInput').value.trim() : '';
+        const deliveryContact = $('dispatchContactInput') ? $('dispatchContactInput').value.trim() : '';
+        if (!targetPlace) {
+          showToast('희망 출장지명을 입력해 주세요! (예: 성수면 대성길 마을회관)');
+          return;
+        }
+        const submitBtn = $('dispatchRegSubmitBtn');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '저장 중...';
+        }
+        try {
+          const res =
+            Ranking && typeof Ranking.saveDispatchRegistration === 'function'
+              ? await Ranking.saveDispatchRegistration({ region, targetPlace, deliveryContact })
+              : State.setMonthlyDispatchInfo({ region, targetPlace, deliveryContact });
+          if (!res || !res.ok) {
+            if (AudioFX && AudioFX.wrong) AudioFX.wrong();
+            showToast((res && res.reason) || '저장에 실패했습니다.');
+            return;
+          }
+          if (AudioFX && AudioFX.coin) AudioFX.coin();
+          closeModal('dispatchRegisterModal');
+          syncAccountUI();
+          initRegionSelectOptions();
+          showToast(`🚚 [${region}] 📍 ${targetPlace} 출장지 등록 완료!`);
+          if ($('rankingModal') && !$('rankingModal').classList.contains('hidden') && rankingModalTab === 'monthly') {
+            refreshMonthlyView({ force: true });
+          }
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🚚 출장지 등록 저장';
+          }
+        }
       });
     }
     if ($('monthlyNoticeGoPuzzleBtn')) {
@@ -8009,6 +8108,7 @@
     }
     initMobilePullToRefreshGuard();
     initMobileBackButtonGuard();
+    handleQrCheckinParam();
     initRegionSelectOptions();
     renderStageSelect();
     syncHud();

@@ -14,6 +14,7 @@
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
     JINAN_REGIONS,
+    PROFILE_REGIONS,
     BUILDING_STAGES,
     ALL_FURNITURE_MAP,
     SPECIAL_MAP,
@@ -26,7 +27,51 @@
   const CLOUD_SESSION_KEY = 'coffeebrew_cloud_session_v1';
   const LOCAL_BOARD_KEY = 'coffeebrew_local_ranking_v2';
   const LOGIN_GUARD_KEY = 'coffeebrew_login_guard_v1';
+  const DEVICE_PRIMARY_KEY = 'coffeebrew_device_primary_account_v1';
+  const VALID_PROFILE_REGIONS =
+    Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : [...JINAN_REGIONS, '진안 방문객'];
   const RANKING_THROTTLE_MS = 5000;
+
+  function getSafeDeviceUuid() {
+    return State && typeof State.getDeviceUuid === 'function' ? State.getDeviceUuid() : '';
+  }
+
+  function isDeviceScoreAllowedForPlayer(playerId, periodType, periodKey) {
+    const pid = String(playerId || '').trim().toLowerCase();
+    if (!pid || pid.startsWith('guest_')) return { ok: true };
+    try {
+      const raw = localStorage.getItem(DEVICE_PRIMARY_KEY);
+      const map = raw ? JSON.parse(raw) : {};
+      const slotKey = `${periodType}:${periodKey}`;
+      const existing = map && typeof map === 'object' ? map[slotKey] : '';
+      if (existing && existing !== pid) {
+        return {
+          ok: false,
+          primaryPlayerId: existing,
+          reason: '이 기기에서는 이미 주력 계정으로 랭킹이 등록되어 있어요 (1기기 1계정 정책).'
+        };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: true };
+    }
+  }
+
+  function claimDevicePrimaryForPlayer(playerId, periodType, periodKey) {
+    const pid = String(playerId || '').trim().toLowerCase();
+    if (!pid || pid.startsWith('guest_')) return;
+    try {
+      const raw = localStorage.getItem(DEVICE_PRIMARY_KEY);
+      const map = raw && typeof JSON.parse(raw) === 'object' ? JSON.parse(raw) : {};
+      const slotKey = `${periodType}:${periodKey}`;
+      if (!map[slotKey]) {
+        map[slotKey] = pid;
+        localStorage.setItem(DEVICE_PRIMARY_KEY, JSON.stringify(map));
+      }
+    } catch {
+      // ignore
+    }
+  }
   const AUTO_SAVE_INTERVAL_MS = 3500;
   const NETWORK_TIMEOUT_MS = 4500;
   const LOGIN_MAX_FAILS = 5;
@@ -167,24 +212,47 @@
     const prof = State.get().profile || {};
     const delta = Math.max(0, Math.min(10000, Math.round(me.pendingDelta || 0)));
     const nickname = sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
-    const town = sess ? sess.town : (prof.town || '진안읍');
+    const rawTown = sess ? sess.town : (prof.town || prof.region || '진안읍');
+    const town = VALID_PROFILE_REGIONS.includes(rawTown) ? rawTown : '진안읍';
+    const isVerified = State.isQrVerified ? State.isQrVerified() : Boolean(prof.isVerified);
+    const deviceUuid = getSafeDeviceUuid();
+    const monthKey = CBConfig.getKstMonthKey();
+
+    if (delta > 0) {
+      const devCheck = isDeviceScoreAllowedForPlayer(playerId, 'month', monthKey);
+      if (!devCheck.ok) {
+        return { ok: false, reason: 'device_account_limit', error: devCheck.reason };
+      }
+    }
 
     try {
       const myAvatar =
         global.CBAvatarConfig && typeof global.CBAvatarConfig.getEquippedConfig === 'function'
           ? global.CBAvatarConfig.getEquippedConfig()
           : null;
-      const { data, error } = await withTimeout(
+      const baseParams = {
+        p_player_id: playerId,
+        p_nickname: nickname,
+        p_town: town,
+        p_is_jinan_local: typeof me.isJinanLocal === 'boolean' ? me.isJinanLocal : (town !== '진안 방문객'),
+        p_dispatch_place: me.dispatchPlace || '',
+        p_dispatch_note: me.dispatchNote || '',
+        p_score_delta: delta
+      };
+      let { data, error } = await withTimeout(
         client.rpc('upsert_monthly_coffeevroom', {
-          p_player_id: playerId,
-          p_nickname: nickname,
-          p_town: town,
-          p_is_jinan_local: typeof me.isJinanLocal === 'boolean' ? me.isJinanLocal : null,
-          p_dispatch_place: me.dispatchPlace || '',
-          p_dispatch_note: me.dispatchNote || '',
-          p_score_delta: delta
+          ...baseParams,
+          p_delivery_contact: me.deliveryContact || null,
+          p_is_verified: isVerified,
+          p_device_uuid: deviceUuid || null
         })
       );
+      // 하위 호환 폴백: DB에 v114 RPC 시그니처가 아직 적용 전이면 기존 7파라미터로 재시도
+      if (error && /function|signature|parameter|42883|pgrst202/i.test(String(error.message || error.code || ''))) {
+        const fb = await withTimeout(client.rpc('upsert_monthly_coffeevroom', baseParams));
+        data = fb.data;
+        error = fb.error;
+      }
       if (!error && myAvatar) {
         client
           .rpc('update_monthly_avatar_config', {
@@ -200,6 +268,7 @@
       lastMonthlySyncAt = now;
       const payload = data || {};
       if (payload.ok) {
+        if (delta > 0) claimDevicePrimaryForPlayer(playerId, 'month', monthKey);
         // 서버가 자른 양만큼만 차감 (재시도 시 중복 누적 방지)
         const applied = Math.max(0, Number(payload.applied_delta) || 0);
         me.pendingDelta = Math.max(0, (me.pendingDelta || 0) - applied);
@@ -209,6 +278,8 @@
         if (applied > 0 || force) {
           clearMonthlyMemoryCache();
         }
+      } else if (payload.reason === 'device_account_limit') {
+        return { ok: false, reason: 'device_account_limit', error: payload.error || '1기기 1계정 제한으로 점수가 반영되지 않았습니다.' };
       }
       return { ok: true, monthly: payload };
     } catch (err) {
@@ -429,7 +500,7 @@
             user_id: String(parsed.user_id).trim().toLowerCase(),
             pin_hash: String(parsed.pin_hash),
             nickname: String(parsed.nickname || parsed.user_id).trim().slice(0, 12),
-            town: JINAN_REGIONS.includes(parsed.town) ? parsed.town : '진안읍',
+            town: VALID_PROFILE_REGIONS.includes(parsed.town) ? parsed.town : '진안읍',
             lastSavedAt: Number(parsed.lastSavedAt) || 0
           };
           return session;
@@ -511,15 +582,17 @@
         return { ok: false, reason: '현재 오프라인 상태이거나 서버 연결 대기 중이에요. 잠시 후 다시 시도해 주세요.' };
       }
 
-      const safeTown = JINAN_REGIONS.includes(town) ? town : '진안읍';
+      const safeTown = VALID_PROFILE_REGIONS.includes(town) ? town : '진안읍';
       const pinHash = await hashPin(v.cleanId, v.pin);
 
       // 현재 게스트 데이터를 새 아이디에 그대로 귀속 준비 (초기화 없음!)
       const curState = State.get();
+      const prevProf = curState.profile || {};
       const savePayload = {
         ...curState,
         player_id: v.cleanId,
         profile: {
+          ...prevProf,
           nickname: v.nickname,
           region: safeTown,
           town: safeTown,
@@ -865,10 +938,11 @@
     async updateTown(newTown) {
       const sess = loadSession();
       if (!sess) return { ok: false, reason: '먼저 로그인해 주세요.' };
-      if (!JINAN_REGIONS.includes(newTown)) return { ok: false, reason: '올바른 진안군 읍·면을 선택해 주세요.' };
+      if (!VALID_PROFILE_REGIONS.includes(newTown)) return { ok: false, reason: '올바른 진안군 읍·면 또는 방문객을 선택해 주세요.' };
 
       const st = State.get();
-      st.profile = { nickname: sess.nickname, region: newTown, town: newTown, registered: true };
+      const prevProf = st.profile || {};
+      st.profile = { ...prevProf, nickname: sess.nickname, region: newTown, town: newTown, registered: true };
       State.save();
       saveSession({ ...sess, town: newTown });
       const res = await this.syncSave({ force: true });
@@ -1306,7 +1380,10 @@
       ? sess.nickname
       : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
     const rawTown = sess ? sess.town : (prof.town || prof.region || '진안읍');
-    const safeTown = JINAN_REGIONS.includes(rawTown) ? rawTown : '진안읍';
+    const safeTown = VALID_PROFILE_REGIONS.includes(rawTown) ? rawTown : '진안읍';
+    const me = State.ensureMonthlyEvent ? State.ensureMonthlyEvent() : {};
+    const isVerified = State.isQrVerified ? State.isQrVerified() : Boolean(prof.isVerified);
+    const deviceUuid = getSafeDeviceUuid();
 
     const fm = State.getFranchiseMetrics ? State.getFranchiseMetrics() : { openTotalCount: 1 };
     const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { totalLevel: 0 };
@@ -1322,6 +1399,10 @@
       week_key: wr.weekKey || getKstWeekKey(),
       nickname: cleanNick,
       town: safeTown,
+      region: safeTown,
+      target_place: String(me.dispatchPlace || '').trim().slice(0, 20),
+      is_verified: Boolean(isVerified),
+      device_uuid: deviceUuid || null,
       weekly_score: Math.min(10000, Math.max(0, Math.round(wr.weeklyScore || 0))),
       max_stage: Math.max(1, Number(st.highestStage) || Number(wr.bestStage) || 1),
       cafe_vibe: Math.max(10, Math.round(m.interiorScore || 10)),
@@ -1336,8 +1417,18 @@
     };
   }
 
+  function stripV114RankingCols(payload) {
+    const { region, target_place, delivery_contact, is_verified, device_uuid, ...rest } = payload;
+    void region;
+    void target_place;
+    void delivery_contact;
+    void is_verified;
+    void device_uuid;
+    return rest;
+  }
+
   function stripExtendedRankingCols(payload) {
-    const { branch_count, equip_total_lv, master_tier, deck_snapshot, avatar_config, ...base } = payload;
+    const { branch_count, equip_total_lv, master_tier, deck_snapshot, avatar_config, ...base } = stripV114RankingCols(payload);
     void branch_count;
     void equip_total_lv;
     void master_tier;
@@ -1356,7 +1447,12 @@
       msg.includes('branch_count') ||
       msg.includes('master_tier') ||
       msg.includes('deck_snapshot') ||
-      msg.includes('avatar_config')
+      msg.includes('avatar_config') ||
+      msg.includes('target_place') ||
+      msg.includes('is_verified') ||
+      msg.includes('device_uuid') ||
+      msg.includes('delivery_contact') ||
+      msg.includes('region')
     );
   }
 
@@ -1737,6 +1833,10 @@
         return { ok: false, error: '비정상 데이터가 감지되어 랭킹 업로드를 보류했습니다.' };
       }
       const payload = sanitizeRankingPayload(check.payload);
+      const devCheck = isDeviceScoreAllowedForPlayer(payload.player_id, 'week', payload.week_key);
+      if (!devCheck.ok) {
+        return { ok: false, reason: 'device_account_limit', error: devCheck.reason };
+      }
       lastRankingSyncAt = now;
       try {
         let { error } = await withTimeout(
@@ -1744,10 +1844,25 @@
             .from('gowon_rankings')
             .upsert(payload, { onConflict: 'player_id,week_key' })
         );
-        // 안전 폴백: DB에 아직 avatar_config 또는 확장 컬럼이 없으면 단계적으로 제거해 즉시 재시도!
+        // 1기기 1계정 서버 트리거 차단 감지
+        if (error && String(error.message || '').includes('DEVICE_ACCOUNT_LIMIT')) {
+          return {
+            ok: false,
+            reason: 'device_account_limit',
+            error: '이 기기에서는 이미 주력 계정으로 이번 주 랭킹이 등록되어 있어요 (1기기 1계정 정책).'
+          };
+        }
+        // 안전 폴백: DB에 아직 v114 / avatar_config / 확장 컬럼이 없으면 단계적으로 제거해 즉시 재시도!
         if (error && isMissingColumnError(error)) {
-          if ('avatar_config' in payload) {
-            const { avatar_config: _avDrop, ...noAvatarPayload } = payload;
+          const noV114Payload = stripV114RankingCols(payload);
+          const retryNoV114 = await withTimeout(
+            client
+              .from('gowon_rankings')
+              .upsert(sanitizeRankingPayload(noV114Payload), { onConflict: 'player_id,week_key' })
+          );
+          error = retryNoV114.error;
+          if (error && isMissingColumnError(error) && 'avatar_config' in noV114Payload) {
+            const { avatar_config: _avDrop, ...noAvatarPayload } = noV114Payload;
             void _avDrop;
             const retryNoAv = await withTimeout(
               client
@@ -1770,6 +1885,7 @@
           console.warn('[Ranking] Supabase upsert failed:', error.message);
           return { ok: false, error: error.message };
         }
+        claimDevicePrimaryForPlayer(payload.player_id, 'week', payload.week_key);
         clearBoardsMemoryCache();
         syncMonthlySnapshot({ force: false }).catch(() => {});
         return { ok: true, online: true, payload };
@@ -1814,10 +1930,11 @@
         const EXT_COLS_NO_SNAP = `${BASE_COLS}, branch_count, equip_total_lv, master_tier`;
         const EXT_COLS = `${EXT_COLS_NO_SNAP}, deck_snapshot`;
         const EXT_COLS_AVATAR = `${EXT_COLS}, avatar_config`;
+        const EXT_COLS_V114 = `${EXT_COLS_AVATAR}, region, target_place, is_verified`;
         const TOWN_EXT_COLS =
           'week_key, town, top5_score, participant_count, ace_nickname, top3_avg_score, ace_score, top3_nicknames';
 
-        const selectCols = resolvedRankingSelectCols || EXT_COLS_AVATAR;
+        const selectCols = resolvedRankingSelectCols || EXT_COLS_V114;
         const weekKeysToFetch = season === 'current' && prevWeekKey !== weekKey ? [weekKey, prevWeekKey] : [weekKey];
 
         const runRankingsQuery = async (cols) =>
@@ -1833,7 +1950,11 @@
           let rankRes = await withTimeout(runRankingsQuery(selectCols));
 
           if (rankRes.error && isMissingColumnError(rankRes.error)) {
-            if (selectCols === EXT_COLS_AVATAR) {
+            if (selectCols === EXT_COLS_V114) {
+              resolvedRankingSelectCols = EXT_COLS_AVATAR;
+              rankRes = await withTimeout(runRankingsQuery(EXT_COLS_AVATAR));
+            }
+            if (rankRes.error && isMissingColumnError(rankRes.error)) {
               resolvedRankingSelectCols = EXT_COLS;
               rankRes = await withTimeout(runRankingsQuery(EXT_COLS));
             }
@@ -1859,11 +1980,16 @@
                 : isMeRow && global.CBAvatarConfig && global.CBAvatarConfig.getEquippedConfig
                   ? global.CBAvatarConfig.getEquippedConfig()
                   : null;
+            const rawRegion = r.region || r.town || '진안읍';
+            const safeRegion = VALID_PROFILE_REGIONS.includes(rawRegion) ? rawRegion : '진안읍';
             return {
               player_id: r.player_id,
               week_key: r.week_key || weekKey,
               nickname: r.nickname || '익명 바리스타',
-              town: JINAN_REGIONS.includes(r.town) ? r.town : '진안읍',
+              town: safeRegion,
+              region: safeRegion,
+              target_place: typeof r.target_place === 'string' ? r.target_place.trim().slice(0, 20) : '',
+              is_verified: Boolean(r.is_verified || (isMeRow && State.isQrVerified && State.isQrVerified())),
               weekly_score: Number(r.weekly_score) || 0,
               max_stage: Number(r.max_stage) || 1,
               cafe_vibe: Number(r.cafe_vibe) || 10,
@@ -2068,9 +2194,72 @@
     }
   };
 
+  async function saveDispatchRegistration({ region, targetPlace, deliveryContact }) {
+    const safeRegion = VALID_PROFILE_REGIONS.includes(region) ? region : '진안읍';
+    const cleanPlace = String(targetPlace || '').trim().slice(0, 20);
+    const cleanContact = String(deliveryContact || '').trim().slice(0, 40);
+
+    const localRes = State.setMonthlyDispatchInfo({
+      region: safeRegion,
+      targetPlace: cleanPlace,
+      deliveryContact: cleanContact
+    });
+    if (!localRes || !localRes.ok) {
+      return { ok: false, reason: (localRes && localRes.reason) || '출장지 정보를 확인해 주세요.' };
+    }
+
+    const sess = loadSession();
+    if (sess && sess.town !== safeRegion) {
+      await AccountService.updateTown(safeRegion).catch(() => {});
+    }
+
+    if (!isSupabaseConfigured()) {
+      return { ok: true, offline: true, region: safeRegion, targetPlace: cleanPlace };
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: true, offline: true, region: safeRegion, targetPlace: cleanPlace };
+    }
+
+    const prof = State.get().profile || {};
+    const playerId = sess ? sess.user_id : State.getPlayerId();
+    const nickname = sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
+    const isVerified = State.isQrVerified ? State.isQrVerified() : Boolean(prof.isVerified);
+    const deviceUuid = getSafeDeviceUuid();
+    const weekKey = getKstWeekKey();
+
+    try {
+      const { data, error } = await withTimeout(
+        client.rpc('save_dispatch_registration', {
+          p_player_id: playerId,
+          p_week_key: weekKey,
+          p_nickname: nickname,
+          p_region: safeRegion,
+          p_target_place: cleanPlace,
+          p_delivery_contact: cleanContact,
+          p_is_verified: isVerified,
+          p_device_uuid: deviceUuid || null
+        })
+      );
+      if (error) {
+        // RPC 미적용 DB 하위 호환 폴백: 기존 syncMonthlySnapshot으로 출장지·지역 저장
+        await syncMonthlySnapshot({ force: true }).catch(() => {});
+        clearMonthlyMemoryCache();
+        clearBoardsMemoryCache();
+        return { ok: true, fallback: true, region: safeRegion, targetPlace: cleanPlace };
+      }
+      clearMonthlyMemoryCache();
+      clearBoardsMemoryCache();
+      return { ok: Boolean(!data || data.ok !== false), online: true, region: safeRegion, targetPlace: cleanPlace, data };
+    } catch {
+      return { ok: true, offline: true, region: safeRegion, targetPlace: cleanPlace };
+    }
+  }
+
   RankingService.syncMonthlySnapshot = syncMonthlySnapshot;
   RankingService.fetchMonthlyStandings = fetchMonthlyStandings;
   RankingService.checkMonthlyWinner = checkMonthlyWinner;
+  RankingService.saveDispatchRegistration = saveDispatchRegistration;
   AccountService.getSupabaseClient = getSupabaseClient;
   AccountService.getSessionUser = AccountService.getSession;
   global.CBAccount = AccountService;

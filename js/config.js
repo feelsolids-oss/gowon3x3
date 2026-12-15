@@ -2896,7 +2896,7 @@
     ];
   }
 
-  // 진안군 11개 읍·면 행정구역 목록 (Supabase gowon_rankings.town 제약조건과 100% 일치)
+  // 진안군 11개 읍·면 행정구역 목록 (읍·면 대항전 및 11개 지점 기준)
   const JINAN_REGIONS = [
     '진안읍',
     '용담면',
@@ -2910,6 +2910,9 @@
     '정천면',
     '주천면'
   ];
+
+  // 유저 프로필·출장지 선택용 소속 목록 (진안군 11개 읍·면 + 관외 방문객용 '진안 방문객')
+  const PROFILE_REGIONS = [...JINAN_REGIONS, '진안 방문객'];
 
   global.CBConfig = {
     SUPABASE_URL,
@@ -2950,6 +2953,7 @@
     formatKoreanGold,
     createDailyMissionsForDate,
     JINAN_REGIONS,
+    PROFILE_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
     INTERIOR_EQUIPMENTS,

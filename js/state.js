@@ -36,6 +36,7 @@
     getBulkBeanCost,
     createDailyMissionsForDate,
     JINAN_REGIONS,
+    PROFILE_REGIONS,
     MENU_CATALOG,
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
@@ -163,7 +164,10 @@
         nickname: '',
         region: '진안읍',
         town: '진안읍',
-        registered: false
+        registered: false,
+        isVerified: false,
+        verifiedSource: '',
+        verifiedAt: 0
       },
       weeklyRecord: {
         weekKey: getKstWeekKey(),
@@ -183,6 +187,7 @@
         isJinanLocal: null,
         dispatchPlace: '',
         dispatchNote: '',
+        deliveryContact: '',
         claimedWinMonths: [],
         winnerCheckMonth: '',
         pendingWin: null
@@ -378,15 +383,19 @@
         typeof parsed.player_id === 'string' && parsed.player_id.trim().length >= 2
           ? parsed.player_id.trim()
           : generatePlayerId();
+      const validProfileRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
       const pp = parsed.profile || {};
       const rawTown = pp.town || pp.region || '진안읍';
-      const safeTown = JINAN_REGIONS.includes(rawTown) ? rawTown : '진안읍';
+      const safeTown = validProfileRegions.includes(rawTown) ? rawTown : '진안읍';
       const safeNick = typeof pp.nickname === 'string' ? pp.nickname.trim().slice(0, 12) : '';
       const mergedProfile = {
         nickname: safeNick,
         region: safeTown,
         town: safeTown,
-        registered: Boolean(pp.registered && safeNick.length >= 1)
+        registered: Boolean(pp.registered && safeNick.length >= 1),
+        isVerified: Boolean(pp.isVerified),
+        verifiedSource: typeof pp.verifiedSource === 'string' ? pp.verifiedSource.slice(0, 24) : '',
+        verifiedAt: Math.max(0, Number(pp.verifiedAt) || 0)
       };
       const pw = parsed.weeklyRecord || {};
       const sameWeek =
@@ -1367,7 +1376,51 @@
     return false;
   }
 
-  // ==================== 랭킹 고유 ID · 프로필 · 주간 점수 · 일일 응원 · 세이브 백업 ====================
+  // ==================== 랭킹 고유 ID · 기기 UUID · QR 매장 인증 · 프로필 · 주간 점수 · 일일 응원 · 세이브 백업 ====================
+  const DEVICE_UUID_KEY = 'coffeebrew_device_uuid_v1';
+
+  function getDeviceUuid() {
+    try {
+      const saved = localStorage.getItem(DEVICE_UUID_KEY);
+      if (saved && saved.trim().length >= 8) return saved.trim().slice(0, 64);
+    } catch {
+      // ignore
+    }
+    let nextId = '';
+    try {
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        nextId = crypto.randomUUID();
+      }
+    } catch {
+      // ignore
+    }
+    if (!nextId) {
+      nextId = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    try {
+      localStorage.setItem(DEVICE_UUID_KEY, nextId);
+    } catch {
+      // ignore
+    }
+    return nextId;
+  }
+
+  function isQrVerified() {
+    return Boolean(state && state.profile && state.profile.isVerified);
+  }
+
+  function markQrVerified(source = 'brewlab') {
+    if (!state.profile || typeof state.profile !== 'object') {
+      state.profile = { nickname: '', region: '진안읍', town: '진안읍', registered: false };
+    }
+    const already = Boolean(state.profile.isVerified);
+    state.profile.isVerified = true;
+    state.profile.verifiedSource = String(source || 'brewlab').trim().slice(0, 24);
+    if (!state.profile.verifiedAt) state.profile.verifiedAt = Date.now();
+    save({ immediate: true });
+    return { ok: true, newlyVerified: !already, source: state.profile.verifiedSource };
+  }
+
   function getPlayerId() {
     if (!state.player_id || typeof state.player_id !== 'string' || state.player_id.trim().length < 2) {
       state.player_id = generatePlayerId();
@@ -1386,14 +1439,18 @@
   }
 
   function applyCloudSaveData(cloudSaveObj, accountMeta = {}) {
+    const validRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
+    const prevVerified = Boolean(state && state.profile && state.profile.isVerified);
+    const prevVerifiedSource = (state && state.profile && state.profile.verifiedSource) || '';
+    const prevVerifiedAt = (state && state.profile && state.profile.verifiedAt) || 0;
     const base =
       cloudSaveObj && typeof cloudSaveObj === 'object' && Object.keys(cloudSaveObj).length > 0
         ? { ...cloudSaveObj }
         : { ...state };
     const cleanId = String(accountMeta.user_id || base.player_id || getPlayerId()).trim().toLowerCase();
-    const cleanTown = JINAN_REGIONS.includes(accountMeta.town)
+    const cleanTown = validRegions.includes(accountMeta.town)
       ? accountMeta.town
-      : (base.profile && JINAN_REGIONS.includes(base.profile.town || base.profile.region)
+      : (base.profile && validRegions.includes(base.profile.town || base.profile.region)
           ? (base.profile.town || base.profile.region)
           : '진안읍');
     const cleanNick = String(
@@ -1405,7 +1462,10 @@
       nickname: cleanNick,
       region: cleanTown,
       town: cleanTown,
-      registered: true
+      registered: true,
+      isVerified: Boolean((base.profile && base.profile.isVerified) || prevVerified),
+      verifiedSource: (base.profile && base.profile.verifiedSource) || prevVerifiedSource,
+      verifiedAt: Math.max(Number(base.profile && base.profile.verifiedAt) || 0, prevVerifiedAt)
     };
     localStorage.setItem(GAME_CONFIG.storageKey, JSON.stringify(base));
     load();
@@ -1435,12 +1495,15 @@
   }
 
   function updateProfile(nickname, region) {
+    const validRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
     const cleanNick = String(nickname || '').trim().slice(0, 12);
     if (cleanNick.length < 1) {
       return { ok: false, reason: '닉네임을 1~12자로 입력해 주세요!' };
     }
-    const cleanTown = JINAN_REGIONS.includes(region) ? region : '진안읍';
+    const cleanTown = validRegions.includes(region) ? region : '진안읍';
+    const prev = state.profile || {};
     state.profile = {
+      ...prev,
       nickname: cleanNick,
       region: cleanTown,
       town: cleanTown,
@@ -1505,18 +1568,34 @@
   function setMonthlyDispatchInfo(raw) {
     const me = ensureMonthlyEvent();
     const src = raw && typeof raw === 'object' ? raw : {};
-    const place = String(src.dispatchPlace || '').trim().slice(0, 25);
-    const note = String(src.dispatchNote || '').trim().slice(0, 35);
+    const validRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
+    const placeRaw = src.targetPlace !== undefined ? src.targetPlace : src.dispatchPlace;
+    const place = String(placeRaw || '').trim().slice(0, 20);
+    const note = src.dispatchNote !== undefined ? String(src.dispatchNote || '').trim().slice(0, 35) : (me.dispatchNote || '');
+    const contact = src.deliveryContact !== undefined ? String(src.deliveryContact || '').trim().slice(0, 40) : (me.deliveryContact || '');
     if (place && /[0-9]{2,4}-?[0-9]{3,4}-?[0-9]{4}/.test(place)) {
-      return { ok: false, reason: '출장지에는 전화번호를 적을 수 없습니다.' };
+      return { ok: false, reason: '출장지에는 전화번호를 적을 수 없습니다. 연락처 칸에 입력해 주세요.' };
     }
     if (note && /[0-9]{2,4}-?[0-9]{3,4}-?[0-9]{4}/.test(note)) {
       return { ok: false, reason: '사연에는 전화번호를 적을 수 없습니다.' };
     }
-    if (typeof src.isJinanLocal === 'boolean') me.isJinanLocal = src.isJinanLocal;
+    if (src.region && validRegions.includes(src.region)) {
+      if (!state.profile || typeof state.profile !== 'object') {
+        state.profile = { nickname: '', region: src.region, town: src.region, registered: false };
+      } else {
+        state.profile.region = src.region;
+        state.profile.town = src.region;
+      }
+      me.isJinanLocal = src.region !== '진안 방문객';
+    } else if (typeof src.isJinanLocal === 'boolean') {
+      me.isJinanLocal = src.isJinanLocal;
+    }
     me.dispatchPlace = place;
     me.dispatchNote = note;
-    save();
+    if (src.deliveryContact !== undefined) {
+      me.deliveryContact = contact;
+    }
+    save({ immediate: true });
     return { ok: true, monthlyEvent: { ...me } };
   }
 
@@ -1806,9 +1885,10 @@
   }
 
   function exportBackupCode() {
+    const validRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
     const pid = getPlayerId();
     const prof = state.profile || { nickname: '', region: '진안읍', town: '진안읍' };
-    const town = JINAN_REGIONS.includes(prof.town || prof.region) ? (prof.town || prof.region) : '진안읍';
+    const town = validRegions.includes(prof.town || prof.region) ? (prof.town || prof.region) : '진안읍';
     save();
     const payload = {
       v: 3,
@@ -1870,12 +1950,14 @@
         restored.player_id = parsed.player_id.trim();
       }
       if (parsed.nickname || parsed.town) {
+        const validRegions = Array.isArray(PROFILE_REGIONS) && PROFILE_REGIONS.length ? PROFILE_REGIONS : JINAN_REGIONS;
         const oldProf = restored.profile || {};
-        const t = JINAN_REGIONS.includes(parsed.town || oldProf.town || oldProf.region)
+        const t = validRegions.includes(parsed.town || oldProf.town || oldProf.region)
           ? (parsed.town || oldProf.town || oldProf.region)
           : '진안읍';
         const n = String(parsed.nickname || oldProf.nickname || '').trim().slice(0, 12);
         restored.profile = {
+          ...oldProf,
           nickname: n,
           region: t,
           town: t,
@@ -5079,6 +5161,9 @@
       return { ok: true, level: lv, reward: rw };
     },
     ensureWeeklyRecord,
+    getDeviceUuid,
+    isQrVerified,
+    markQrVerified,
     updateProfile,
     recordWeeklyPuzzleScore,
     ensureMonthlyEvent,

@@ -326,10 +326,11 @@
         };
       }
 
+      const profTown = st.profile && (st.profile.town || st.profile.region);
       return {
         senderId: String(playerId),
-        badge: '여행객',
-        nickname: this.guestTag,
+        badge: String(profTown || '진안 방문객'),
+        nickname: (st.profile && st.profile.nickname) ? String(st.profile.nickname).trim().slice(0, 12) : this.guestTag,
         isGuest: true
       };
     },
