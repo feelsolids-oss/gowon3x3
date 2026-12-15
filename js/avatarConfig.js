@@ -22,7 +22,7 @@
   const HAIR_COLOR_HEX_SET = new Set(HAIR_COLORS.map((c) => c.hex.toUpperCase()));
   const DEFAULT_HAIR_COLOR = '#D49B4B';
   const AVATAR_ASSET_ROOT = 'assets/avatar';
-  const AVATAR_ASSET_VER = '20261215h';
+  const AVATAR_ASSET_VER = '20261215j';
   const avImg = (relPath) => `${AVATAR_ASSET_ROOT}/${relPath}?v=${AVATAR_ASSET_VER}`;
   const AVATAR_BASE_IMG = avImg('base/base_body.png');
 
@@ -312,9 +312,64 @@
         rarityStars: 3,
         costGold: 4500,
         defaultOwned: false,
-        imgSrc: `${AVATAR_ASSET_ROOT}/pet/pet_bumbawi_tiger.png`,
+        imgSrc: avImg('pet/pet_bumbawi_tiger.png'),
         imageUrl: null,
         desc: '운일암반일암 범바위 전설에서 내려온 용감한 아기 호랑이'
+      },
+      {
+        id: 'pet_yongdam_mir',
+        category: 'pet',
+        name: '용담호 아기 미르',
+        rarityStars: 4,
+        costGold: 5000,
+        defaultOwned: false,
+        imgSrc: avImg('pet/pet_yongdam_mir.png'),
+        imageUrl: null,
+        desc: '용담호 깊은 물속에서 여의주를 품고 승천을 기다리는 수호 아기 청룡'
+      },
+      {
+        id: 'pet_maisan_spirit',
+        category: 'pet',
+        name: "마이산 아기 산신령 '마이'",
+        rarityStars: 4,
+        costGold: 5000,
+        defaultOwned: false,
+        imgSrc: avImg('pet/pet_maisan_spirit.png'),
+        imageUrl: null,
+        desc: '숫마이봉과 암마이봉 전설을 품고 구름 위를 떠다니는 푸근한 아기 산신령'
+      },
+      {
+        id: 'pet_eunsusa_pear',
+        category: 'pet',
+        name: '은수사 청실배 요정',
+        rarityStars: 3,
+        costGold: 3000,
+        defaultOwned: false,
+        imgSrc: avImg('pet/pet_eunsusa_pear.png'),
+        imageUrl: null,
+        desc: '태조 이성계의 기도와 은수사 천연기념물 청실배나무 설화에서 태어난 황금빛 검을 든 요정'
+      },
+      {
+        id: 'pet_dokkebi',
+        category: 'pet',
+        name: "도깨비 폭포 '깨비'",
+        rarityStars: 3,
+        costGold: 3000,
+        defaultOwned: false,
+        imgSrc: avImg('pet/pet_dokkebi.png'),
+        imageUrl: null,
+        desc: '마이산 도깨비 폭포의 물보라와 함께 나타나 행운의 방망이를 흔드는 장난꾸러기 물도깨비'
+      },
+      {
+        id: 'pet_geumdang_turtle',
+        category: 'pet',
+        name: "금당사 금빛 거북이 '금당이'",
+        rarityStars: 3,
+        costGold: 3000,
+        defaultOwned: false,
+        imgSrc: avImg('pet/pet_geumdang_turtle.png'),
+        imageUrl: null,
+        desc: '백제 고찰 금당사의 금빛 연못 전설 속 연꽃과 복주머니를 품은 황금 거북이'
       }
     ],
 

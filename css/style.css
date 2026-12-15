@@ -12672,10 +12672,10 @@ body.is-avatar-paused .av-root *,
 .av-mode-stage .av-layer-slot.is-layer-pet {
   left: auto;
   bottom: auto;
-  right: -15px;
-  top: 20px;
-  width: 60px;
-  height: 60px;
+  right: -14px;
+  top: 18px;
+  width: 48px;
+  height: 48px;
   z-index: 60;
 }
 
@@ -12707,12 +12707,38 @@ body.is-avatar-paused .av-root *,
 }
 
 .av-mode-stage .av-img-layer.is-layer-pet {
-  animation: avPetFloatImg 2.3s ease-in-out infinite;
+  animation: petFloat 2.5s ease-in-out infinite;
 }
 
-@keyframes avPetFloatImg {
+@keyframes petFloat {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
+}
+
+/* [펫] 탭 진안군 설화 스토리 안내 바 */
+.av-pet-lore-bar {
+  margin: 0 10px 8px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f8ebd2 100%);
+  border: 1.5px solid #d4a373;
+  color: #4a2810;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.av-pet-lore-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #7f4f24;
+  color: #fff9db;
+  font-size: 11px;
+  font-weight: 900;
+  vertical-align: middle;
 }
 
 .av-mode-mini,

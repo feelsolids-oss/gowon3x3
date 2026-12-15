@@ -6253,6 +6253,21 @@
       });
     }
 
+    // [펫] 탭 전용: 현재 선택된 파트너 펫의 진안군 설화 유래 1줄 스토리 표시
+    const petLoreBar = $('avatarPetLoreBar');
+    if (petLoreBar) {
+      const isPetTab = avatarActiveTab === 'pet';
+      petLoreBar.classList.toggle('hidden', !isPetTab);
+      if (isPetTab) {
+        const curPet = AvCfg.getPartById(avatarDraftConfig.pet);
+        if (curPet && curPet.id !== 'pet_none') {
+          petLoreBar.innerHTML = `<span class="av-pet-lore-tag">📜 진안 설화</span><strong>${escapeHtml(curPet.name)}</strong> — ${escapeHtml(curPet.desc || '')}`;
+        } else {
+          petLoreBar.innerHTML = '<span class="av-pet-lore-tag">🐾 파트너 펫</span>진안군 설화·전설 속 귀여운 파트너 펫을 선택해 함께해요!';
+        }
+      }
+    }
+
     // 선택된 카테고리 파츠 카드 그리드 (썸네일에도 현재 선택 헤어 컬러 실시간 반영!)
     const gridEl = $('avatarPartsGrid');
     if (!gridEl) return;
@@ -6261,7 +6276,7 @@
       .map((part) => {
         const owned = AvCfg.isPartOwned(part.id);
         const equipped = avatarDraftConfig[avatarActiveTab] === part.id;
-        const stars = '⭐'.repeat(Math.max(1, Math.min(3, Number(part.rarityStars) || 1)));
+        const stars = '⭐'.repeat(Math.max(1, Math.min(4, Number(part.rarityStars) || 1)));
         const badgeHtml = equipped
           ? '<span class="av-part-badge is-on">착용중</span>'
           : owned
