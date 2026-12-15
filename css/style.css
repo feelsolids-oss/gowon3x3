@@ -12124,28 +12124,30 @@ body.is-onboarding #openMonthlyEventBtn {
 }
 
 .mn-event-ribbon {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ff922b 0%, #d95a0b 100%);
-  border: 2px solid #4a2308;
+  position: relative;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffa94d 0%, #e8590c 100%);
+  border: 2px solid #5c2606;
   box-shadow:
+    inset 0 1.5px 0 rgba(255, 244, 214, 0.55),
     0 3px 0 #4a2308,
     0 5px 12px rgba(42, 18, 4, 0.28);
   color: #fffdf7;
   font-size: clamp(12.5px, 3.2vw, 15px);
   font-weight: 900;
   line-height: 1.25;
-  text-shadow: 0 1px 2px rgba(58, 22, 4, 0.75);
+  text-shadow: 0 1.5px 2px rgba(58, 22, 4, 0.8);
   word-break: keep-all;
 }
 
 /* 중앙 3단 시상대 그리드 (2위 좌 · 1위 중앙 · 3위 우) */
 .mn-podium-stage {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: 1fr 1.18fr 1fr;
+  grid-template-columns: 1fr 1.2fr 1fr;
   align-items: end;
   gap: clamp(6px, 1.8vw, 12px);
   width: 100%;
@@ -12162,48 +12164,111 @@ body.is-onboarding #openMonthlyEventBtn {
 }
 
 .mn-trophy-badge {
-  font-size: clamp(26px, 6.4vw, 38px);
-  line-height: 1;
-  margin-bottom: -4px;
-  z-index: 2;
-  filter: drop-shadow(0 3px 4px rgba(42, 18, 4, 0.45));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: -14px;
+  z-index: 3;
+  filter: drop-shadow(0 3px 5px rgba(42, 18, 4, 0.45));
 }
 
 .mn-podium-col.is-rank1 .mn-trophy-badge {
-  font-size: clamp(32px, 7.6vw, 46px);
+  margin-bottom: -10px;
+}
+
+.mn-medal-svg {
+  display: block;
 }
 
 .mn-pedestal {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   gap: clamp(5px, 0.9vh, 8px);
-  padding: clamp(10px, 1.6vh, 14px) clamp(5px, 1.4vw, 9px) clamp(8px, 1.4vh, 12px);
+  padding: clamp(18px, 2.4vh, 22px) clamp(6px, 1.5vw, 10px) clamp(9px, 1.4vh, 12px);
   border-radius: 14px 14px 10px 10px;
   border: 2.5px solid #4a260a;
   text-align: center;
   box-sizing: border-box;
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.48),
-    0 5px 12px rgba(42, 18, 4, 0.28);
+    inset 0 0 0 3px rgba(255, 255, 255, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 6px 14px rgba(42, 18, 4, 0.32);
 }
 
 .mn-podium-col.is-rank1 .mn-pedestal {
-  min-height: clamp(185px, 27vh, 285px);
-  background: linear-gradient(180deg, #ffe066 0%, #f59f00 58%, #d97706 100%);
+  min-height: clamp(195px, 28vh, 295px);
+  background:
+    radial-gradient(circle at 50% 24%, rgba(255, 252, 224, 0.72) 0%, transparent 60%),
+    linear-gradient(180deg, #ffe57f 0%, #f59f00 58%, #d97706 100%);
+  border-color: #7c3aed;
   border-color: #6b2d00;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 249, 219, 0.55),
+    0 0 18px rgba(245, 158, 11, 0.42),
+    0 6px 16px rgba(42, 18, 4, 0.35);
 }
 
 .mn-podium-col.is-rank2 .mn-pedestal {
-  min-height: clamp(155px, 22.5vh, 235px);
-  background: linear-gradient(180deg, #f1f3f5 0%, #ced4da 58%, #adb5bd 100%);
+  min-height: clamp(160px, 23vh, 240px);
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.7) 0%, transparent 58%),
+    linear-gradient(180deg, #f1f5f9 0%, #cbd5e1 58%, #94a3b8 100%);
+  border-color: #475569;
 }
 
 .mn-podium-col.is-rank3 .mn-pedestal {
-  min-height: clamp(145px, 20.5vh, 215px);
-  background: linear-gradient(180deg, #f3c69f 0%, #d98a4e 58%, #b86228 100%);
+  min-height: clamp(150px, 21vh, 220px);
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 237, 213, 0.6) 0%, transparent 58%),
+    linear-gradient(180deg, #f3c69f 0%, #d98a4e 58%, #b86228 100%);
+  border-color: #6b300e;
+}
+
+/* 보상 아이콘 + 텍스트 래퍼 */
+.mn-reward-box {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mn-reward-truck-img {
+  width: clamp(44px, 11vw, 62px);
+  height: auto;
+  margin-bottom: -6px;
+  z-index: 2;
+  filter: drop-shadow(0 2px 4px rgba(64, 28, 4, 0.35));
+  pointer-events: none;
+}
+
+.mn-reward-ticket-svg {
+  margin-bottom: -5px;
+  z-index: 2;
+  filter: drop-shadow(0 2px 3px rgba(42, 18, 4, 0.3));
+}
+
+/* 하단 응원 마스코트 듀오 (힙망이 & 빠망이) */
+.mn-mascot-cheer {
+  position: absolute;
+  bottom: 2px;
+  width: clamp(54px, 13vw, 76px);
+  height: clamp(54px, 13vw, 76px);
+  object-fit: contain;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px rgba(32, 14, 2, 0.42));
+}
+
+.mn-mascot-cheer.is-left {
+  left: clamp(6px, 2vw, 18px);
+}
+
+.mn-mascot-cheer.is-right {
+  right: clamp(6px, 2vw, 18px);
 }
 
 /* 순위 & 닉네임 명판 배지 */

@@ -5474,11 +5474,50 @@
     return true;
   }
 
+  function buildMonthlyMedalSvg(rank) {
+    if (rank === 1) {
+      return `<svg class="mn-medal-svg is-gold" viewBox="0 0 72 56" width="56" height="44" aria-hidden="true">
+        <path d="M18,36 Q8,28 12,16 M18,36 Q12,30 15,20 M54,36 Q64,28 60,16 M54,36 Q60,30 57,20" fill="none" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M23,11 H49 V24 Q49,36 36,38 Q23,36 23,24 Z" fill="url(#mnGoldG)" stroke="#5c2d0c" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M23,15 H16 Q15,25 23,26 M49,15 H56 Q57,25 49,26" fill="none" stroke="#b45309" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="32" y="38" width="8" height="7" fill="#d97706" stroke="#5c2d0c" stroke-width="2"/>
+        <rect x="24" y="45" width="24" height="7" rx="2.5" fill="#6b3410" stroke="#3b1a06" stroke-width="2"/>
+        <polygon points="36,16 38.2,21 43.5,21.5 39.4,25 40.6,30.2 36,27.4 31.4,30.2 32.6,25 28.5,21.5 33.8,21" fill="#fff9db" stroke="#8a4b08" stroke-width="1"/>
+        <defs><linearGradient id="mnGoldG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff3a1"/><stop offset="55%" stop-color="#fab005"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+      </svg>`;
+    }
+    const isSilver = rank === 2;
+    const fill1 = isSilver ? '#f1f5f9' : '#f3c69f';
+    const fill2 = isSilver ? '#94a3b8' : '#b86228';
+    const rib1 = isSilver ? '#3b82f6' : '#c2410c';
+    const rib2 = isSilver ? '#1d4ed8' : '#9a3412';
+    const stroke = isSilver ? '#334155' : '#5c2a0c';
+    return `<svg class="mn-medal-svg ${isSilver ? 'is-silver' : 'is-bronze'}" viewBox="0 0 56 58" width="44" height="46" aria-hidden="true">
+      <polygon points="18,34 11,54 20,48 26,55 28,36" fill="${rib1}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      <polygon points="38,34 45,54 36,48 30,55 28,36" fill="${rib2}" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="28" cy="24" r="18" fill="${fill2}" stroke="${stroke}" stroke-width="2.2"/>
+      <circle cx="28" cy="24" r="13.5" fill="${fill1}" stroke="${stroke}" stroke-width="1.6"/>
+      <text x="28" y="30" text-anchor="middle" font-size="18" font-weight="900" fill="${stroke}">${rank}</text>
+    </svg>`;
+  }
+
+  function buildMonthlyRewardIconHtml(rank) {
+    if (rank === 1) {
+      return `<img class="mn-reward-truck-img" src="assets/special_coffeebureung_truck.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />`;
+    }
+    return `<svg class="mn-reward-ticket-svg" viewBox="0 0 46 24" width="38" height="20" aria-hidden="true">
+      <rect x="2" y="4" width="28" height="16" rx="3" fill="#ffd43b" stroke="#5c2d0c" stroke-width="1.8" transform="rotate(-8 16 12)"/>
+      <polygon points="15,8 16.5,11 19.8,11.3 17.3,13.4 18,16.5 15,14.8 12,16.5 12.7,13.4 10.2,11.3 13.5,11" fill="#fff9db"/>
+      <ellipse cx="34" cy="14" rx="5.5" ry="7" fill="#6f4518" stroke="#3b1d0a" stroke-width="1.6" transform="rotate(18 34 14)"/>
+      <ellipse cx="39" cy="16" rx="4.5" ry="6" fill="#8b5a2b" stroke="#3b1d0a" stroke-width="1.5" transform="rotate(-14 39 16)"/>
+    </svg>`;
+  }
+
   function renderMonthlyNoticePodiumHtml(rows, isOffline) {
     const slots = [
-      { rank: 2, cls: 'is-rank2', badgeCls: 'is-silver', trophy: '🥈', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
-      { rank: 1, cls: 'is-rank1', badgeCls: 'is-gold', trophy: '🏆', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
-      { rank: 3, cls: 'is-rank3', badgeCls: 'is-bronze', trophy: '🥉', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
+      { rank: 2, cls: 'is-rank2', badgeCls: 'is-silver', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
+      { rank: 1, cls: 'is-rank1', badgeCls: 'is-gold', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
+      { rank: 3, cls: 'is-rank3', badgeCls: 'is-bronze', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
     ];
     return slots
       .map((s) => {
@@ -5500,11 +5539,14 @@
         const scoreTxt = hasEntry ? `${scoreNum.toLocaleString()}점` : '첫 도전 대기!';
         return `
           <div class="mn-podium-col ${s.cls}">
-            <div class="mn-trophy-badge" aria-hidden="true">${s.trophy}</div>
+            <div class="mn-trophy-badge" aria-hidden="true">${buildMonthlyMedalSvg(s.rank)}</div>
             <div class="mn-pedestal">
               <div class="mn-slot-badge ${s.badgeCls}">${nameplateHtml}</div>
               <div class="mn-slot-score">${scoreTxt}</div>
-              <div class="mn-slot-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
+              <div class="mn-reward-box">
+                ${buildMonthlyRewardIconHtml(s.rank)}
+                <div class="mn-slot-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
+              </div>
             </div>
           </div>`;
       })
