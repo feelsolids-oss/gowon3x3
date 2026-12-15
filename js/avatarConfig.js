@@ -22,7 +22,9 @@
   const HAIR_COLOR_HEX_SET = new Set(HAIR_COLORS.map((c) => c.hex.toUpperCase()));
   const DEFAULT_HAIR_COLOR = '#D49B4B';
   const AVATAR_ASSET_ROOT = 'assets/avatar';
-  const AVATAR_BASE_IMG = `${AVATAR_ASSET_ROOT}/base/base_body.png`;
+  const AVATAR_ASSET_VER = '20261215f';
+  const avImg = (relPath) => `${AVATAR_ASSET_ROOT}/${relPath}?v=${AVATAR_ASSET_VER}`;
+  const AVATAR_BASE_IMG = avImg('base/base_body.png');
 
   // 5레이어 + 칭호 파츠 카탈로그 (PNG 에셋 imgSrc / hairSrc / hatSrc 우선 렌더링, 미존재 시 SVG 자동 폴백)
   const AVATAR_PARTS = {
@@ -82,8 +84,8 @@
         costGold: 0,
         defaultOwned: true,
         hasHat: false,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_neat_brown.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_neat_brown.png`,
+        imgSrc: avImg('hair/hair_neat_brown.png'),
+        hairSrc: avImg('hair/hair_neat_brown.png'),
         hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
@@ -97,8 +99,8 @@
         costGold: 1200,
         defaultOwned: false,
         hasHat: false,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_twin_braids.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_twin_braids.png`,
+        imgSrc: avImg('hair/hair_twin_braids.png'),
+        hairSrc: avImg('hair/hair_twin_braids.png'),
         hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
@@ -112,8 +114,8 @@
         costGold: 1500,
         defaultOwned: false,
         hasHat: false,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_fluffy_wave.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_fluffy_wave.png`,
+        imgSrc: avImg('hair/hair_fluffy_wave.png'),
+        hairSrc: avImg('hair/hair_fluffy_wave.png'),
         hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
@@ -127,9 +129,9 @@
         costGold: 1800,
         defaultOwned: false,
         hasHat: true,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hat.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hair.png`,
-        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hat.png`,
+        imgSrc: avImg('hair/hair_vroom_cap_hat.png'),
+        hairSrc: avImg('hair/hair_vroom_cap_hair.png'),
+        hatSrc: avImg('hair/hair_vroom_cap_hat.png'),
         imageUrl: null,
         hatImageUrl: null,
         desc: '커피잔 자수가 들어간 커피부릉 시그니처 투톤 캡'
@@ -142,9 +144,9 @@
         costGold: 1600,
         defaultOwned: false,
         hasHat: true,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hat.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hair.png`,
-        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hat.png`,
+        imgSrc: avImg('hair/hair_straw_hat_hat.png'),
+        hairSrc: avImg('hair/hair_straw_hat_hair.png'),
+        hatSrc: avImg('hair/hair_straw_hat_hat.png'),
         imageUrl: null,
         hatImageUrl: null,
         desc: '진안고원 햇살을 가려주는 시원한 리본 밀짚모자'
@@ -157,9 +159,9 @@
         costGold: 2000,
         defaultOwned: false,
         hasHat: true,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hat.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hair.png`,
-        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hat.png`,
+        imgSrc: avImg('hair/hair_beret_hat.png'),
+        hairSrc: avImg('hair/hair_beret_hair.png'),
+        hatSrc: avImg('hair/hair_beret_hat.png'),
         imageUrl: null,
         hatImageUrl: null,
         desc: '감성 로스터리 분위기를 살려주는 에스프레소 베레모'
@@ -172,9 +174,9 @@
         costGold: 1500,
         defaultOwned: false,
         hasHat: true,
-        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hat.png`,
-        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hair.png`,
-        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hat.png`,
+        imgSrc: avImg('hair/hair_ginseng_band_hat.png'),
+        hairSrc: avImg('hair/hair_ginseng_band_hair.png'),
+        hatSrc: avImg('hair/hair_ginseng_band_hat.png'),
         imageUrl: null,
         hatImageUrl: null,
         desc: '진안 명물 인삼 새싹이 파릇하게 돋아난 행운 머리띠'
