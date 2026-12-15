@@ -3,178 +3,312 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>진안고원사천성 · 매장용 QR 안내판 인쇄</title>
+  <title>진안고원사천성 · 카페 POP QR 안내판</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@500;700;800;900&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 24px 16px 40px;
-      background: #f6efe2;
-      color: #3b2314;
+      padding: 20px 16px 40px;
+      background: #efe5d5;
+      color: #3E2723;
       font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
     }
-    .top-bar {
-      max-width: 1080px;
-      margin: 0 auto 20px;
+
+    /* 화면용 상단 컨트롤 바 (인쇄 시 숨김) */
+    .screen-toolbar {
+      max-width: 960px;
+      margin: 0 auto 18px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: #fffdf8;
-      border: 2px solid #5c3416;
+      background: #fffdf9;
+      border: 2px solid #5D4037;
       border-radius: 16px;
-      padding: 14px 18px;
+      padding: 12px 18px;
+      box-shadow: 0 4px 12px rgba(62, 39, 35, 0.08);
     }
-    .top-bar h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 900;
-    }
-    .top-bar p {
-      margin: 4px 0 0;
+    .screen-toolbar .tb-info {
       font-size: 13px;
-      color: #6b4e37;
+      color: #5D4037;
+      font-weight: 700;
     }
     .print-btn {
-      padding: 11px 18px;
+      padding: 10px 20px;
       border-radius: 999px;
-      border: 2px solid #3b2314;
-      background: linear-gradient(180deg, #ffe27a, #f2b705);
-      color: #3b2314;
+      border: 2px solid #3E2723;
+      background: linear-gradient(180deg, #ffe588 0%, #f0b429 100%);
+      color: #3E2723;
       font-size: 14px;
       font-weight: 900;
       cursor: pointer;
+      box-shadow: 0 3px 0 #3E2723;
     }
-    .grid {
-      max-width: 1080px;
+    .print-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 2px 0 #3E2723;
+    }
+
+    /* 카페 POP 포스터 본체 */
+    .poster {
+      max-width: 960px;
       margin: 0 auto;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 18px;
+      background: #FDF8F0;
+      border: 4px solid #3E2723;
+      border-radius: 28px;
+      padding: 28px 26px 26px;
+      box-shadow: 0 12px 32px rgba(62, 39, 35, 0.14);
+      position: relative;
+      overflow: hidden;
     }
-    .card {
-      background: #fffdf8;
-      border: 3px solid #5c3416;
-      border-radius: 22px;
-      padding: 20px 18px 18px;
+    .poster::before {
+      content: '';
+      position: absolute;
+      inset: 10px;
+      border: 1.5px dashed rgba(93, 64, 55, 0.35);
+      border-radius: 20px;
+      pointer-events: none;
+    }
+
+    .poster-header {
       text-align: center;
-      box-shadow: 0 6px 0 rgba(92, 52, 22, 0.14);
+      position: relative;
+      z-index: 1;
+      margin-bottom: 24px;
+    }
+    .brand-eyebrow {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #6D4C41;
+      margin-bottom: 6px;
+    }
+    .poster-title {
+      margin: 0 0 14px;
+      font-family: 'Gowun Batang', 'Noto Sans KR', serif;
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 700;
+      color: #3E2723;
+      line-height: 1.2;
+    }
+
+    /* 상단 골드 리본 배너 */
+    .gold-ribbon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 26px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #F9DF8B 0%, #E7B33D 50%, #F5D06B 100%);
+      border: 2.5px solid #3E2723;
+      color: #3E2723;
+      font-size: clamp(14px, 2.2vw, 18px);
+      font-weight: 900;
+      box-shadow: 0 4px 0 rgba(62, 39, 35, 0.22);
+    }
+
+    /* 2분할 카드 그리드 */
+    .grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: #FFFFFF;
+      border: 3.5px solid #5D4037;
+      border-radius: 24px;
+      padding: 24px 20px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 6px 0 rgba(62, 39, 35, 0.1);
       break-inside: avoid;
     }
     .card.is-coupon {
-      border-color: #1f6b3a;
-      background: #f7fff9;
+      border-color: #2E7D32;
+      background: linear-gradient(180deg, #F6FFF7 0%, #FFFFFF 45%);
+      box-shadow: 0 6px 0 rgba(46, 125, 50, 0.14);
     }
-    .badge {
+
+    .card-badge {
       display: inline-block;
-      padding: 5px 12px;
+      padding: 6px 15px;
       border-radius: 999px;
-      font-size: 12px;
-      font-weight: 900;
-      margin-bottom: 10px;
-      background: #fff0c2;
-      color: #5c3416;
-      border: 1.5px solid #5c3416;
-    }
-    .card.is-coupon .badge {
-      background: #d8f8e1;
-      color: #16542c;
-      border-color: #1f6b3a;
-    }
-    .card h2 {
-      margin: 0 0 6px;
-      font-size: 20px;
-      font-weight: 900;
-    }
-    .desc {
-      margin: 0 0 14px;
       font-size: 13px;
-      line-height: 1.45;
-      color: #6b4e37;
-    }
-    .qr-frame {
-      display: inline-block;
-      padding: 14px;
-      background: #ffffff;
-      border: 2px solid #dfd0b8;
-      border-radius: 16px;
+      font-weight: 900;
       margin-bottom: 12px;
+      background: #FFF3CD;
+      color: #3E2723;
+      border: 2px solid #5D4037;
+    }
+    .card.is-coupon .card-badge {
+      background: #E8F5E9;
+      color: #1B5E20;
+      border-color: #2E7D32;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: clamp(20px, 2.5vw, 24px);
+      font-weight: 900;
+      color: #3E2723;
+      line-height: 1.25;
+    }
+    .card.is-coupon h2 {
+      color: #1B5E20;
+    }
+
+    .desc {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.55;
+      color: #5D4037;
+      font-weight: 600;
+      word-break: keep-all;
+      min-height: 44px;
+    }
+
+    .qr-frame {
+      padding: 14px;
+      background: #FFFFFF;
+      border: 2.5px solid #D7C4AE;
+      border-radius: 18px;
+      margin-bottom: 14px;
+      box-shadow: inset 0 0 0 3px #FDF8F0;
+    }
+    .card.is-coupon .qr-frame {
+      border-color: #A5D6A7;
+      box-shadow: inset 0 0 0 3px #F1F8E9;
     }
     .qr-frame canvas {
       display: block;
-      width: 220px;
-      height: 220px;
+      width: 240px;
+      height: 240px;
       image-rendering: pixelated;
     }
+
+    .scan-cta {
+      font-size: 13px;
+      font-weight: 800;
+      color: #6D4C41;
+      margin-bottom: 12px;
+    }
+    .card.is-coupon .scan-cta {
+      color: #2E7D32;
+    }
+
+    /* 화면용 URL / 다운로드 버튼 (인쇄 시 자동 숨김) */
     .url-box {
+      width: 100%;
       font-family: monospace;
       font-size: 11px;
-      color: #6b4e37;
-      background: #f5ecdc;
+      color: #6D4C41;
+      background: #F5ECE0;
       border-radius: 8px;
       padding: 6px 8px;
       word-break: break-all;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .dl-btn {
       width: 100%;
+      margin-top: auto;
       padding: 10px 14px;
       border-radius: 12px;
-      border: 2px solid #3b2314;
-      background: #fff;
-      color: #3b2314;
+      border: 2px solid #3E2723;
+      background: #FDF8F0;
+      color: #3E2723;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
     }
-    .dl-btn:hover { background: #fff4d6; }
+    .dl-btn:hover { background: #FFE8A3; }
+
+    .poster-footer {
+      position: relative;
+      z-index: 1;
+      margin-top: 20px;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #6D4C41;
+    }
+
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+      .poster { padding: 20px 14px; }
+    }
+
     @media print {
-      body { background: #fff; padding: 0; }
-      .top-bar, .dl-btn { display: none !important; }
-      .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
-      .card { box-shadow: none; }
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #FDF8F0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .screen-toolbar, .url-box, .dl-btn { display: none !important; }
+      .poster {
+        max-width: 100%;
+        box-shadow: none;
+        padding: 22px 24px 18px;
+      }
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .qr-frame canvas {
+        width: 230px;
+        height: 230px;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <div>
-      <h1>☕ 진안고원사천성 · 오프라인 매장 QR 안내판</h1>
-      <p>테이블·입구용(진안인증)과 카운터 계산대용(쿠폰사용)을 용도에 맞게 인쇄하거나 PNG로 저장해 사용하세요.</p>
-    </div>
-    <button class="print-btn" type="button" onclick="window.print()">🖨️ A4 인쇄하기</button>
+  <div class="screen-toolbar">
+    <div class="tb-info">☕ 인쇄 시 아래 URL 박스와 PNG 다운로드 버튼은 자동으로 숨겨져 깔끔한 POP 포스터로 출력됩니다.</div>
+    <button class="print-btn" type="button" onclick="window.print()">🖨️ A4 POP 포스터 인쇄하기</button>
   </div>
 
-  <div class="grid" id="qrGrid"></div>
+  <main class="poster">
+    <header class="poster-header">
+      <div class="brand-eyebrow">☕ 커피브루 · 브루랩 · 진안고원 사천성</div>
+      <h1 class="poster-title">진안고원 사천성 매장 QR 안내</h1>
+      <div class="gold-ribbon">🏆 매일 한 판씩 7일 출석하면 아메리카노 대왕사이즈 무료!</div>
+    </header>
+
+    <div class="grid" id="qrGrid"></div>
+
+    <footer class="poster-footer">
+      스마트폰 기본 카메라로 QR코드를 비추면 별도 앱 설치 없이 바로 실행됩니다 · 월간 TOP 1 실제 커피부릉 커피차 출동!
+    </footer>
+  </main>
 
   <script src="js/qr.js?v=20261204b"></script>
   <script>
     (function () {
-      const BASE = 'https://feelsolids-oss.github.io/gowon3x3/';
       const ITEMS = [
         {
-          id: 'qr_checkin_coffeebrew',
-          badge: '테이블 · 입구 · 커피부릉 트럭용',
-          title: '📍 커피브루 진안인증 QR',
-          desc: '카메라로 스캔하면 닉네임 옆 [📍진안인증] 배지가 영구 부여됩니다. (쿠폰 팝업 X)',
-          url: BASE + '?checkin=coffeebrew',
-          isCoupon: false
-        },
-        {
           id: 'qr_checkin_brewlab',
-          badge: '브루랩 매장 테이블 · 입구용',
-          title: '📍 브루랩 진안인증 QR',
-          desc: '브루랩 방문 인증 전용 QR입니다. 스캔 즉시 [📍진안인증] 배지가 적용됩니다.',
-          url: BASE + '?checkin=brewlab',
+          badge: '테이블 · 입구용',
+          title: '게임 시작 & 진안인증 QR',
+          desc: '카메라로 스캔하면 바로 게임 시작! 닉네임 옆에 [📍진안인증] 배지가 부여됩니다.',
+          scanCta: '📱 카메라로 스캔해서 바로 시작하세요',
+          url: 'https://feelsolids-oss.github.io/gowon3x3/?checkin=brewlab',
           isCoupon: false
         },
         {
           id: 'qr_use_coupon',
           badge: '카운터 계산대 전용',
-          title: '🎟️ 무료 쿠폰 사용 QR',
+          title: '무료 쿠폰 사용 QR',
           desc: '7일 출석 완주 [아메리카노 대왕사이즈 무료 쿠폰] 사용 전용입니다. 직원 앞에서 스캔해 주세요.',
-          url: BASE + '?qr=use_coupon',
+          scanCta: '🎟️ 카운터 직원 앞에서 스캔해 주세요',
+          url: 'https://feelsolids-oss.github.io/gowon3x3/?qr=use_coupon',
           isCoupon: true
         }
       ];
@@ -184,10 +318,11 @@
         const card = document.createElement('section');
         card.className = 'card' + (item.isCoupon ? ' is-coupon' : '');
         card.innerHTML =
-          '<span class="badge">' + item.badge + '</span>' +
+          '<span class="card-badge">' + item.badge + '</span>' +
           '<h2>' + item.title + '</h2>' +
           '<p class="desc">' + item.desc + '</p>' +
           '<div class="qr-frame"><canvas id="' + item.id + '"></canvas></div>' +
+          '<div class="scan-cta">' + item.scanCta + '</div>' +
           '<div class="url-box">' + item.url + '</div>' +
           '<button class="dl-btn" type="button" data-dl="' + item.id + '">⬇️ 고화질 PNG 다운로드</button>';
         grid.appendChild(card);
