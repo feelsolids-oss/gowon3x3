@@ -4987,7 +4987,7 @@
     if (rankingModalTab === 'indiv') {
       $('rankingTabDesc').textContent = isPrevSeason
         ? `👑 지난주(${data.weekKey}) 진안고원 사천성 최종 개인 순위 TOP 50 명예 기록입니다!`
-        : '매주 월요일 00시(KST) 초기화! 이번 주 최고 단일 판 점수로 겨루는 개인전 순위입니다.';
+        : '매주 월요일 00시(KST) 초기화! 플레이한 만큼 상한 없이 누적되는 주간 개인전 순위입니다.';
       const seasonBarHtml = buildSeasonSwitchHtml();
       const weeklyPerkBannerHtml = `
         <div class="rank-weekly-perk-banner">
@@ -8433,7 +8433,23 @@
           syncHud();
           flyRewards(res.totalBeans, res.totalGold);
           if (Account) Account.scheduleAutoSave();
-          if (Ranking) Ranking.syncMyScore({ force: false });
+          if (Ranking && typeof Ranking.addVerifiedStageScore === 'function') {
+            Ranking.addVerifiedStageScore({
+              stage: res.clearedStage,
+              gainedScore: res.runScore,
+              playDurationSec: res.playDurationSec
+            })
+              .then((sr) => {
+                if (sr && sr.ok) {
+                  syncHud();
+                } else if (sr && sr.reason === 'too_fast') {
+                  showToast('⏱️ 너무 빠른 클리어(2.5초 미만)는 랭킹 점수에 반영되지 않습니다.');
+                }
+              })
+              .catch(() => {});
+          } else if (Ranking) {
+            Ranking.syncMyScore({ force: false });
+          }
           // 오늘(KST) 첫 클리어 → 7일 출석부 도장 활성화 (서버가 기기당 1일 1회 중복 방지)
           setTimeout(maybeClaimAttendance, 900);
 
@@ -8470,7 +8486,7 @@
             ? `Stage ${res.clearedStage} · 무한 완료!`
             : `Stage ${res.clearedStage} 완료!`;
           const runScoreTxt = Number.isFinite(res.runScore)
-            ? ` · 이번 판 ${res.runScore.toLocaleString()}점${res.isNewWeeklyBest ? ' (🏆 최고 갱신!)' : ''}`
+            ? ` · +${res.runScore.toLocaleString()}점 획득 (누적 ${(res.newWeeklyTotal || res.runScore).toLocaleString()}점)`
             : '';
           $('clearSub').textContent = `"${res.spec.name}" · ${res.isOpenRun ? '오픈런 1.35x' : '여유 1.0x'} · 스테이지 ${res.spec.rewardMultiplier}x${runScoreTxt}`;
           $('rwBase').textContent = `🫘 +${res.baseBeans} · 🪙 +${res.baseGold}G`;

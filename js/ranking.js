@@ -210,12 +210,11 @@
     const sess = loadSession();
     const playerId = sess ? sess.user_id : State.getPlayerId();
     const prof = State.get().profile || {};
-    // 서버 검증 증거: 클리어 증거가 있는 만큼만 점수 증가분(최대 1판 4,000점) 전송, 나머지는 보류
+    // v119: 누적 상한 완전 해제 — 보류된 증가분(pendingDelta)을 상한 없이 전송
     const evMo = State.ensureScoreEvidence ? State.ensureScoreEvidence() : { moClears: 0, moPlaySec: 0 };
     const sentClears = evMo.moClears;
     const sentPlaySec = evMo.moPlaySec;
-    const pendingRaw = Math.max(0, Math.min(10000, Math.round(me.pendingDelta || 0)));
-    const delta = Math.min(pendingRaw, sentClears * 4000);
+    const delta = Math.max(0, Math.round(me.pendingDelta || 0));
     const nickname = sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
     const rawTown = sess ? sess.town : (prof.town || prof.region || '진안읍');
     const town = VALID_PROFILE_REGIONS.includes(rawTown) ? rawTown : '진안읍';
@@ -1420,7 +1419,7 @@
       target_place: String(me.dispatchPlace || '').trim().slice(0, 20),
       is_verified: Boolean(isVerified),
       device_uuid: deviceUuid || null,
-      weekly_score: Math.min(10000, Math.max(0, Math.round(wr.weeklyScore || 0))),
+      weekly_score: Math.max(0, Math.round(wr.weeklyScore || 0)),
       max_stage: Math.max(1, Number(st.highestStage) || Number(wr.bestStage) || 1),
       cafe_vibe: Math.max(10, Math.round(m.interiorScore || 10)),
       build_level: Math.max(0, Number(st.buildingStage) || 0),
@@ -1690,9 +1689,9 @@
     };
   }
 
-  // Supabase gowon_rankings CHECK 제약조건(supabase_v82_constraints_update.sql)과 동기화된 안전 클램핑 한계치
+  // Supabase gowon_rankings CHECK 제약조건(v119: weekly_score 상한 완전 해제)과 동기화된 안전 클램핑 한계치
   const RANKING_DB_BOUNDS = {
-    weekly_score: { min: 0, max: 10000 },
+    weekly_score: { min: 0, max: Number.MAX_SAFE_INTEGER },
     max_stage: { min: 1, max: 99999 },
     cafe_vibe: { min: 0, max: 10000000 },
     build_level: { min: 0, max: 20 },
@@ -1753,11 +1752,8 @@
     }
 
     const baseSanitized = sanitizeRankingPayload(rawPayload);
-    const maxStage = baseSanitized.max_stage;
-    const cleared = Math.max(0, Math.floor(Number(st.clearedStages) || 0));
-    // 스테이지·클리어 횟수 대비 물리적으로 불가능한 주간 점수 급등 방어 캡
-    const maxPlausibleWeeklyScore = Math.min(10000000, Math.max(60000, maxStage * 250000 + cleared * 150000));
-    const safeWeeklyScore = Math.max(0, Math.min(maxPlausibleWeeklyScore, baseSanitized.weekly_score));
+    // v119: 주간 누적 점수 상한 완전 해제 (0 이상 무한대 허용)
+    const safeWeeklyScore = Math.max(0, baseSanitized.weekly_score);
 
     const safeDeckSize = baseSanitized.deck_size;
     const safeBuildLv = baseSanitized.build_level;
@@ -1823,6 +1819,107 @@
     getNpcShowcaseCafes,
     computeTownStandingsFromRows,
     compareTownStandings,
+
+    // v119: 단판 플레이 시간 검증(>= 2.5초) + 서버 누적 합산(Increment) RPC
+    async addVerifiedStageScore(opts = {}) {
+      const stage = Math.max(1, Math.floor(Number(opts.stage) || 1));
+      const gainedScore = Math.max(0, Math.round(Number(opts.gainedScore) || 0));
+      const playDurationSec = Math.round(Math.max(0, Number(opts.playDurationSec) || 0) * 10) / 10;
+      if (gainedScore <= 0) return { ok: false, reason: 'invalid_score' };
+
+      const client = getSupabaseClient();
+      if (!client) {
+        return { ok: false, offline: true };
+      }
+
+      const rawPayload = buildMyRankingPayload();
+      const payload = sanitizeRankingPayload(rawPayload);
+      const sess = loadSession();
+      const playerId = sess ? sess.user_id : State.getPlayerId();
+      const weekKey = payload.week_key || getKstWeekKey();
+      const monthKey = CBConfig.getKstMonthKey();
+      const deviceUuid = getSafeDeviceUuid();
+
+      if (sess) {
+        const devCheckWk = isDeviceScoreAllowedForPlayer(playerId, 'week', weekKey);
+        if (!devCheckWk.ok) {
+          return { ok: false, reason: 'device_account_limit', error: devCheckWk.reason };
+        }
+      }
+      const devCheckMo = isDeviceScoreAllowedForPlayer(playerId, 'month', monthKey);
+      if (!devCheckMo.ok) {
+        return { ok: false, reason: 'device_account_limit', error: devCheckMo.reason };
+      }
+
+      try {
+        const { data, error } = await withTimeout(
+          client.rpc('add_verified_stage_score', {
+            p_player_id: playerId,
+            p_week_key: weekKey,
+            p_nickname: payload.nickname,
+            p_region: payload.region || payload.town || '진안읍',
+            p_stage: stage,
+            p_gained_score: gainedScore,
+            p_play_duration_sec: playDurationSec,
+            p_device_uuid: deviceUuid || null,
+            p_is_verified: Boolean(payload.is_verified),
+            p_target_place: payload.target_place || '',
+            p_cafe_vibe: payload.cafe_vibe,
+            p_build_level: payload.build_level,
+            p_deck_size: payload.deck_size,
+            p_branch_count: payload.branch_count,
+            p_equip_total_lv: payload.equip_total_lv,
+            p_master_tier: payload.master_tier,
+            p_deck_snapshot: payload.deck_snapshot || null,
+            p_avatar_config: payload.avatar_config || null
+          })
+        );
+        if (error) {
+          console.warn('[Ranking] add_verified_stage_score failed:', error.message);
+          return { ok: false, error: error.message };
+        }
+        if (!data || !data.ok) {
+          const reason = (data && data.reason) || 'rejected';
+          console.warn('[Ranking] stage score rejected:', reason);
+          return { ok: false, reason, rejected: true, minSec: data && data.min_sec };
+        }
+        const srvWeekly = Number(data.weekly_score) || 0;
+        const srvMonthly = Number(data.monthly_score) || 0;
+        const wr = State.ensureWeeklyRecord ? State.ensureWeeklyRecord() : null;
+        if (wr && sess && srvWeekly > 0) {
+          wr.weeklyScore = Math.max(Number(wr.weeklyScore) || 0, srvWeekly);
+        }
+        const me = State.ensureMonthlyEvent ? State.ensureMonthlyEvent() : null;
+        if (me) {
+          if (srvMonthly > 0) {
+            me.monthlyScore = Math.max(Number(me.monthlyScore) || 0, srvMonthly);
+            me.serverScore = srvMonthly;
+          }
+          me.pendingDelta = Math.max(0, (Number(me.pendingDelta) || 0) - gainedScore);
+        }
+        if (State.consumeScoreEvidence) {
+          State.consumeScoreEvidence('wk', 1, playDurationSec);
+          State.consumeScoreEvidence('mo', 1, playDurationSec);
+        }
+        State.save();
+        if (sess) claimDevicePrimaryForPlayer(playerId, 'week', weekKey);
+        claimDevicePrimaryForPlayer(playerId, 'month', monthKey);
+        clearBoardsMemoryCache();
+        Object.keys(monthlyStandingsCache).forEach((k) => {
+          delete monthlyStandingsCache[k];
+        });
+        return {
+          ok: true,
+          online: true,
+          gainedScore,
+          weeklyScore: srvWeekly,
+          monthlyScore: srvMonthly
+        };
+      } catch (err) {
+        console.warn('[Ranking] Network error on add_verified_stage_score:', err && err.message);
+        return { ok: false, offline: true };
+      }
+    },
 
     // 로그인 유저 전용: user_id를 player_id로 사용해 gowon_rankings 자동 upsert (게스트는 조회만)
     async syncMyScore(options = {}) {

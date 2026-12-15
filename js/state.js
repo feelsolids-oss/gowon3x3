@@ -175,7 +175,7 @@
         weekIndex: getCurrentWeekIndex(),
         bestStage: 1,
         weeklyScore: 0,
-        scoreMode: 'best_run'
+        scoreMode: 'cumulative'
       },
       monthlyEvent: {
         monthKey: CBConfig.getKstMonthKey(),
@@ -342,11 +342,11 @@
       const mergedMonthly = {
         monthKey: typeof pme.monthKey === 'string' && pme.monthKey ? pme.monthKey : def.monthlyEvent.monthKey,
         prevMonthKey: typeof pme.prevMonthKey === 'string' ? pme.prevMonthKey : '',
-        monthlyScore: Math.max(0, Math.min(400000, Math.floor(Number(pme.monthlyScore) || 0))),
+        monthlyScore: Math.max(0, Math.floor(Number(pme.monthlyScore) || 0)),
         dailyBestDay: typeof pme.dailyBestDay === 'string' ? pme.dailyBestDay : '',
-        dailyBestScore: Math.max(0, Math.min(10000, Math.floor(Number(pme.dailyBestScore) || 0))),
-        serverScore: Math.max(0, Math.min(400000, Math.floor(Number(pme.serverScore) || 0))),
-        pendingDelta: Math.max(0, Math.min(10000, Math.floor(Number(pme.pendingDelta) || 0))),
+        dailyBestScore: Math.max(0, Math.floor(Number(pme.dailyBestScore) || 0)),
+        serverScore: Math.max(0, Math.floor(Number(pme.serverScore) || 0)),
+        pendingDelta: Math.max(0, Math.floor(Number(pme.pendingDelta) || 0)),
         isJinanLocal: typeof pme.isJinanLocal === 'boolean' ? pme.isJinanLocal : null,
         dispatchPlace: String(pme.dispatchPlace || '').slice(0, 25),
         dispatchNote: String(pme.dispatchNote || '').slice(0, 35),
@@ -411,25 +411,21 @@
       const sameWeek =
         (typeof pw.weekKey === 'string' && pw.weekKey === curWeekKey) ||
         (!pw.weekKey && Number(pw.weekIndex) === curWeek);
-      const isBestRunMode = pw.scoreMode === 'best_run';
-      const rawWeeklyScore = Math.max(0, Number(pw.weeklyScore) || 0);
-      const migratedWeeklyScore = isBestRunMode
-        ? Math.min(10000, rawWeeklyScore)
-        : (rawWeeklyScore <= 10000 ? rawWeeklyScore : 0);
+      const rawWeeklyScore = Math.max(0, Math.floor(Number(pw.weeklyScore) || 0));
       const mergedWeekly = sameWeek
         ? {
             weekKey: curWeekKey,
             weekIndex: curWeek,
             bestStage: Math.max(1, Number(pw.bestStage) || 1),
-            weeklyScore: migratedWeeklyScore,
-            scoreMode: 'best_run'
+            weeklyScore: rawWeeklyScore,
+            scoreMode: 'cumulative'
           }
         : {
             weekKey: curWeekKey,
             weekIndex: curWeek,
             bestStage: 1,
             weeklyScore: 0,
-            scoreMode: 'best_run'
+            scoreMode: 'cumulative'
           };
 
       const pie = (parsed.interiorEquipments && typeof parsed.interiorEquipments === 'object')
@@ -1502,14 +1498,12 @@
     const curWeekKey = getKstWeekKey();
     if (!state.weeklyRecord || state.weeklyRecord.weekKey !== curWeekKey) {
       // 주간 시즌 키가 바뀌면 주간 랭킹 점수만 0으로 초기화 (매장·건물·골드·원두·최고스테이지는 절대 유지!)
-      state.weeklyRecord = { weekKey: curWeekKey, weekIndex: curWeek, bestStage: 1, weeklyScore: 0, scoreMode: 'best_run' };
+      state.weeklyRecord = { weekKey: curWeekKey, weekIndex: curWeek, bestStage: 1, weeklyScore: 0, scoreMode: 'cumulative' };
       save();
-    } else if (state.weeklyRecord.scoreMode !== 'best_run') {
-      // 구버전 누적 점수(상한 1,000만) → 최고 단일 판 점수 체계로 안전 전환
-      if ((Number(state.weeklyRecord.weeklyScore) || 0) > 10000) {
-        state.weeklyRecord.weeklyScore = 0;
-      }
-      state.weeklyRecord.scoreMode = 'best_run';
+    } else if (state.weeklyRecord.scoreMode !== 'cumulative') {
+      // 무제한 누적 합산 체계(v119)로 전환 (기존 점수 보존)
+      state.weeklyRecord.weeklyScore = Math.max(0, Math.floor(Number(state.weeklyRecord.weeklyScore) || 0));
+      state.weeklyRecord.scoreMode = 'cumulative';
       save();
     }
     return state.weeklyRecord;
@@ -1537,10 +1531,10 @@
 
   function recordWeeklyPuzzleScore(stageNum, runScore) {
     const wr = ensureWeeklyRecord();
-    const safeRun = Math.min(10000, Math.max(0, Math.round(runScore || 0)));
-    // 누적 방식 폐지: 이번 주 최고 단일 판 점수로만 갱신
-    wr.weeklyScore = Math.max(wr.weeklyScore || 0, safeRun);
-    wr.scoreMode = 'best_run';
+    const safeRun = Math.max(0, Math.round(Number(runScore) || 0));
+    // v119: 상한 없는 무제한 누적 합산 (플레이하는 만큼 끝없이 상승)
+    wr.weeklyScore = Math.max(0, Math.floor(Number(wr.weeklyScore) || 0)) + safeRun;
+    wr.scoreMode = 'cumulative';
     if (stageNum > wr.bestStage) wr.bestStage = stageNum;
     save({ immediate: true });
     return wr;
@@ -1566,24 +1560,23 @@
     return me;
   }
 
-  // 일별 최고 기록 1회만 월간 점수에 반영
+  // v119: 상한 없는 월간 누적 점수 합산 (매 판 획득 점수 즉시 누적)
   function recordMonthlyPuzzleScore(runScore) {
     const me = ensureMonthlyEvent();
-    const safeRun = Math.min(10000, Math.max(0, Math.round(Number(runScore) || 0)));
+    const safeRun = Math.max(0, Math.round(Number(runScore) || 0));
+    if (safeRun <= 0) {
+      return { gained: 0, monthlyScore: me.monthlyScore };
+    }
     const today = CBConfig.getKstDateKey();
     if (me.dailyBestDay !== today) {
       me.dailyBestDay = today;
       me.dailyBestScore = 0;
     }
-    if (safeRun <= me.dailyBestScore) {
-      return { gained: 0, monthlyScore: me.monthlyScore };
-    }
-    const gained = Math.min(10000, safeRun - me.dailyBestScore);
-    me.dailyBestScore = safeRun;
-    me.monthlyScore = Math.min(400000, me.monthlyScore + gained);
-    me.pendingDelta = Math.min(10000, (me.pendingDelta || 0) + gained);
+    me.dailyBestScore = Math.max(me.dailyBestScore || 0, safeRun);
+    me.monthlyScore = Math.max(0, Math.floor(Number(me.monthlyScore) || 0)) + safeRun;
+    me.pendingDelta = Math.max(0, Math.floor(Number(me.pendingDelta) || 0)) + safeRun;
     save({ immediate: true });
-    return { gained, monthlyScore: me.monthlyScore };
+    return { gained: safeRun, monthlyScore: me.monthlyScore };
   }
 
   function setMonthlyDispatchInfo(raw) {

@@ -1979,20 +1979,19 @@
       st.currentStage = clearedStage + 1;
       if (st.currentStage > st.highestStage) st.highestStage = st.currentStage;
       if (justUnlockedEndless) st.endlessUnlocked = true;
-      // 주간 사천성 개인전 & 진안 11개 읍·면 대항전: 누적 폐지 → 최고 단일 판 점수 계산
-      const base = 400 + 160 * Math.min(clearedStage, 10);
-      const timeBonus = isOpenRun ? Math.max(0, Math.round(this.timeLeftSec || 0)) * 4 : 0;
-      const comboBonus = Math.min(20, Math.max(0, Math.round(this.maxCombo || 0))) * 60;
-      const seasonScoreAdd = Math.max(0, Math.round(this.seasonScoreBonus || 0));
-      // 서버 submit_verified_score 상한(4,000점)과 완벽 호환되도록 클램핑
-      const runScore = Math.min(4000, base + timeBonus + comboBonus + seasonScoreAdd);
-      const prevWr = State.ensureWeeklyRecord ? State.ensureWeeklyRecord() : { weeklyScore: 0 };
-      const prevWeeklyBest = prevWr.scoreMode === 'best_run' ? (prevWr.weeklyScore || 0) : 0;
-      State.recordWeeklyPuzzleScore(clearedStage, runScore);
+      // v119: 총점 상한(Cap) 완전 해제 — 스테이지 배율에 비례해 끝없이 성장하는 단판 획득 점수 + 누적 합산
+      const stageMultiplier = Math.max(1, Number(spec && spec.rewardMultiplier) || 1);
+      const base = Math.round((400 + 160 * clearedStage) * stageMultiplier);
+      const timeBonus = isOpenRun ? Math.round(Math.max(0, Math.round(this.timeLeftSec || 0)) * 4 * stageMultiplier) : 0;
+      const comboBonus = Math.round(Math.max(0, Math.round(this.maxCombo || 0)) * 60 * stageMultiplier);
+      const seasonScoreAdd = Math.round(Math.max(0, Math.round(this.seasonScoreBonus || 0)) * stageMultiplier);
+      const runScore = Math.max(1, base + timeBonus + comboBonus + seasonScoreAdd);
+      const playDurationSec = Math.round(Math.max(0, Number(this.stagePlaySec) || 0) * 10) / 10;
+      const wrAfter = State.recordWeeklyPuzzleScore(clearedStage, runScore);
       const monthlyGain = State.recordMonthlyPuzzleScore
         ? State.recordMonthlyPuzzleScore(runScore)
-        : { gained: 0 };
-      const isNewWeeklyBest = runScore > prevWeeklyBest;
+        : { gained: runScore, monthlyScore: runScore };
+      const isNewWeeklyBest = runScore > 0;
       State.recordMissionProgress('stage_clear', 1);
       State.save({ immediate: true });
 
@@ -2018,9 +2017,13 @@
           totalGold,
           justUnlockedEndless,
           runScore,
+          playDurationSec,
+          stageMultiplier,
           weeklyBaseScore: base,
           weeklyTimeBonus: timeBonus,
           weeklyComboBonus: comboBonus,
+          newWeeklyTotal: wrAfter ? wrAfter.weeklyScore : runScore,
+          newMonthlyTotal: monthlyGain ? monthlyGain.monthlyScore : runScore,
           isNewWeeklyBest,
           monthlyGain
         });
