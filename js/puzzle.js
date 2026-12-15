@@ -381,6 +381,9 @@
 
     setPaused(flag) {
       this.paused = flag;
+      if (global.CBAudio && typeof global.CBAudio.setFeverTempo === 'function') {
+        global.CBAudio.setFeverTempo(Boolean(!flag && this.feverActive));
+      }
       if (!flag) {
         // 일시정지(로비·모달) 복귀 직후에는 무조작 자동 힌트 카운트를 새로 시작
         this.lastTouchAt = Date.now();
@@ -420,6 +423,7 @@
       this.shufflesLeft = isTutorialStage ? (GAME_CONFIG.tutorialShuffles || 3) : GAME_CONFIG.initialShuffles;
       this.lastMatchAt = Date.now();
       this.lastTouchAt = Date.now();
+      this.stagePlaySec = 0;
       this.hintNudged = false;
       this.activeHint = null;
       this.tutorialCoachActive = false;
@@ -453,9 +457,71 @@
         this.dom.feverBanner.classList.toggle('hidden', !this.feverActive);
         if (this.feverActive) {
           const left = Math.max(0, (this.feverUntil - Date.now()) / 1000).toFixed(1);
-          this.dom.feverBanner.textContent = `🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (${left}초)`;
+          this.dom.feverBanner.innerHTML = `<span class="fever-badge-main">🔥 FEVER x2! 🔥</span><small class="fever-badge-sub">${left}초</small>`;
         }
       }
+      // 피버 중에는 BGM 템포를 경쾌하게 (종료·일시정지 시 원래 템포 복귀)
+      if (global.CBAudio && typeof global.CBAudio.setFeverTempo === 'function') {
+        global.CBAudio.setFeverTempo(Boolean(this.feverActive && !this.paused));
+      }
+    },
+
+    // 화면 흔들림·진동 효과 (설정에서 OFF 가능)
+    isMotionFxOn() {
+      return !State.isMotionFxOn || State.isMotionFxOn();
+    },
+
+    vibrate(pattern) {
+      if (!this.isMotionFxOn()) return;
+      // 사용자가 화면을 한 번이라도 터치한 뒤에만 진동 (브라우저 차단 경고 방지)
+      if (typeof navigator !== 'undefined' && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+      } catch {
+        // ignore
+      }
+    },
+
+    shakeBoard(strong = false) {
+      if (!this.isMotionFxOn() || !this.dom || !this.dom.boardViewport) return;
+      const el = this.dom.boardViewport;
+      el.classList.remove('fx-shake', 'fx-shake-strong');
+      void el.offsetWidth;
+      el.classList.add(strong ? 'fx-shake-strong' : 'fx-shake');
+      clearTimeout(this._shakeTimer);
+      this._shakeTimer = setTimeout(() => el.classList.remove('fx-shake', 'fx-shake-strong'), strong ? 420 : 260);
+    },
+
+    // 패 제거 순간 원두·별빛 파티클 (보드 위 DOM 파티클, 동시 최대 70개)
+    spawnMatchParticles(btnList, combo = 1) {
+      const host = this.dom && this.dom.boardStageInner;
+      if (!host) return;
+      const existing = host.querySelectorAll('.fx-particle').length;
+      if (existing > 70) return;
+      const hostRect = host.getBoundingClientRect();
+      const perTile = Math.min(9, 5 + Math.floor(combo / 2));
+      const glyphs = this.feverActive ? ['✨', '🫘', '⭐', '🔥'] : ['🫘', '✨', '🫘', '⭐'];
+      btnList.forEach((btn) => {
+        if (!btn) return;
+        const r = btn.getBoundingClientRect();
+        const cx = r.left - hostRect.left + r.width / 2;
+        const cy = r.top - hostRect.top + r.height / 2;
+        for (let i = 0; i < perTile; i++) {
+          const p = document.createElement('span');
+          p.className = 'fx-particle';
+          p.textContent = glyphs[i % glyphs.length];
+          const ang = (Math.PI * 2 * i) / perTile + Math.random() * 0.8;
+          const dist = 26 + Math.random() * 38 + Math.min(combo, 10) * 2;
+          p.style.left = `${cx}px`;
+          p.style.top = `${cy}px`;
+          p.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+          p.style.setProperty('--dy', `${Math.sin(ang) * dist - 14}px`);
+          p.style.setProperty('--rot', `${Math.round(Math.random() * 280 - 140)}deg`);
+          p.style.fontSize = `${Math.round(11 + Math.random() * 8)}px`;
+          host.appendChild(p);
+          setTimeout(() => p.remove(), 780);
+        }
+      });
     },
 
     fitBoardSize() {
@@ -987,6 +1053,17 @@
           rainbow: this.feverActive || isFeverBypass,
           coinFountain: isGoldenPair
         });
+        // 타격감: 원두·별빛 파티클 + (콤보 5·피버 시) 보드 흔들림 + 진동
+        this.spawnMatchParticles([btn1, btn], this.combo);
+        if (justTriggeredFever) {
+          this.shakeBoard(true);
+          this.vibrate([40, 40, 60]);
+        } else if (this.combo >= 5 && this.combo % 5 === 0) {
+          this.shakeBoard(false);
+          this.vibrate(24);
+        } else {
+          this.vibrate(10);
+        }
         this.updateUI();
 
         // 연결선 연출 후 두 타일 제거 (+ 중력 밀림 보드는 빠르게 착지 후 잠금 해제)
@@ -1540,6 +1617,9 @@
       if (!this.board || this.paused || this.board.remainingTiles <= 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
 
+      // 서버 점수 검증용 실제 플레이 시간 누적 (일시정지·백그라운드 제외)
+      this.stagePlaySec = (this.stagePlaySec || 0) + 0.1;
+
       const now = Date.now();
       // 피버 타임 6초 종료 판정 (무한 리셋 없이 깔끔하게 종료 후 다시 콤보 누적)
       if (this.feverActive) {
@@ -1739,6 +1819,10 @@
       st.beans += totalBeans;
       st.gold += totalGold;
       st.clearedStages += 1;
+      // 서버 검증 증거(플레이 시간·클리어 수) 적립 + 오늘(KST) 클리어 기록 → 7일 출석부 도장 활성화 조건
+      if (State.addScoreEvidence) State.addScoreEvidence(this.stagePlaySec);
+      if (State.markClearedToday) State.markClearedToday();
+      this.vibrate([22, 30, 22]);
       if (isOpenRun) st.openRunClears = (st.openRunClears || 0) + 1;
       st.ddaConsecutiveFails = 0; // 성공 시 DDA 실패 카운터 초기화
       st.currentStage = clearedStage + 1;

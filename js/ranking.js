@@ -210,7 +210,12 @@
     const sess = loadSession();
     const playerId = sess ? sess.user_id : State.getPlayerId();
     const prof = State.get().profile || {};
-    const delta = Math.max(0, Math.min(10000, Math.round(me.pendingDelta || 0)));
+    // 서버 검증 증거: 클리어 증거가 있는 만큼만 점수 증가분(최대 1판 4,000점) 전송, 나머지는 보류
+    const evMo = State.ensureScoreEvidence ? State.ensureScoreEvidence() : { moClears: 0, moPlaySec: 0 };
+    const sentClears = evMo.moClears;
+    const sentPlaySec = evMo.moPlaySec;
+    const pendingRaw = Math.max(0, Math.min(10000, Math.round(me.pendingDelta || 0)));
+    const delta = Math.min(pendingRaw, sentClears * 4000);
     const nickname = sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타');
     const rawTown = sess ? sess.town : (prof.town || prof.region || '진안읍');
     const town = VALID_PROFILE_REGIONS.includes(rawTown) ? rawTown : '진안읍';
@@ -244,7 +249,9 @@
           ...baseParams,
           p_delivery_contact: me.deliveryContact || null,
           p_is_verified: isVerified,
-          p_device_uuid: deviceUuid || null
+          p_device_uuid: deviceUuid || null,
+          p_play_duration_sec: sentPlaySec,
+          p_cleared_stages: sentClears
         })
       );
       // 하위 호환 폴백: DB에 v114 RPC 시그니처가 아직 적용 전이면 기존 7파라미터로 재시도
@@ -269,7 +276,8 @@
       const payload = data || {};
       if (payload.ok) {
         if (delta > 0) claimDevicePrimaryForPlayer(playerId, 'month', monthKey);
-        // 서버가 자른 양만큼만 차감 (재시도 시 중복 누적 방지)
+        // 서버가 수락한 증거만큼 장부 차감 + 서버가 자른 양만큼만 차감 (재시도 시 중복 누적 방지)
+        if (State.consumeScoreEvidence) State.consumeScoreEvidence('mo', sentClears, sentPlaySec);
         const applied = Math.max(0, Number(payload.applied_delta) || 0);
         me.pendingDelta = Math.max(0, (me.pendingDelta || 0) - applied);
         me.serverScore = Math.max(0, Number(payload.monthly_score) || 0);
@@ -280,6 +288,13 @@
         }
       } else if (payload.reason === 'device_account_limit') {
         return { ok: false, reason: 'device_account_limit', error: payload.error || '1기기 1계정 제한으로 점수가 반영되지 않았습니다.' };
+      } else if (['too_fast', 'score_exceeds_max', 'time_mismatch', 'no_evidence', 'device_required'].includes(payload.reason)) {
+        // 비정상 요청으로 판정: 무한 재시도를 막기 위해 보류 중인 증거·점수 증가분 초기화
+        console.warn('[Monthly] server rejected score submit:', payload.reason);
+        if (State.resetScoreEvidence) State.resetScoreEvidence();
+        me.pendingDelta = 0;
+        State.save();
+        return { ok: false, reason: payload.reason, rejected: true };
       }
       return { ok: true, monthly: payload };
     } catch (err) {
@@ -737,6 +752,8 @@
         town: accountData.town
       });
       lastCloudSaveAt = now;
+      // 다른 기기 로그인 시 이전 게스트 증거 장부와 서버 경과 시간이 어긋나지 않도록 초기화
+      if (State.resetScoreEvidence) State.resetScoreEvidence();
       saveSession({
         user_id: accountData.user_id,
         pin_hash: pinHash,
@@ -1838,59 +1855,63 @@
         return { ok: false, reason: 'device_account_limit', error: devCheck.reason };
       }
       lastRankingSyncAt = now;
+      // 서버 검증 증거 (실제 플레이 시간 · 클리어 수)
+      const evWk = State.ensureScoreEvidence ? State.ensureScoreEvidence() : { wkClears: 0, wkPlaySec: 0 };
+      const sentClears = evWk.wkClears;
+      const sentPlaySec = evWk.wkPlaySec;
       try {
-        let { error } = await withTimeout(
-          client
-            .from('gowon_rankings')
-            .upsert(payload, { onConflict: 'player_id,week_key' })
+        // 클라이언트의 gowon_rankings 직접 upsert 는 서버에서 차단됨 → 점수 검증 RPC 로만 제출
+        const { data, error } = await withTimeout(
+          client.rpc('submit_verified_score', {
+            p_player_id: payload.player_id,
+            p_week_key: payload.week_key,
+            p_nickname: payload.nickname,
+            p_region: payload.region || payload.town,
+            // 클리어 증거가 없으면 점수는 0으로 보내 서버의 기존 기록을 유지하고 프로필·카페 정보만 갱신
+            p_weekly_score: sentClears > 0 ? payload.weekly_score : 0,
+            p_max_stage: payload.max_stage,
+            p_cafe_vibe: payload.cafe_vibe,
+            p_build_level: payload.build_level,
+            p_deck_size: payload.deck_size,
+            p_branch_count: payload.branch_count,
+            p_equip_total_lv: payload.equip_total_lv,
+            p_master_tier: payload.master_tier,
+            p_deck_snapshot: payload.deck_snapshot || null,
+            p_avatar_config: payload.avatar_config || null,
+            p_target_place: payload.target_place || '',
+            p_is_verified: Boolean(payload.is_verified),
+            p_device_uuid: payload.device_uuid || null,
+            p_play_duration_sec: sentPlaySec,
+            p_cleared_stages: sentClears
+          })
         );
-        // 1기기 1계정 서버 트리거 차단 감지
-        if (error && String(error.message || '').includes('DEVICE_ACCOUNT_LIMIT')) {
-          return {
-            ok: false,
-            reason: 'device_account_limit',
-            error: '이 기기에서는 이미 주력 계정으로 이번 주 랭킹이 등록되어 있어요 (1기기 1계정 정책).'
-          };
-        }
-        // 안전 폴백: DB에 아직 v114 / avatar_config / 확장 컬럼이 없으면 단계적으로 제거해 즉시 재시도!
-        if (error && isMissingColumnError(error)) {
-          const noV114Payload = stripV114RankingCols(payload);
-          const retryNoV114 = await withTimeout(
-            client
-              .from('gowon_rankings')
-              .upsert(sanitizeRankingPayload(noV114Payload), { onConflict: 'player_id,week_key' })
-          );
-          error = retryNoV114.error;
-          if (error && isMissingColumnError(error) && 'avatar_config' in noV114Payload) {
-            const { avatar_config: _avDrop, ...noAvatarPayload } = noV114Payload;
-            void _avDrop;
-            const retryNoAv = await withTimeout(
-              client
-                .from('gowon_rankings')
-                .upsert(sanitizeRankingPayload(noAvatarPayload), { onConflict: 'player_id,week_key' })
-            );
-            error = retryNoAv.error;
-          }
-          if (error && isMissingColumnError(error)) {
-            const fallbackPayload = sanitizeRankingPayload(stripExtendedRankingCols(payload));
-            const retry = await withTimeout(
-              client
-                .from('gowon_rankings')
-                .upsert(fallbackPayload, { onConflict: 'player_id,week_key' })
-            );
-            error = retry.error;
-          }
-        }
         if (error) {
-          console.warn('[Ranking] Supabase upsert failed:', error.message);
+          console.warn('[Ranking] submit_verified_score failed:', error.message);
           return { ok: false, error: error.message };
         }
+        if (!data || !data.ok) {
+          const reason = (data && data.reason) || 'rejected';
+          if (reason === 'device_account_limit') {
+            return {
+              ok: false,
+              reason,
+              error: '이 기기에서는 이미 주력 계정으로 이번 주 랭킹이 등록되어 있어요 (1기기 1계정 정책).'
+            };
+          }
+          console.warn('[Ranking] server rejected score submit:', reason);
+          if (['too_fast', 'score_exceeds_max', 'time_mismatch', 'no_evidence', 'device_required'].includes(reason)) {
+            // 비정상 요청으로 판정: 무한 재시도 방지를 위해 보류 중인 증거 장부 초기화
+            if (State.resetScoreEvidence) State.resetScoreEvidence();
+          }
+          return { ok: false, reason, rejected: true };
+        }
+        if (State.consumeScoreEvidence) State.consumeScoreEvidence('wk', sentClears, sentPlaySec);
         claimDevicePrimaryForPlayer(payload.player_id, 'week', payload.week_key);
         clearBoardsMemoryCache();
         syncMonthlySnapshot({ force: false }).catch(() => {});
         return { ok: true, online: true, payload };
       } catch (err) {
-        console.warn('[Ranking] Network error on upsert:', err && err.message);
+        console.warn('[Ranking] Network error on score submit:', err && err.message);
         return { ok: false, offline: true };
       }
     },
@@ -2255,6 +2276,67 @@
       return { ok: true, offline: true, region: safeRegion, targetPlace: cleanPlace };
     }
   }
+
+  // ==================== 7일 출석부 · 쿠폰 · 매장 QR 진안인증 RPC 래퍼 ====================
+  async function callRpcSafe(name, params) {
+    if (!isSupabaseConfigured()) return { ok: false, offline: true };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, offline: true };
+    try {
+      const { data, error } = await withTimeout(client.rpc(name, params));
+      if (error) return { ok: false, error: error.message, rpcError: true };
+      return data && typeof data === 'object' ? data : { ok: false, error: 'empty' };
+    } catch (err) {
+      return { ok: false, offline: true, error: err && err.message };
+    }
+  }
+
+  function getMyIdentityForRpc() {
+    const sess = loadSession();
+    const prof = State.get().profile || {};
+    const rawRegion = sess ? sess.town : (prof.town || prof.region || '진안읍');
+    return {
+      playerId: sess ? sess.user_id : State.getPlayerId(),
+      nickname: sess ? sess.nickname : (String(prof.nickname || '').trim().slice(0, 12) || '게스트 바리스타'),
+      region: VALID_PROFILE_REGIONS.includes(rawRegion) ? rawRegion : '진안읍',
+      deviceUuid: getSafeDeviceUuid()
+    };
+  }
+
+  RankingService.claimAttendance = async function claimAttendance() {
+    const me = getMyIdentityForRpc();
+    return callRpcSafe('claim_attendance', {
+      p_device_uuid: me.deviceUuid,
+      p_player_id: me.playerId,
+      p_nickname: me.nickname,
+      p_region: me.region
+    });
+  };
+
+  RankingService.getAttendanceStatus = async function getAttendanceStatus() {
+    return callRpcSafe('get_attendance_status', { p_device_uuid: getSafeDeviceUuid() });
+  };
+
+  RankingService.getMyCoupons = async function getMyCoupons(nickname, region) {
+    return callRpcSafe('get_my_coupons', {
+      p_device_uuid: getSafeDeviceUuid(),
+      p_nickname: nickname ? String(nickname).trim().slice(0, 12) : null,
+      p_region: region || null
+    });
+  };
+
+  RankingService.useCoupon = async function useCoupon(couponId, storeName) {
+    return callRpcSafe('use_coupon', {
+      p_coupon_id: couponId,
+      p_store: storeName || null,
+      p_device_uuid: getSafeDeviceUuid()
+    });
+  };
+
+  RankingService.markStoreVerified = async function markStoreVerified() {
+    const me = getMyIdentityForRpc();
+    return callRpcSafe('mark_store_verified', { p_player_id: me.playerId, p_device_uuid: me.deviceUuid });
+  };
 
   RankingService.syncMonthlySnapshot = syncMonthlySnapshot;
   RankingService.fetchMonthlyStandings = fetchMonthlyStandings;

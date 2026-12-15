@@ -120,6 +120,7 @@
     bgmMasterGain: null,
     bgmNoiseBuf: null,
     bgmTimer: null,
+    bgmTempoMul: 1,
     bgmNextStepTime: 0,
     bgmStepIndex: 0,
     _bgmListeners: [],
@@ -420,7 +421,7 @@
         while (this.bgmNextStepTime < horizon && guard < 12) {
           this._scheduleBgmStep(this.bgmNextStepTime, this.bgmStepIndex);
           const tr = TRACKS[this.bgmTrackId] || CAFE_TRACK;
-          const eighthDur = 60 / tr.bpm / 2;
+          const eighthDur = 60 / (tr.bpm * (this.bgmTempoMul || 1)) / 2;
           this.bgmNextStepTime += eighthDur;
           this.bgmStepIndex = (this.bgmStepIndex + 1) % (tr.bars.length * 8);
           guard++;
@@ -445,7 +446,7 @@
       const barIdx = Math.floor(totalStep / 8) % tr.bars.length;
       const stepInBar = totalStep % 8; // 0..7 (8분음표)
       const bar = tr.bars[barIdx];
-      const eighth = 60 / tr.bpm / 2;
+      const eighth = 60 / (tr.bpm * (this.bgmTempoMul || 1)) / 2;
       const swingOffset = stepInBar % 2 === 1 ? tr.swing : 0;
       const t = baseTime + swingOffset;
 
@@ -772,15 +773,26 @@
       this.tone(480, 0.055, 'triangle', 0.075, 0, 560);
     },
 
-    // 짝맞추기 성공 시 콤보별 피치 상승 화음
+    // 짝맞추기 성공 시 콤보별 피치 단계 상승 (펜타토닉 계단식: 콤보가 쌓일수록 한 음씩 위로, 최대 2옥타브)
     match(combo = 1) {
-      const step = Math.min(combo - 1, 12);
-      const root = 523.25 * Math.pow(1.06, step);
+      const PENTA = [0, 2, 4, 7, 9];
+      const step = Math.max(0, Math.min(combo - 1, 14));
+      const semis = PENTA[step % 5] + 12 * Math.floor(step / 5);
+      const root = 523.25 * Math.pow(2, semis / 12);
       this.tone(root, 0.13, 'sine', 0.09, 0);
       this.tone(root * 1.25, 0.16, 'triangle', 0.08, 0.045);
       if (combo >= 3) {
         this.tone(root * 1.5, 0.2, 'sine', 0.07, 0.09);
       }
+      if (combo >= 6) {
+        // 높은 콤보에서는 반짝이는 별빛 옥타브 음이 한 겹 더 얹힘
+        this.tone(root * 2, 0.22, 'sine', 0.05, 0.12);
+      }
+    },
+
+    // 피버 타임 BGM 템포 가속 (1.0 = 원래 속도)
+    setFeverTempo(on) {
+      this.bgmTempoMul = on ? 1.28 : 1;
     },
 
     // 오답 버저

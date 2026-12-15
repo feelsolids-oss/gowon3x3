@@ -37,6 +37,7 @@
     createDailyMissionsForDate,
     JINAN_REGIONS,
     PROFILE_REGIONS,
+    ATTENDANCE_REWARDS,
     MENU_CATALOG,
     MENU_MAP,
     INTERIOR_EQUIPMENTS,
@@ -280,6 +281,12 @@
       // 전 세대 맞춤형 초반(Stage 1~5) 단계적 로비 오픈: Stage 5 클리어 시 전체 메뉴 해금 / Stage 3 클리어 첫 아바타·펫 선물 1회 지급
       lobbyUnlocked: false,
       earlyGiftClaimed: false,
+      // 화면 흔들림·진동 효과 (어르신 시각 피로 배려용 ON/OFF)
+      motionFx: true,
+      // 서버 점수 검증용 증거 장부: 서버 반영 전까지 쌓인 클리어 수 / 실제 플레이 시간(초)
+      scoreEvidence: { wkClears: 0, wkPlaySec: 0, moClears: 0, moPlaySec: 0 },
+      // 7일 출석부 로컬 미러 (서버 gowon_attendance_claims 가 기준)
+      attendance: { stampedDays: 0, lastClaimDate: '', clearedDate: '', cycleNo: 1, coupon: null },
       // 카페 레벨업 축하 감지 및 레벨별 1회성 보상 수령 기록 (레벨 자체는 분위기에서 파생)
       lastSeenCafeLevel: 1,
       claimedCafeLevelRewards: {},
@@ -5098,6 +5105,107 @@
     hasClaimableDailyMission,
     getPlayerId,
     hasMeaningfulGuestProgress,
+    // ==================== 서버 점수 검증 증거 장부 ====================
+    ensureScoreEvidence() {
+      const ev = state.scoreEvidence && typeof state.scoreEvidence === 'object' ? state.scoreEvidence : {};
+      state.scoreEvidence = {
+        wkClears: Math.max(0, Math.min(500, Math.floor(Number(ev.wkClears) || 0))),
+        wkPlaySec: Math.max(0, Math.floor(Number(ev.wkPlaySec) || 0)),
+        moClears: Math.max(0, Math.min(500, Math.floor(Number(ev.moClears) || 0))),
+        moPlaySec: Math.max(0, Math.floor(Number(ev.moPlaySec) || 0))
+      };
+      return state.scoreEvidence;
+    },
+    // 스테이지 1판 클리어 시 호출: 실제 플레이 시간(초)과 클리어 1회를 주간·월간 장부에 함께 적립
+    addScoreEvidence(playSec) {
+      const ev = this.ensureScoreEvidence();
+      const sec = Math.max(1, Math.min(3600, Math.round(Number(playSec) || 0)));
+      ev.wkClears = Math.min(500, ev.wkClears + 1);
+      ev.moClears = Math.min(500, ev.moClears + 1);
+      ev.wkPlaySec += sec;
+      ev.moPlaySec += sec;
+      save();
+      return { ...ev };
+    },
+    // kind: 'wk' | 'mo' — 서버가 수락한 만큼만 차감
+    consumeScoreEvidence(kind, clears, playSec) {
+      const ev = this.ensureScoreEvidence();
+      const k = kind === 'mo' ? 'mo' : 'wk';
+      ev[`${k}Clears`] = Math.max(0, ev[`${k}Clears`] - Math.max(0, Math.floor(Number(clears) || 0)));
+      ev[`${k}PlaySec`] = Math.max(0, ev[`${k}PlaySec`] - Math.max(0, Math.floor(Number(playSec) || 0)));
+      if (ev[`${k}Clears`] === 0) ev[`${k}PlaySec`] = 0;
+      save();
+    },
+    resetScoreEvidence() {
+      state.scoreEvidence = { wkClears: 0, wkPlaySec: 0, moClears: 0, moPlaySec: 0 };
+      save();
+    },
+    // ==================== 화면 흔들림·진동 효과 ON/OFF ====================
+    isMotionFxOn() {
+      return state.motionFx !== false;
+    },
+    setMotionFx(flag) {
+      state.motionFx = Boolean(flag);
+      save();
+      return state.motionFx;
+    },
+    // ==================== 7일 출석부 (로컬 미러) ====================
+    ensureAttendance() {
+      const a = state.attendance && typeof state.attendance === 'object' ? state.attendance : {};
+      state.attendance = {
+        stampedDays: Math.max(0, Math.min(7, Math.floor(Number(a.stampedDays) || 0))),
+        lastClaimDate: typeof a.lastClaimDate === 'string' ? a.lastClaimDate : '',
+        clearedDate: typeof a.clearedDate === 'string' ? a.clearedDate : '',
+        cycleNo: Math.max(1, Math.floor(Number(a.cycleNo) || 1)),
+        coupon: a.coupon && typeof a.coupon === 'object' ? a.coupon : null
+      };
+      return state.attendance;
+    },
+    // 오늘(KST) 사천성 1판 이상 클리어 기록 (출석 도장 활성화 조건)
+    markClearedToday() {
+      const a = this.ensureAttendance();
+      a.clearedDate = getKstDateKey();
+      save();
+      return a;
+    },
+    // 화면에 보여 줄 현재 도장 개수 (완주 다음 날부터는 0 → 새 출석부)
+    getAttendanceView() {
+      const a = this.ensureAttendance();
+      const today = getKstDateKey();
+      const claimedToday = a.lastClaimDate === today;
+      const shown = !claimedToday && a.stampedDays >= 7 ? 0 : a.stampedDays;
+      return { stampedDays: shown, claimedToday, clearedToday: a.clearedDate === today, coupon: a.coupon };
+    },
+    // 서버가 승인한 출석 결과를 로컬 상태에 반영 + 보상 지급
+    applyAttendanceResult(res) {
+      const a = this.ensureAttendance();
+      const day = Math.max(1, Math.min(7, Math.floor(Number(res && res.day_no) || 1)));
+      const reward = (ATTENDANCE_REWARDS || []).find((r) => r.day === day) || null;
+      a.stampedDays = day;
+      a.lastClaimDate = getKstDateKey();
+      a.cycleNo = Math.max(1, Math.floor(Number(res && res.cycle_no) || a.cycleNo));
+      if (res && res.coupon) a.coupon = res.coupon;
+      if (reward && !(res && res.noReward)) {
+        if (reward.beans) state.beans = (Number(state.beans) || 0) + reward.beans;
+        if (reward.gold) state.gold = (Number(state.gold) || 0) + reward.gold;
+        if (!state.gachaState) state.gachaState = {};
+        const gs = state.gachaState;
+        if (reward.hintTickets) gs.hintTickets = (Number(gs.hintTickets) || 0) + reward.hintTickets;
+        if (reward.shuffleTickets) gs.shuffleTickets = (Number(gs.shuffleTickets) || 0) + reward.shuffleTickets;
+        if (reward.freePullTickets) gs.freePullTickets = (Number(gs.freePullTickets) || 0) + reward.freePullTickets;
+      }
+      save({ immediate: true });
+      return { day, reward };
+    },
+    syncAttendanceFromServer(st) {
+      if (!st || !st.ok) return;
+      const a = this.ensureAttendance();
+      const today = getKstDateKey();
+      a.stampedDays = Math.max(0, Math.min(7, Math.floor(Number(st.stamped_days) || 0)));
+      if (st.claimed_today) a.lastClaimDate = today;
+      a.cycleNo = Math.max(1, Math.floor(Number(st.cycle_no) || 1));
+      save();
+    },
     completeTutorial() {
       state.tutorialCompleted = true;
       state.onboardingStep = 99;

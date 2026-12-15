@@ -419,6 +419,7 @@
     syncCafeInfoButtonAlert(ds, rb);
     Events.syncUrgentOrderUI();
     syncEarlyLobbyUI();
+    syncAttendanceBanner();
     applyProgressiveDisclosure(!inTitleScreen);
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션(+가이드 목표) 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
@@ -4643,6 +4644,8 @@
       syncHud();
       // Stage 5는 이미 클리어했지만 닉네임·소속 설정 전에 종료한 경우 → 전체 메뉴 오픈 팝업 이어서 표시
       if (maybePromptEarlyUnlock()) return;
+      // 오늘 이미 사천성을 클리어했는데 오프라인 등으로 도장을 못 찍었다면 재시도
+      setTimeout(maybeClaimAttendance, 1500);
       if (preEvaluatedReceipt) {
         // 월간 공지가 1순위: 공지를 먼저 띄우고 영수증은 보류(공지 종료 시 이어서 표시)
         setTimeout(() => {
@@ -5580,19 +5583,351 @@
         if (window.history && typeof window.history.replaceState === 'function') {
           window.history.replaceState(null, '', nextUrl);
         }
-        const label = raw === 'brewlab' ? '브루랩' : '커피브루·커피부릉';
         setTimeout(() => {
-          showToast(
-            res && res.newlyVerified
-              ? `📍 ${label} 매장 QR 인증 완료! 랭킹판에 [📍진안인증] 배지가 부여되었어요!`
-              : `📍 ${label} 오프라인 매장 QR 인증이 확인되었어요! ([📍진안인증] 활성)`
-          );
+          // 접속 즉시 쿠폰 팝업은 띄우지 않고, 환영 토스트만 표시
+          showToast('📍 커피브루 진안 매장 인증이 완료되었습니다!');
         }, 600);
+        // DB(rankings.is_verified)에도 즉시 인증 반영 (행이 아직 없으면 다음 점수 동기화 때 is_verified=true 로 저장)
+        if (Ranking && Ranking.markStoreVerified) Ranking.markStoreVerified().catch(() => {});
         if (Ranking && Ranking.syncMyScore) Ranking.syncMyScore({ force: true }).catch(() => {});
         if (Ranking && Ranking.syncMonthlySnapshot) Ranking.syncMonthlySnapshot({ force: true }).catch(() => {});
       }
     } catch {
       // ignore URL parsing errors
+    }
+  }
+
+  // ==================== 📅 7일 출석부 (사천성 1판 클리어 연동) ====================
+  let attendanceInFlight = false;
+
+  function getAttendanceRewardList() {
+    return Array.isArray(CBConfig.ATTENDANCE_REWARDS) ? CBConfig.ATTENDANCE_REWARDS : [];
+  }
+
+  function syncAttendanceBanner() {
+    const pill = $('attendanceBannerPill');
+    const sub = $('attendanceBannerSub');
+    if (!pill || !State.getAttendanceView) return;
+    const v = State.getAttendanceView();
+    pill.textContent = `${v.stampedDays}/7`;
+    if (sub) {
+      sub.textContent = v.claimedToday
+        ? '오늘 도장 완료! 내일 또 만나요'
+        : v.clearedToday
+          ? '도장을 찍는 중이에요...'
+          : '사천성 1판 클리어하면 오늘의 도장!';
+    }
+  }
+
+  function fmtKstShort(isoOrMs) {
+    const d = new Date(isoOrMs);
+    if (Number.isNaN(d.getTime())) return '';
+    const k = new Date(d.getTime() + 9 * 3600 * 1000);
+    return `${k.getUTCMonth() + 1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2, '0')}:${String(k.getUTCMinutes()).padStart(2, '0')}`;
+  }
+
+  function renderAttendanceModal(opts = {}) {
+    const rewards = getAttendanceRewardList();
+    const v = State.getAttendanceView();
+    const stamped = opts.justStampedDay ? Math.max(v.stampedDays, Number(opts.justStampedDay)) : v.stampedDays;
+    const justDay = Number(opts.justStampedDay) || 0;
+    const grid = $('attendanceGrid');
+    if (grid) {
+      grid.innerHTML = rewards
+        .map((r) => {
+          const done = r.day <= stamped;
+          const isToday = justDay === r.day;
+          const cls = ['att-cell', done ? 'is-done' : '', isToday ? 'is-today' : '', r.special ? 'is-special' : ''].filter(Boolean).join(' ');
+          return `<div class="${cls}">
+            <span class="att-day">${r.day}일 차</span>
+            <span class="att-ico" aria-hidden="true">${r.ico}</span>
+            <span class="att-lbl">${escapeHtml(r.label)}</span>
+            ${done ? '<span class="att-stamp" aria-hidden="true">완료</span>' : ''}
+          </div>`;
+        })
+        .join('');
+    }
+    const sub = $('attendanceSub');
+    if (sub) {
+      sub.textContent = v.claimedToday || justDay
+        ? `오늘 도장 완료! (${stamped}/7)`
+        : '사천성 1판을 클리어하면 오늘의 도장이 찍혀요!';
+    }
+    const todayBox = $('attendanceTodayBox');
+    if (todayBox) {
+      const rw = rewards.find((r) => r.day === justDay);
+      if (rw) {
+        todayBox.classList.remove('hidden');
+        todayBox.innerHTML = `<strong>${justDay}일 차 도장 완료!</strong><span>${rw.ico} ${escapeHtml(rw.label)} ${rw.special ? '발급!' : '지급!'}</span>`;
+      } else {
+        todayBox.classList.add('hidden');
+      }
+    }
+    const cBox = $('attendanceCouponBox');
+    if (cBox) {
+      const cp = opts.coupon || (justDay === 7 ? v.coupon : null);
+      if (cp && cp.expires_at) {
+        cBox.classList.remove('hidden');
+        cBox.innerHTML = `<strong>☕ 아메리카노 대왕사이즈 무료 쿠폰 1매 발급!</strong>
+          <span>유효기간: ${escapeHtml(fmtKstShort(cp.expires_at))} 까지 (발급일로부터 7일)</span>
+          <small>매장 카운터의 [쿠폰 사용 QR]을 스캔해 직원 앞에서 사용하세요. 완주 다음 날부터 1일 차부터 새로 시작해요.</small>`;
+      } else {
+        cBox.classList.add('hidden');
+      }
+    }
+  }
+
+  async function openAttendanceModal(opts = {}) {
+    renderAttendanceModal(opts);
+    openModal('attendanceModal');
+    if (!opts.justStampedDay && Ranking && Ranking.getAttendanceStatus) {
+      const st = await Ranking.getAttendanceStatus();
+      if (st && st.ok) {
+        State.syncAttendanceFromServer(st);
+        renderAttendanceModal(opts);
+        syncAttendanceBanner();
+      }
+    }
+  }
+
+  // 오늘(KST) 사천성을 1판 이상 클리어했고 아직 도장을 못 찍었다면 서버에 출석 도장 요청 → 보상 지급 + 출석부 팝업
+  async function maybeClaimAttendance() {
+    if (attendanceInFlight || !State.getAttendanceView) return;
+    const v = State.getAttendanceView();
+    if (v.claimedToday || !v.clearedToday) return;
+    attendanceInFlight = true;
+    try {
+      const res = await Ranking.claimAttendance();
+      if (res && res.ok) {
+        const applied = State.applyAttendanceResult(res);
+        syncHud();
+        syncAttendanceBanner();
+        if (Account) Account.scheduleAutoSave();
+        setTimeout(() => {
+          if (AudioFX.gachaSsrFanfare) AudioFX.gachaSsrFanfare();
+          else AudioFX.coin();
+          launchGoldenConfetti();
+          if (applied.reward && (applied.reward.beans || applied.reward.gold)) {
+            flyRewards(applied.reward.beans || 0, applied.reward.gold || 0);
+          }
+          renderAttendanceModal({ justStampedDay: applied.day, coupon: res.coupon });
+          openModal('attendanceModal');
+        }, 1100);
+      } else if (res && res.reason === 'already_claimed_today') {
+        State.syncAttendanceFromServer({ ok: true, stamped_days: res.day_no, claimed_today: true });
+        syncAttendanceBanner();
+      }
+      // 오프라인이면 조용히 보류 → 다음 접속·온라인 복귀 시 다시 시도
+    } finally {
+      attendanceInFlight = false;
+    }
+  }
+
+  // ==================== 🎟️ 매장 쿠폰 사용 (?qr=use_coupon) ====================
+  let couponClockTimer = null;
+  let couponCache = [];
+
+  function getCouponStoreName() {
+    const names = CBConfig.COUPON_STORE_NAMES || {};
+    let key = '';
+    try {
+      key = String(new URLSearchParams(window.location.search || '').get('store') || '').trim().toLowerCase();
+    } catch {
+      key = '';
+    }
+    return names[key] || (key ? key.slice(0, 20) : names.default || '커피브루 진안 매장');
+  }
+
+  function renderCouponList(list, emptyMsg) {
+    const el = $('couponList');
+    if (!el) return;
+    couponCache = Array.isArray(list) ? list : [];
+    if (couponCache.length === 0) {
+      el.innerHTML = `<div class="cpn-empty">${escapeHtml(emptyMsg || '사용 가능한 쿠폰이 없어요. 7일 출석부를 완주하면 쿠폰을 받아요!')}</div>`;
+      return;
+    }
+    el.innerHTML = couponCache
+      .map(
+        (c) => `<article class="cpn-card">
+          <div class="cpn-card-ico" aria-hidden="true">☕</div>
+          <div class="cpn-card-body">
+            <strong>아메리카노 대왕사이즈 무료</strong>
+            <span>${escapeHtml(c.user_nickname || '')} · ${escapeHtml(c.region || '')}</span>
+            <small>유효기간 ${escapeHtml(fmtKstShort(c.expires_at))} 까지</small>
+          </div>
+          <button type="button" class="cpn-use-btn" data-coupon-use="${escapeHtml(c.id)}">지금 바로 쿠폰 사용하기</button>
+        </article>`
+      )
+      .join('');
+    el.querySelectorAll('[data-coupon-use]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        confirmUseCoupon(btn.getAttribute('data-coupon-use'));
+      });
+    });
+  }
+
+  async function loadCouponsForDevice() {
+    const el = $('couponList');
+    if (el) el.innerHTML = '<div class="cpn-empty">쿠폰을 불러오는 중...</div>';
+    const res = await Ranking.getMyCoupons();
+    if (res && res.ok) {
+      renderCouponList(res.coupons);
+    } else {
+      renderCouponList([], '서버에 연결할 수 없어요. 인터넷 연결 후 다시 열어 주세요.');
+    }
+  }
+
+  function fillCouponRegionSelect() {
+    const sel = $('couponLookupRegion');
+    if (!sel || sel.options.length > 0) return;
+    sel.innerHTML = '<option value="">소속 읍·면 (선택 안 함)</option>' +
+      VALID_PROFILE_REGIONS.map((r) => `<option value="${r}">${r}</option>`).join('');
+  }
+
+  async function openCouponUseModal() {
+    if ($('couponStoreName')) $('couponStoreName').textContent = `📍 ${getCouponStoreName()}`;
+    if ($('couponListView')) $('couponListView').classList.remove('hidden');
+    if ($('couponReceiptView')) $('couponReceiptView').classList.add('hidden');
+    fillCouponRegionSelect();
+    openModal('couponUseModal');
+    await loadCouponsForDevice();
+  }
+
+  function confirmUseCoupon(couponId) {
+    openConfirmModal({
+      icon: '🎟️',
+      title: '쿠폰을 사용할까요?',
+      message: '카운터 직원 앞에서 누르셨나요? 사용 처리 후 재사용이 불가합니다.',
+      onConfirm: async () => {
+        const store = getCouponStoreName();
+        const res = await Ranking.useCoupon(couponId, store);
+        if (res && res.ok) {
+          const coupon = couponCache.find((c) => c.id === couponId) || {};
+          showCouponReceipt({ ...res, user_nickname: res.user_nickname || coupon.user_nickname, used_store: res.used_store || store });
+        } else {
+          AudioFX.wrong();
+          showToast(
+            res && res.reason === 'not_available'
+              ? '이미 사용했거나 기간이 지난 쿠폰이에요.'
+              : '쿠폰 사용 처리에 실패했어요. 인터넷 연결을 확인해 주세요.'
+          );
+          loadCouponsForDevice();
+        }
+      }
+    });
+  }
+
+  function stopCouponClock() {
+    if (couponClockTimer) {
+      clearInterval(couponClockTimer);
+      couponClockTimer = null;
+    }
+  }
+
+  function showCouponReceipt(info) {
+    if ($('couponListView')) $('couponListView').classList.add('hidden');
+    const view = $('couponReceiptView');
+    if (view) {
+      view.classList.remove('hidden', 'is-stamped');
+      void view.offsetWidth;
+      view.classList.add('is-stamped');
+    }
+    if ($('couponReceiptStore')) $('couponReceiptStore').textContent = `📍 ${info.used_store || getCouponStoreName()}`;
+    if ($('couponReceiptNick')) $('couponReceiptNick').textContent = info.user_nickname ? `${info.user_nickname} 님` : '';
+    if ($('couponReceiptDate')) {
+      const d = info.used_at ? new Date(info.used_at) : new Date();
+      const k = new Date(d.getTime() + 9 * 3600 * 1000);
+      $('couponReceiptDate').textContent = `${k.getUTCFullYear()}.${String(k.getUTCMonth() + 1).padStart(2, '0')}.${String(k.getUTCDate()).padStart(2, '0')} 사용`;
+    }
+    const tick = () => {
+      const k = new Date(Date.now() + 9 * 3600 * 1000);
+      const clock = $('couponClock');
+      if (clock) {
+        clock.textContent = [k.getUTCHours(), k.getUTCMinutes(), k.getUTCSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+      }
+    };
+    stopCouponClock();
+    tick();
+    couponClockTimer = setInterval(tick, 1000);
+    if (AudioFX.gachaSsrFanfare) AudioFX.gachaSsrFanfare();
+    else AudioFX.coin();
+  }
+
+  function closeCouponUseModal() {
+    stopCouponClock();
+    closeModal('couponUseModal');
+    // 닫은 뒤 새로고침해도 다시 열리지 않도록 ?qr= 파라미터 정리
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.has('qr') || params.has('store')) {
+        params.delete('qr');
+        params.delete('store');
+        const qs = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || ''));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleCouponQrParam() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (String(params.get('qr') || '').trim().toLowerCase() !== 'use_coupon') return;
+      setTimeout(() => openCouponUseModal(), 300);
+    } catch {
+      // ignore
+    }
+  }
+
+  function bindAttendanceAndCoupon() {
+    if ($('openAttendanceBtn')) {
+      $('openAttendanceBtn').addEventListener('click', () => {
+        AudioFX.click();
+        openAttendanceModal({});
+      });
+    }
+    const closeAtt = () => {
+      AudioFX.click();
+      closeModal('attendanceModal');
+    };
+    if ($('attendanceCloseX')) $('attendanceCloseX').addEventListener('click', closeAtt);
+    if ($('attendanceOkBtn')) $('attendanceOkBtn').addEventListener('click', closeAtt);
+    if ($('attendanceMyCouponBtn')) {
+      $('attendanceMyCouponBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('attendanceModal');
+        openCouponUseModal();
+      });
+    }
+    if ($('couponCloseX')) {
+      $('couponCloseX').addEventListener('click', () => {
+        AudioFX.click();
+        closeCouponUseModal();
+      });
+    }
+    if ($('couponLookupForm')) {
+      $('couponLookupForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const nick = $('couponLookupNick') ? $('couponLookupNick').value.trim() : '';
+        const region = $('couponLookupRegion') ? $('couponLookupRegion').value : '';
+        if (!nick) {
+          showToast('닉네임을 입력해 주세요');
+          return;
+        }
+        const btn = $('couponLookupBtn');
+        if (btn) btn.disabled = true;
+        const res = await Ranking.getMyCoupons(nick, region);
+        if (btn) btn.disabled = false;
+        if (res && res.ok) {
+          renderCouponList(res.coupons, `'${nick}' 닉네임으로 사용 가능한 쿠폰을 찾지 못했어요. 닉네임·읍면을 확인해 주세요.`);
+          AudioFX.click();
+        } else {
+          AudioFX.wrong();
+          showToast('서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+        }
+      });
     }
   }
 
@@ -6001,6 +6336,10 @@
     const sndBtn = $('settingsSoundToggleBtn');
     if (sndBtn) {
       sndBtn.textContent = st.muted ? '꺼짐 (OFF)' : '켜짐 (ON)';
+    }
+    const motionBtn = $('settingsMotionToggleBtn');
+    if (motionBtn) {
+      motionBtn.textContent = State.isMotionFxOn && !State.isMotionFxOn() ? '꺼짐 (OFF)' : '켜짐 (ON)';
     }
     const bgmBtn = $('settingsBgmToggleBtn');
     const bgmSlider = $('settingsBgmVolSlider');
@@ -7586,6 +7925,15 @@
         if (AudioFX.unlockAndStartBgm) AudioFX.unlockAndStartBgm();
       }
     });
+    if ($('settingsMotionToggleBtn')) {
+      $('settingsMotionToggleBtn').addEventListener('click', () => {
+        const next = !(State.isMotionFxOn && State.isMotionFxOn());
+        State.setMotionFx(next);
+        renderSettingsModal();
+        AudioFX.click();
+        showToast(next ? '📳 화면 흔들림·진동 효과를 켰어요' : '🛑 화면 흔들림·진동 효과를 껐어요 (눈이 편안해요)');
+      });
+    }
     if ($('settingsBgmToggleBtn')) {
       $('settingsBgmToggleBtn').addEventListener('click', () => {
         const st = State.get();
@@ -8075,6 +8423,8 @@
           flyRewards(res.totalBeans, res.totalGold);
           if (Account) Account.scheduleAutoSave();
           if (Ranking) Ranking.syncMyScore({ force: false });
+          // 오늘(KST) 첫 클리어 → 7일 출석부 도장 활성화 (서버가 기기당 1일 1회 중복 방지)
+          setTimeout(maybeClaimAttendance, 900);
 
           // 🧾 본점 마감 정산금 +30% 오픈런 보너스 도전 성공 시 1.3배 즉시 지급!
           const pendingPos = State.get().pendingOfflineReceipt;
@@ -8148,6 +8498,7 @@
 
     bindEvents();
     bindEarlyPopups();
+    bindAttendanceAndCoupon();
     if (Interior && Interior.init) {
       Interior.init($('interiorRoomCanvas'), {
         onEmptyPinTap: (eqId, def) => {
@@ -8240,6 +8591,7 @@
     initMobilePullToRefreshGuard();
     initMobileBackButtonGuard();
     handleQrCheckinParam();
+    handleCouponQrParam();
     initRegionSelectOptions();
     renderStageSelect();
     syncHud();
@@ -8252,6 +8604,7 @@
 
     // 오프라인 -> 온라인 복구 시 조용히 클라우드 계정·랭킹·날씨 재동기화
     window.addEventListener('online', () => {
+      maybeClaimAttendance();
       if (Account && Account.isLoggedIn()) {
         Account.autoRestoreSession().then(() => {
           syncAccountUI();

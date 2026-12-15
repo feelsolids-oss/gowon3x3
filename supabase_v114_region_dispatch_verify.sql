@@ -66,8 +66,13 @@ CREATE INDEX IF NOT EXISTS idx_gowon_rankings_week_device
   ON public.gowon_rankings (week_key, device_uuid)
   WHERE device_uuid IS NOT NULL AND device_uuid <> '';
 
--- 개인정보 보호: delivery_contact 컬럼은 공개 SELECT 차단 (RPC/관리자만 접근)
-REVOKE SELECT (delivery_contact) ON public.gowon_rankings FROM PUBLIC, anon, authenticated;
+-- 개인정보 보호: 테이블 전체 SELECT 권한을 회수하고 delivery_contact·device_uuid를 제외한 공개 컬럼만 SELECT 허용
+REVOKE SELECT ON public.gowon_rankings FROM PUBLIC, anon, authenticated;
+GRANT SELECT (
+  player_id, week_key, nickname, town, region, target_place, is_verified,
+  weekly_score, max_stage, cafe_vibe, build_level, deck_size, likes_count,
+  updated_at, branch_count, equip_total_lv, master_tier, deck_snapshot, avatar_config
+) ON public.gowon_rankings TO anon, authenticated;
 
 -- 1기기 1주력계정 어뷰징 방지 트리거 (주간 랭킹)
 CREATE OR REPLACE FUNCTION public.trg_gowon_rankings_guard()

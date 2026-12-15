@@ -2916,6 +2916,24 @@
   // 유저 프로필·출장지 선택용 소속 목록 (진안군 11개 읍·면 + 관외 방문객용 '진안 방문객')
   const PROFILE_REGIONS = [...JINAN_REGIONS, '진안 방문객'];
 
+  // 7일 출석부 보상 (사천성 1판 클리어 시 오늘의 도장 · 1일 1회 · 7일 차 완주 시 아메리카노 대왕사이즈 무료 쿠폰)
+  const ATTENDANCE_REWARDS = [
+    { day: 1, ico: '🫘', label: '원두 300개', beans: 300 },
+    { day: 2, ico: '🪙', label: '골드 30,000G', gold: 30000 },
+    { day: 3, ico: '💡', label: '힌트 +2회권', hintTickets: 2 },
+    { day: 4, ico: '🫘', label: '원두 500개', beans: 500 },
+    { day: 5, ico: '🎟️', label: '무료 뽑기권 1장', freePullTickets: 1 },
+    { day: 6, ico: '🪙', label: '골드 80,000G + 패 섞기 +2회권', gold: 80000, shuffleTickets: 2 },
+    { day: 7, ico: '☕', label: '아메리카노 대왕사이즈 무료 쿠폰', coupon: 'MEGA_AMERICANO', special: true }
+  ];
+
+  // 쿠폰 사용 QR (?qr=use_coupon&store=...) 인증 매장명
+  const COUPON_STORE_NAMES = {
+    brewlab: '커피브루 브루랩',
+    coffeebrew: '커피브루 진안 본점',
+    default: '커피브루 진안 매장'
+  };
+
   global.CBConfig = {
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
@@ -2956,6 +2974,8 @@
     createDailyMissionsForDate,
     JINAN_REGIONS,
     PROFILE_REGIONS,
+    ATTENDANCE_REWARDS,
+    COUPON_STORE_NAMES,
     MENU_CATALOG,
     MENU_MAP,
     INTERIOR_EQUIPMENTS,

@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261215p" />
+  <link rel="stylesheet" href="css/style.css?v=20261215r" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -328,6 +328,15 @@
             <span id="monthlyBannerDday" class="monthly-banner-dday">D-0</span>
           </button>
 
+          <button id="openAttendanceBtn" class="monthly-banner attendance-banner" type="button">
+            <span class="monthly-banner-emoji">📅</span>
+            <span class="monthly-banner-text">
+              <strong>7일 출석부</strong>
+              <small id="attendanceBannerSub">사천성 1판 클리어하면 오늘의 도장!</small>
+            </span>
+            <span id="attendanceBannerPill" class="monthly-banner-dday">0/7</span>
+          </button>
+
           <section id="highlandLoungeBar" class="highland-lounge-bar" aria-label="고원 실시간 라운지">
             <div class="hlb-head">
               <span id="loungeOnlineText" class="hlb-online-pill">🟢 고원 카페 1명 영업 중</span>
@@ -586,7 +595,7 @@
           </div>
 
           <!-- 7콤보 피버 타임 실시간 배너 -->
-          <div id="feverBanner" class="fever-banner hidden">🔥 FEVER TIME! 장애물 무시 직선 매칭 · 골드 2배 (6.0초)</div>
+          <div id="feverBanner" class="fever-banner hidden"><span class="fever-badge-main">🔥 FEVER x2! 🔥</span></div>
         </div>
 
         <!-- 튜토리얼 Step 3: Stage 1 첫 터치 실전 코칭 안내 바 -->
@@ -1050,6 +1059,15 @@
             <input id="settingsBgmVolSlider" class="bgm-vol-slider" type="range" min="0" max="100" step="5" value="55" />
             <span id="settingsBgmVolVal" class="bgm-vol-val">55%</span>
           </div>
+        </article>
+
+        <!-- 2-A2. 화면 흔들림·진동 효과 ON/OFF (어르신 시각 피로 배려) -->
+        <article class="list-card">
+          <div class="lc-top">
+            <span class="lc-title">📳 화면 흔들림·진동 효과</span>
+            <button id="settingsMotionToggleBtn" class="btn-xs-dark" type="button">켜짐 (ON)</button>
+          </div>
+          <p class="lc-desc">콤보·피버 때 보드가 살짝 흔들리고 폰이 진동해요. 눈이 피곤하거나 어지러우면 꺼 두세요. (파티클·효과음은 유지)</p>
         </article>
 
         <!-- 2-B. Phase 4: 황금 플래그십 오라 ON/OFF -->
@@ -2275,6 +2293,51 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-G: 📅 7일 출석부 (사천성 1판 클리어 시 오늘의 도장) ==================== -->
+  <div id="attendanceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attendanceTitle">
+    <div class="modal-sheet att-sheet">
+      <button id="attendanceCloseX" class="att-close" type="button" aria-label="출석부 닫기">✕</button>
+      <h2 id="attendanceTitle" class="att-title">📅 7일 출석부</h2>
+      <p id="attendanceSub" class="att-sub">사천성 1판을 클리어하면 오늘의 도장이 찍혀요!</p>
+      <div id="attendanceGrid" class="att-grid"></div>
+      <div id="attendanceTodayBox" class="att-today hidden"></div>
+      <div id="attendanceCouponBox" class="att-coupon hidden"></div>
+      <div class="att-actions">
+        <button id="attendanceMyCouponBtn" class="att-btn-sub" type="button">🎟️ 내 쿠폰 보기</button>
+        <button id="attendanceOkBtn" class="att-btn-main" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 9-H: 🎟️ 매장 쿠폰 사용 (카운터 QR ?qr=use_coupon) ==================== -->
+  <div id="couponUseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="couponUseTitle">
+    <div class="modal-sheet cpn-sheet">
+      <button id="couponCloseX" class="att-close" type="button" aria-label="쿠폰 화면 닫기">✕</button>
+      <h2 id="couponUseTitle" class="att-title">🎟️ 매장 쿠폰 사용</h2>
+      <p id="couponStoreName" class="cpn-store">커피브루 진안 매장</p>
+
+      <div id="couponListView">
+        <div id="couponList" class="cpn-list"></div>
+        <form id="couponLookupForm" class="cpn-lookup">
+          <p class="cpn-lookup-title">쿠폰이 안 보이나요? 닉네임으로 불러오기</p>
+          <input id="couponLookupNick" class="early-pop-input" type="text" maxlength="12" placeholder="내 닉네임" autocomplete="off" />
+          <select id="couponLookupRegion" class="early-pop-input" aria-label="소속 읍면 선택 (선택사항)"></select>
+          <button id="couponLookupBtn" class="att-btn-main" type="submit">🔎 닉네임으로 내 쿠폰 불러오기</button>
+        </form>
+      </div>
+
+      <div id="couponReceiptView" class="cpn-receipt hidden" aria-live="polite">
+        <div class="cpn-stamp" aria-hidden="true">사용 완료</div>
+        <p class="cpn-receipt-title">☕ 아메리카노 대왕사이즈 무료 쿠폰</p>
+        <div id="couponClock" class="cpn-clock">00:00:00</div>
+        <p id="couponReceiptDate" class="cpn-receipt-meta"></p>
+        <p id="couponReceiptStore" class="cpn-receipt-store"></p>
+        <p id="couponReceiptNick" class="cpn-receipt-meta"></p>
+        <p class="cpn-receipt-note">이 화면을 카운터 직원에게 보여 주세요</p>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9-E: 🧥 나만의 아바타 꾸미기 & 파트너 펫 (5레이어 + 8색 헤어 염색) ==================== -->
   <div id="avatarCustomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
     <div class="modal-sheet avatar-boutique-sheet">
@@ -2388,22 +2451,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 16개 JS 모듈 -->
-  <script src="js/config.js?v=20261215p"></script>
+  <script src="js/config.js?v=20261215r"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
-  <script src="js/audio.js?v=20261204a"></script>
+  <script src="js/audio.js?v=20261215r"></script>
   <script src="js/weather.js?v=20261214b"></script>
-  <script src="js/state.js?v=20261215p"></script>
+  <script src="js/state.js?v=20261215r"></script>
   <script src="js/avatarConfig.js?v=20261215k"></script>
   <script src="js/avatarRenderer.js?v=20261215e"></script>
-  <script src="js/ranking.js?v=20261215o"></script>
+  <script src="js/ranking.js?v=20261215r"></script>
   <script src="js/lounge.js?v=20261215o"></script>
-  <script src="js/puzzle.js?v=20261215m"></script>
+  <script src="js/puzzle.js?v=20261215r"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261215l"></script>
   <script src="js/interior.js?v=20261214b"></script>
   <script src="js/franchise.js?v=20261214b"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261215p"></script>
+  <script src="js/main.js?v=20261215r"></script>
 </body>
 </html>
