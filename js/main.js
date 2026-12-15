@@ -5476,9 +5476,9 @@
 
   function renderMonthlyNoticePodiumHtml(rows, isOffline) {
     const slots = [
-      { rank: 2, cls: 'is-rank2', badgeCls: 'is-silver', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
-      { rank: 1, cls: 'is-rank1', badgeCls: 'is-gold', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
-      { rank: 3, cls: 'is-rank3', badgeCls: 'is-bronze', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
+      { rank: 2, cls: 'is-rank2', badgeCls: 'is-silver', trophy: '🥈', reward: '럭키 가챠 10회권<br />+ 원두 500개', row: rows[1] || null },
+      { rank: 1, cls: 'is-rank1', badgeCls: 'is-gold', trophy: '🏆', reward: '🚚 실제 커피차<br />출동 확정 대기!', row: rows[0] || null },
+      { rank: 3, cls: 'is-rank3', badgeCls: 'is-bronze', trophy: '🥉', reward: '럭키 가챠 5회권<br />+ 원두 300개', row: rows[2] || null }
     ];
     return slots
       .map((s) => {
@@ -5499,10 +5499,13 @@
         }
         const scoreTxt = hasEntry ? `${scoreNum.toLocaleString()}점` : '첫 도전 대기!';
         return `
-          <div class="mn-slot ${s.cls}">
-            <div class="mn-slot-badge ${s.badgeCls}">${nameplateHtml}</div>
-            <div class="mn-slot-score">${scoreTxt}</div>
-            <div class="mn-slot-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
+          <div class="mn-podium-col ${s.cls}">
+            <div class="mn-trophy-badge" aria-hidden="true">${s.trophy}</div>
+            <div class="mn-pedestal">
+              <div class="mn-slot-badge ${s.badgeCls}">${nameplateHtml}</div>
+              <div class="mn-slot-score">${scoreTxt}</div>
+              <div class="mn-slot-reward ${s.rank === 1 ? 'is-gold-reward' : ''}">${s.reward}</div>
+            </div>
           </div>`;
       })
       .join('');
