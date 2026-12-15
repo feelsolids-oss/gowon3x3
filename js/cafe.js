@@ -1962,7 +1962,13 @@
       if (this.lobbyPaused) return;
       const st = State.get();
       const m = State.getMetrics();
-      const gain = GAME_CONFIG.idleBaseGoldPerTick + Math.round(m.interiorScore * 0.08) + st.buildingStage * 4 + (m.idleGoldBonus || 0);
+      let gain = GAME_CONFIG.idleBaseGoldPerTick + Math.round(m.interiorScore * 0.08) + st.buildingStage * 4 + (m.idleGoldBonus || 0);
+      if (State.consumeAnyStockedMenu) {
+        const autoSale = State.consumeAnyStockedMenu(1);
+        if (autoSale && autoSale.hadStock) {
+          gain += autoSale.unitPrice;
+        }
+      }
       st.gold += gain;
       State.save();
       if (this.callbacks.onHudSync) this.callbacks.onHudSync();
@@ -2354,13 +2360,19 @@
     completeGuestSale(guest) {
       const st = State.get();
       const m = State.getMetrics();
-      const menuSt = st.menus[guest.menu.id] || { stock: 0, level: 1 };
-      const hadStock = menuSt.stock > 0;
-      if (hadStock) menuSt.stock -= 1;
-
-      let earned = State.getMenuUnitPrice(guest.menu.id, hadStock);
+      const saleInfo = State.consumeMenuStock
+        ? State.consumeMenuStock(guest.menu && (guest.menu.id || guest.menu.name || guest.menu), 1)
+        : (() => {
+            const id = guest.menu ? guest.menu.id : 'brew_americano';
+            const menuSt = st.menus[id] || { stock: 0, level: 1 };
+            const hadStock = menuSt.stock > 0;
+            if (hadStock) menuSt.stock -= 1;
+            return { menuId: id, hadStock, unitPrice: State.getMenuUnitPrice(id, hadStock) };
+          })();
+      const hadStock = saleInfo.hadStock;
+      let earned = saleInfo.unitPrice;
       // Stage 3 사모님 합류 시 브런치/델리 메뉴(샌드위치·샐러드·수제청) 추가 단가 보너스
-      const isBrunchMenu = ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(guest.menu.id);
+      const isBrunchMenu = ['club_sandwich', 'ricotta_salad', 'lemon_ade'].includes(saleInfo.menuId);
       if (st.buildingStage >= 3 && isBrunchMenu) {
         earned += GAME_CONFIG.wifeBrunchBonusGold;
         this.wifeActiveUntil = performance.now() + 1800;
@@ -2397,7 +2409,7 @@
       State.save();
 
       const pt = gridToIso(guest.r + 0.5, guest.c + 0.5);
-      const tag = `${isBrunchSet2x ? '🥪세트2x!' : ''}${ateOutdoors ? '☀️' : ''}${campBonus > 0 ? '🔥' : ''}`;
+      const tag = `${hadStock ? '✨재고2x ' : ''}${isBrunchSet2x ? '🥪세트2x!' : ''}${ateOutdoors ? '☀️' : ''}${campBonus > 0 ? '🔥' : ''}`;
       const txt = isTip
         ? `🪙+${earned}G 팁!${tag} ♥+${heartsGain}`
         : `🪙+${earned}G${tag} ♥+${heartsGain}`;

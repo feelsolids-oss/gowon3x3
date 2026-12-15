@@ -2141,7 +2141,7 @@ body.is-puzzle-mode .fever-banner {
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   z-index: 220;
   pointer-events: none;
 }
@@ -13625,4 +13625,116 @@ body.is-puzzle-mode .bnav-btn.bnav-mega-cta::after {
   border-color: #8c5a32;
   box-shadow: 0 2.5px 0 #8c5a32;
   font-weight: 800;
+}
+
+/* ==================== 📱 v111 갤럭시 울트라(20:9) & 큰 시스템 폰트 대응 100dvh / 상단 HUD 잘림 방어 ==================== */
+html,
+body {
+  min-height: 100dvh;
+}
+
+.app-viewport {
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.top-hud {
+  padding: calc(max(env(safe-area-inset-top, 0px), 4px) + 6px) clamp(8px, 2.6vw, 12px) 8px;
+}
+
+.hud-top-badges {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(4px, 1.3vw, 7px);
+  padding: 2px 0;
+}
+
+.daily-mission-btn,
+.hall-btn,
+.stage-chip {
+  flex: 0 1 auto;
+  min-width: max-content;
+  white-space: nowrap;
+  padding: 4px clamp(6px, 2vw, 10px);
+  font-size: clamp(11px, 3vw, 13px);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.daily-mission-btn span,
+.hall-btn span,
+.stage-chip span {
+  white-space: nowrap;
+}
+
+.stage-chip {
+  gap: 4px;
+}
+
+.stage-chip .mult-pill {
+  padding: 1px 5px;
+  font-size: clamp(10px, 2.7vw, 12px);
+}
+
+.hud-resource-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr) minmax(0, 1.06fr);
+  gap: clamp(4px, 1.4vw, 7px);
+}
+
+.res-box {
+  min-width: 0;
+  padding: 5px clamp(5px, 1.6vw, 8px);
+  gap: clamp(3px, 1vw, 6px);
+  overflow: hidden;
+}
+
+.res-ico {
+  flex-shrink: 0;
+  font-size: clamp(14px, 3.8vw, 18px);
+}
+
+.res-col {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.res-lbl {
+  font-size: clamp(10px, 2.6vw, 11.5px);
+  white-space: nowrap;
+}
+
+.res-col strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: clamp(11px, 3vw, 14px);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+#hudLvShort {
+  flex-shrink: 0;
+  font-size: clamp(10px, 2.65vw, 12px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.res-plus-badge {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  font-size: 13px;
+}
+
+/* 20:9 초장형 화면(갤럭시 S 울트라 등) 세로 여백 균형 확장 */
+@media (min-height: 820px) {
+  .deck-canvas-card {
+    max-height: clamp(240px, calc(100dvh - 460px), 380px);
+  }
 }

@@ -3729,26 +3729,35 @@
     const guestsPerMin = Math.min(2.2, 0.22 + bStage * 0.14 + Math.min(28, seats) * 0.032 + Math.min(12, cafeLv) * 0.045);
     const guestCount = Math.max(2, Math.round(safeMin * guestsPerMin));
 
-    // 일일 원두 재고 소모 반영 (미리보기 시뮬레이션에서는 재고를 실제 차감하지 않음!)
-    const stockedMenus = MENU_CATALOG.filter((mc) => state.menus[mc.id] && state.menus[mc.id].unlocked && (state.menus[mc.id].stock || 0) > 0);
+    // 일일 원두 재고 소모 반영 (보유 재고가 있는 메뉴를 우선 소모하고 2배 판매가 반영! 미리보기 시뮬레이션에서는 미차감)
+    const stockedMenus = MENU_CATALOG
+      .filter((mc) => state.menus[mc.id] && state.menus[mc.id].unlocked && (state.menus[mc.id].stock || 0) > 0)
+      .sort((a, b) => getMenuUnitPrice(b.id, true) - getMenuUnitPrice(a.id, true));
     const totalStock = stockedMenus.reduce((acc, mc) => acc + (state.menus[mc.id].stock || 0), 0);
-    const stockToConsume = Math.min(totalStock, Math.round(guestCount * 0.45));
-    if (consumeStock && stockToConsume > 0) {
-      let leftToConsume = stockToConsume;
-      for (let i = 0; i < stockedMenus.length && leftToConsume > 0; i++) {
-        const mState = state.menus[stockedMenus[i].id];
-        const take = Math.min(mState.stock || 0, leftToConsume);
-        mState.stock -= take;
-        leftToConsume -= take;
+    const stockToConsume = Math.min(totalStock, guestCount);
+    let consumedStockRevenue = 0;
+    let remainingTake = stockToConsume;
+    for (let i = 0; i < stockedMenus.length && remainingTake > 0; i++) {
+      const mc = stockedMenus[i];
+      const mState = state.menus[mc.id];
+      const take = Math.min(mState.stock || 0, remainingTake);
+      if (take > 0) {
+        if (consumeStock) {
+          mState.stock = Math.max(0, (mState.stock || 0) - take);
+        }
+        // 재고 사용 시 기본 단가의 2배 정산 (오프라인 캡 적용)
+        const baseUnit = Math.min(420, getMenuUnitPrice(mc.id, false));
+        consumedStockRevenue += take * baseUnit * 2 * 0.28;
+        remainingTake -= take;
       }
     }
 
-    // 1) 아메리카노 & 시그니처 기본 판매 (레시피 무한 누적에 따른 폭증 방지 캡 적용)
+    // 1) 아메리카노 & 시그니처 기본 판매 (재고 소모분은 2배 단가, 미소모분은 기본 단가)
     const rawDrinkUnit = getMenuUnitPrice('brew_americano', false);
     const cappedDrinkUnit = Math.min(260, rawDrinkUnit);
     const baseDrinkPerGuest = Math.max(10, cappedDrinkUnit * 0.28);
-    const stockBonusGold = Math.round(stockToConsume * baseDrinkPerGuest * 0.55);
-    const drinkSalesGold = Math.max(40, Math.round(guestCount * baseDrinkPerGuest + stockBonusGold));
+    const unstockedGuests = Math.max(0, guestCount - stockToConsume);
+    const drinkSalesGold = Math.max(40, Math.round(unstockedGuests * baseDrinkPerGuest + consumedStockRevenue));
 
     // 2) 브런치 & 데크 좌석 회전 보너스
     const brunchDeckGold = Math.max(
@@ -4424,11 +4433,22 @@
     return { ok: true, zone: primaryZone };
   }
 
+  // 메뉴 키(ID / name / shortName)를 일관된 메뉴 ID로 정규화
+  function resolveMenuId(menuKey) {
+    if (!menuKey) return MENU_CATALOG[0].id;
+    const raw = typeof menuKey === 'object' ? (menuKey.id || menuKey.name || menuKey.shortName) : String(menuKey);
+    const key = String(raw || '').trim();
+    if (MENU_MAP[key]) return key;
+    const found = MENU_CATALOG.find((m) => m.id === key || m.name === key || m.shortName === key);
+    return found ? found.id : MENU_CATALOG[0].id;
+  }
+
   // 메뉴 판매 단가 계산 (레시피 레벨 + 실내 에스프레소 머신 & 진안군 비날씨 & 진안읍 시그니처 블렌드 단가 보너스 + 재고 유무 2배)
   const DRINK_MENU_IDS = new Set(['brew_americano', 'creamy_latte', 'lemon_ade', 'jinan_hongsam_latte']);
   function getMenuUnitPrice(menuId, hasStock) {
-    const def = MENU_MAP[menuId] || MENU_CATALOG[0];
-    const st = state.menus[menuId] || { level: 1, stock: 0 };
+    const resolvedId = resolveMenuId(menuId);
+    const def = MENU_MAP[resolvedId] || MENU_CATALOG[0];
+    const st = state.menus[resolvedId] || { level: 1, stock: 0 };
     const m = getMetrics();
     const interiorDrinkPct = m.interiorBuffs ? m.interiorBuffs.drinkPriceBonusPct : 0;
     const weatherDrinkPct = m.weatherBuffs ? m.weatherBuffs.drinkPriceBonusPct : 0;
@@ -4443,6 +4463,38 @@
     const recipeScaled = Math.round(def.basePrice * (1 + menuAddPct) * (1 + (st.level - 1) * 0.25));
     const base = recipeScaled + Math.round(m.salesBonus * 0.5);
     return hasStock ? base * 2 : base;
+  }
+
+  // 메뉴 재고 조회 + 차감 + 2배 판매가 계산 통합 헬퍼
+  function consumeMenuStock(menuKey, qty = 1) {
+    const menuId = resolveMenuId(menuKey);
+    const takeQty = Math.max(1, Math.floor(Number(qty) || 1));
+    if (!state.menus[menuId]) {
+      state.menus[menuId] = { unlocked: menuId === 'brew_americano', level: 1, stock: 0 };
+    }
+    const mSt = state.menus[menuId];
+    const curStock = Math.max(0, Math.floor(Number(mSt.stock) || 0));
+    const hadStock = curStock >= takeQty;
+    if (hadStock) {
+      mSt.stock = curStock - takeQty;
+    }
+    const unitPrice = getMenuUnitPrice(menuId, hadStock);
+    return {
+      menuId,
+      hadStock,
+      unitPrice,
+      remainingStock: mSt.stock
+    };
+  }
+
+  // 자동(유휴) 판매 시 재고가 남아 있는 해금 메뉴 1잔을 우선 차감해 2배 단가 정산
+  function consumeAnyStockedMenu(qty = 1) {
+    const stocked = MENU_CATALOG.filter(
+      (m) => state.menus[m.id] && state.menus[m.id].unlocked && (Number(state.menus[m.id].stock) || 0) >= qty
+    );
+    if (!stocked.length) return null;
+    const pick = stocked[Math.floor(Math.random() * stocked.length)];
+    return consumeMenuStock(pick.id, qty);
   }
 
   // 현재 진행 중인 첫 번째 미수령 가이드 퀘스트 반환
@@ -4916,7 +4968,10 @@
     getZoneAt,
     findPlacedAtCell,
     canPlaceFurnitureAt,
+    resolveMenuId,
     getMenuUnitPrice,
+    consumeMenuStock,
+    consumeAnyStockedMenu,
     getActiveQuest,
     calcStarFromCount,
     getNextStarThreshold,

@@ -96,20 +96,32 @@
         byType.get(cell.id).push([r, c]);
       }
     }
+    // 1순위: 항상 실제 보드 최신 좌표 기준 0~2회 꺾임(findPath) 연결 가능 쌍 탐색
     for (const [, list] of byType.entries()) {
       for (let i = 0; i < list.length; i++) {
         for (let j = i + 1; j < list.length; j++) {
           const [r1, c1] = list[i];
           const [r2, c2] = list[j];
-          if (feverMode) {
-            return { a: [r1, c1], b: [r2, c2], path: [[r1, c1], [r2, c2]] };
-          }
           const path = findPath(grid, r1, c1, r2, c2);
           if (path) return { a: [r1, c1], b: [r2, c2], path };
         }
       }
     }
+    // 2순위: 피버 타임이 실제로 활성 중이고 일반 경로 쌍이 없을 때만 피버 직선 쌍 허용
+    if (feverMode) {
+      for (const [, list] of byType.entries()) {
+        if (list.length >= 2) {
+          const [r1, c1] = list[0];
+          const [r2, c2] = list[1];
+          return { a: [r1, c1], b: [r2, c2], path: [[r1, c1], [r2, c2]] };
+        }
+      }
+    }
     return null;
+  }
+
+  function findHintPair(grid, feverMode = false) {
+    return findValidPair(grid, feverMode);
   }
 
   /**
@@ -595,11 +607,15 @@
     },
 
     clearHints() {
+      if (this.hintClearTimer) {
+        clearTimeout(this.hintClearTimer);
+        this.hintClearTimer = null;
+      }
       this.activeHint = null;
       this.releaseHintDim();
       if (!this.dom || !this.dom.tileGrid) return;
-      this.dom.tileGrid.querySelectorAll('.tile-btn.hinted').forEach((b) => {
-        b.classList.remove('hinted', 'is-auto-hint', 'is-tutorial-coach', 'hint-re-shake');
+      this.dom.tileGrid.querySelectorAll('.tile-btn.hinted, .tile-btn.hint-active').forEach((b) => {
+        b.classList.remove('hinted', 'hint-active', 'is-auto-hint', 'is-tutorial-coach', 'hint-re-shake');
         const hb = b.querySelector('.tile-hint-badge');
         if (hb) hb.remove();
       });
@@ -629,10 +645,11 @@
         this.clearHints();
         return false;
       }
+      const [r1, c1] = posA;
+      const [r2, c2] = posB;
       const isFeverNow = this.feverActive && Date.now() < this.feverUntil;
-      const path = isFeverNow
-        ? [posA, posB]
-        : findPath(this.board.grid, posA[0], posA[1], posB[0], posB[1]);
+      const normalPath = findPath(this.board.grid, r1, c1, r2, c2);
+      const path = normalPath || (isFeverNow ? [posA, posB] : null);
       if (!path) {
         this.clearHints();
         return false;
@@ -660,7 +677,7 @@
       [a, b].forEach(([rr, cc], idx) => {
         const btn = this.getTileBtn(rr, cc);
         if (!btn) return;
-        btn.classList.add('hinted');
+        btn.classList.add('hinted', 'hint-active');
         btn.classList.toggle('is-auto-hint', !isManual && !isTutorial);
         btn.classList.toggle('is-tutorial-coach', Boolean(isTutorial));
         if (!btn.querySelector('.tile-hint-badge')) {
@@ -975,6 +992,7 @@
             if (isGravity) {
               const animMap = this.applyGravity(gType);
               if (animMap) {
+                this.clearHints();
                 this.renderBoard(animMap);
               }
               this.isLocked = false;
@@ -982,7 +1000,8 @@
             }
 
             // 유효 연결 쌍 재검사 (교착 시 셔플 차감 없이 무료 자동 셔플)
-            if (!findValidPair(this.board.grid, this.feverActive)) {
+            const isFeverAfter = this.feverActive && Date.now() < this.feverUntil;
+            if (!findValidPair(this.board.grid, isFeverAfter)) {
               this.clearHints();
               AudioFX.shuffle();
               ensurePlayableShuffle(this.board.grid);
@@ -1428,7 +1447,9 @@
         this.hintsLeft -= 1;
       }
 
-      const pair = findValidPair(this.board.grid, this.feverActive);
+      this.clearHints();
+      const isFeverNow = this.feverActive && Date.now() < this.feverUntil;
+      const pair = findHintPair(this.board.grid, isFeverNow);
       if (!pair) {
         this.clearHints();
         ensurePlayableShuffle(this.board.grid);
@@ -1496,6 +1517,7 @@
         if (now >= this.feverUntil) {
           this.feverActive = false;
           this.feverUntil = 0;
+          this.isActiveHintStillValid();
           this.combo = 0;
           this.comboExpiresAt = 0;
           this.syncFeverVisual();
@@ -1526,7 +1548,8 @@
       // Stage 1~5 초보자 배려: 7초간 매칭이 없으면 무료 자동 힌트 테두리·배지 표시 (화면 디밍은 수동 클릭 시에만 작동!)
       const idleMs = now - (this.lastMatchAt || now);
       if (this.board.stageNum <= 5 && !this.selected && !this.activeHint && idleMs >= 7000) {
-        const autoPair = findValidPair(this.board.grid, this.feverActive);
+        const isFeverIdle = this.feverActive && Date.now() < this.feverUntil;
+        const autoPair = findHintPair(this.board.grid, isFeverIdle);
         if (autoPair) {
           this.activeHint = {
             tileA: this.board.grid[autoPair.a[0]][autoPair.a[1]],
