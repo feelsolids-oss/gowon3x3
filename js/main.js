@@ -5397,17 +5397,30 @@
   async function refreshRankingBoards(forceSync = false) {
     syncRankingCountdownNow();
     if (Account && Account.isLoggedIn()) {
-      await Ranking.syncMyScore({ force: forceSync });
+      try {
+        await Ranking.syncMyScore({ force: forceSync });
+      } catch (err) {
+        console.warn('[Ranking] syncMyScore error ignored during board refresh:', err && err.message);
+      }
     }
-    cachedRankingData = await Ranking.fetchBoards({ season: rankingSeasonView, force: Boolean(forceSync) });
-    if (rankingSeasonView === 'current') {
+    try {
+      cachedRankingData = await Ranking.fetchBoards({ season: rankingSeasonView, force: Boolean(forceSync) });
+    } catch (err) {
+      console.warn('[Ranking] fetchBoards error:', err && err.message);
+      cachedRankingData = null;
+    }
+    if (cachedRankingData && rankingSeasonView === 'current') {
       applyTitleTickerFromRankingData(cachedRankingData);
     }
     if (cachedRankingData && cachedRankingData.receivedNewLikes > 0) {
       syncUI();
       showToast(`💗 이웃 바리스타들에게 응원 하트 ♥ +${cachedRankingData.receivedNewLikes}개를 받았어요!`);
     }
-    drawRankingList(cachedRankingData);
+    if (cachedRankingData) {
+      drawRankingList(cachedRankingData);
+    } else if ($('rankingContent')) {
+      $('rankingContent').innerHTML = '<article class="list-card"><p class="lc-desc">랭킹을 불러오지 못했습니다. 상단 [새로고침]을 눌러 다시 시도해 주세요.</p></article>';
+    }
   }
 
   async function renderRankingModal() {

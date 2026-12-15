@@ -1752,6 +1752,7 @@
     }
 
     const baseSanitized = sanitizeRankingPayload(rawPayload);
+    const maxStage = baseSanitized.max_stage;
     // v119: 주간 누적 점수 상한 완전 해제 (0 이상 무한대 허용)
     const safeWeeklyScore = Math.max(0, baseSanitized.weekly_score);
 
