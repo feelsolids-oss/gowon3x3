@@ -37,8 +37,13 @@
       color: #5D4037;
       font-weight: 700;
     }
+    .tb-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
     .print-btn {
-      padding: 10px 20px;
+      padding: 10px 18px;
       border-radius: 999px;
       border: 2px solid #3E2723;
       background: linear-gradient(180deg, #ffe588 0%, #f0b429 100%);
@@ -47,6 +52,12 @@
       font-weight: 900;
       cursor: pointer;
       box-shadow: 0 3px 0 #3E2723;
+    }
+    .print-btn.is-green {
+      background: linear-gradient(180deg, #52b768 0%, #2E7D32 100%);
+      color: #fff;
+      border-color: #1B5E20;
+      box-shadow: 0 3px 0 #1B5E20;
     }
     .print-btn:active {
       transform: translateY(1px);
@@ -271,8 +282,11 @@
 </head>
 <body>
   <div class="screen-toolbar">
-    <div class="tb-info">☕ 인쇄 시 아래 URL 박스와 PNG 다운로드 버튼은 자동으로 숨겨져 깔끔한 POP 포스터로 출력됩니다.</div>
-    <button class="print-btn" type="button" onclick="window.print()">🖨️ A4 POP 포스터 인쇄하기</button>
+    <div class="tb-info">☕ 인쇄·다운로드 시 URL 박스와 버튼은 자동 제외되어 깔끔한 A4 POP 포스터 1장으로 저장됩니다.</div>
+    <div class="tb-actions">
+      <button id="downloadA4Btn" class="print-btn is-green" type="button">⬇️ A4 포스터 1장 PNG 다운로드</button>
+      <button class="print-btn" type="button" onclick="window.print()">🖨️ A4 인쇄하기</button>
+    </div>
   </div>
 
   <main class="poster">
@@ -337,6 +351,171 @@
           a.click();
         });
       });
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawWrappedCenter(ctx, text, cx, y, maxW, lineH) {
+        const words = text.split(' ');
+        let line = '';
+        let curY = y;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + ' ' + words[i] : words[i];
+          if (ctx.measureText(test).width > maxW && line) {
+            ctx.fillText(line, cx, curY);
+            line = words[i];
+            curY += lineH;
+          } else {
+            line = test;
+          }
+        }
+        if (line) ctx.fillText(line, cx, curY);
+      }
+
+      // A4 가로 고해상도(2480 x 1754, 210x297mm 212dpi+) 단일 PNG 생성 및 즉시 다운로드
+      function downloadA4PosterPng() {
+        const W = 2480;
+        const H = 1754;
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+
+        // 1) 크림 베이지 배경 & 외곽/점선 프레임
+        ctx.fillStyle = '#FDF8F0';
+        ctx.fillRect(0, 0, W, H);
+
+        roundRectPath(ctx, 52, 52, W - 104, H - 104, 48);
+        ctx.fillStyle = '#FDF8F0';
+        ctx.fill();
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = '#3E2723';
+        ctx.stroke();
+
+        ctx.save();
+        roundRectPath(ctx, 84, 84, W - 168, H - 168, 34);
+        ctx.setLineDash([14, 12]);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(93, 64, 55, 0.42)';
+        ctx.stroke();
+        ctx.restore();
+
+        // 2) 상단 헤더 & 골드 리본 배너
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#6D4C41';
+        ctx.font = '800 34px "Noto Sans KR", "Malgun Gothic", sans-serif';
+        ctx.fillText('☕ 커피브루 · 브루랩 · 진안고원 사천성', W / 2, 162);
+
+        ctx.fillStyle = '#3E2723';
+        ctx.font = '700 84px "Gowun Batang", "Noto Sans KR", serif';
+        ctx.fillText('진안고원 사천성 매장 QR 안내', W / 2, 252);
+
+        const ribW = 1480;
+        const ribH = 92;
+        const ribX = (W - ribW) / 2;
+        const ribY = 326;
+        const grad = ctx.createLinearGradient(ribX, ribY, ribX + ribW, ribY + ribH);
+        grad.addColorStop(0, '#F9DF8B');
+        grad.addColorStop(0.5, '#E7B33D');
+        grad.addColorStop(1, '#F5D06B');
+        roundRectPath(ctx, ribX, ribY, ribW, ribH, 46);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#3E2723';
+        ctx.stroke();
+
+        ctx.fillStyle = '#3E2723';
+        ctx.font = '900 42px "Noto Sans KR", "Malgun Gothic", sans-serif';
+        ctx.fillText('🏆 매일 한 판씩 7일 출석하면 아메리카노 대왕사이즈 무료!', W / 2, ribY + ribH / 2 + 2);
+
+        // 3) 2분할 카드
+        const cardW = 1040;
+        const cardH = 1090;
+        const gap = 76;
+        const startX = (W - (cardW * 2 + gap)) / 2;
+        const cardY = 474;
+
+        ITEMS.forEach((item, idx) => {
+          const x = startX + idx * (cardW + gap);
+          const cx = x + cardW / 2;
+          const isCpn = item.isCoupon;
+
+          // 카드 배경 & 테두리
+          roundRectPath(ctx, x, cardY, cardW, cardH, 44);
+          ctx.fillStyle = isCpn ? '#F6FFF7' : '#FFFFFF';
+          ctx.fill();
+          ctx.lineWidth = 9;
+          ctx.strokeStyle = isCpn ? '#2E7D32' : '#5D4037';
+          ctx.stroke();
+
+          // 상단 배지
+          const bW = 380;
+          const bH = 62;
+          roundRectPath(ctx, cx - bW / 2, cardY + 46, bW, bH, 31);
+          ctx.fillStyle = isCpn ? '#E8F5E9' : '#FFF3CD';
+          ctx.fill();
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = isCpn ? '#2E7D32' : '#5D4037';
+          ctx.stroke();
+
+          ctx.fillStyle = isCpn ? '#1B5E20' : '#3E2723';
+          ctx.font = '900 32px "Noto Sans KR", "Malgun Gothic", sans-serif';
+          ctx.fillText(item.badge, cx, cardY + 46 + bH / 2 + 1);
+
+          // 카드 제목
+          ctx.fillStyle = isCpn ? '#1B5E20' : '#3E2723';
+          ctx.font = '900 58px "Noto Sans KR", "Malgun Gothic", sans-serif';
+          ctx.fillText(item.title, cx, cardY + 174);
+
+          // 설명 (2줄 래핑)
+          ctx.fillStyle = '#5D4037';
+          ctx.font = '700 32px "Noto Sans KR", "Malgun Gothic", sans-serif';
+          drawWrappedCenter(ctx, item.desc, cx, cardY + 252, cardW - 110, 48);
+
+          // QR 프레임 + 고해상도 QR 캔버스
+          const qrSize = 540;
+          const pad = 28;
+          const qx = cx - qrSize / 2;
+          const qy = cardY + 382;
+          roundRectPath(ctx, qx - pad, qy - pad, qrSize + pad * 2, qrSize + pad * 2, 32);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = isCpn ? '#A5D6A7' : '#D7C4AE';
+          ctx.stroke();
+
+          const qrSrc = document.getElementById(item.id);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(qrSrc, qx, qy, qrSize, qrSize);
+
+          // 하단 스캔 유도 문구
+          ctx.fillStyle = isCpn ? '#2E7D32' : '#6D4C41';
+          ctx.font = '800 34px "Noto Sans KR", "Malgun Gothic", sans-serif';
+          ctx.fillText(item.scanCta, cx, cardY + cardH - 64);
+        });
+
+        // 4) 하단 푸터
+        ctx.fillStyle = '#6D4C41';
+        ctx.font = '700 30px "Noto Sans KR", "Malgun Gothic", sans-serif';
+        ctx.fillText('스마트폰 기본 카메라로 QR코드를 비추면 별도 앱 설치 없이 바로 실행됩니다 · 월간 TOP 1 실제 커피부릉 커피차 출동!', W / 2, H - 122);
+
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = 'jinan_sichuan_store_qr_A4.png';
+        a.click();
+      }
+
+      const dlA4Btn = document.getElementById('downloadA4Btn');
+      if (dlA4Btn) dlA4Btn.addEventListener('click', downloadA4PosterPng);
     })();
   </script>
 </body>
