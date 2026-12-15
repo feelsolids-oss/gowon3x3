@@ -14922,3 +14922,23 @@ body[data-season] .board-viewport:not(.is-fever) {
   color: #2b1404;
   box-shadow: 0 2px 0 rgba(74, 49, 35, 0.35);
 }
+
+/* v120: 이벤트 유의사항 & 개인정보 1줄 고지 */
+.mn-event-footnote {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+  color: rgba(255, 248, 232, 0.88);
+  text-shadow: 0 1px 2px rgba(28, 12, 2, 0.65);
+}
+.dispatch-legal-note {
+  margin: 4px 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fff8ea;
+  border: 1px solid #ead8bc;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #6b4e37;
+}
