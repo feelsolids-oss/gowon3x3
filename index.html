@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261215j" />
+  <link rel="stylesheet" href="css/style.css?v=20261215k" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -615,17 +615,14 @@
       </section>
     </main>
 
-    <!-- ==================== 하단 고정 네비게이션 탭 ==================== -->
-    <nav class="bottom-nav" role="tablist">
-      <button id="tabCafeBtn" class="bnav-btn active" role="tab" aria-selected="true">
-        <span class="bnav-ico">☕</span>
-        <span>커피브루 매장</span>
-        <span id="navBuildDot" class="nav-dot hidden">UP</span>
-      </button>
-      <button id="tabPuzzleBtn" class="bnav-btn" role="tab" aria-selected="false">
-        <span class="bnav-ico">🧩</span>
-        <span>사천성 퍼즐</span>
-        <span id="navStagePill" class="nav-stage-pill">1단계</span>
+    <!-- ==================== 하단 고정 초대형 사천성 퍼즐 단일 CTA 바 ==================== -->
+    <nav class="bottom-nav is-single-cta" aria-label="사천성 퍼즐 시작">
+      <button id="tabPuzzleBtn" class="bnav-btn bnav-mega-cta" type="button">
+        <span class="bnav-cta-left">
+          <span class="bnav-ico" aria-hidden="true">🧩</span>
+          <span class="bnav-cta-title">사천성 퍼즐 시작</span>
+        </span>
+        <span id="navStagePill" class="nav-stage-pill">Stage 1</span>
       </button>
     </nav>
   </div>
@@ -2330,6 +2327,6 @@
   <script src="js/interior.js?v=20261214b"></script>
   <script src="js/franchise.js?v=20261214b"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261215j"></script>
+  <script src="js/main.js?v=20261215k"></script>
 </body>
 </html>

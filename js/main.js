@@ -430,9 +430,11 @@
     if ($('expandReadyBadge')) $('expandReadyBadge').classList.toggle('hidden', !expandReady);
     if ($('dailyMissionDot')) $('dailyMissionDot').classList.toggle('hidden', !dailyReady);
     if ($('hallReadyDot') && ms) $('hallReadyDot').classList.toggle('hidden', !ms.hasClaimable);
-    $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
+    if ($('navBuildDot')) $('navBuildDot').classList.toggle('hidden', !(buildReady || expandReady));
     if ($('puzzleBackUpDot')) $('puzzleBackUpDot').classList.toggle('hidden', !(buildReady || expandReady));
-    $('navStagePill').textContent = spec.isEndless ? `${stageNum}·무한` : `${stageNum}단계`;
+    if ($('navStagePill')) {
+      $('navStagePill').textContent = spec.isEndless ? `Stage ${stageNum} · 무한` : `Stage ${stageNum}`;
+    }
 
     const titleBadge = $('hudTitleBadge');
     if (titleBadge && ms) {
@@ -1864,10 +1866,14 @@
 
     $('viewCafe').classList.toggle('active', isCafe);
     $('viewPuzzle').classList.toggle('active', !isCafe);
-    $('tabCafeBtn').classList.toggle('active', isCafe);
-    $('tabPuzzleBtn').classList.toggle('active', !isCafe);
-    $('tabCafeBtn').setAttribute('aria-selected', String(isCafe));
-    $('tabPuzzleBtn').setAttribute('aria-selected', String(!isCafe));
+    if ($('tabCafeBtn')) {
+      $('tabCafeBtn').classList.toggle('active', isCafe);
+      $('tabCafeBtn').setAttribute('aria-selected', String(isCafe));
+    }
+    if ($('tabPuzzleBtn')) {
+      $('tabPuzzleBtn').classList.toggle('active', !isCafe);
+      $('tabPuzzleBtn').setAttribute('aria-selected', String(!isCafe));
+    }
 
     if (!isCafe) {
       window.scrollTo(0, 0);
@@ -6369,12 +6375,18 @@
       }
       switchTab('cafe');
     };
-    $('tabCafeBtn').addEventListener('click', handleReturnToCafe);
+    if ($('tabCafeBtn')) {
+      $('tabCafeBtn').addEventListener('click', handleReturnToCafe);
+    }
     if ($('puzzleBackCafeBtn')) {
       $('puzzleBackCafeBtn').addEventListener('click', handleReturnToCafe);
     }
-    $('tabPuzzleBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
-    $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+    if ($('tabPuzzleBtn')) {
+      $('tabPuzzleBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+    }
+    if ($('goPuzzleBigBtn')) {
+      $('goPuzzleBigBtn').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
+    }
     if ($('hudStageChip')) {
       $('hudStageChip').addEventListener('click', () => { AudioFX.click(); switchTab('puzzle'); });
       $('hudStageChip').addEventListener('keydown', (ev) => {
