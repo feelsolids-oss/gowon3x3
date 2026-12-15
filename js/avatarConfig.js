@@ -22,7 +22,7 @@
   const HAIR_COLOR_HEX_SET = new Set(HAIR_COLORS.map((c) => c.hex.toUpperCase()));
   const DEFAULT_HAIR_COLOR = '#D49B4B';
   const AVATAR_ASSET_ROOT = 'assets/avatar';
-  const AVATAR_ASSET_VER = '20261215f';
+  const AVATAR_ASSET_VER = '20261215h';
   const avImg = (relPath) => `${AVATAR_ASSET_ROOT}/${relPath}?v=${AVATAR_ASSET_VER}`;
   const AVATAR_BASE_IMG = avImg('base/base_body.png');
 
@@ -122,6 +122,81 @@
         desc: '라떼 거품처럼 부드럽고 볼륨감 있는 컬 헤어'
       },
       {
+        id: 'hair_ponytail',
+        category: 'hair',
+        name: '하이 포니테일',
+        rarityStars: 2,
+        costGold: 1800,
+        defaultOwned: false,
+        hasHat: false,
+        imgSrc: avImg('hair/hair_ponytail.png'),
+        hairSrc: avImg('hair/hair_ponytail.png'),
+        hatSrc: null,
+        imageUrl: null,
+        hatImageUrl: null,
+        desc: '상큼하고 발랄하게 높이 묶은 하이 포니테일'
+      },
+      {
+        id: 'hair_double_buns',
+        category: 'hair',
+        name: '양갈래 만두머리',
+        rarityStars: 2,
+        costGold: 1800,
+        defaultOwned: false,
+        hasHat: false,
+        imgSrc: avImg('hair/hair_double_buns.png'),
+        hairSrc: avImg('hair/hair_double_buns.png'),
+        hatSrc: null,
+        imageUrl: null,
+        hatImageUrl: null,
+        desc: '동글동글 귀엽게 말아 올린 양갈래 만두머리'
+      },
+      {
+        id: 'hair_long_straight',
+        category: 'hair',
+        name: '내추럴 긴 생머리',
+        rarityStars: 2,
+        costGold: 2000,
+        defaultOwned: false,
+        hasHat: false,
+        imgSrc: avImg('hair/hair_long_straight.png'),
+        hairSrc: avImg('hair/hair_long_straight.png'),
+        hatSrc: null,
+        imageUrl: null,
+        hatImageUrl: null,
+        desc: '어깨 아래로 차분하게 흐르는 내추럴 긴 생머리'
+      },
+      {
+        id: 'hair_parted_perm',
+        category: 'hair',
+        name: '가르마 펌',
+        rarityStars: 2,
+        costGold: 1600,
+        defaultOwned: false,
+        hasHat: false,
+        imgSrc: avImg('hair/hair_parted_perm.png'),
+        hairSrc: avImg('hair/hair_parted_perm.png'),
+        hatSrc: null,
+        imageUrl: null,
+        hatImageUrl: null,
+        desc: '자연스러운 5:5 볼륨 컬이 살아있는 감성 가르마 펌'
+      },
+      {
+        id: 'hair_wolf_cut',
+        category: 'hair',
+        name: '트렌디 울프컷',
+        rarityStars: 3,
+        costGold: 2400,
+        defaultOwned: false,
+        hasHat: false,
+        imgSrc: avImg('hair/hair_wolf_cut.png'),
+        hairSrc: avImg('hair/hair_wolf_cut.png'),
+        hatSrc: null,
+        imageUrl: null,
+        hatImageUrl: null,
+        desc: '가벼운 레이어드와 시크한 실루엣의 트렌디 울프컷'
+      },
+      {
         id: 'hair_vroom_cap',
         category: 'hair',
         name: '커피부릉 캡 모자',
@@ -135,36 +210,6 @@
         imageUrl: null,
         hatImageUrl: null,
         desc: '커피잔 자수가 들어간 커피부릉 시그니처 투톤 캡'
-      },
-      {
-        id: 'hair_straw_hat',
-        category: 'hair',
-        name: '고원 밀짚모자',
-        rarityStars: 2,
-        costGold: 1600,
-        defaultOwned: false,
-        hasHat: true,
-        imgSrc: avImg('hair/hair_straw_hat_hat.png'),
-        hairSrc: avImg('hair/hair_straw_hat_hair.png'),
-        hatSrc: avImg('hair/hair_straw_hat_hat.png'),
-        imageUrl: null,
-        hatImageUrl: null,
-        desc: '진안고원 햇살을 가려주는 시원한 리본 밀짚모자'
-      },
-      {
-        id: 'hair_beret',
-        category: 'hair',
-        name: '클래식 베레모',
-        rarityStars: 2,
-        costGold: 2000,
-        defaultOwned: false,
-        hasHat: true,
-        imgSrc: avImg('hair/hair_beret_hat.png'),
-        hairSrc: avImg('hair/hair_beret_hair.png'),
-        hatSrc: avImg('hair/hair_beret_hat.png'),
-        imageUrl: null,
-        hatImageUrl: null,
-        desc: '감성 로스터리 분위기를 살려주는 에스프레소 베레모'
       },
       {
         id: 'hair_ginseng_band',

@@ -13217,9 +13217,9 @@ body.is-avatar-paused .av-root *,
 }
 
 .av-thumb-img.is-cat-hair {
-  object-position: 50% 24%;
-  transform: scale(1.68);
-  transform-origin: 50% 26%;
+  object-position: 50% 26%;
+  transform: scale(1.48);
+  transform-origin: 50% 28%;
   z-index: 1;
 }
 
