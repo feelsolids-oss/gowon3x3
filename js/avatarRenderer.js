@@ -8,6 +8,66 @@
 
   const AvatarCfg = global.CBAvatarConfig;
   let animationsPaused = false;
+  const loadedImgUrls = new Set();
+  const failedImgUrls = new Set();
+
+  // 기본 브라운 헤어 PNG(#7B5138 기준)에 대한 8색상 실시간 CSS 염색 필터 프리셋
+  const HAIR_COLOR_FILTER_MAP = {
+    '#4A3222': 'brightness(0.74) saturate(1.08) contrast(1.06)',
+    '#1E1E24': 'saturate(0.18) brightness(0.42) contrast(1.22)',
+    '#D49B4B': 'hue-rotate(10deg) saturate(1.32) brightness(1.28) contrast(0.96)',
+    '#8E949E': 'saturate(0.14) brightness(1.18) contrast(0.95)',
+    '#8B2635': 'hue-rotate(-32deg) saturate(1.55) brightness(0.84) contrast(1.08)',
+    '#F2A6B8': 'hue-rotate(-38deg) saturate(1.25) brightness(1.38) contrast(0.92)',
+    '#6CC4A1': 'hue-rotate(128deg) saturate(1.15) brightness(1.24) contrast(0.95)',
+    '#2E5B9A': 'hue-rotate(188deg) saturate(1.48) brightness(0.86) contrast(1.10)'
+  };
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const l = (max + min) / 2;
+    let h = 0;
+    let s = 0;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) * 60;
+      else if (max === gn) h = ((bn - rn) / d + 2) * 60;
+      else h = ((rn - gn) / d + 4) * 60;
+    }
+    return { h, s, l };
+  }
+
+  function getHairColorFilter(hex) {
+    const norm = AvatarCfg ? AvatarCfg.normalizeHairColor(hex) : String(hex || '#D49B4B').toUpperCase();
+    if (HAIR_COLOR_FILTER_MAP[norm]) return HAIR_COLOR_FILTER_MAP[norm];
+    const { r, g, b } = hexToRgb(norm);
+    const hsl = rgbToHsl(r, g, b);
+    const hueShift = Math.round(hsl.h - 25);
+    const sat = Math.max(0.12, Math.min(2.0, +(hsl.s / 0.38).toFixed(2)));
+    const bri = Math.max(0.38, Math.min(1.55, +(hsl.l / 0.36).toFixed(2)));
+    return `hue-rotate(${hueShift}deg) saturate(${sat}) brightness(${bri})`;
+  }
+
+  function _onImgLoad(imgEl) {
+    if (!imgEl) return;
+    const src = imgEl.getAttribute('data-av-src') || imgEl.getAttribute('src') || '';
+    if (src) loadedImgUrls.add(src);
+    imgEl.classList.add('is-loaded');
+    const slot = imgEl.closest('.av-layer-slot, .av-thumb-img-wrap');
+    if (slot) slot.classList.add('has-img');
+  }
+
+  function _onImgError(imgEl) {
+    if (!imgEl) return;
+    const src = imgEl.getAttribute('data-av-src') || imgEl.getAttribute('src') || '';
+    if (src) failedImgUrls.add(src);
+    imgEl.remove();
+  }
 
   function escapeAttr(str) {
     return String(str || '')
@@ -320,7 +380,25 @@
     return '';
   }
 
-  // -------------------- 통합 아바타 HTML 합성 --------------------
+  function buildLayerSlotHtml(layerName, imgSrc, fallbackSvgInner, opts = {}) {
+    const vb = opts.vb || '-6 4 132 114';
+    const size = opts.size || 164;
+    const extraCls = opts.extraCls ? ` ${opts.extraCls}` : '';
+    const imgStyle = opts.filter ? ` style="filter:${escapeAttr(opts.filter)};"` : '';
+    const hasSrc = Boolean(imgSrc) && !failedImgUrls.has(imgSrc);
+    const isLoaded = hasSrc && loadedImgUrls.has(imgSrc);
+    const slotCls = `av-layer-slot is-layer-${escapeAttr(layerName)}${extraCls}${isLoaded ? ' has-img' : ''}`;
+    const svgHtml = fallbackSvgInner
+      ? `<svg class="av-layer-svg" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true">${fallbackSvgInner}</svg>`
+      : '';
+    const imgHtml = hasSrc
+      ? `<img class="av-img-layer is-layer-${escapeAttr(layerName)}${isLoaded ? ' is-loaded' : ''}" src="${escapeAttr(imgSrc)}" data-av-src="${escapeAttr(imgSrc)}" alt="" width="256" height="256" loading="lazy" decoding="async"${imgStyle} onload="window.CBAvatarRenderer&&window.CBAvatarRenderer._onImgLoad(this)" onerror="window.CBAvatarRenderer&&window.CBAvatarRenderer._onImgError(this)" />`
+      : '';
+    if (!svgHtml && !imgHtml) return '';
+    return `<div class="${slotCls}">${svgHtml}${imgHtml}</div>`;
+  }
+
+  // -------------------- 통합 아바타 HTML 합성 (PNG 우선 + 미존재 파츠 SVG 폴백) --------------------
   function renderAvatarHtml(rawConfig, options = {}) {
     const mode = options.mode || 'mini'; // 'stage' | 'mini' | 'podium'
     const size = Number(options.size) || (mode === 'stage' ? 164 : mode === 'podium' ? 68 : 44);
@@ -330,6 +408,7 @@
       : (rawConfig || {});
 
     const shades = buildHairShades(cfg.hairColor);
+    const hairFilter = getHairColorFilter(cfg.hairColor);
     const framePart = AvatarCfg ? AvatarCfg.getFramePart(cfg) : { id: 'frame_wood' };
     const facePart = AvatarCfg ? AvatarCfg.getPartById(cfg.face) : null;
     const hairPart = AvatarCfg ? AvatarCfg.getPartById(cfg.hair) : null;
@@ -341,69 +420,123 @@
     const pauseCls = animationsPaused ? 'av-paused' : '';
     const frameCls = `is-${escapeAttr(framePart.id || 'frame_wood')}`;
     const zoomedCls = options.zoomed ? 'is-zoomed' : '';
+    const floatCls = mode === 'stage' ? 'av-anim-float' : '';
 
-    // 추후 PNG 이미지 URL이 지정된 파츠는 <img> 레이어로 자동 오버라이드 가능
-    const customImgOverlay = [outfitPart, facePart, hairPart, petPart]
-      .filter((p) => p && p.imageUrl)
-      .map((p) => `<img class="av-img-layer" src="${escapeAttr(p.imageUrl)}" alt="" loading="lazy" decoding="async" />`)
-      .join('');
+    const baseImgSrc = AvatarCfg ? AvatarCfg.AVATAR_BASE_IMG : null;
+    const faceImgSrc = facePart ? (facePart.imgSrc || facePart.imageUrl || null) : null;
+    const outfitImgSrc = outfitPart ? (outfitPart.imgSrc || outfitPart.imageUrl || null) : null;
+    const hairImgSrc = hairPart
+      ? (hairPart.hairSrc || (!hairPart.hasHat ? (hairPart.imgSrc || hairPart.imageUrl) : null))
+      : null;
+    const hatImgSrc = hairPart
+      ? (hairPart.hatSrc || hairPart.hatImageUrl || (hairPart.hasHat ? (hairPart.imgSrc || hairPart.imageUrl) : null))
+      : null;
+    const petImgSrc = petPart && petPart.id !== 'pet_none'
+      ? (petPart.imgSrc || petPart.imageUrl || null)
+      : null;
+    const frameImgSrc = framePart && mode !== 'stage'
+      ? (framePart.imgSrc || framePart.imageUrl || null)
+      : null;
 
-    const stageBaseSvg = mode === 'stage'
-      ? `<ellipse cx="60" cy="111" rx="34" ry="6.5" fill="rgba(92, 52, 22, 0.18)" />`
+    const stageShadowHtml = mode === 'stage'
+      ? `<svg class="av-stage-shadow" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="6.5" fill="rgba(92, 52, 22, 0.18)" /></svg>`
       : '';
 
+    const baseLayer = buildLayerSlotHtml('base', baseImgSrc, '', { vb, size });
+    const backHairLayer = buildLayerSlotHtml('back-hair', null, renderBackHairSvg(cfg.hair, shades), { vb, size });
+    const outfitLayer = buildLayerSlotHtml('outfit', outfitImgSrc, renderOutfitSvg(cfg.outfit, isPortrait), { vb, size });
+    const faceLayer = buildLayerSlotHtml('face', faceImgSrc, renderHeadAndFaceSvg(cfg.face, false), { vb, size });
+    const hairLayer = buildLayerSlotHtml('hair', hairImgSrc, renderFrontHairSvg(cfg.hair, shades), {
+      vb,
+      size,
+      filter: hairFilter
+    });
+    const hatLayer = buildLayerSlotHtml('hat', hatImgSrc, renderHatSvg(cfg.hair), { vb, size });
+    const petLayer = buildLayerSlotHtml('pet', petImgSrc, renderPetSvg(cfg.pet, isPortrait), {
+      vb,
+      size,
+      extraCls: petPart && petPart.id !== 'pet_none' ? 'av-pet-layer-wrap' : ''
+    });
+    const frameLayer = buildLayerSlotHtml('frame', frameImgSrc, '', { vb, size });
+
     return `<div class="av-root av-mode-${escapeAttr(mode)} ${frameCls} ${pauseCls} ${zoomedCls}" style="--av-sz:${size}px;">
-      <svg class="av-svg" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true">
-        ${stageBaseSvg}
-        <g class="av-char-group ${mode === 'stage' ? 'av-anim-float' : ''}">
-          ${renderBackHairSvg(cfg.hair, shades)}
-          ${renderOutfitSvg(cfg.outfit, isPortrait)}
-          ${renderHeadAndFaceSvg(cfg.face, false)}
-          ${renderFrontHairSvg(cfg.hair, shades)}
-          ${renderHatSvg(cfg.hair)}
-        </g>
-        ${renderPetSvg(cfg.pet, isPortrait)}
-      </svg>
-      ${customImgOverlay}
+      ${stageShadowHtml}
+      <div class="av-layer-stack">
+        <div class="av-char-layers ${floatCls}">
+          ${baseLayer}
+          ${backHairLayer}
+          ${outfitLayer}
+          ${faceLayer}
+          ${hairLayer}
+          ${hatLayer}
+        </div>
+        ${petLayer}
+        ${frameLayer}
+      </div>
     </div>`;
   }
 
-  // -------------------- 파츠 카드 썸네일 미리보기 (헤어 컬러 실시간 연동!) --------------------
+  // -------------------- 파츠 카드 썸네일 미리보기 (카테고리별 확대 크롭 + 헤어 컬러 실시간 연동!) --------------------
+  function buildThumbWithFallbackHtml(category, imgItems, fallbackHtml) {
+    const validImgs = (imgItems || []).filter((it) => it && it.src && !failedImgUrls.has(it.src));
+    if (!validImgs.length) return fallbackHtml;
+    const allLoaded = validImgs.every((it) => loadedImgUrls.has(it.src));
+    const imgsHtml = validImgs
+      .map((it) => {
+        const isLoaded = loadedImgUrls.has(it.src);
+        const filterStyle = it.filter ? ` style="filter:${escapeAttr(it.filter)};"` : '';
+        return `<img class="av-thumb-img is-cat-${escapeAttr(it.cat || category)}${isLoaded ? ' is-loaded' : ''}" src="${escapeAttr(it.src)}" data-av-src="${escapeAttr(it.src)}" alt="${escapeAttr(it.alt || '')}" width="256" height="256" loading="lazy" decoding="async"${filterStyle} onload="window.CBAvatarRenderer&&window.CBAvatarRenderer._onImgLoad(this)" onerror="window.CBAvatarRenderer&&window.CBAvatarRenderer._onImgError(this)" />`;
+      })
+      .join('');
+    return `<div class="av-thumb-img-wrap is-cat-${escapeAttr(category)}${allLoaded ? ' has-img' : ''}">
+      <div class="av-thumb-fallback">${fallbackHtml}</div>
+      ${imgsHtml}
+    </div>`;
+  }
+
   function renderPartThumbnailHtml(part, currentHairColor) {
     if (!part) return '';
-    if (part.imageUrl) {
-      return `<img class="av-thumb-img" src="${escapeAttr(part.imageUrl)}" alt="${escapeAttr(part.name)}" loading="lazy" decoding="async" />`;
-    }
-
     const shades = buildHairShades(currentHairColor);
+    const hairFilter = getHairColorFilter(currentHairColor);
+
     if (part.category === 'hair') {
-      return `<svg class="av-thumb-svg" viewBox="18 8 84 74" width="60" height="54" aria-hidden="true">
+      const fallbackSvg = `<svg class="av-thumb-svg" viewBox="18 8 84 74" width="60" height="54" aria-hidden="true">
         ${renderBackHairSvg(part.id, shades)}
         <rect x="35" y="25" width="50" height="42" rx="21" fill="#FFF5E9" stroke="#8C6239" stroke-width="2" stroke-dasharray="3 2" />
         ${renderFrontHairSvg(part.id, shades)}
         ${renderHatSvg(part.id)}
       </svg>`;
+      const hairSrc = part.hairSrc || (!part.hasHat ? (part.imgSrc || part.imageUrl) : null);
+      const hatSrc = part.hatSrc || part.hatImageUrl || (part.hasHat ? (part.imgSrc || part.imageUrl) : null);
+      const imgs = [];
+      if (hairSrc) imgs.push({ src: hairSrc, cat: 'hair', filter: hairFilter, alt: part.name });
+      if (hatSrc) imgs.push({ src: hatSrc, cat: 'hat', filter: '', alt: part.name });
+      return buildThumbWithFallbackHtml('hair', imgs, fallbackSvg);
     }
     if (part.category === 'face') {
-      return `<svg class="av-thumb-svg" viewBox="24 18 72 56" width="58" height="48" aria-hidden="true">
+      const fallbackSvg = `<svg class="av-thumb-svg" viewBox="24 18 72 56" width="58" height="48" aria-hidden="true">
         ${renderHeadAndFaceSvg(part.id, false)}
       </svg>`;
+      return buildThumbWithFallbackHtml('face', [{ src: part.imgSrc || part.imageUrl, cat: 'face', alt: part.name }], fallbackSvg);
     }
     if (part.category === 'outfit') {
-      return `<svg class="av-thumb-svg" viewBox="22 58 76 56" width="60" height="50" aria-hidden="true">
+      const fallbackSvg = `<svg class="av-thumb-svg" viewBox="22 58 76 56" width="60" height="50" aria-hidden="true">
         ${renderOutfitSvg(part.id, false)}
       </svg>`;
+      return buildThumbWithFallbackHtml('outfit', [{ src: part.imgSrc || part.imageUrl, cat: 'outfit', alt: part.name }], fallbackSvg);
     }
     if (part.category === 'pet') {
       if (part.id === 'pet_none') {
         return `<span class="av-thumb-empty">🚫</span>`;
       }
-      return `<svg class="av-thumb-svg" viewBox="62 24 60 56" width="58" height="50" aria-hidden="true">
+      const fallbackSvg = `<svg class="av-thumb-svg" viewBox="62 24 60 56" width="58" height="50" aria-hidden="true">
         ${renderPetSvg(part.id, false)}
       </svg>`;
+      return buildThumbWithFallbackHtml('pet', [{ src: part.imgSrc || part.imageUrl, cat: 'pet', alt: part.name }], fallbackSvg);
     }
     if (part.category === 'frame') {
-      return `<div class="av-thumb-frame is-${escapeAttr(part.id)}"><span>☕</span></div>`;
+      const fallbackFrame = `<div class="av-thumb-frame is-${escapeAttr(part.id)}"><span>☕</span></div>`;
+      return buildThumbWithFallbackHtml('frame', [{ src: part.imgSrc || part.imageUrl, cat: 'frame', alt: part.name }], fallbackFrame);
     }
     if (part.category === 'title') {
       return `<span class="av-title-pill is-${escapeAttr(part.id)}">${escapeAttr(part.badgeText || part.name)}</span>`;
@@ -428,9 +561,12 @@
 
   global.CBAvatarRenderer = {
     buildHairShades,
+    getHairColorFilter,
     renderAvatarHtml,
     renderPartThumbnailHtml,
     renderTitleBadgeHtml,
-    setPaused
+    setPaused,
+    _onImgLoad,
+    _onImgError
   };
 })(window);

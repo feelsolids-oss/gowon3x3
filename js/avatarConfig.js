@@ -21,8 +21,10 @@
 
   const HAIR_COLOR_HEX_SET = new Set(HAIR_COLORS.map((c) => c.hex.toUpperCase()));
   const DEFAULT_HAIR_COLOR = '#D49B4B';
+  const AVATAR_ASSET_ROOT = 'assets/avatar';
+  const AVATAR_BASE_IMG = `${AVATAR_ASSET_ROOT}/base/base_body.png`;
 
-  // 5레이어 + 칭호 파츠 카탈로그 (추후 PNG/WebP 교체 시 imageUrl / hatImageUrl만 지정하면 자동 전환)
+  // 5레이어 + 칭호 파츠 카탈로그 (PNG 에셋 imgSrc / hairSrc / hatSrc 우선 렌더링, 미존재 시 SVG 자동 폴백)
   const AVATAR_PARTS = {
     face: [
       {
@@ -32,6 +34,7 @@
         rarityStars: 1,
         costGold: 0,
         defaultOwned: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/base/face_smile.png`,
         imageUrl: null,
         desc: '따뜻한 커피향처럼 반갑게 맞이하는 기본 미소'
       },
@@ -42,6 +45,7 @@
         rarityStars: 2,
         costGold: 600,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/base/face_focus.png`,
         imageUrl: null,
         desc: '오픈런 사천성 20콤보를 노리는 반짝이는 집중 눈빛'
       },
@@ -52,6 +56,7 @@
         rarityStars: 2,
         costGold: 900,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/base/face_wink.png`,
         imageUrl: null,
         desc: '단골 손님에게 기분 좋은 하루를 선물하는 윙크'
       },
@@ -62,6 +67,7 @@
         rarityStars: 2,
         costGold: 1000,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/base/face_sleepy.png`,
         imageUrl: null,
         desc: '새벽 로스팅을 마친 나른하고 포근한 표정'
       }
@@ -76,6 +82,9 @@
         costGold: 0,
         defaultOwned: true,
         hasHat: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_neat_brown.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_neat_brown.png`,
+        hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
         desc: '깔끔하고 단정한 바리스타 기본 헤어스타일'
@@ -88,6 +97,9 @@
         costGold: 1200,
         defaultOwned: false,
         hasHat: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_twin_braids.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_twin_braids.png`,
+        hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
         desc: '귀엽고 활동적인 양갈래 로우 트윈 헤어'
@@ -100,6 +112,9 @@
         costGold: 1500,
         defaultOwned: false,
         hasHat: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_fluffy_wave.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_fluffy_wave.png`,
+        hatSrc: null,
         imageUrl: null,
         hatImageUrl: null,
         desc: '라떼 거품처럼 부드럽고 볼륨감 있는 컬 헤어'
@@ -112,6 +127,9 @@
         costGold: 1800,
         defaultOwned: false,
         hasHat: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hat.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hair.png`,
+        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_vroom_cap_hat.png`,
         imageUrl: null,
         hatImageUrl: null,
         desc: '커피잔 자수가 들어간 커피부릉 시그니처 투톤 캡'
@@ -124,6 +142,9 @@
         costGold: 1600,
         defaultOwned: false,
         hasHat: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hat.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hair.png`,
+        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_straw_hat_hat.png`,
         imageUrl: null,
         hatImageUrl: null,
         desc: '진안고원 햇살을 가려주는 시원한 리본 밀짚모자'
@@ -136,6 +157,9 @@
         costGold: 2000,
         defaultOwned: false,
         hasHat: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hat.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hair.png`,
+        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_beret_hat.png`,
         imageUrl: null,
         hatImageUrl: null,
         desc: '감성 로스터리 분위기를 살려주는 에스프레소 베레모'
@@ -148,6 +172,9 @@
         costGold: 1500,
         defaultOwned: false,
         hasHat: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hat.png`,
+        hairSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hair.png`,
+        hatSrc: `${AVATAR_ASSET_ROOT}/hair/hair_ginseng_band_hat.png`,
         imageUrl: null,
         hatImageUrl: null,
         desc: '진안 명물 인삼 새싹이 파릇하게 돋아난 행운 머리띠'
@@ -162,6 +189,7 @@
         rarityStars: 1,
         costGold: 0,
         defaultOwned: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/outfit/outfit_basic_tee.png`,
         imageUrl: null,
         desc: '편안하고 산뜻한 데일리 크림 코튼 티셔츠'
       },
@@ -172,6 +200,7 @@
         rarityStars: 2,
         costGold: 0,
         defaultOwned: true,
+        imgSrc: `${AVATAR_ASSET_ROOT}/outfit/outfit_brew_apron.png`,
         imageUrl: null,
         desc: 'BREW 명찰과 테이크아웃 컵을 든 정통 바리스타 유니폼'
       },
@@ -182,6 +211,7 @@
         rarityStars: 2,
         costGold: 1800,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/outfit/outfit_farmer_overall.png`,
         imageUrl: null,
         desc: '진안고원 특산물 수확에 딱 맞는 데님 멜빵 작업복'
       },
@@ -192,6 +222,7 @@
         rarityStars: 3,
         costGold: 2400,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/outfit/outfit_hiker_jacket.png`,
         imageUrl: null,
         desc: '마이산 바람길 트레킹용 머플러 & 아웃도어 사파리 재킷'
       }
@@ -205,6 +236,7 @@
         rarityStars: 1,
         costGold: 0,
         defaultOwned: true,
+        imgSrc: null,
         imageUrl: null,
         desc: '파트너 펫을 동행하지 않습니다'
       },
@@ -215,6 +247,7 @@
         rarityStars: 3,
         costGold: 2500,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/pet/pet_mini_hipmangi.png`,
         imageUrl: null,
         desc: '새싹 잎사귀를 달고 둥실 떠다니는 귀염둥이 흑삼 정령'
       },
@@ -225,6 +258,7 @@
         rarityStars: 3,
         costGold: 2500,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/pet/pet_mini_ppamangi.png`,
         imageUrl: null,
         desc: '진안 홍삼 에너지를 가득 품은 발랄한 단짝 빠망이'
       },
@@ -235,6 +269,7 @@
         rarityStars: 3,
         costGold: 3000,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/pet/pet_bean_fairy.png`,
         imageUrl: null,
         desc: '고소한 로스팅 향기를 흩날리는 날개 달린 원두 요정'
       },
@@ -245,6 +280,7 @@
         rarityStars: 3,
         costGold: 4500,
         defaultOwned: false,
+        imgSrc: `${AVATAR_ASSET_ROOT}/pet/pet_bumbawi_tiger.png`,
         imageUrl: null,
         desc: '운일암반일암 범바위 전설에서 내려온 용감한 아기 호랑이'
       }
@@ -260,6 +296,7 @@
         defaultOwned: true,
         accent: '#A47148',
         borderBg: 'linear-gradient(135deg, #DDB892 0%, #9C6644 100%)',
+        imgSrc: `${AVATAR_ASSET_ROOT}/frame/frame_wood.png`,
         imageUrl: null,
         desc: '따뜻한 카페 우드 데크 감성의 기본 프로필 테두리'
       },
@@ -272,6 +309,7 @@
         defaultOwned: false,
         accent: '#6F4518',
         borderBg: 'linear-gradient(135deg, #C68B59 0%, #582F0E 55%, #D4A373 100%)',
+        imgSrc: `${AVATAR_ASSET_ROOT}/frame/frame_bean.png`,
         imageUrl: null,
         desc: '향긋한 에스프레소 원두 장식이 둘러진 바리스타 테두리'
       },
@@ -284,6 +322,7 @@
         defaultOwned: false,
         accent: '#D97706',
         borderBg: 'linear-gradient(135deg, #FFF3B0 0%, #F59E0B 48%, #B45309 100%)',
+        imgSrc: `${AVATAR_ASSET_ROOT}/frame/frame_golden_maisan.png`,
         imageUrl: null,
         desc: '마이산 황금 월계관과 별빛이 빛나는 최고급 명예 프레임'
       }
@@ -621,6 +660,8 @@
 
   global.CBAvatarConfig = {
     AVATAR_STORAGE_KEY,
+    AVATAR_ASSET_ROOT,
+    AVATAR_BASE_IMG,
     HAIR_COLORS,
     DEFAULT_HAIR_COLOR,
     AVATAR_PARTS,

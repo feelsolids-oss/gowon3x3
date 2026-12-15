@@ -12508,11 +12508,49 @@ body.is-avatar-paused .av-root *,
   box-sizing: border-box;
 }
 
-.av-svg {
+.av-svg,
+.av-layer-svg,
+.av-stage-shadow {
   width: 100%;
   height: 100%;
   display: block;
   overflow: visible;
+}
+
+.av-stage-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.av-layer-stack,
+.av-char-layers,
+.av-layer-slot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.av-layer-stack {
+  z-index: 1;
+  transition: transform 0.22s ease;
+}
+
+.av-layer-slot.is-layer-base { z-index: 1; }
+.av-layer-slot.is-layer-back-hair { z-index: 2; }
+.av-layer-slot.is-layer-outfit { z-index: 3; }
+.av-layer-slot.is-layer-face { z-index: 4; }
+.av-layer-slot.is-layer-hair { z-index: 5; }
+.av-layer-slot.is-layer-hat { z-index: 6; }
+.av-layer-slot.is-layer-pet { z-index: 7; }
+.av-layer-slot.is-layer-frame { z-index: 8; }
+
+.av-layer-slot.has-img > .av-layer-svg {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .av-img-layer {
@@ -12521,7 +12559,36 @@ body.is-avatar-paused .av-root *,
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center;
+  opacity: 0;
   pointer-events: none;
+  image-rendering: auto;
+}
+
+.av-img-layer.is-loaded {
+  opacity: 1;
+}
+
+/* 미니 프로필 원형 포트레이트에서는 PNG 상반신/얼굴 중심 크롭 */
+.av-mode-mini .av-img-layer:not(.is-layer-frame):not(.is-layer-pet) {
+  object-position: 50% 28%;
+  transform: scale(1.26);
+  transform-origin: 50% 30%;
+}
+
+.av-mode-mini .av-img-layer.is-layer-pet {
+  object-position: 78% 72%;
+  transform: scale(0.74);
+  transform-origin: 82% 76%;
+}
+
+.av-mode-stage .av-img-layer.is-layer-pet {
+  animation: avPetFloatImg 2.3s ease-in-out infinite;
+}
+
+@keyframes avPetFloatImg {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
 }
 
 .av-mode-mini,
@@ -12554,7 +12621,8 @@ body.is-avatar-paused .av-root *,
     0 2px 8px rgba(217, 119, 6, 0.42);
 }
 
-.av-mode-stage.is-zoomed .av-svg {
+.av-mode-stage.is-zoomed .av-svg,
+.av-mode-stage.is-zoomed .av-layer-stack {
   transform: scale(1.24) translateY(8px);
   transition: transform 0.22s ease;
 }
@@ -12977,11 +13045,89 @@ body.is-avatar-paused .av-root *,
 }
 
 .av-part-thumb {
-  height: 54px;
+  height: 58px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-top: 8px;
+}
+
+/* 256×256 PNG 파츠 썸네일 카드: 카테고리별 확대 크롭 + SVG 자동 폴백 */
+.av-thumb-img-wrap {
+  position: relative;
+  width: 62px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.av-thumb-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.av-thumb-img-wrap.has-img > .av-thumb-fallback {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.av-thumb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.av-thumb-img.is-loaded {
+  opacity: 1;
+}
+
+.av-thumb-img.is-cat-hair {
+  object-position: 50% 24%;
+  transform: scale(1.68);
+  transform-origin: 50% 26%;
+  z-index: 1;
+}
+
+.av-thumb-img.is-cat-hat {
+  object-position: 50% 20%;
+  transform: scale(1.72);
+  transform-origin: 50% 22%;
+  z-index: 2;
+}
+
+.av-thumb-img.is-cat-face {
+  object-position: 50% 34%;
+  transform: scale(1.78);
+  transform-origin: 50% 36%;
+}
+
+.av-thumb-img.is-cat-outfit {
+  object-position: 50% 72%;
+  transform: scale(1.64);
+  transform-origin: 50% 74%;
+}
+
+.av-thumb-img.is-cat-pet {
+  object-position: 50% 50%;
+  transform: scale(1.38);
+  transform-origin: 50% 50%;
+}
+
+.av-thumb-img.is-cat-frame {
+  object-position: 50% 50%;
+  transform: scale(1.06);
+  transform-origin: 50% 50%;
 }
 
 .av-thumb-empty {
