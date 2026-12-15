@@ -6240,6 +6240,22 @@
     });
   }
 
+  function applyAvatarDraftSelection(part) {
+    if (!part || !avatarDraftConfig) return;
+    if (part.category === 'hair') {
+      if (part.hasHat) {
+        if (!avatarDraftConfig.baseHair) {
+          avatarDraftConfig.baseHair = 'hair_neat_brown';
+        }
+      } else {
+        avatarDraftConfig.baseHair = part.id;
+      }
+      avatarDraftConfig.hair = part.id;
+      return;
+    }
+    avatarDraftConfig[part.category] = part.id;
+  }
+
   function handleAvatarPartCardClick(partId) {
     const AvCfg = window.CBAvatarConfig;
     if (!AvCfg || !partId) return;
@@ -6254,7 +6270,7 @@
         return;
       }
       AudioFX.coin();
-      avatarDraftConfig[part.category] = part.id;
+      applyAvatarDraftSelection(part);
       AvCfg.setEquippedConfig(avatarDraftConfig, true);
       syncHud();
       renderAvatarCustomModal();
@@ -6263,7 +6279,7 @@
     }
 
     AudioFX.click();
-    avatarDraftConfig[part.category] = part.id;
+    applyAvatarDraftSelection(part);
     renderAvatarCustomModal();
   }
 

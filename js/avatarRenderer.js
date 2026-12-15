@@ -425,12 +425,20 @@
     const baseImgSrc = AvatarCfg ? AvatarCfg.AVATAR_BASE_IMG : null;
     const faceImgSrc = facePart ? (facePart.imgSrc || facePart.imageUrl || null) : null;
     const outfitImgSrc = outfitPart ? (outfitPart.imgSrc || outfitPart.imageUrl || null) : null;
-    const hairImgSrc = hairPart
-      ? (hairPart.hairSrc || (!hairPart.hasHat ? (hairPart.imgSrc || hairPart.imageUrl) : null))
+
+    // 모자/머리띠 착용 시에도 직전 기본 헤어(baseHair)를 아래 레이어에 유지하고 위에 모자만 분리 중첩
+    const isHatEquipped = Boolean(hairPart && hairPart.hasHat);
+    const baseHairPart = isHatEquipped
+      ? ((AvatarCfg && AvatarCfg.getPartById(cfg.baseHair || 'hair_neat_brown')) || (AvatarCfg && AvatarCfg.getPartById('hair_neat_brown')) || null)
+      : hairPart;
+    const activeHairId = baseHairPart ? baseHairPart.id : 'hair_neat_brown';
+    const hairImgSrc = baseHairPart
+      ? (baseHairPart.hairSrc || baseHairPart.imgSrc || baseHairPart.imageUrl || null)
+      : (hairPart ? (hairPart.hairSrc || null) : null);
+    const hatImgSrc = isHatEquipped
+      ? (hairPart.hatSrc || hairPart.hatImageUrl || hairPart.imgSrc || hairPart.imageUrl || null)
       : null;
-    const hatImgSrc = hairPart
-      ? (hairPart.hatSrc || hairPart.hatImageUrl || (hairPart.hasHat ? (hairPart.imgSrc || hairPart.imageUrl) : null))
-      : null;
+
     const petImgSrc = petPart && petPart.id !== 'pet_none'
       ? (petPart.imgSrc || petPart.imageUrl || null)
       : null;
@@ -438,15 +446,18 @@
       ? (framePart.imgSrc || framePart.imageUrl || null)
       : null;
 
+    const stageFrameHtml = mode === 'stage'
+      ? `<div class="av-stage-frame-bg ${frameCls}" aria-hidden="true"></div>`
+      : '';
     const stageShadowHtml = mode === 'stage'
       ? `<svg class="av-stage-shadow" viewBox="${vb}" width="${size}" height="${size}" aria-hidden="true"><ellipse cx="60" cy="111" rx="34" ry="6.5" fill="rgba(92, 52, 22, 0.18)" /></svg>`
       : '';
 
     const baseLayer = buildLayerSlotHtml('base', baseImgSrc, '', { vb, size });
-    const backHairLayer = buildLayerSlotHtml('back-hair', null, renderBackHairSvg(cfg.hair, shades), { vb, size });
-    const outfitLayer = buildLayerSlotHtml('outfit', outfitImgSrc, renderOutfitSvg(cfg.outfit, isPortrait), { vb, size });
+    const backHairLayer = buildLayerSlotHtml('back-hair', null, renderBackHairSvg(activeHairId, shades), { vb, size });
     const faceLayer = buildLayerSlotHtml('face', faceImgSrc, renderHeadAndFaceSvg(cfg.face, false), { vb, size });
-    const hairLayer = buildLayerSlotHtml('hair', hairImgSrc, renderFrontHairSvg(cfg.hair, shades), {
+    const outfitLayer = buildLayerSlotHtml('outfit', outfitImgSrc, renderOutfitSvg(cfg.outfit, isPortrait), { vb, size });
+    const hairLayer = buildLayerSlotHtml('hair', hairImgSrc, renderFrontHairSvg(activeHairId, shades), {
       vb,
       size,
       filter: hairFilter
@@ -460,13 +471,14 @@
     const frameLayer = buildLayerSlotHtml('frame', frameImgSrc, '', { vb, size });
 
     return `<div class="av-root av-mode-${escapeAttr(mode)} ${frameCls} ${pauseCls} ${zoomedCls}" style="--av-sz:${size}px;">
+      ${stageFrameHtml}
       ${stageShadowHtml}
       <div class="av-layer-stack">
         <div class="av-char-layers ${floatCls}">
           ${baseLayer}
           ${backHairLayer}
-          ${outfitLayer}
           ${faceLayer}
+          ${outfitLayer}
           ${hairLayer}
           ${hatLayer}
         </div>

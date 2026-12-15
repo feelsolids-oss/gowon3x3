@@ -407,6 +407,7 @@
     return {
       face: 'face_smile',
       hair: 'hair_neat_brown',
+      baseHair: 'hair_neat_brown',
       hairColor: DEFAULT_HAIR_COLOR,
       outfit: 'outfit_brew_apron',
       pet: 'pet_none',
@@ -443,9 +444,17 @@
       const found = PART_MAP[id];
       return found && found.category === cat ? id : def[cat];
     };
+    const resolvedHair = validId('hair', raw.hair);
+    const resolvedHairPart = PART_MAP[resolvedHair];
+    const rawBaseHairId = String(raw.baseHair || '').trim();
+    const rawBaseHairPart = PART_MAP[rawBaseHairId];
+    const resolvedBaseHair = rawBaseHairPart && rawBaseHairPart.category === 'hair' && !rawBaseHairPart.hasHat
+      ? rawBaseHairId
+      : (resolvedHairPart && !resolvedHairPart.hasHat ? resolvedHair : 'hair_neat_brown');
     return {
       face: validId('face', raw.face),
-      hair: validId('hair', raw.hair),
+      hair: resolvedHair,
+      baseHair: resolvedBaseHair,
       hairColor: normalizeHairColor(raw.hairColor),
       outfit: validId('outfit', raw.outfit),
       pet: validId('pet', raw.pet),
