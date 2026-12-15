@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진안고원사천성 · 매장용 QR 안내판 인쇄</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 40px;
+      background: #f6efe2;
+      color: #3b2314;
+      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    }
+    .top-bar {
+      max-width: 1080px;
+      margin: 0 auto 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #fffdf8;
+      border: 2px solid #5c3416;
+      border-radius: 16px;
+      padding: 14px 18px;
+    }
+    .top-bar h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .top-bar p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #6b4e37;
+    }
+    .print-btn {
+      padding: 11px 18px;
+      border-radius: 999px;
+      border: 2px solid #3b2314;
+      background: linear-gradient(180deg, #ffe27a, #f2b705);
+      color: #3b2314;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .grid {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: #fffdf8;
+      border: 3px solid #5c3416;
+      border-radius: 22px;
+      padding: 20px 18px 18px;
+      text-align: center;
+      box-shadow: 0 6px 0 rgba(92, 52, 22, 0.14);
+      break-inside: avoid;
+    }
+    .card.is-coupon {
+      border-color: #1f6b3a;
+      background: #f7fff9;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      margin-bottom: 10px;
+      background: #fff0c2;
+      color: #5c3416;
+      border: 1.5px solid #5c3416;
+    }
+    .card.is-coupon .badge {
+      background: #d8f8e1;
+      color: #16542c;
+      border-color: #1f6b3a;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .desc {
+      margin: 0 0 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #6b4e37;
+    }
+    .qr-frame {
+      display: inline-block;
+      padding: 14px;
+      background: #ffffff;
+      border: 2px solid #dfd0b8;
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .qr-frame canvas {
+      display: block;
+      width: 220px;
+      height: 220px;
+      image-rendering: pixelated;
+    }
+    .url-box {
+      font-family: monospace;
+      font-size: 11px;
+      color: #6b4e37;
+      background: #f5ecdc;
+      border-radius: 8px;
+      padding: 6px 8px;
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+    .dl-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2px solid #3b2314;
+      background: #fff;
+      color: #3b2314;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .dl-btn:hover { background: #fff4d6; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .top-bar, .dl-btn { display: none !important; }
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+      .card { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div>
+      <h1>☕ 진안고원사천성 · 오프라인 매장 QR 안내판</h1>
+      <p>테이블·입구용(진안인증)과 카운터 계산대용(쿠폰사용)을 용도에 맞게 인쇄하거나 PNG로 저장해 사용하세요.</p>
+    </div>
+    <button class="print-btn" type="button" onclick="window.print()">🖨️ A4 인쇄하기</button>
+  </div>
+
+  <div class="grid" id="qrGrid"></div>
+
+  <script src="js/qr.js?v=20261204b"></script>
+  <script>
+    (function () {
+      const BASE = 'https://feelsolids-oss.github.io/gowon3x3/';
+      const ITEMS = [
+        {
+          id: 'qr_checkin_coffeebrew',
+          badge: '테이블 · 입구 · 커피부릉 트럭용',
+          title: '📍 커피브루 진안인증 QR',
+          desc: '카메라로 스캔하면 닉네임 옆 [📍진안인증] 배지가 영구 부여됩니다. (쿠폰 팝업 X)',
+          url: BASE + '?checkin=coffeebrew',
+          isCoupon: false
+        },
+        {
+          id: 'qr_checkin_brewlab',
+          badge: '브루랩 매장 테이블 · 입구용',
+          title: '📍 브루랩 진안인증 QR',
+          desc: '브루랩 방문 인증 전용 QR입니다. 스캔 즉시 [📍진안인증] 배지가 적용됩니다.',
+          url: BASE + '?checkin=brewlab',
+          isCoupon: false
+        },
+        {
+          id: 'qr_use_coupon',
+          badge: '카운터 계산대 전용',
+          title: '🎟️ 무료 쿠폰 사용 QR',
+          desc: '7일 출석 완주 [아메리카노 대왕사이즈 무료 쿠폰] 사용 전용입니다. 직원 앞에서 스캔해 주세요.',
+          url: BASE + '?qr=use_coupon',
+          isCoupon: true
+        }
+      ];
+
+      const grid = document.getElementById('qrGrid');
+      ITEMS.forEach((item) => {
+        const card = document.createElement('section');
+        card.className = 'card' + (item.isCoupon ? ' is-coupon' : '');
+        card.innerHTML =
+          '<span class="badge">' + item.badge + '</span>' +
+          '<h2>' + item.title + '</h2>' +
+          '<p class="desc">' + item.desc + '</p>' +
+          '<div class="qr-frame"><canvas id="' + item.id + '"></canvas></div>' +
+          '<div class="url-box">' + item.url + '</div>' +
+          '<button class="dl-btn" type="button" data-dl="' + item.id + '">⬇️ 고화질 PNG 다운로드</button>';
+        grid.appendChild(card);
+
+        const canvas = document.getElementById(item.id);
+        window.CBQr.renderToCanvas(canvas, item.url, { size: 640, margin: 4 });
+
+        card.querySelector('[data-dl]').addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = canvas.toDataURL('image/png');
+          a.download = item.id + '.png';
+          a.click();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
