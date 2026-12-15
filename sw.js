@@ -3,7 +3,7 @@
 // ============================================================================
 
 // v97: 초기 프리캐시(CORE_ASSETS) 경량화 + 비핵심 일러스트(내부 바/2F/이벤트/가챠/11개 지점)는 런타임 SWR 캐시로 분리
-const CACHE_VERSION = 'coffeebrew-pwa-v116-verified-attendance-coupon';
+const CACHE_VERSION = 'coffeebrew-pwa-v117-four-seasons-liveops';
 const RUNTIME_ASSET_CACHE = 'coffeebrew-assets-runtime-v8';
 const CORE_ASSETS = [
   './',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   './js/qr.js',
   './js/audio.js',
   './js/weather.js',
+  './js/seasonTheme.js',
   './js/state.js',
   './js/avatarConfig.js',
   './js/avatarRenderer.js',

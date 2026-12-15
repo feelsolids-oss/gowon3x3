@@ -53,6 +53,7 @@
   const FranchiseView = window.CBFranchiseView;
   const Lounge = window.CBLounge;
   const Events = window.CBEventManager;
+  const SeasonTheme = window.CBSeasonTheme;
 
   const $ = (id) => document.getElementById(id);
 
@@ -2024,6 +2025,11 @@
     if (window.CBAvatarRenderer && typeof window.CBAvatarRenderer.setPaused === 'function') {
       const avatarModalOpen = Boolean($('avatarCustomModal') && !$('avatarCustomModal').classList.contains('hidden'));
       window.CBAvatarRenderer.setPaused(docHidden || (activeTab !== 'cafe' && !avatarModalOpen));
+    }
+
+    if (SeasonTheme) {
+      if (docHidden) SeasonTheme.pause();
+      else SeasonTheme.resume();
     }
 
     if (inTitleScreen) {
@@ -6222,6 +6228,26 @@
     });
   }
 
+  function syncSeasonUI() {
+    if (!SeasonTheme || typeof SeasonTheme.getActiveSeason !== 'function') return;
+    const s = SeasonTheme.getActiveSeason();
+    const tagEl = $('settingsSeasonActiveTag');
+    if (tagEl) {
+      tagEl.textContent = s.isPreview ? `미리보기 · ${s.icon} ${s.name}` : `🟢 ${s.kstMonth}월 자동 (${s.icon} ${s.name})`;
+    }
+    const descEl = $('settingsSeasonDesc');
+    if (descEl) {
+      descEl.textContent = `${s.icon} ${s.name} (${s.monthsLabel} · ${s.title}) — [${s.bonusTileNames.join(' · ')}] 매칭 시 ${s.buffShort}!`;
+    }
+    document.querySelectorAll('.season-mode-btn[data-season-preview]').forEach((btn) => {
+      const m = btn.getAttribute('data-season-preview');
+      btn.classList.toggle('active', m === s.previewMode);
+    });
+    if (Puzzle && typeof Puzzle.syncSeasonBanner === 'function') {
+      Puzzle.syncSeasonBanner();
+    }
+  }
+
   // ==================== Phase 4: 마스터 명예 전당 & 무한 명예 후원 ====================
   function renderHallOfFameModal() {
     const st = State.get();
@@ -6331,6 +6357,7 @@
   function renderSettingsModal() {
     syncAccountUI();
     syncWeatherUI();
+    syncSeasonUI();
     const st = State.get();
     const ms = State.getMasterStatus ? State.getMasterStatus() : null;
     const sndBtn = $('settingsSoundToggleBtn');
@@ -7005,6 +7032,7 @@
         AudioFX.click();
         syncHud();
         syncWeatherUI();
+    syncSeasonUI();
         acknowledgeCafeInfoAlerts();
         openModal('cafeInfoModal');
       });
@@ -7329,6 +7357,7 @@
         AudioFX.click();
         Weather.setPreviewMode(mode);
         syncWeatherUI();
+    syncSeasonUI();
         const msgMap = {
           live: '📡 진안군 실시간 시간·날씨 모드로 전환했어요!',
           snow: '❄️ 함박눈 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
@@ -7337,6 +7366,25 @@
           off: '🚫 날씨 시각 효과를 껐어요. 언제든 다시 켤 수 있어요!'
         };
         showToast(msgMap[mode] || '🌤️ 날씨 모드를 변경했어요!');
+      });
+    });
+
+    document.querySelectorAll('.season-mode-btn[data-season-preview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!SeasonTheme) return;
+        const mode = btn.getAttribute('data-season-preview') || 'auto';
+        AudioFX.click();
+        const s = SeasonTheme.setPreviewMode(mode);
+        // 아직 한 패도 맞추지 않은 새 보드 상태면 해당 계절 보너스 패가 즉시 포함되도록 보드 재구성
+        if (Puzzle && Puzzle.board && Puzzle.board.remainingTiles === Puzzle.board.totalTiles) {
+          Puzzle.startStage(Puzzle.board.stageNum);
+        }
+        syncSeasonUI();
+        showToast(
+          mode === 'auto'
+            ? `🗓️ 현재 월(${s.kstMonth}월) 자동 계절 테마(${s.icon} ${s.name})로 전환했어요!`
+            : `${s.icon} [${s.name} · ${s.title}] 테마 미리보기 적용! (${s.buffShort})`
+        );
       });
     });
 
@@ -8342,6 +8390,7 @@
         fxCanvas: $('puzzleFxCanvas'),
         stageBadge: $('puzzleStageBadge'),
         gimmickBadge: $('puzzleGimmickBadge'),
+        seasonBuffBanner: $('puzzleSeasonBuffBanner'),
         feverBanner: $('feverBanner'),
         stageName: $('puzzleStageName'),
         stageSpec: $('puzzleStageSpec'),
@@ -8577,12 +8626,21 @@
       Weather.init($('jinan-weather-canvas'));
       Weather.onChange(() => {
         syncWeatherUI();
+    syncSeasonUI();
         syncHud();
         if (Landmarks && Landmarks.updateStageBackdrop) {
           Landmarks.updateStageBackdrop($('franchiseBackdropLayer'), selectedFranchiseId, true);
         }
       });
       syncWeatherUI();
+    syncSeasonUI();
+    }
+    if (SeasonTheme && SeasonTheme.init) {
+      SeasonTheme.init($('season-particle-canvas'));
+      SeasonTheme.onChange(() => {
+        syncSeasonUI();
+      });
+      syncSeasonUI();
     }
     registerPwaServiceWorker();
     if (window.CBSvgAssets && window.CBSvgAssets.hydrateIcons) {

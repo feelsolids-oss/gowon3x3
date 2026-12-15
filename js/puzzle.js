@@ -234,14 +234,23 @@
     const totalTiles = rows * cols;
     const pairCount = totalTiles / 2;
     const typeCount = Math.min(tileTypes, TILE_THEMES.length, pairCount);
-    // 진안초 김정훈·김정효 & 진안 마스코트 힙망이·빠망이는 4종 이상 보드에서 항상 등장하도록 우선 포함
-    const featuredIds = ['kim_junghoon', 'kim_junghyo', 'hipmangi', 'ppamangi'];
-    const featuredThemes = TILE_THEMES.filter((t) => featuredIds.includes(t.id));
-    const otherThemes = shuffleArray(TILE_THEMES.filter((t) => !featuredIds.includes(t.id)));
+    // 현재 계절 보너스 패(1~2종)를 최우선 포함하고, 이어서 진안 대표 캐릭터 패(김정훈·김정효·힙망이·빠망이)를 우선 배정
+    const seasonInfo =
+      global.CBSeasonTheme && typeof global.CBSeasonTheme.getActiveSeason === 'function'
+        ? global.CBSeasonTheme.getActiveSeason()
+        : null;
+    const seasonIds = seasonInfo && Array.isArray(seasonInfo.bonusTileIds) ? seasonInfo.bonusTileIds : [];
+    const baseFeaturedIds = ['kim_junghoon', 'kim_junghyo', 'hipmangi', 'ppamangi'];
+    const priorityIds = [...new Set([...seasonIds, ...baseFeaturedIds])];
+    const priorityThemes = priorityIds.map((id) => TILE_MAP[id]).filter(Boolean);
+    const otherThemes = shuffleArray(TILE_THEMES.filter((t) => !priorityIds.includes(t.id)));
     const chosen =
-      typeCount >= featuredThemes.length
-        ? shuffleArray([...featuredThemes, ...otherThemes.slice(0, typeCount - featuredThemes.length)])
-        : shuffleArray([...TILE_THEMES]).slice(0, typeCount);
+      typeCount >= priorityThemes.length
+        ? shuffleArray([...priorityThemes, ...otherThemes.slice(0, typeCount - priorityThemes.length)])
+        : shuffleArray([
+            ...priorityThemes.slice(0, typeCount),
+            ...otherThemes.slice(0, Math.max(0, typeCount - priorityThemes.length))
+          ]).slice(0, typeCount);
 
     // 쌍 단위로 타일 객체 생성 -> 황금 타일 2쌍 & 럭키 캡슐 타일(50% 확률) & 얼음 타일(2~3쌍) 부여
     const pairs = [];
@@ -432,6 +441,9 @@
       this.selected = null;
       this.isLocked = false;
       this.combo = 0;
+      this.feverCharge = 0;
+      this.seasonScoreBonus = 0;
+      this.seasonComboGoldBonus = 0;
       this.maxCombo = 1;
       this.comboExpiresAt = 0;
       this.feverActive = false;
@@ -522,6 +534,77 @@
           setTimeout(() => p.remove(), 780);
         }
       });
+    },
+
+    // 계절 보너스 패 매칭 전용: 계절 파티클(꽃잎·물방울·단풍·눈송이) + '+3초!' / 'x1.5' 플로팅 팝업
+    spawnSeasonBonusFx(btnList, season, popupLabel) {
+      const host = this.dom && this.dom.boardStageInner;
+      if (!host || !season) return;
+      const hostRect = host.getBoundingClientRect();
+      const glyphs = Array.isArray(season.fxGlyphs) && season.fxGlyphs.length ? season.fxGlyphs : [season.icon || '✨'];
+      const validBtns = (btnList || []).filter(Boolean);
+      validBtns.forEach((btn, idx) => {
+        const r = btn.getBoundingClientRect();
+        const cx = r.left - hostRect.left + r.width / 2;
+        const cy = r.top - hostRect.top + r.height / 2;
+        for (let i = 0; i < 5; i++) {
+          const sp = document.createElement('span');
+          sp.className = 'fx-particle is-season-fx';
+          sp.textContent = glyphs[i % glyphs.length];
+          const ang = (Math.PI * 2 * i) / 5 + Math.random() * 0.6;
+          const dist = 30 + Math.random() * 34;
+          sp.style.left = `${cx}px`;
+          sp.style.top = `${cy}px`;
+          sp.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+          sp.style.setProperty('--dy', `${Math.sin(ang) * dist - 18}px`);
+          sp.style.setProperty('--rot', `${Math.round(Math.random() * 220 - 110)}deg`);
+          sp.style.fontSize = `${Math.round(14 + Math.random() * 6)}px`;
+          host.appendChild(sp);
+          setTimeout(() => sp.remove(), 860);
+        }
+        // 두 번째(마지막 클릭한) 타일 자리에 선명한 팝업 텍스트('+3초!', 'x1.5' 등) 표시
+        if (idx === validBtns.length - 1 && popupLabel) {
+          const pop = document.createElement('span');
+          pop.className = `season-match-pop is-${season.id || 'winter'}`;
+          pop.textContent = popupLabel;
+          pop.style.left = `${Math.max(46, Math.min(hostRect.width - 46, cx))}px`;
+          pop.style.top = `${Math.max(20, cy - 6)}px`;
+          host.appendChild(pop);
+          setTimeout(() => pop.remove(), 980);
+        }
+      });
+    },
+
+    // 퍼즐 상단 '오늘의 계절 버프' 알약 배너 & 보드 내 시즌 패 강조 동기화
+    syncSeasonBanner() {
+      const bannerEl = this.dom && (this.dom.seasonBuffBanner || document.getElementById('puzzleSeasonBuffBanner'));
+      const ST = global.CBSeasonTheme;
+      if (!ST || typeof ST.getActiveSeason !== 'function') return;
+      const s = ST.getActiveSeason();
+      if (bannerEl) {
+        bannerEl.dataset.season = s.id;
+        const previewBadge = s.isPreview ? '<em class="psb-preview-tag">미리보기</em>' : '';
+        bannerEl.innerHTML = `<span class="psb-text">${s.bannerText}</span>${previewBadge}`;
+      }
+      if (this.dom && this.dom.tileGrid) {
+        this.dom.tileGrid.querySelectorAll('.tile-btn[data-tile-id]').forEach((btn) => {
+          const isBonus = ST.isSeasonBonusTile(btn.dataset.tileId);
+          btn.classList.toggle('is-season-bonus', isBonus);
+          let tag = btn.querySelector('.tile-season-tag');
+          const hasSpecial = btn.classList.contains('is-golden') || btn.classList.contains('is-capsule');
+          if (isBonus && !hasSpecial) {
+            if (!tag) {
+              tag = document.createElement('span');
+              tag.className = 'tile-season-tag';
+              tag.setAttribute('aria-hidden', 'true');
+              btn.appendChild(tag);
+            }
+            tag.textContent = s.icon;
+          } else if (tag) {
+            tag.remove();
+          }
+        });
+      }
     },
 
     fitBoardSize() {
@@ -641,6 +724,15 @@
               if (cSvg) badge.innerHTML = cSvg;
               else badge.textContent = '🎰';
               btn.appendChild(badge);
+            } else if (global.CBSeasonTheme && global.CBSeasonTheme.isSeasonBonusTile(id)) {
+              const sTag = document.createElement('span');
+              sTag.className = 'tile-season-tag';
+              sTag.setAttribute('aria-hidden', 'true');
+              sTag.textContent = global.CBSeasonTheme.getActiveSeason().icon;
+              btn.appendChild(sTag);
+            }
+            if (global.CBSeasonTheme && global.CBSeasonTheme.isSeasonBonusTile(id)) {
+              btn.classList.add('is-season-bonus');
             }
 
             // 반투명 하늘색 얼음 코팅 오버레이
@@ -974,17 +1066,68 @@
 
         const gmCfg = GAME_CONFIG.PUZZLE_GIMMICKS;
         const now = Date.now();
-        this.combo = now < this.comboExpiresAt || this.feverActive ? this.combo + 1 : 1;
+        const wasComboAlive = now < this.comboExpiresAt || this.feverActive;
+        this.combo = wasComboAlive ? this.combo + 1 : 1;
         this.maxCombo = Math.max(this.maxCombo, this.combo);
         this.comboExpiresAt = now + this.board.spec.comboWindowMs;
+
+        // 사계절 라이브옵스 보너스 패 판정 (봄: 점수 1.5x / 여름: 피버 2x 충전 / 가을: 콤보 1.5x / 겨울: 시간 +3초)
+        const ST = global.CBSeasonTheme;
+        const curSeason = ST && typeof ST.getActiveSeason === 'function' ? ST.getActiveSeason() : null;
+        const isSeasonPair = Boolean(curSeason && Array.isArray(curSeason.bonusTileIds) && curSeason.bonusTileIds.includes(tile1.id));
+        const feverStep = isSeasonPair && curSeason.buffType === 'fever_2x' ? 2 : 1;
+        this.feverCharge = wasComboAlive ? (this.feverCharge || 0) + feverStep : feverStep;
+        let seasonPopupLabel = '';
 
         const st = State.get();
         st.totalMatches += 1;
         if (this.combo > st.bestCombo) st.bestCombo = this.combo;
 
-        // 7콤보 달성 시 6초간 FEVER TIME! 발동 (피버 중 무한 리셋 방지)
+        if (isSeasonPair && curSeason) {
+          if (curSeason.buffType === 'score_1_5x') {
+            // 봄(진안벚꽃길): 패 매칭 점수 1.5배 보너스 (+60점 & +25G)
+            this.seasonScoreBonus = (this.seasonScoreBonus || 0) + 60;
+            st.gold += 25;
+            seasonPopupLabel = '🌸 x1.5!';
+          } else if (curSeason.buffType === 'fever_2x') {
+            // 여름(운일암반일암·용담호): 피버 게이지 2배 충전 (피버 중이면 지속시간 +1.2초 연장)
+            if (this.feverActive) {
+              this.feverUntil = Math.min(now + 9000, this.feverUntil + 1200);
+              seasonPopupLabel = '💧 피버 +1.2초!';
+            } else {
+              seasonPopupLabel = '💧 피버 x2!';
+            }
+          } else if (curSeason.buffType === 'combo_1_5x') {
+            // 가을(진안홍삼·마이산): 콤보 점수 1.5배 보너스
+            const cStep = Math.max(1, this.combo);
+            this.seasonScoreBonus = (this.seasonScoreBonus || 0) + cStep * 30;
+            this.seasonComboGoldBonus =
+              (this.seasonComboGoldBonus || 0) + Math.max(8, Math.round(cStep * (GAME_CONFIG.comboBonusGoldPerStep || 12) * 0.5));
+            seasonPopupLabel = '🍁 콤보 x1.5!';
+          } else if (curSeason.buffType === 'time_plus_3') {
+            // 겨울(마령고구마·정천곶감): 제한 시간 +3초 보너스 (무시간/여유 모드에서는 +25G + '+3초!' 연출)
+            if (!this.noTimer && st.puzzleMode === 'openRun') {
+              this.timeLeftSec = Math.min(this.timeLimitSec, this.timeLeftSec + 3);
+              this.updateTimerBar();
+              const wrap = this.dom && this.dom.timerBarWrap;
+              if (wrap) {
+                const tPop = document.createElement('span');
+                tPop.className = 'time-bonus-float';
+                tPop.textContent = '❄️+3초!';
+                wrap.appendChild(tPop);
+                setTimeout(() => tPop.remove(), 900);
+              }
+            } else {
+              st.gold += 25;
+            }
+            seasonPopupLabel = '❄️ +3초!';
+          }
+        }
+
+        // 7콤보(또는 여름 피버 2배 충전 게이지 7) 달성 시 6초간 FEVER TIME! 발동
+        const feverThreshold = gmCfg.feverComboThreshold || 7;
         let justTriggeredFever = false;
-        if (!this.feverActive && this.combo >= (gmCfg.feverComboThreshold || 7)) {
+        if (!this.feverActive && (this.combo >= feverThreshold || this.feverCharge >= feverThreshold)) {
           this.feverActive = true;
           this.feverUntil = now + (gmCfg.feverDurationSec || 6.0) * 1000;
           justTriggeredFever = true;
@@ -992,7 +1135,7 @@
           AudioFX.feverStart();
           State.recordMissionProgress('fever_trigger', 1);
           if (this.callbacks.onToast) {
-            this.callbacks.onToast('🔥 7콤보 FEVER TIME! 6초간 장애물 무시 직선 매칭 + 골드 2배!');
+            this.callbacks.onToast('🔥 FEVER TIME! 6초간 장애물 무시 직선 매칭 + 골드 2배!');
           }
         }
 
@@ -1053,8 +1196,11 @@
           rainbow: this.feverActive || isFeverBypass,
           coinFountain: isGoldenPair
         });
-        // 타격감: 원두·별빛 파티클 + (콤보 5·피버 시) 보드 흔들림 + 진동
+        // 타격감: 원두·별빛 파티클 + 계절 보너스 패 전용 파티클·팝업 + 보드 흔들림 + 진동
         this.spawnMatchParticles([btn1, btn], this.combo);
+        if (isSeasonPair && curSeason) {
+          this.spawnSeasonBonusFx([btn1, btn], curSeason, seasonPopupLabel || curSeason.popupText);
+        }
         if (justTriggeredFever) {
           this.shakeBoard(true);
           this.vibrate([40, 40, 60]);
@@ -1628,6 +1774,7 @@
           this.feverUntil = 0;
           this.isActiveHintStillValid();
           this.combo = 0;
+          this.feverCharge = 0;
           this.comboExpiresAt = 0;
           this.syncFeverVisual();
           if (!findValidPair(this.board.grid, false)) {
@@ -1651,6 +1798,7 @@
         this.dom.comboBarFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
       } else {
         this.combo = 0;
+        this.feverCharge = 0;
         this.dom.comboBarFill.style.width = '0%';
       }
 
@@ -1749,6 +1897,7 @@
 
       this.dom.modeRelaxBtn.classList.toggle('active', isRelax);
       this.dom.modeOpenRunBtn.classList.toggle('active', !isRelax);
+      this.syncSeasonBanner();
       this.updateTimerBar();
     },
 
@@ -1793,7 +1942,9 @@
       const timeGold = isOpenRun
         ? Math.round(this.timeLeftSec * GAME_CONFIG.openRunTimeBonusGoldPerSec * spec.rewardMultiplier)
         : 0;
-      const comboGold = Math.round(Math.max(0, this.maxCombo - 1) * GAME_CONFIG.comboBonusGoldPerStep * spec.rewardMultiplier);
+      const comboGold =
+        Math.round(Math.max(0, this.maxCombo - 1) * GAME_CONFIG.comboBonusGoldPerStep * spec.rewardMultiplier) +
+        Math.max(0, Math.round(this.seasonComboGoldBonus || 0));
 
       const rawBeans = baseBeans + timeBeans;
       const ib = State.getInteriorBuffs ? State.getInteriorBuffs() : { puzzleBeanBonusPct: 0 };
@@ -1832,7 +1983,9 @@
       const base = 400 + 160 * Math.min(clearedStage, 10);
       const timeBonus = isOpenRun ? Math.max(0, Math.round(this.timeLeftSec || 0)) * 4 : 0;
       const comboBonus = Math.min(20, Math.max(0, Math.round(this.maxCombo || 0))) * 60;
-      const runScore = base + timeBonus + comboBonus;
+      const seasonScoreAdd = Math.max(0, Math.round(this.seasonScoreBonus || 0));
+      // 서버 submit_verified_score 상한(4,000점)과 완벽 호환되도록 클램핑
+      const runScore = Math.min(4000, base + timeBonus + comboBonus + seasonScoreAdd);
       const prevWr = State.ensureWeeklyRecord ? State.ensureWeeklyRecord() : { weeklyScore: 0 };
       const prevWeeklyBest = prevWr.scoreMode === 'best_run' ? (prevWr.weeklyScore || 0) : 0;
       State.recordWeeklyPuzzleScore(clearedStage, runScore);
