@@ -1,17 +1,18 @@
 // ============================================================================
-// js/seasonTheme.js — 월(Month, KST) 기반 사계절 라이브옵스 자동 테마 & 경량 파티클 엔진
-//  - 봄(3~5월)   : 진안 벚꽃 시즌 · 파스텔 핑크 + 벚꽃잎 파티클 · [진안벚꽃길] 점수 1.5배
-//  - 여름(6~8월) : 운일암반일암 & 용담호 시즌 · 에메랄드 블루 + 물방울 파티클 · [운일암반일암·용담호] 피버 2배 충전
-//  - 가을(9~11월): 마이산 단풍 & 홍삼축제 시즌 · 단풍 황금 톤 + 단풍잎 파티클 · [진안홍삼·마이산] 콤보 점수 1.5배
-//  - 겨울(12~2월): 마이산 설경 & 고원 로스팅 시즌 · 아이보리 윈터 블루 + 눈송이 파티클 · [마령고구마·정천곶감] 시간 +3초
-//  - 모바일 프레임 저하 방지: 동시 파티클 최대 14~18개 제한, DPR 1.5 캡, 비활성 탭 자동 일시정지
+// js/seasonTheme.js — 외부 통신 없는 초경량 월(Month) 기반 사계절 자동 테마 엔진
+//  - 클라이언트 로컬 날짜(new Date().getMonth() + 1)만으로 4계절 자동 판별
+//  - 봄(3~5월)   : 진안 벚꽃 시즌 · 파스텔 핑크 + 벚꽃잎 · [진안벚꽃길] 점수 1.5배
+//  - 여름(6~8월) : 운일암반일암 & 용담호 시즌 · 에메랄드 블루 + 물방울 · [운일암반일암·용담호] 피버 2배 충전
+//  - 가을(9~11월): 마이산 단풍 & 홍삼축제 시즌 · 단풍 황금 톤 + 단풍잎 · [진안홍삼·마이산] 콤보 점수 1.5배
+//  - 겨울(12~2월): 마이산 설경 & 고원 로스팅 시즌 · 아이보리 윈터 블루 + 눈송이 · [마령고구마·정천곶감] 시간 +3초
+//  - 초경량 성능: 동시 파티클 최대 10~12개 이하, DPR 1.5 캡, 비활성 탭 자동 일시정지, 저사양용 '끄기(off)' 지원
 // ============================================================================
 
 (function (global) {
   'use strict';
 
   const STORAGE_KEY = 'coffeebrew_season_preview_v1';
-  const VALID_MODES = ['auto', 'spring', 'summer', 'autumn', 'winter'];
+  const VALID_MODES = ['auto', 'spring', 'summer', 'autumn', 'winter', 'off'];
 
   const SEASONS = {
     spring: {
@@ -120,16 +121,9 @@
     }
   };
 
-  // KST(UTC+9) 기준 현재 월(1~12) 판별 (로컬 new Date().getMonth() + 1 안전 호환)
+  // 외부 API 호출 없이 클라이언트 로컬 날짜(new Date().getMonth() + 1)로 현재 월(1~12) 판별
   function getKstMonth(nowMs = Date.now()) {
-    try {
-      const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
-      const m = kst.getUTCMonth() + 1;
-      if (m >= 1 && m <= 12) return m;
-    } catch {
-      // fallback
-    }
-    return new Date().getMonth() + 1;
+    return new Date(nowMs).getMonth() + 1;
   }
 
   function detectSeasonIdByMonth(month) {
@@ -178,7 +172,12 @@
   }
 
   function getActiveSeasonId() {
+    if (previewMode === 'off') return getAutoSeasonId();
     return previewMode !== 'auto' && SEASONS[previewMode] ? previewMode : getAutoSeasonId();
+  }
+
+  function isEffectsOff() {
+    return previewMode === 'off';
   }
 
   function getActiveSeason() {
@@ -189,7 +188,8 @@
     return {
       ...base,
       previewMode,
-      isPreview: previewMode !== 'auto',
+      isPreview: previewMode !== 'auto' && previewMode !== 'off',
+      effectsOff: previewMode === 'off',
       autoSeasonId: autoId,
       autoSeasonName: (SEASONS[autoId] || SEASONS.winter).name,
       kstMonth
@@ -204,9 +204,19 @@
 
   function applyThemeCss() {
     if (typeof document === 'undefined') return;
-    const s = SEASONS[getActiveSeasonId()] || SEASONS.winter;
     const root = document.documentElement;
     const body = document.body;
+    if (isEffectsOff()) {
+      if (body) body.removeAttribute('data-season');
+      if (root) root.removeAttribute('data-season');
+      if (canvasEl) {
+        canvasEl.style.display = 'none';
+        if (ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      }
+      return;
+    }
+    if (canvasEl) canvasEl.style.display = '';
+    const s = SEASONS[getActiveSeasonId()] || SEASONS.winter;
     if (body) {
       body.setAttribute('data-season', s.id);
     }
@@ -226,10 +236,11 @@
     }
   }
 
-  // ==================== 경량 사계절 파티클 엔진 (최대 14~18개) ====================
+  // ==================== 초경량 사계절 포인트 파티클 엔진 (동시 최대 10~12개 이하) ====================
   function getMaxParticleCount() {
+    if (isEffectsOff()) return 0;
     const w = typeof window !== 'undefined' ? window.innerWidth || 390 : 390;
-    return w <= 480 ? 14 : 18;
+    return w <= 480 ? 10 : 12;
   }
 
   function resizeCanvas() {
@@ -435,7 +446,7 @@
   }
 
   function tickFrame(ts) {
-    if (paused || (typeof document !== 'undefined' && document.hidden)) {
+    if (paused || isEffectsOff() || (typeof document !== 'undefined' && document.hidden)) {
       rafId = 0;
       return;
     }
@@ -482,7 +493,7 @@
   }
 
   function startLoop() {
-    if (paused || (typeof document !== 'undefined' && document.hidden)) return;
+    if (paused || isEffectsOff() || (typeof document !== 'undefined' && document.hidden)) return;
     if (!canvasEl || !ctx) return;
     if (!rafId) {
       lastTs = 0;
@@ -516,6 +527,8 @@
     getAutoSeasonId,
     getActiveSeasonId,
     getActiveSeason,
+    isEffectsOff,
+    getMaxParticleCount,
     isSeasonBonusTile,
 
     init(targetCanvas) {
@@ -555,8 +568,14 @@
       previewMode = next;
       savePreviewMode(next);
       applyThemeCss();
-      rebuildParticles(getActiveSeasonId());
-      startLoop();
+      if (isEffectsOff()) {
+        stopLoop();
+        particles = [];
+        if (ctx && canvasEl) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      } else {
+        rebuildParticles(getActiveSeasonId());
+        startLoop();
+      }
       notifyChange();
       return getActiveSeason();
     },

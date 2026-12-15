@@ -42,7 +42,6 @@
   } = window.CBConfig;
 
   const AudioFX = window.CBAudio;
-  const Weather = window.CBWeather;
   const State = window.CBState;
   const Account = window.CBAccount;
   const Ranking = window.CBRanking;
@@ -2036,7 +2035,6 @@
       Cafe.pause();
       if (Interior) Interior.pause();
       if (FranchiseView) FranchiseView.pause();
-      if (window.CBWeather && window.CBWeather.pause) window.CBWeather.pause();
       if (docHidden || modalOpen) {
         stopTitleArtLoop();
       } else if (!titleArtRaf) {
@@ -2050,7 +2048,6 @@
       Cafe.pause();
       if (Interior) Interior.pause();
       if (FranchiseView) FranchiseView.pause();
-      if (window.CBWeather && window.CBWeather.pause) window.CBWeather.pause();
       return;
     }
 
@@ -2065,10 +2062,6 @@
     if (FranchiseView) {
       if (cafeSpaceTab === 'franchise') FranchiseView.resume();
       else FranchiseView.pause();
-    }
-
-    if (window.CBWeather && window.CBWeather.resume) {
-      window.CBWeather.resume();
     }
   }
 
@@ -6189,55 +6182,43 @@
     return /iphone|ipad|ipod/i.test(navigator.userAgent);
   }
 
-  function syncWeatherUI() {
-    if (!Weather || !Weather.getBadgeInfo) return;
-    const info = Weather.getBadgeInfo();
-    const icoEl = $('jinanWeatherIcon');
-    const txtEl = $('jinanWeatherText');
-    const tagEl = $('jinanWeatherPreviewTag');
-
-    if (icoEl) icoEl.textContent = info.icon;
-    if (txtEl) txtEl.textContent = `📍 진안 현재 ${info.tempTxt} · ${info.name} (${info.buffShort})`;
-    if ($('cafeInfoWeatherDetail')) {
-      $('cafeInfoWeatherDetail').textContent = `실제 적용 버프: ${info.buffDetail}`;
-    }
-    if (tagEl) {
-      if (info.previewTag) {
-        tagEl.textContent = info.previewTag;
-        tagEl.classList.remove('hidden');
-      } else {
-        tagEl.textContent = '';
-        tagEl.classList.add('hidden');
-      }
-    }
-
-    const liveTag = $('settingsWeatherLiveTag');
-    if (liveTag) {
-      liveTag.textContent = info.previewMode === 'live'
-        ? (info.isLive ? '🟢 실시간 연동' : '📡 진안 기본')
-        : `체험 중 · ${info.previewTag}`;
-    }
-    const descEl = $('settingsWeatherDesc');
-    if (descEl) {
-      descEl.textContent = `현재 진안군: ${info.icon} ${info.tempTxt} ${info.name} → 실제 적용 버프 [${info.buffDetail}]`;
-    }
-
-    document.querySelectorAll('.weather-mode-btn[data-weather-preview]').forEach((btn) => {
-      const m = btn.getAttribute('data-weather-preview');
-      btn.classList.toggle('active', m === info.previewMode);
-    });
-  }
-
   function syncSeasonUI() {
     if (!SeasonTheme || typeof SeasonTheme.getActiveSeason !== 'function') return;
     const s = SeasonTheme.getActiveSeason();
     const tagEl = $('settingsSeasonActiveTag');
     if (tagEl) {
-      tagEl.textContent = s.isPreview ? `미리보기 · ${s.icon} ${s.name}` : `🟢 ${s.kstMonth}월 자동 (${s.icon} ${s.name})`;
+      tagEl.textContent = s.effectsOff
+        ? '🚫 효과 꺼짐'
+        : s.isPreview
+          ? `미리보기 · ${s.icon} ${s.name}`
+          : `🟢 ${s.kstMonth}월 자동 (${s.icon} ${s.name})`;
     }
     const descEl = $('settingsSeasonDesc');
     if (descEl) {
-      descEl.textContent = `${s.icon} ${s.name} (${s.monthsLabel} · ${s.title}) — [${s.bonusTileNames.join(' · ')}] 매칭 시 ${s.buffShort}!`;
+      descEl.textContent = s.effectsOff
+        ? `배경 색감·파티클 효과를 껐습니다(저사양 절전). ${s.kstMonth}월 시즌 보너스([${s.bonusTileNames.join(' · ')}] ${s.buffShort})는 유지돼요.`
+        : `${s.icon} ${s.name} (${s.monthsLabel} · ${s.title}) — [${s.bonusTileNames.join(' · ')}] 매칭 시 ${s.buffShort}!`;
+    }
+    // 매장정보 모달 상단 계절 요약 바 동기화
+    if ($('jinanWeatherIcon')) $('jinanWeatherIcon').textContent = s.icon;
+    if ($('jinanWeatherText')) {
+      $('jinanWeatherText').textContent = `${s.icon} ${s.kstMonth}월 ${s.name} · ${s.title}`;
+    }
+    if ($('cafeInfoWeatherDetail')) {
+      $('cafeInfoWeatherDetail').textContent = `시즌 버프: [${s.bonusTileNames.join(' · ')}] 맞추면 ${s.buffShort}!`;
+    }
+    const prevTag = $('jinanWeatherPreviewTag');
+    if (prevTag) {
+      if (s.effectsOff) {
+        prevTag.textContent = '효과 꺼짐';
+        prevTag.classList.remove('hidden');
+      } else if (s.isPreview) {
+        prevTag.textContent = `미리보기`;
+        prevTag.classList.remove('hidden');
+      } else {
+        prevTag.textContent = '';
+        prevTag.classList.add('hidden');
+      }
     }
     document.querySelectorAll('.season-mode-btn[data-season-preview]').forEach((btn) => {
       const m = btn.getAttribute('data-season-preview');
@@ -6356,7 +6337,6 @@
 
   function renderSettingsModal() {
     syncAccountUI();
-    syncWeatherUI();
     syncSeasonUI();
     const st = State.get();
     const ms = State.getMasterStatus ? State.getMasterStatus() : null;
@@ -7031,8 +7011,7 @@
       $('openCafeInfoBtn').addEventListener('click', () => {
         AudioFX.click();
         syncHud();
-        syncWeatherUI();
-    syncSeasonUI();
+        syncSeasonUI();
         acknowledgeCafeInfoAlerts();
         openModal('cafeInfoModal');
       });
@@ -7350,25 +7329,6 @@
         openModal('settingsModal');
       });
     }
-    document.querySelectorAll('.weather-mode-btn[data-weather-preview]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!Weather) return;
-        const mode = btn.getAttribute('data-weather-preview') || 'live';
-        AudioFX.click();
-        Weather.setPreviewMode(mode);
-        syncWeatherUI();
-    syncSeasonUI();
-        const msgMap = {
-          live: '📡 진안군 실시간 시간·날씨 모드로 전환했어요!',
-          snow: '❄️ 함박눈 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
-          rain: '🌧️ 빗소리·빗줄기 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
-          night: '🌙 진안고원 별밤 체험 모드 적용! (게임 버프는 실제 진안 날씨 기준 유지)',
-          off: '🚫 날씨 시각 효과를 껐어요. 언제든 다시 켤 수 있어요!'
-        };
-        showToast(msgMap[mode] || '🌤️ 날씨 모드를 변경했어요!');
-      });
-    });
-
     document.querySelectorAll('.season-mode-btn[data-season-preview]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!SeasonTheme) return;
@@ -7381,9 +7341,11 @@
         }
         syncSeasonUI();
         showToast(
-          mode === 'auto'
-            ? `🗓️ 현재 월(${s.kstMonth}월) 자동 계절 테마(${s.icon} ${s.name})로 전환했어요!`
-            : `${s.icon} [${s.name} · ${s.title}] 테마 미리보기 적용! (${s.buffShort})`
+          mode === 'off'
+            ? '🚫 계절 배경·파티클 효과를 껐어요 (저사양 기기 최적화 모드)'
+            : mode === 'auto'
+              ? `🗓️ 현재 월(${s.kstMonth}월) 자동 계절 테마(${s.icon} ${s.name})로 전환했어요!`
+              : `${s.icon} [${s.name} · ${s.title}] 계절 효과 적용! (${s.buffShort})`
         );
       });
     });
@@ -8622,19 +8584,6 @@
         }
       });
     }
-    if (Weather && Weather.init) {
-      Weather.init($('jinan-weather-canvas'));
-      Weather.onChange(() => {
-        syncWeatherUI();
-    syncSeasonUI();
-        syncHud();
-        if (Landmarks && Landmarks.updateStageBackdrop) {
-          Landmarks.updateStageBackdrop($('franchiseBackdropLayer'), selectedFranchiseId, true);
-        }
-      });
-      syncWeatherUI();
-    syncSeasonUI();
-    }
     if (SeasonTheme && SeasonTheme.init) {
       SeasonTheme.init($('season-particle-canvas'));
       SeasonTheme.onChange(() => {
@@ -8670,7 +8619,6 @@
         });
       }
       refreshTitleLiveStatus();
-      if (Weather && Weather.fetchLiveWeather) Weather.fetchLiveWeather();
     });
 
     // 최초 실행 시 오프닝 타이틀(로비)에서 안전 대기 (인게임·퍼즐 타이머 일시정지)
