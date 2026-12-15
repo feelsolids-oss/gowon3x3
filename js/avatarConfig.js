@@ -197,21 +197,6 @@
         desc: '가벼운 레이어드와 시크한 실루엣의 트렌디 울프컷'
       },
       {
-        id: 'hair_vroom_cap',
-        category: 'hair',
-        name: '커피부릉 캡 모자',
-        rarityStars: 2,
-        costGold: 1800,
-        defaultOwned: false,
-        hasHat: true,
-        imgSrc: avImg('hair/hair_vroom_cap_hat.png'),
-        hairSrc: avImg('hair/hair_vroom_cap_hair.png'),
-        hatSrc: avImg('hair/hair_vroom_cap_hat.png'),
-        imageUrl: null,
-        hatImageUrl: null,
-        desc: '커피잔 자수가 들어간 커피부릉 시그니처 투톤 캡'
-      },
-      {
         id: 'hair_ginseng_band',
         category: 'hair',
         name: '인삼 새싹 머리띠',
