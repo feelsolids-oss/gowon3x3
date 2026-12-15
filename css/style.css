@@ -12241,7 +12241,8 @@ body.is-onboarding #openMonthlyEventBtn {
   height: auto;
   margin-bottom: -6px;
   z-index: 2;
-  filter: drop-shadow(0 2px 4px rgba(64, 28, 4, 0.35));
+  mix-blend-mode: multiply;
+  filter: drop-shadow(0 2px 4px rgba(64, 28, 4, 0.25));
   pointer-events: none;
 }
 
