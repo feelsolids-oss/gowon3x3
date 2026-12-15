@@ -13997,3 +13997,270 @@ body {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #b45309;
 }
+
+
+/* ==================== v115: 전 세대 맞춤형 초반(Stage 1~5) — 큰 패 · 황금 자동 힌트 · 손가락 가이드 · 단계적 로비 ==================== */
+#puzzleTutorialCoachBar {
+  display: none !important;
+}
+
+/* 초반 소형 보드: 화면 폭에 비례해 확대된 패 · 일러스트 · 글씨 */
+.tile-grid.is-big-tiles .tile-btn {
+  border-width: 3px;
+  border-radius: calc(var(--tile-w, 54px) * 0.16);
+  box-shadow: inset 0 0 0 2px var(--t-border, transparent), 0 5px 0 rgba(74, 49, 35, 0.32);
+  padding: 3px 2px 2px;
+}
+
+.tile-grid.is-big-tiles .tile-art {
+  width: 100%;
+  height: 76%;
+}
+
+.tile-grid.is-big-tiles .tile-label {
+  font-size: var(--tile-label-fs, 14px) !important;
+  letter-spacing: -0.04em;
+  border-radius: 0 0 calc(var(--tile-w, 54px) * 0.1) calc(var(--tile-w, 54px) * 0.1);
+}
+
+.tile-grid.is-big-tiles .tile-label.is-long-6 {
+  font-size: var(--tile-label-fs-long, 12px) !important;
+  letter-spacing: -0.06em;
+}
+
+/* 무조작 5초 자동 힌트: 부드러운 황금빛 테두리 반짝임 */
+.tile-btn.hinted.is-auto-hint {
+  border-color: #f5b301 !important;
+  border-width: 4px !important;
+  background: linear-gradient(180deg, #fffef2 0%, #fff2b8 100%) !important;
+  box-shadow:
+    inset 0 0 0 2px #ffe27a,
+    0 0 0 3px rgba(255, 193, 7, 0.92),
+    0 0 20px 6px rgba(255, 200, 40, 0.78) !important;
+  animation: goldHintSparkle 1.3s ease-in-out infinite;
+}
+
+.tile-btn.is-auto-hint .tile-hint-badge {
+  display: none;
+}
+
+@keyframes goldHintSparkle {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.07); filter: brightness(1.14); }
+}
+
+/* Stage 1: 글자 없이 크게 움직이는 손가락 터치 가이드 */
+.tile-btn.hinted .tile-hint-badge.is-tutorial-finger {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  font-size: calc(var(--tile-w, 54px) * 0.62);
+  line-height: 1;
+  top: auto;
+  right: -12%;
+  bottom: -24%;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35));
+  animation: fingerTapBig 0.95s ease-in-out infinite;
+}
+
+@keyframes fingerTapBig {
+  0%, 100% { transform: translate(0, 0) rotate(-10deg); }
+  50% { transform: translate(-16%, -20%) rotate(-10deg) scale(0.92); }
+}
+
+/* Stage 4: 매칭 성공 시 +5초 시간 회복 팝 */
+.timer-bar-wrap {
+  position: relative;
+}
+
+.time-bonus-float {
+  position: absolute;
+  right: 6px;
+  top: -6px;
+  z-index: 20;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 2px solid #2f9e44;
+  background: #e8ffee;
+  color: #1b7a34;
+  font-size: 14px;
+  font-weight: 900;
+  pointer-events: none;
+  animation: timeBonusFloat 0.9s ease-out forwards;
+}
+
+@keyframes timeBonusFloat {
+  0% { opacity: 0; transform: translateY(6px) scale(0.8); }
+  20% { opacity: 1; transform: translateY(-6px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-26px) scale(1); }
+}
+
+/* 단계적 로비: Stage 5 클리어 전에는 [사천성 시작] + [내 아바타]만 노출 */
+.early-only {
+  display: none !important;
+}
+
+body.is-early-lobby .early-only {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 58px;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+body.is-early-lobby #cafeSpaceTabs,
+body.is-early-lobby #cafeActionGrid,
+body.is-early-lobby #highlandLoungeBar,
+body.is-early-lobby #openMonthlyEventBtn,
+body.is-early-lobby #urgentOrderBanner,
+body.is-early-lobby #openDailyMissionBtn,
+body.is-early-lobby #openHallOfFameBtn,
+body.is-early-lobby #floatingRoastBtn,
+body.is-early-lobby #floatingTruckBtn,
+body.is-early-lobby #camBottomRightControls,
+body.is-early-lobby #toggleDeckLightsBtn,
+body.is-early-lobby #toggleGridMoveBtn,
+body.is-early-lobby #goPuzzleBigBtn,
+body.is-early-lobby #chipScore,
+body.is-early-lobby .cafe-status-grouped,
+body.is-early-lobby #decorateBanner {
+  display: none !important;
+}
+
+body.is-early-lobby .cafe-bottom-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Stage 3 선물 · Stage 5 전체 메뉴 오픈 팝업 (큰 글씨 · 큰 버튼) */
+.early-pop-sheet {
+  width: min(92vw, 420px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  text-align: center;
+  padding: 22px 18px 20px;
+  border: 3px solid #6b3d1e;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fffdf5 0%, #fff1c9 100%);
+  box-shadow: 0 18px 40px rgba(40, 22, 8, 0.4);
+}
+
+.early-pop-burst {
+  font-size: 54px;
+  line-height: 1;
+  animation: tutFingerBounce 0.9s ease-in-out infinite;
+}
+
+.early-pop-title {
+  margin: 8px 0 4px;
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 900;
+  color: #3f220e;
+  word-break: keep-all;
+}
+
+.early-pop-sub {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #7a4a1c;
+}
+
+.early-pop-avatar {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 4px;
+}
+
+.early-pop-items {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0 16px;
+}
+
+.early-gift-item {
+  flex: 1 1 0;
+  max-width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: #fff;
+  border: 2.5px solid #f5b301;
+  box-shadow: 0 3px 0 rgba(245, 179, 1, 0.5);
+}
+
+.early-gift-item img {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+}
+
+.early-gift-item strong {
+  font-size: 15px;
+  font-weight: 900;
+  color: #3f220e;
+  word-break: keep-all;
+}
+
+.early-pop-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.early-pop-label {
+  font-size: 16px;
+  font-weight: 900;
+  color: #451a03;
+}
+
+.early-pop-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2.5px solid #d6b68c;
+  background: #fff;
+  color: #2c1808;
+  font-size: 18px;
+  font-weight: 800;
+  font-family: inherit;
+}
+
+.early-pop-input:focus {
+  outline: none;
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+}
+
+.early-pop-btn {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+  border-radius: 18px;
+  border: 3px solid #92400e;
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #3f1d06;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #b45309;
+}
+
+.early-pop-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #b45309;
+}

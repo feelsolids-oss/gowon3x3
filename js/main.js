@@ -94,6 +94,7 @@
   let neighborStructTooltipTimer = null;
   let activeOfflineReceiptPreview = null;
   let lastUnlockState = null;
+  let earlyModalDoneCb = null;
   let tutorialRuntimeStep = 0; // 0: 비활성, 1: Step1 소개, 2: Step2 규칙, 3: Step3 첫 매칭 코칭, 35: 첫 클리어 후 매장 복귀 대기, 4: Step4 매장 성장 연결
   let guideSlideIdx = 0;
   let guidePausedPuzzle = false;
@@ -417,6 +418,7 @@
     syncOfflineReceiptButton();
     syncCafeInfoButtonAlert(ds, rb);
     Events.syncUrgentOrderUI();
+    syncEarlyLobbyUI();
     applyProgressiveDisclosure(!inTitleScreen);
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션(+가이드 목표) 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
@@ -570,6 +572,113 @@
     void el.offsetWidth;
     el.classList.add('unlock-pop');
     setTimeout(() => el.classList.remove('unlock-pop'), 980);
+  }
+
+  // ==================== 🌱 전 세대 맞춤형 초반(Stage 1~5) 단계적 로비 오픈 ====================
+  // Stage 5 클리어 전까지는 [사천성 게임 시작]과 [내 아바타]만 노출 → Stage 5 클리어 시 닉네임·소속 읍면 설정과 함께 전체 메뉴 오픈
+  function isEarlyLobbyLockedNow() {
+    return Boolean(State && typeof State.isEarlyLobbyLocked === 'function' && State.isEarlyLobbyLocked());
+  }
+
+  function syncEarlyLobbyUI() {
+    document.body.classList.toggle('is-early-lobby', isEarlyLobbyLockedNow());
+  }
+
+  function celebrateLobbyUnlock() {
+    if (State.unlockLobby) State.unlockLobby();
+    syncEarlyLobbyUI();
+    if (State.getUnlockState) lastUnlockState = State.getUnlockState();
+    syncHud();
+    ['cafeActionGrid', 'highlandLoungeBar', 'openMonthlyEventBtn', 'cafeSpaceTabs'].forEach((id) => triggerUnlockPop($(id)));
+    if (AudioFX.gachaSsrFanfare) AudioFX.gachaSsrFanfare();
+    else AudioFX.coin();
+    launchGoldenConfetti();
+    showToast('🎉 전체 메뉴가 열렸어요! 건축·메뉴·뽑기·랭킹까지 마음껏 즐겨보세요!');
+    if (Account) Account.scheduleAutoSave();
+  }
+
+  function openEarlyGiftModal(onDone) {
+    const res = State.claimEarlyGift ? State.claimEarlyGift() : { ok: false };
+    if (!res || !res.ok) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const AvCfg = window.CBAvatarConfig;
+    const AvR = window.CBAvatarRenderer;
+    const avEl = $('earlyGiftAvatar');
+    if (avEl && AvR && AvCfg && typeof AvR.renderAvatarHtml === 'function') {
+      avEl.innerHTML = AvR.renderAvatarHtml(AvCfg.getEquippedConfig(), { mode: 'stage', size: 150 });
+    }
+    const itemsEl = $('earlyGiftItems');
+    if (itemsEl && AvCfg) {
+      itemsEl.innerHTML = [res.gift.hairId, res.gift.petId]
+        .map((pid) => AvCfg.getPartById(pid))
+        .filter(Boolean)
+        .map((part) => {
+          const img = part.imgSrc
+            ? `<img src="${escapeHtml(part.imgSrc)}" alt="" loading="lazy" decoding="async" />`
+            : '<span aria-hidden="true">🎁</span>';
+          return `<div class="early-gift-item">${img}<strong>${escapeHtml(part.name)}</strong></div>`;
+        })
+        .join('');
+    }
+    earlyModalDoneCb = typeof onDone === 'function' ? onDone : null;
+    if (AudioFX.gachaSrPop) AudioFX.gachaSrPop();
+    else AudioFX.coin();
+    launchGoldenConfetti();
+    openModal('earlyGiftModal');
+    syncHud();
+    if (Account) Account.scheduleAutoSave();
+  }
+
+  function openEarlyUnlockModal(onDone) {
+    earlyModalDoneCb = typeof onDone === 'function' ? onDone : null;
+    const prof = State.get().profile || {};
+    if ($('earlyNickInput')) $('earlyNickInput').value = String(prof.nickname || '').slice(0, 12);
+    fillTownSelect($('earlyRegionSelect'), (prof.town || prof.region) || '진안읍');
+    openModal('earlyUnlockModal');
+    setTimeout(() => {
+      const inp = $('earlyNickInput');
+      if (inp) inp.focus();
+    }, 120);
+  }
+
+  function maybePromptEarlyUnlock() {
+    if (inTitleScreen) return false;
+    if (!State.needsEarlyUnlockPrompt || !State.needsEarlyUnlockPrompt()) return false;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return false;
+    openEarlyUnlockModal(null);
+    return true;
+  }
+
+  function bindEarlyPopups() {
+    if ($('earlyGiftOkBtn')) {
+      $('earlyGiftOkBtn').addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('earlyGiftModal');
+        const cb = earlyModalDoneCb;
+        earlyModalDoneCb = null;
+        if (cb) cb();
+      });
+    }
+    if ($('earlyUnlockForm')) {
+      $('earlyUnlockForm').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const nick = $('earlyNickInput') ? $('earlyNickInput').value.trim() : '';
+        const region = $('earlyRegionSelect') ? $('earlyRegionSelect').value : '진안읍';
+        const res = State.updateProfile(nick, region);
+        if (!res || !res.ok) {
+          AudioFX.wrong();
+          showToast((res && res.reason) || '이름을 1~12자로 입력해 주세요!');
+          return;
+        }
+        closeModal('earlyUnlockModal');
+        celebrateLobbyUnlock();
+        const cb = earlyModalDoneCb;
+        earlyModalDoneCb = null;
+        if (cb) cb();
+      });
+    }
   }
 
   function applyProgressiveDisclosure(announce = false) {
@@ -2031,7 +2140,7 @@
       switchTab('puzzle');
       Puzzle.setPaused(false);
       Puzzle.startStage(1);
-      if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.remove('hidden');
+      // 글자 설명 없이 손가락 터치 가이드 애니메이션만 표시 (텍스트 코칭 바는 열지 않음)
       if (Puzzle && typeof Puzzle.activateTutorialFirstPairCoach === 'function') {
         Puzzle.activateTutorialFirstPairCoach();
       }
@@ -2405,6 +2514,12 @@
 
   function refreshOnboardingGuide() {
     if (!State || typeof State.getOnboardingStep !== 'function') return;
+    // 초반(Stage 1~5) 단계적 로비 오픈 중에는 글자 위주 3단계 가이드를 숨기고 [사천성 시작] 버튼에만 집중
+    if (isEarlyLobbyLockedNow()) {
+      document.body.classList.remove('is-onboarding');
+      hideOnboardCoach();
+      return;
+    }
     const active = isOnboardingActive();
     document.body.classList.toggle('is-onboarding', active);
     if (!active) {
@@ -4526,6 +4641,8 @@
       switchTab('cafe');
       Cafe.resetCameraView(true);
       syncHud();
+      // Stage 5는 이미 클리어했지만 닉네임·소속 설정 전에 종료한 경우 → 전체 메뉴 오픈 팝업 이어서 표시
+      if (maybePromptEarlyUnlock()) return;
       if (preEvaluatedReceipt) {
         // 월간 공지가 1순위: 공지를 먼저 띄우고 영수증은 보류(공지 종료 시 이어서 표시)
         setTimeout(() => {
@@ -5512,6 +5629,7 @@
   // 반환값: 공지 팝업을 실제로 열었으면 true
   function maybeOpenMonthlyEventNotice() {
     if (inTitleScreen) return false;
+    if (isEarlyLobbyLockedNow()) return false;
     if (!State.get().tutorialCompleted) return false;
     if (document.querySelector('.modal-backdrop:not(.hidden)')) return false;
     const me = State.getMonthlyEvent ? State.getMonthlyEvent() : null;
@@ -7007,7 +7125,7 @@
     }
 
     // ==================== 나만의 아바타 꾸미기 모달 바인딩 ====================
-    ['openAvatarModalHudBtn', 'openAvatarProfileTextBtn', 'titleAvatarOpenBtn', 'rankingOpenAvatarBtn'].forEach((btnId) => {
+    ['openAvatarModalHudBtn', 'openAvatarProfileTextBtn', 'titleAvatarOpenBtn', 'rankingOpenAvatarBtn', 'earlyAvatarBtn'].forEach((btnId) => {
       const elBtn = $(btnId);
       if (!elBtn) return;
       elBtn.addEventListener('click', () => {
@@ -7896,7 +8014,7 @@
         onHudSync: syncHud,
         onTutorialFirstMatch: () => {
           if ($('puzzleTutorialCoachBar')) $('puzzleTutorialCoachBar').classList.add('hidden');
-          if (!State.get().tutorialCompleted) {
+          if (!State.get().tutorialCompleted && !isEarlyLobbyLockedNow()) {
             tutorialRuntimeStep = 35;
             showToast('🎉 참 잘했어요! 남은 블록을 모두 맞추면 골드와 원두를 받아요!');
             const hb = $('hintBtn');
@@ -8011,12 +8129,25 @@
           } else if ($('clearGoCafeBtn')) {
             $('clearGoCafeBtn').classList.remove('tutorial-pulse-cta');
           }
-          setTimeout(() => openModal('clearModal'), 340);
+          setTimeout(() => {
+            const showClearNow = () => openModal('clearModal');
+            const stLock = isEarlyLobbyLockedNow();
+            const stNow = State.get();
+            if (stLock && res.clearedStage >= 3 && res.clearedStage <= 5 && stNow.earlyGiftClaimed !== true) {
+              // Stage 3 클리어: 첫 아바타·펫 선물 (이후 Stage 5 클리어 시 전체 메뉴 오픈)
+              openEarlyGiftModal(res.clearedStage >= 5 ? () => openEarlyUnlockModal(showClearNow) : showClearNow);
+            } else if (stLock && res.clearedStage >= 5) {
+              openEarlyUnlockModal(showClearNow);
+            } else {
+              showClearNow();
+            }
+          }, 340);
         }
       }
     );
 
     bindEvents();
+    bindEarlyPopups();
     if (Interior && Interior.init) {
       Interior.init($('interiorRoomCanvas'), {
         onEmptyPinTap: (eqId, def) => {

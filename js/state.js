@@ -277,6 +277,9 @@
       tutorialCompleted: false,
       // 첫 3분 3단계 원클릭 가이드 진행도 (0: ①사천성 1판 / 1: ②원두 로스팅 / 2: ③본채 1단계 건축 / 99: 완료)
       onboardingStep: 0,
+      // 전 세대 맞춤형 초반(Stage 1~5) 단계적 로비 오픈: Stage 5 클리어 시 전체 메뉴 해금 / Stage 3 클리어 첫 아바타·펫 선물 1회 지급
+      lobbyUnlocked: false,
+      earlyGiftClaimed: false,
       // 카페 레벨업 축하 감지 및 레벨별 1회성 보상 수령 기록 (레벨 자체는 분위기에서 파생)
       lastSeenCafeLevel: 1,
       claimedCafeLevelRewards: {},
@@ -680,9 +683,20 @@
         ? 99
         : Math.max(0, Math.min(2, Math.floor(rawOnboardingStep) || 0));
 
+      // 단계적 로비 오픈 마이그레이션: 이미 건축·가구·가입 프로필 등 매장 운영 이력이 있는 기존 유저는 전체 메뉴 즉시 유지
+      const mergedLobbyUnlocked = Boolean(
+        parsed.lobbyUnlocked === true ||
+        mergedBuildingStage > 0 ||
+        migratedDeckLv > 1 ||
+        (Array.isArray(parsed.placedFurniture) && parsed.placedFurniture.length > 0) ||
+        mergedProfile.registered
+      );
+
       state = {
         ...def,
         ...parsed,
+        lobbyUnlocked: mergedLobbyUnlocked,
+        earlyGiftClaimed: parsed.earlyGiftClaimed === true || mergedLobbyUnlocked,
         tutorialCompleted: mergedTutorialCompleted,
         onboardingStep: mergedOnboardingStep,
         player_id: savedPlayerId,
@@ -5089,6 +5103,38 @@
       state.onboardingStep = 99;
       save({ immediate: true });
       return true;
+    },
+    // 전 세대 맞춤형 초반(Stage 1~5): Stage 5 클리어 전까지는 [사천성 시작]·[내 아바타]만 노출하는 단계적 로비
+    isEarlyLobbyLocked() {
+      if (state.lobbyUnlocked === true) return false;
+      const prof = state.profile || {};
+      if (prof.registered || (Number(state.buildingStage) || 0) > 0) return false;
+      return true;
+    },
+    // Stage 5를 이미 클리어했지만 아직 닉네임·소속 설정으로 전체 메뉴를 열지 않은 경우(앱 재접속 등)
+    needsEarlyUnlockPrompt() {
+      if (!this.isEarlyLobbyLocked()) return false;
+      return (Number(state.clearedStages) || 0) >= 5 || (Number(state.highestStage) || 1) >= 6;
+    },
+    unlockLobby() {
+      if (state.lobbyUnlocked === true) return false;
+      state.lobbyUnlocked = true;
+      state.earlyGiftClaimed = true;
+      save({ immediate: true });
+      return true;
+    },
+    // Stage 3 클리어 첫 아바타·펫 선물(1회): 기본 헤어 1종 + 파트너 펫 1종을 무료 지급하고 자동 장착
+    claimEarlyGift() {
+      if (state.earlyGiftClaimed === true) return { ok: false, already: true };
+      state.earlyGiftClaimed = true;
+      const AvCfg = global.CBAvatarConfig;
+      const gift = { hairId: 'hair_fluffy_wave', petId: 'pet_mini_hipmangi' };
+      if (AvCfg && typeof AvCfg.grantAvatarPart === 'function') {
+        AvCfg.grantAvatarPart(gift.hairId, { equip: true });
+        AvCfg.grantAvatarPart(gift.petId, { equip: true });
+      }
+      save({ immediate: true });
+      return { ok: true, gift };
     },
     getOnboardingStep() {
       if (state.tutorialCompleted === true) return 99;

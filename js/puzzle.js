@@ -382,6 +382,9 @@
     setPaused(flag) {
       this.paused = flag;
       if (!flag) {
+        // 일시정지(로비·모달) 복귀 직후에는 무조작 자동 힌트 카운트를 새로 시작
+        this.lastTouchAt = Date.now();
+        this.lastMatchAt = Math.max(this.lastMatchAt || 0, this.lastTouchAt);
         if (!this.board) {
           this.startStage(State.get().currentStage);
         } else {
@@ -402,20 +405,24 @@
       this.board = createBoard(stageNum);
       const spec = this.board.spec;
 
-      // DDA 체크: 동일 스테이지 2회 연속 시간초과 시 +15초 보너스 자동 부여
+      // DDA 체크: 동일 스테이지 2회 연속 시간초과 시 +15초 보너스 자동 부여 (시간 제한 없는 초반 스테이지 제외)
+      this.noTimer = Boolean(spec.noTimer);
       this.ddaActive =
+        !this.noTimer &&
         st.puzzleMode === 'openRun' &&
         st.ddaStage === stageNum &&
         st.ddaConsecutiveFails >= GAME_CONFIG.ddaFailThreshold;
 
       const isTutorialStage = !spec.isEndless;
-      this.timeLimitSec = spec.timeLimitSec + (this.ddaActive ? GAME_CONFIG.ddaBonusSec : 0);
+      this.timeLimitSec = this.noTimer ? 0 : spec.timeLimitSec + (this.ddaActive ? GAME_CONFIG.ddaBonusSec : 0);
       this.timeLeftSec = this.timeLimitSec;
       this.hintsLeft = isTutorialStage ? (GAME_CONFIG.tutorialHints || 5) : GAME_CONFIG.initialHints;
       this.shufflesLeft = isTutorialStage ? (GAME_CONFIG.tutorialShuffles || 3) : GAME_CONFIG.initialShuffles;
       this.lastMatchAt = Date.now();
+      this.lastTouchAt = Date.now();
       this.hintNudged = false;
       this.activeHint = null;
+      this.tutorialCoachActive = false;
       if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.remove('is-nudge');
       if (this.dom && this.dom.tileGrid) this.dom.tileGrid.classList.remove('has-hint-dim');
       this.selected = null;
@@ -431,6 +438,10 @@
       this.clearFxCanvas();
       this.renderBoard();
       this.updateUI();
+      // Stage 1: 글자 설명 없이 첫 번째 매칭 가능 쌍 위에 손가락 터치 가이드 애니메이션 표시
+      if (stageNum === 1) {
+        this.activateTutorialFirstPairCoach();
+      }
       if (this.callbacks.onStageReady) this.callbacks.onStageReady(this.board, this.ddaActive);
     },
 
@@ -450,15 +461,19 @@
     fitBoardSize() {
       if (!this.board) return;
       const isNarrow = window.innerWidth <= 430;
-      this.tileGap = isNarrow ? (this.board.cols >= 6 ? 3 : 4) : 5;
+      // 초반(Stage 1~4) 소형 보드: 화면 컨테이너 크기에 비례해 패·일러스트·글씨를 크게 확대 (어린이·고령층 시인성)
+      const isBig = Boolean(this.board.spec && this.board.spec.earlyBigTiles);
+      this.tileGap = isNarrow ? (this.board.cols >= 6 ? 3 : 4) : (isBig ? 8 : 5);
+      if (isBig && this.board.cols <= 5) this.tileGap = isNarrow ? 7 : 10;
 
       const vpEl = this.dom.boardViewport;
       const innerPad = isNarrow ? 12 : 16;
-      const vpW = Math.min(vpEl.clientWidth || window.innerWidth - 12, 520) - innerPad;
+      const vpW = Math.min(vpEl.clientWidth || window.innerWidth - 12, isBig ? 640 : 520) - innerPad;
       const measuredH = vpEl.clientHeight > 140 ? vpEl.clientHeight - innerPad : Math.max(300, window.innerHeight - 190);
       const vpH = Math.max(200, measuredH);
 
-      const maxCap = this.board.cols <= 4 ? 92 : this.board.cols === 5 ? 78 : 70;
+      const baseCap = this.board.cols <= 4 ? 92 : this.board.cols === 5 ? 78 : 70;
+      const maxCap = isBig ? (this.board.cols <= 4 ? 168 : this.board.cols === 5 ? 138 : 104) : baseCap;
       const byW = Math.floor((vpW - (this.board.cols - 1) * this.tileGap) / this.board.cols);
       const byH = Math.floor((vpH - (this.board.rows - 1) * this.tileGap) / this.board.rows);
 
@@ -470,6 +485,10 @@
       gridEl.style.setProperty('--tile-w', `${this.tileW}px`);
       gridEl.style.setProperty('--tile-h', `${this.tileH}px`);
       gridEl.style.setProperty('--tile-gap', `${this.tileGap}px`);
+      // 타일 폭에 비례한 라벨 글자 크기 / 테두리 두께 (큰 타일일수록 글씨도 함께 확대)
+      gridEl.style.setProperty('--tile-label-fs', `${Math.max(11, Math.min(26, Math.round(this.tileW * 0.17)))}px`);
+      gridEl.style.setProperty('--tile-label-fs-long', `${Math.max(10, Math.min(22, Math.round(this.tileW * 0.14)))}px`);
+      gridEl.classList.toggle('is-big-tiles', isBig && this.tileW >= 64);
       gridEl.style.gridTemplateColumns = `repeat(${this.board.cols}, ${this.tileW}px)`;
       this.resizeFxCanvas();
     },
@@ -674,7 +693,7 @@
       }
 
       const { a, b, isManual, isTutorial } = this.activeHint;
-      [a, b].forEach(([rr, cc], idx) => {
+      [a, b].forEach(([rr, cc]) => {
         const btn = this.getTileBtn(rr, cc);
         if (!btn) return;
         btn.classList.add('hinted', 'hint-active');
@@ -684,7 +703,7 @@
           const badge = document.createElement('span');
           badge.className = isTutorial ? 'tile-hint-badge is-tutorial-finger' : 'tile-hint-badge';
           badge.setAttribute('aria-hidden', 'true');
-          badge.textContent = isTutorial ? `👆${idx + 1}` : '💡';
+          badge.textContent = isTutorial ? '👆' : '💡';
           btn.appendChild(badge);
         }
         if (withShake) {
@@ -797,6 +816,12 @@
       if (btn && btn.dataset.matched === '1') return;
       const clickedTile = this.board.grid[r][c];
       if (!clickedTile) return;
+      // 무조작 자동 힌트 타이머 리셋 (패를 만질 때마다 5초 카운트 재시작)
+      this.lastTouchAt = Date.now();
+      const ah = this.activeHint;
+      if (ah && !ah.isManual && !ah.isTutorial && clickedTile !== ah.tileA && clickedTile !== ah.tileB) {
+        this.clearHints();
+      }
       // 타일 터치 시 주변 디밍은 즉시 부드럽게 해제하되, 힌트 타일 2장의 발광 테두리·배지는 제거될 때까지 유지!
       this.releaseHintDim();
 
@@ -854,7 +879,9 @@
         this.board.remainingTiles -= 2;
         this.selected = null;
         this.lastMatchAt = Date.now();
+        this.lastTouchAt = this.lastMatchAt;
         this.hintNudged = false;
+        this.applyMatchTimeBonus();
         const wasTutorialFirstMatch = Boolean(this.tutorialCoachActive);
         if (wasTutorialFirstMatch) {
           this.tutorialCoachActive = false;
@@ -1325,9 +1352,10 @@
         isTutorial: true
       };
       requestAnimationFrame(() => {
+        if (!this.tutorialCoachActive) return;
         this.fitBoardSize();
         this.applyActiveHintDom(false, true);
-        this.drawTutorialCoachPathLoop();
+        if (!this.paused) this.drawTutorialCoachPathLoop();
       });
       return true;
     },
@@ -1356,6 +1384,7 @@
         if (
           myFxGen !== this.fxGeneration ||
           !this.tutorialCoachActive ||
+          this.paused ||
           !this.board ||
           !this.activeHint ||
           !Array.isArray(this.activeHint.path)
@@ -1545,9 +1574,10 @@
         this.dom.comboBarFill.style.width = '0%';
       }
 
-      // Stage 1~5 초보자 배려: 7초간 매칭이 없으면 무료 자동 힌트 테두리·배지 표시 (화면 디밍은 수동 클릭 시에만 작동!)
-      const idleMs = now - (this.lastMatchAt || now);
-      if (this.board.stageNum <= 5 && !this.selected && !this.activeHint && idleMs >= 7000) {
+      // Stage 1~4 전 세대 배려: 5초간 아무 패도 터치하지 않으면 현재 연결 가능한 1쌍에 황금빛 반짝임(무료 자동 힌트) 점등
+      const lastActAt = Math.max(this.lastMatchAt || 0, this.lastTouchAt || 0) || now;
+      const idleMs = now - lastActAt;
+      if (this.board.stageNum <= 4 && !this.selected && !this.activeHint && idleMs >= 5000) {
         const isFeverIdle = this.feverActive && Date.now() < this.feverUntil;
         const autoPair = findHintPair(this.board.grid, isFeverIdle);
         if (autoPair) {
@@ -1569,7 +1599,7 @@
         if (this.dom && this.dom.hintBtn) this.dom.hintBtn.classList.add('is-nudge');
       }
 
-      if (State.get().puzzleMode === 'openRun') {
+      if (State.get().puzzleMode === 'openRun' && !this.noTimer) {
         this.timeLeftSec = Math.max(0, this.timeLeftSec - 0.1);
         this.updateTimerBar();
         if (this.timeLeftSec <= 0) {
@@ -1578,12 +1608,30 @@
       }
     },
 
+    // Stage 4: 패 매칭 성공 시마다 시간 +N초 회복 (최대 제한 시간까지)
+    applyMatchTimeBonus() {
+      const spec = this.board && this.board.spec;
+      const bonus = spec ? Number(spec.timeBonusPerMatchSec) || 0 : 0;
+      if (bonus <= 0 || this.noTimer || State.get().puzzleMode !== 'openRun') return;
+      this.timeLeftSec = Math.min(this.timeLimitSec, this.timeLeftSec + bonus);
+      this.updateTimerBar();
+      const wrap = this.dom && this.dom.timerBarWrap;
+      if (!wrap) return;
+      const pop = document.createElement('span');
+      pop.className = 'time-bonus-float';
+      pop.textContent = `+${bonus}초`;
+      wrap.appendChild(pop);
+      setTimeout(() => pop.remove(), 900);
+    },
+
     updateTimerBar() {
       const isRelax = State.get().puzzleMode === 'relax';
-      this.dom.timerBarWrap.classList.toggle('disabled', isRelax);
-      if (isRelax) {
-        this.dom.timerText.textContent = '∞ 여유';
+      const isInfinite = isRelax || this.noTimer;
+      this.dom.timerBarWrap.classList.toggle('disabled', isInfinite);
+      if (isInfinite) {
+        this.dom.timerText.textContent = this.noTimer ? '∞' : '∞ 여유';
         this.dom.timerBarFill.style.width = '100%';
+        this.dom.timerBarFill.classList.remove('low');
         return;
       }
       const s = Math.ceil(this.timeLeftSec);

@@ -282,18 +282,20 @@
 
   const TILE_MAP = Object.fromEntries(TILE_THEMES.map((t) => [t.id, t]));
 
-  // 1~10단계 초등 저학년 맞춤형 튜토리얼 밸런스 테이블 (전체 타일 수 행×열은 항상 짝수 유지)
+  // 1~10단계 전 세대(어린이 ~ 70대 이상) 맞춤형 초반 밸런스 테이블 (전체 타일 수 행×열은 항상 짝수 유지)
+  //  - Stage 1~3: 제한 시간 없음(noTimer) / Stage 4: 120초 + 매칭 성공 시마다 +5초 회복 / Stage 5: 6×8 표준 진입
+  //  - earlyBigTiles: 보드 행·열이 작은 초반 스테이지는 화면 폭에 비례해 패·일러스트·글씨를 크게 확대
   const STAGE_PRESETS = [
-    { stage: 1,  name: '14m 데크 첫 오픈',           cols: 4, rows: 4, tileTypes: 4,  timeLimitSec: 150, comboWindowMs: 6000, rewardMultiplier: 1.0  },
-    { stage: 2,  name: '마이산 아침 원두 로스팅',    cols: 4, rows: 6, tileTypes: 5,  timeLimitSec: 150, comboWindowMs: 6000, rewardMultiplier: 1.05 },
-    { stage: 3,  name: '진안읍 첫 손님 맞이',        cols: 4, rows: 6, tileTypes: 5,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.1  },
-    { stage: 4,  name: '노란 파라솔 테라스 오픈',    cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.15 },
-    { stage: 5,  name: '용담호 물안개 드라이브',     cols: 4, rows: 6, tileTypes: 6,  timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.2  },
-    { stage: 6,  name: '수제청 브런치 피크타임',     cols: 4, rows: 6, tileTypes: 7,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.25 },
-    { stage: 7,  name: '운일암반일암 계곡 나들이',   cols: 5, rows: 6, tileTypes: 7,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.35 },
-    { stage: 8,  name: '진안고원 사과·곶감 장터',    cols: 5, rows: 6, tileTypes: 8,  timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.45 },
-    { stage: 9,  name: '힙망이와 주말 카페 만석',    cols: 6, rows: 6, tileTypes: 9,  timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.55 },
-    { stage: 10, name: 'BREWCOFFEE Lab 졸업전',      cols: 6, rows: 6, tileTypes: 10, timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.6  }
+    { stage: 1,  name: '14m 데크 첫 오픈',           cols: 4, rows: 4, tileTypes: 4,  timeLimitSec: 0,   noTimer: true,  earlyBigTiles: true, comboWindowMs: 6500, rewardMultiplier: 1.0  },
+    { stage: 2,  name: '마이산 아침 원두 로스팅',    cols: 4, rows: 5, tileTypes: 5,  timeLimitSec: 0,   noTimer: true,  earlyBigTiles: true, comboWindowMs: 6500, rewardMultiplier: 1.05 },
+    { stage: 3,  name: '진안읍 첫 손님 맞이',        cols: 5, rows: 6, tileTypes: 6,  timeLimitSec: 0,   noTimer: true,  earlyBigTiles: true, comboWindowMs: 6000, rewardMultiplier: 1.1  },
+    { stage: 4,  name: '노란 파라솔 테라스 오픈',    cols: 6, rows: 6, tileTypes: 8,  timeLimitSec: 120, timeBonusPerMatchSec: 5, earlyBigTiles: true, comboWindowMs: 5800, rewardMultiplier: 1.15 },
+    { stage: 5,  name: '용담호 물안개 드라이브',     cols: 6, rows: 8, tileTypes: 10, timeLimitSec: 150, comboWindowMs: 5500, rewardMultiplier: 1.2  },
+    { stage: 6,  name: '수제청 브런치 피크타임',     cols: 6, rows: 8, tileTypes: 10, timeLimitSec: 150, comboWindowMs: 5200, rewardMultiplier: 1.25 },
+    { stage: 7,  name: '운일암반일암 계곡 나들이',   cols: 6, rows: 8, tileTypes: 11, timeLimitSec: 145, comboWindowMs: 5000, rewardMultiplier: 1.35 },
+    { stage: 8,  name: '진안고원 사과·곶감 장터',    cols: 6, rows: 8, tileTypes: 11, timeLimitSec: 140, comboWindowMs: 5000, rewardMultiplier: 1.45 },
+    { stage: 9,  name: '힙망이와 주말 카페 만석',    cols: 6, rows: 8, tileTypes: 12, timeLimitSec: 135, comboWindowMs: 4800, rewardMultiplier: 1.55 },
+    { stage: 10, name: 'BREWCOFFEE Lab 졸업전',      cols: 6, rows: 8, tileTypes: 12, timeLimitSec: 130, comboWindowMs: 4800, rewardMultiplier: 1.6  }
   ];
 
   // 7단계 건축 로드맵 (Stage 0 -> Stage 6: 단층 기초 데크 ~ 푸드트럭 3대 편대 & 2층 루프탑 테라스 컨테이너 플래그십)
@@ -2663,8 +2665,8 @@
       return { ...STAGE_PRESETS[idx], stage: stageNum, isEndless: false };
     }
     const step = stageNum - GAME_CONFIG.basicStageCount;
-    // 무한 모드 연착륙: 11단계는 6×6(11종·120초)로 부드럽게 시작 -> 12단계부터 6×8(12~16종) 점진 상승
-    const endlessRows = step === 1 ? 6 : GAME_CONFIG.endlessRows;
+    // 초반(Stage 5)부터 이미 6×8 표준 보드이므로 무한 모드(11단계~)도 6×8로 매끄럽게 이어짐
+    const endlessRows = GAME_CONFIG.endlessRows;
     const endlessTypes = Math.min(GAME_CONFIG.endlessMaxTileTypes, TILE_THEMES.length, 10 + step);
     const endlessTime = Math.max(GAME_CONFIG.endlessMinTimeSec, 124 - step * GAME_CONFIG.endlessTimeDropPerStage);
     const endlessCombo = Math.max(GAME_CONFIG.endlessComboWindowMs, 4600 - step * 150);

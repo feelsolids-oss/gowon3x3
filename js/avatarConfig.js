@@ -754,6 +754,22 @@
     return PART_MAP[id] || AVATAR_PARTS.frame[0];
   }
 
+  // 이벤트·튜토리얼 선물용 무료 지급 (골드 차감 없음). opts.equip === true 이면 즉시 장착
+  function grantAvatarPart(partId, opts = {}) {
+    const part = PART_MAP[partId];
+    if (!part) return { ok: false, reason: '존재하지 않는 아바타 파츠입니다.' };
+    const av = getAvatarState();
+    if (!av.owned[part.category]) av.owned[part.category] = [];
+    if (!av.owned[part.category].includes(partId)) {
+      av.owned[part.category].push(partId);
+    }
+    if (opts && opts.equip) {
+      av.equipped = sanitizeAvatarConfig({ ...av.equipped, [part.category]: partId });
+    }
+    saveAvatarState(Boolean(opts && opts.immediate));
+    return { ok: true, part };
+  }
+
   global.CBAvatarConfig = {
     AVATAR_STORAGE_KEY,
     AVATAR_ASSET_ROOT,
@@ -775,6 +791,7 @@
     isPartOwned,
     getOwnedCountInfo,
     buyAvatarPart,
+    grantAvatarPart,
     setEquippedConfig,
     buildRandomOwnedConfig,
     getPartById,

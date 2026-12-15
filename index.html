@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261215o" />
+  <link rel="stylesheet" href="css/style.css?v=20261215p" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -374,6 +374,9 @@
 
           <!-- 꾸미기 직접 이동 토글 & 퍼즐 바로가기 CTA -->
           <div class="cafe-bottom-controls">
+            <button id="earlyAvatarBtn" class="btn-secondary-wide early-only" type="button" aria-label="내 아바타 꾸미기">
+              <span aria-hidden="true">🧑‍🎤</span> 내 아바타
+            </button>
             <button id="toggleGridMoveBtn" class="btn-secondary-wide">
               📐 건물·가구 이동
             </button>
@@ -2246,6 +2249,32 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-F: 🎁 Stage 3 클리어 첫 아바타·펫 선물 / 🎉 Stage 5 클리어 전체 메뉴 오픈 (글자 최소화 · 큰 버튼) ==================== -->
+  <div id="earlyGiftModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="earlyGiftTitle">
+    <div class="modal-sheet early-pop-sheet">
+      <div class="early-pop-burst" aria-hidden="true">🎁</div>
+      <h2 id="earlyGiftTitle" class="early-pop-title">첫 선물이 도착했어요!</h2>
+      <div id="earlyGiftAvatar" class="early-pop-avatar" aria-hidden="true"></div>
+      <div id="earlyGiftItems" class="early-pop-items"></div>
+      <button id="earlyGiftOkBtn" class="early-pop-btn" type="button">받았어요! 👍</button>
+    </div>
+  </div>
+
+  <div id="earlyUnlockModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="earlyUnlockTitle">
+    <div class="modal-sheet early-pop-sheet">
+      <div class="early-pop-burst" aria-hidden="true">🎉</div>
+      <h2 id="earlyUnlockTitle" class="early-pop-title">매장 문이 활짝 열렸어요!</h2>
+      <p class="early-pop-sub">이름과 우리 동네를 골라 주세요</p>
+      <form id="earlyUnlockForm" class="early-pop-form">
+        <label for="earlyNickInput" class="early-pop-label">내 이름</label>
+        <input id="earlyNickInput" class="early-pop-input" type="text" maxlength="12" placeholder="예: 커피왕현수" autocomplete="off" required />
+        <label for="earlyRegionSelect" class="early-pop-label">우리 동네</label>
+        <select id="earlyRegionSelect" class="early-pop-input" aria-label="소속 읍면 선택"></select>
+        <button id="earlyUnlockOkBtn" class="early-pop-btn" type="submit">✨ 모든 메뉴 열기</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9-E: 🧥 나만의 아바타 꾸미기 & 파트너 펫 (5레이어 + 8색 헤어 염색) ==================== -->
   <div id="avatarCustomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
     <div class="modal-sheet avatar-boutique-sheet">
@@ -2359,22 +2388,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 16개 JS 모듈 -->
-  <script src="js/config.js?v=20261215o"></script>
+  <script src="js/config.js?v=20261215p"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261204a"></script>
   <script src="js/weather.js?v=20261214b"></script>
-  <script src="js/state.js?v=20261215o"></script>
-  <script src="js/avatarConfig.js?v=20261215j"></script>
+  <script src="js/state.js?v=20261215p"></script>
+  <script src="js/avatarConfig.js?v=20261215k"></script>
   <script src="js/avatarRenderer.js?v=20261215e"></script>
   <script src="js/ranking.js?v=20261215o"></script>
   <script src="js/lounge.js?v=20261215o"></script>
-  <script src="js/puzzle.js?v=20261215l"></script>
+  <script src="js/puzzle.js?v=20261215m"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261215l"></script>
   <script src="js/interior.js?v=20261214b"></script>
   <script src="js/franchise.js?v=20261214b"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261215o"></script>
+  <script src="js/main.js?v=20261215p"></script>
 </body>
 </html>
