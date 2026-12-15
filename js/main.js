@@ -5584,7 +5584,7 @@
         }
         setTimeout(() => {
           // 접속 즉시 쿠폰 팝업은 띄우지 않고, 환영 토스트만 표시
-          showToast('📍 커피브루 진안 매장 인증이 완료되었습니다!');
+          showToast('📍 커피브루 진안 매장 인증이 완료되었습니다! (월간 커피부릉 출동 자격 획득)');
         }, 600);
         // DB(rankings.is_verified)에도 즉시 인증 반영 (행이 아직 없으면 다음 점수 동기화 때 is_verified=true 로 저장)
         if (Ranking && Ranking.markStoreVerified) Ranking.markStoreVerified().catch(() => {});
@@ -5725,8 +5725,10 @@
   // ==================== 🎟️ 매장 쿠폰 사용 (?qr=use_coupon) ====================
   let couponClockTimer = null;
   let couponCache = [];
+  let cachedCouponStoreName = '';
 
   function getCouponStoreName() {
+    if (cachedCouponStoreName) return cachedCouponStoreName;
     const names = CBConfig.COUPON_STORE_NAMES || {};
     let key = '';
     try {
@@ -5734,7 +5736,7 @@
     } catch {
       key = '';
     }
-    return names[key] || (key ? key.slice(0, 20) : names.default || '커피브루 진안 매장');
+    return names[key] || (key ? key.slice(0, 20) : names.default || '커피브루');
   }
 
   function renderCouponList(list, emptyMsg) {
@@ -5832,7 +5834,10 @@
       void view.offsetWidth;
       view.classList.add('is-stamped');
     }
-    if ($('couponReceiptStore')) $('couponReceiptStore').textContent = `📍 ${info.used_store || getCouponStoreName()}`;
+    if ($('couponReceiptStore')) {
+      const stName = info.used_store || getCouponStoreName();
+      $('couponReceiptStore').textContent = `📍 ${stName} 인증 완료`;
+    }
     if ($('couponReceiptNick')) $('couponReceiptNick').textContent = info.user_nickname ? `${info.user_nickname} 님` : '';
     if ($('couponReceiptDate')) {
       const d = info.used_at ? new Date(info.used_at) : new Date();
@@ -5874,7 +5879,24 @@
     try {
       const params = new URLSearchParams(window.location.search || '');
       if (String(params.get('qr') || '').trim().toLowerCase() !== 'use_coupon') return;
-      setTimeout(() => openCouponUseModal(), 300);
+      cachedCouponStoreName = getCouponStoreName();
+      setTimeout(() => {
+        openCouponUseModal();
+        // 모달을 띄운 직후 ?qr= / ?store= 파라미터 정리 (새로고침 중복 오픈 방지)
+        try {
+          const p2 = new URLSearchParams(window.location.search || '');
+          if (p2.has('qr') || p2.has('store')) {
+            p2.delete('qr');
+            p2.delete('store');
+            const qs = p2.toString();
+            if (window.history && typeof window.history.replaceState === 'function') {
+              window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || ''));
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }, 300);
     } catch {
       // ignore
     }
