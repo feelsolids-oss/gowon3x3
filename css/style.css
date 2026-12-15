@@ -13732,9 +13732,34 @@ body {
   font-size: 13px;
 }
 
-/* 20:9 초장형 화면(갤럭시 S 울트라 등) 세로 여백 균형 확장 */
-@media (min-height: 820px) {
-  .deck-canvas-card {
-    max-height: clamp(240px, calc(100dvh - 460px), 380px);
-  }
+/* 20:9 초장형 화면 및 모든 모바일에서 카페 메인 맵(.deck-canvas-card) 크기 대폭 확대 (스크롤 허용) */
+.deck-canvas-card {
+  width: 100%;
+  min-height: clamp(280px, 42dvh, 400px);
+  max-height: none !important;
+  height: auto !important;
+}
+
+.deck-canvas-card .cafe-canvas {
+  width: 100% !important;
+  height: auto !important;
+  min-height: clamp(280px, 42dvh, 400px);
+  max-height: none !important;
+  object-fit: cover;
+}
+
+/* 명예 전당 버튼 & 원두(+) 숫자 겹침 미세 보정 */
+.daily-mission-btn.hall-btn {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.res-beans-clickable {
+  padding-right: 6px !important;
+}
+
+.res-beans-clickable .res-plus-badge {
+  position: static !important;
+  margin-left: 2px;
+  flex-shrink: 0;
 }
