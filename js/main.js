@@ -6211,11 +6211,7 @@
         const verHtml = r && r.is_verified ? verifiedBadgeHtml(true) : '';
         let nameplateHtml = '';
         if (hasEntry) {
-          if (s.rank === 1) {
-            nameplateHtml = `<span class="mn-slot-l1">[1위] ${regionName}</span><span class="mn-slot-l2">${nick}${verHtml}</span>${targetPlace ? `<span class="mn-slot-place">📍 ${targetPlace}</span>` : ''}`;
-          } else {
-            nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] [${regionName}] ${nick}${verHtml}</span>${targetPlace ? `<span class="mn-slot-place">📍 ${targetPlace}</span>` : ''}`;
-          }
+          nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${regionName}</span><span class="mn-slot-l2">${nick}${verHtml}</span>${targetPlace ? `<span class="mn-slot-place">📍 ${targetPlace}</span>` : ''}`;
         } else {
           nameplateHtml = `<span class="mn-slot-l1">[${s.rank}위] ${isOffline ? '오프라인' : '도전자 모집'}</span>`;
         }
