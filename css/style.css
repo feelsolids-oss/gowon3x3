@@ -14942,3 +14942,238 @@ body[data-season] .board-viewport:not(.is-fever) {
   line-height: 1.45;
   color: #6b4e37;
 }
+
+/* v124: 진안고원 명소·특산물 도감 (로비 배너 & 모달) */
+.jinan-enc-banner {
+  background: linear-gradient(135deg, #f3faf3 0%, #e4f5e7 100%) !important;
+  border-color: #2e7d47 !important;
+}
+.jinan-enc-banner .monthly-banner-dday {
+  background: #2e7d47;
+  color: #fff;
+}
+.jinan-enc-banner .monthly-banner-dday.has-unclaimed {
+  background: #d9480f;
+  animation: pulseSoft 1.6s infinite;
+}
+
+.jinan-enc-sheet {
+  max-width: 520px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: #fdf8f0;
+}
+.jinan-enc-head {
+  flex-shrink: 0;
+  align-items: flex-start;
+  padding-bottom: 8px;
+}
+.jinan-enc-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #2e7d47;
+  margin-bottom: 2px;
+}
+.jinan-enc-progress-box {
+  flex-shrink: 0;
+  background: #fff;
+  border: 2px solid #e3d2b8;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.jinan-enc-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #4a3123;
+  margin-bottom: 6px;
+}
+.jinan-enc-unclaimed {
+  background: #fff0e6;
+  color: #d9480f;
+  border: 1.5px solid #f76707;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 900;
+}
+.jinan-enc-bar-track {
+  width: 100%;
+  height: 10px;
+  background: #efe3cf;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.jinan-enc-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #40c057 0%, #2b8a3e 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.jinan-enc-filters {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+}
+.jinan-enc-tab {
+  flex: 1 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 2px solid #cbb69a;
+  background: #fff;
+  color: #5c3a21;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.jinan-enc-tab.is-active {
+  background: #2e7d47;
+  border-color: #1f5c33;
+  color: #fff;
+}
+.jinan-enc-grid {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 2px 2px 8px;
+}
+@media (max-width: 360px) {
+  .jinan-enc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.jinan-enc-card {
+  background: #fff;
+  border: 2px solid #dfd0b8;
+  border-radius: 16px;
+  padding: 11px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jinan-enc-card.is-locked {
+  background: #f6f0e6;
+  border-style: dashed;
+  opacity: 0.85;
+}
+.jinan-enc-card.is-claimable {
+  border-color: #f08c00;
+  box-shadow: 0 0 0 2px rgba(240, 140, 0, 0.22);
+}
+.jinan-enc-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jinan-enc-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid #cbb69a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.jinan-enc-icon svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+.jinan-enc-card.is-locked .jinan-enc-icon svg {
+  filter: grayscale(1) brightness(0.45);
+  opacity: 0.55;
+}
+.jinan-enc-meta {
+  min-width: 0;
+  flex: 1;
+}
+.jinan-enc-town {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2e7d47;
+  background: #ebfbee;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-bottom: 2px;
+}
+.jinan-enc-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #3b2314;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+.jinan-enc-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b6f52;
+}
+.jinan-enc-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #5c3a21;
+  word-break: keep-all;
+  flex: 1;
+}
+.jinan-enc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+.jinan-enc-claim-btn {
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 2px solid #5c2b00;
+  background: linear-gradient(180deg, #ffe066 0%, #f59f00 100%);
+  color: #3b200d;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.jinan-enc-map-link {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #2e7d47;
+  background: #f3faf3;
+  color: #1f5c33;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.jinan-enc-footer {
+  flex-shrink: 0;
+  padding-top: 8px;
+  border-top: 1.5px solid #e9dcc6;
+  text-align: center;
+}
+.jinan-enc-portal-link {
+  display: inline-block;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: #2e7d47;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 900;
+  text-decoration: none;
+}

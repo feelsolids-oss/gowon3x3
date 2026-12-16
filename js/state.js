@@ -290,6 +290,9 @@
       // 카페 레벨업 축하 감지 및 레벨별 1회성 보상 수령 기록 (레벨 자체는 분위기에서 파생)
       lastSeenCafeLevel: 1,
       claimedCafeLevelRewards: {},
+      // 진안고원 명소·특산물 도감 (타일 매칭 누적 횟수 & 1회 발견 보상 수령 기록)
+      tileMatchCounts: {},
+      claimedJinanCards: {},
       // 나만의 아바타 꾸미기 클라우드 미러 스냅샷 (주 저장소는 localStorage 'gowon_avatar_state')
       avatarState: null,
       // 설정 & 오프라인 수익
@@ -794,6 +797,19 @@
       state.claimedCafeLevelRewards = {};
       Object.keys(rawClaimedLv).forEach((k) => {
         if (rawClaimedLv[k]) state.claimedCafeLevelRewards[k] = true;
+      });
+      const rawTileMatches =
+        parsed.tileMatchCounts && typeof parsed.tileMatchCounts === 'object' ? parsed.tileMatchCounts : {};
+      state.tileMatchCounts = {};
+      Object.keys(rawTileMatches).forEach((k) => {
+        const n = Math.max(0, Math.floor(Number(rawTileMatches[k]) || 0));
+        if (n > 0) state.tileMatchCounts[k] = n;
+      });
+      const rawClaimedJinan =
+        parsed.claimedJinanCards && typeof parsed.claimedJinanCards === 'object' ? parsed.claimedJinanCards : {};
+      state.claimedJinanCards = {};
+      Object.keys(rawClaimedJinan).forEach((k) => {
+        if (rawClaimedJinan[k]) state.claimedJinanCards[k] = true;
       });
       const parsedSeenLv = Math.floor(Number(parsed.lastSeenCafeLevel));
       if (Number.isFinite(parsedSeenLv) && parsedSeenLv >= 1) {
@@ -5306,6 +5322,63 @@
       state.claimedCafeLevelRewards[lv] = true;
       save({ immediate: true });
       return { ok: true, level: lv, reward: rw };
+    },
+    recordTileMatch(tileId) {
+      if (!tileId) return { newlyDiscovered: false, count: 0 };
+      if (!state.tileMatchCounts || typeof state.tileMatchCounts !== 'object') {
+        state.tileMatchCounts = {};
+      }
+      const prev = Math.max(0, Math.floor(Number(state.tileMatchCounts[tileId]) || 0));
+      const next = prev + 1;
+      state.tileMatchCounts[tileId] = next;
+      const encMap = global.CBConfig && global.CBConfig.JINAN_ENCYCLOPEDIA_MAP ? global.CBConfig.JINAN_ENCYCLOPEDIA_MAP : {};
+      const entry = encMap[tileId] || null;
+      const newlyDiscovered = Boolean(entry && prev === 0);
+      save();
+      return { newlyDiscovered, count: next, entry };
+    },
+    getJinanEncyclopediaStatus() {
+      const list = (global.CBConfig && global.CBConfig.JINAN_ENCYCLOPEDIA) || [];
+      const counts = state.tileMatchCounts && typeof state.tileMatchCounts === 'object' ? state.tileMatchCounts : {};
+      const claimed = state.claimedJinanCards && typeof state.claimedJinanCards === 'object' ? state.claimedJinanCards : {};
+      let discoveredCount = 0;
+      let unclaimedCount = 0;
+      const items = list.map((entry) => {
+        const matchCount = Math.max(0, Math.floor(Number(counts[entry.id]) || 0));
+        const unlocked = matchCount > 0;
+        const rewardClaimed = Boolean(claimed[entry.id]);
+        if (unlocked) discoveredCount += 1;
+        if (unlocked && !rewardClaimed) unclaimedCount += 1;
+        return { ...entry, matchCount, unlocked, rewardClaimed };
+      });
+      return {
+        totalCount: list.length,
+        discoveredCount,
+        unclaimedCount,
+        items
+      };
+    },
+    claimJinanEncyclopediaReward(entryId) {
+      const encMap = global.CBConfig && global.CBConfig.JINAN_ENCYCLOPEDIA_MAP ? global.CBConfig.JINAN_ENCYCLOPEDIA_MAP : {};
+      const entry = encMap[entryId];
+      if (!entry) return { ok: false, reason: '도감 항목을 찾을 수 없습니다.' };
+      const counts = state.tileMatchCounts || {};
+      if ((Number(counts[entryId]) || 0) <= 0) {
+        return { ok: false, reason: '사천성에서 먼저 해당 패를 맞춰 발견해 주세요!' };
+      }
+      if (!state.claimedJinanCards || typeof state.claimedJinanCards !== 'object') {
+        state.claimedJinanCards = {};
+      }
+      if (state.claimedJinanCards[entryId]) {
+        return { ok: false, alreadyClaimed: true, reason: '이미 발견 보상을 수령했습니다.' };
+      }
+      const beans = Number(entry.rewardBeans) || 50;
+      const gold = Number(entry.rewardGold) || 2500;
+      state.beans = (Number(state.beans) || 0) + beans;
+      state.gold = (Number(state.gold) || 0) + gold;
+      state.claimedJinanCards[entryId] = true;
+      save({ immediate: true });
+      return { ok: true, entry, beans, gold };
     },
     ensureWeeklyRecord,
     getDeviceUuid,

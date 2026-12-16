@@ -30,7 +30,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20261215x" />
+  <link rel="stylesheet" href="css/style.css?v=20261216a" />
 </head>
 <body class="is-title-open">
   <!-- ==================== 풀스크린 오프닝 타이틀(로비) 화면 ==================== -->
@@ -335,6 +335,15 @@
               <small id="attendanceBannerSub">사천성 1판 클리어하면 오늘의 도장!</small>
             </span>
             <span id="attendanceBannerPill" class="monthly-banner-dday">0/7</span>
+          </button>
+
+          <button id="openJinanEncyclopediaBtn" class="monthly-banner jinan-enc-banner" type="button">
+            <span class="monthly-banner-emoji">📖</span>
+            <span class="monthly-banner-text">
+              <strong>진안고원 명소·특산물 도감</strong>
+              <small id="jinanEncBannerSub">사천성 패를 맞춰 11개 읍·면 이야기 &amp; 보상 해금!</small>
+            </span>
+            <span id="jinanEncBannerPill" class="monthly-banner-dday">0/15</span>
           </button>
 
           <section id="highlandLoungeBar" class="highland-lounge-bar" aria-label="고원 실시간 라운지">
@@ -2346,6 +2355,42 @@
     </div>
   </div>
 
+  <!-- ==================== 모달 9-I: 📖 진안고원 명소·특산물 도감 (11개 읍·면 로컬 스토리텔링) ==================== -->
+  <div id="jinanEncyclopediaModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="jinanEncTitle">
+    <div class="modal-sheet jinan-enc-sheet">
+      <div class="modal-head jinan-enc-head">
+        <div>
+          <span class="jinan-enc-eyebrow">🌿 전북 진안군 11개 읍·면 로컬 가이드</span>
+          <h2 id="jinanEncTitle">📖 진안고원 명소·특산물 도감</h2>
+        </div>
+        <button id="jinanEncCloseBtn" class="modal-close" type="button" aria-label="진안 도감 닫기">✕</button>
+      </div>
+
+      <div class="jinan-enc-progress-box">
+        <div class="jinan-enc-progress-top">
+          <span id="jinanEncProgressText">발견한 진안 이야기 <strong>0 / 15</strong></span>
+          <span id="jinanEncUnclaimedPill" class="jinan-enc-unclaimed hidden">🎁 미수령 보상 0건</span>
+        </div>
+        <div class="jinan-enc-bar-track"><div id="jinanEncBarFill" class="jinan-enc-bar-fill" style="width:0%"></div></div>
+      </div>
+
+      <div id="jinanEncFilterRow" class="jinan-enc-filters" role="tablist" aria-label="도감 카테고리">
+        <button type="button" class="jinan-enc-tab is-active" data-enc-cat="all">전체</button>
+        <button type="button" class="jinan-enc-tab" data-enc-cat="landmark">🏔️ 명소</button>
+        <button type="button" class="jinan-enc-tab" data-enc-cat="specialty">🍠 특산물</button>
+        <button type="button" class="jinan-enc-tab" data-enc-cat="mascot">🐴 마스코트</button>
+      </div>
+
+      <div id="jinanEncGrid" class="jinan-enc-grid"></div>
+
+      <div class="jinan-enc-footer">
+        <a href="https://tour.jinan.go.kr" target="_blank" rel="noopener noreferrer" class="jinan-enc-portal-link">
+          🏛️ 진안군 문화관광 공식 안내 바로가기 ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 모달 9-E: 🧥 나만의 아바타 꾸미기 & 파트너 펫 (5레이어 + 8색 헤어 염색) ==================== -->
   <div id="avatarCustomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
     <div class="modal-sheet avatar-boutique-sheet">
@@ -2459,22 +2504,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- 명확히 분리된 16개 JS 모듈 -->
-  <script src="js/config.js?v=20261215r"></script>
+  <script src="js/config.js?v=20261216a"></script>
   <script src="js/svgAssets.js?v=20261209d"></script>
   <script src="js/qr.js?v=20261204b"></script>
   <script src="js/audio.js?v=20261215r"></script>
   <script src="js/seasonTheme.js?v=20261215t"></script>
-  <script src="js/state.js?v=20261215u"></script>
+  <script src="js/state.js?v=20261216a"></script>
   <script src="js/avatarConfig.js?v=20261215k"></script>
   <script src="js/avatarRenderer.js?v=20261215e"></script>
   <script src="js/ranking.js?v=20261215y"></script>
   <script src="js/lounge.js?v=20261215o"></script>
-  <script src="js/puzzle.js?v=20261215u"></script>
+  <script src="js/puzzle.js?v=20261216a"></script>
   <script src="js/landmarks.js?v=20261204q"></script>
   <script src="js/cafe.js?v=20261215l"></script>
   <script src="js/interior.js?v=20261214b"></script>
   <script src="js/franchise.js?v=20261214b"></script>
   <script src="js/events.js?v=20261213a"></script>
-  <script src="js/main.js?v=20261215y"></script>
+  <script src="js/main.js?v=20261216a"></script>
 </body>
 </html>

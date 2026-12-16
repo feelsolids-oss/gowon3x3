@@ -282,6 +282,191 @@
 
   const TILE_MAP = Object.fromEntries(TILE_THEMES.map((t) => [t.id, t]));
 
+  // 진안고원 명소·특산물·마스코트 도감 (진안군 11개 읍·면 전역 커버)
+  const JINAN_ENCYCLOPEDIA = [
+    {
+      id: 'maisan',
+      title: '마이산',
+      category: 'landmark',
+      categoryLabel: '명소',
+      town: '진안읍·마령면',
+      tagline: '두 봉우리가 말의 귀를 닮은 세계 유일의 역고드름·돌탑 명산',
+      detail: '암마이봉과 숫마이봉이 나란히 솟아 있으며, 탑사의 80여 개 돌탑과 신비로운 겨울 역고드름으로 유명한 진안의 상징입니다.',
+      mapQuery: '전북 진안군 마이산도립공원',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'yongdam',
+      title: '용담호',
+      category: 'landmark',
+      categoryLabel: '명소',
+      town: '용담면·상전면·안천면',
+      tagline: '물안개와 윤슬이 어우러지는 진안고원의 푸른 호수 드라이브 명소',
+      detail: '금강 상류를 품은 청정 인공호수로, 호수를 따라 이어지는 드라이브 코스와 용담호 사진문화관이 사계절 여행객을 반깁니다.',
+      mapQuery: '전북 진안군 용담호',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'unilam',
+      title: '운일암반일암',
+      category: 'landmark',
+      categoryLabel: '명소',
+      town: '주천면',
+      tagline: '깎아지른 기암절벽과 맑은 계곡물이 흐르는 여름 최고의 힐링 피서지',
+      detail: '구름만 날아들고 하루 중 반나절만 해가 비친다 하여 이름 붙은 대불천 계곡으로, 구름다리와 기암괴석이 장관을 이룹니다.',
+      mapQuery: '전북 진안군 운일암반일암',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'bugwi_meta',
+      title: '부귀 메타세쿼이아길',
+      category: 'landmark',
+      categoryLabel: '명소',
+      town: '부귀면',
+      tagline: '사계절 영화·CF 촬영지로 사랑받는 초록빛 숲 터널 드라이브 코스',
+      detail: '모래재로 이어지는 약 1.5km 구간의 메타세쿼이아 가로수길로, 봄 신록부터 가을 단풍·겨울 설경까지 빼어난 풍경을 자랑합니다.',
+      mapQuery: '전북 진안군 부귀 메타세쿼이아길',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'jinan_cherry',
+      title: '진안 마이산 벚꽃길',
+      category: 'landmark',
+      categoryLabel: '명소',
+      town: '진안읍·마령면',
+      tagline: '남부보다 늦게 피어 4월 중순까지 흩날리는 고원의 꽃비 명소',
+      detail: '진안고원의 서늘한 기후 덕분에 전국에서 가장 늦게 만개하는 벚꽃 터널로, 마이산 남부주차장에서 탑사까지 장관이 펼쳐집니다.',
+      mapQuery: '전북 진안군 마이산 남부 벚꽃길',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'hongsam',
+      title: '진안홍삼',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '진안읍',
+      tagline: '대한민국 유일 홍삼특구 진안고원에서 자란 명품 6년근 홍삼',
+      detail: '해발 400m 청정 고원의 큰 일교차 속에서 자라 사포닌 함량이 풍부하며, 매년 가을 진안홍삼축제가 열립니다.',
+      mapQuery: '전북 진안군 진안홍삼스파',
+      rewardBeans: 60,
+      rewardGold: 3000
+    },
+    {
+      id: 'apple',
+      title: '진안 고원사과',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '백운면·동향면',
+      tagline: '일교차가 큰 해발 400m 고원에서 키워 아삭하고 당도가 뛰어난 사과',
+      detail: '섬진강 발원지 데미샘 자락의 맑은 물과 풍부한 일조량 덕분에 과육이 단단하고 꿀이 꽉 찬 진안의 대표 과일입니다.',
+      mapQuery: '전북 진안군 백운면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'heukdwaeji',
+      title: '마이돈 흑돼지',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '진안읍·성수면',
+      tagline: '청정 진안고원에서 자라 쫄깃하고 깊은 풍미를 자랑하는 대표 먹거리',
+      detail: '진안고원의 깨끗한 자연환경에서 사육해 육질이 탄탄하고 고소한 맛이 일품인 진안의 대표 별미입니다.',
+      mapQuery: '전북 진안군 진안고원시장',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'croissant',
+      title: '마령고구마',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '마령면',
+      tagline: '황토밭과 큰 일교차가 빚어낸 달콤하고 포슬포슬한 진안의 명물',
+      detail: '배수가 잘되는 마령면 황토밭에서 재배해 겨울철 군고구마로 구우면 꿀처럼 달콤한 풍미가 가득 퍼집니다.',
+      mapQuery: '전북 진안군 마령면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'gotgam',
+      title: '정천곶감',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '정천면',
+      tagline: '차가운 고원 바람으로 말려 쫀득하고 깊은 단맛이 살아있는 별미',
+      detail: '용담호 인근 정천면의 청량한 겨울 바람에 자연 건조해 부드럽고 쫀득한 식감을 자랑하는 전통 특산물입니다.',
+      mapQuery: '전북 진안군 정천면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'americano',
+      title: '주천표고',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '주천면',
+      tagline: '운장산 자락 맑은 공기와 참나무에서 자라 향이 진한 표고버섯',
+      detail: '큰 일교차 덕분에 갓이 두껍고 쫄깃하며 은은한 숲 향기가 진하게 살아있어 전국 미식가들이 찾는 특산물입니다.',
+      mapQuery: '전북 진안군 주천면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'omija',
+      title: '안천포도',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '안천면',
+      tagline: '용담호 인근 청정 고원에서 재배해 알이 굵고 새콤달콤한 명품 포도',
+      detail: '낮에는 따사로운 햇볕, 밤에는 선선한 고원 바람을 맞고 자라 당도와 향이 뛰어난 여름철 인기 특산물입니다.',
+      mapQuery: '전북 진안군 안천면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'hipmangi',
+      title: '성수막걸리',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '성수면',
+      tagline: '맑은 고원 암반수와 전통 방식으로 빚어 깔끔하고 부드러운 진안의 맛',
+      detail: '성수면의 깨끗한 물과 정성으로 빚어내 목넘김이 산뜻하고 구수한 진안의 대표 전통주입니다.',
+      mapQuery: '전북 진안군 성수면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'coffee_vroom',
+      title: '동향수박',
+      category: 'specialty',
+      categoryLabel: '특산물',
+      town: '동향면',
+      tagline: '진안 고원의 서늘한 밤기온 덕분에 아삭함과 당도가 일품인 여름 수박',
+      detail: '해발 고도가 높은 동향면에서 재배해 과육이 아삭하고 당도가 높아 매년 여름 동향수박축제로도 사랑받습니다.',
+      mapQuery: '전북 진안군 동향면',
+      rewardBeans: 50,
+      rewardGold: 2500
+    },
+    {
+      id: 'ppamangi',
+      title: '진안군 마스코트 빠망이',
+      category: 'mascot',
+      categoryLabel: '마스코트',
+      town: '진안군 전역',
+      tagline: '마이산의 정기를 품고 진안을 알리는 활기찬 홍보대사',
+      detail: '말의 귀를 닮은 마이산 전설에서 태어난 진안군 캐릭터로, 진안의 명소와 축제를 즐겁게 안내합니다.',
+      mapQuery: '전북 진안군청',
+      rewardBeans: 70,
+      rewardGold: 3500
+    }
+  ];
+  const JINAN_ENCYCLOPEDIA_MAP = Object.fromEntries(JINAN_ENCYCLOPEDIA.map((item) => [item.id, item]));
+
   // 1~10단계 전 세대(어린이 ~ 70대 이상) 맞춤형 초반 밸런스 테이블 (전체 타일 수 행×열은 항상 짝수 유지)
   //  - Stage 1~3: 제한 시간 없음(noTimer) / Stage 4: 120초 + 매칭 성공 시마다 +5초 회복 / Stage 5: 6×8 표준 진입
   //  - earlyBigTiles: 보드 행·열이 작은 초반 스테이지는 화면 폭에 비례해 패·일러스트·글씨를 크게 확대
@@ -3009,6 +3194,8 @@
     getKstMonthDayInfo,
     MONTHLY_EVENT_CONFIG,
     COFFEE_VROOM_DISPATCH_LOGS,
+    JINAN_ENCYCLOPEDIA,
+    JINAN_ENCYCLOPEDIA_MAP,
     getStageSpec
   };
 })(window);

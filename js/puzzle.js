@@ -1157,6 +1157,14 @@
           }
         }
 
+        // 진안고원 명소·특산물 도감 해금 및 누적 매칭 카운트
+        if (State.recordTileMatch) {
+          const mRes = State.recordTileMatch(tile1.id);
+          if (mRes && mRes.newlyDiscovered && mRes.entry && this.callbacks.onToast) {
+            this.callbacks.onToast(`📖 새 진안 도감 발견! [${mRes.entry.title}] — 도감에서 보상을 받으세요!`);
+          }
+        }
+
         // 황금 타일 쌍 보너스 (+200G & 오픈런 +3초 & 코인 분수 연출)
         const isGoldenPair = Boolean(tile1.isGolden && clickedTile.isGolden);
         const isCapsulePair = Boolean(tile1.isCapsule && clickedTile.isCapsule);

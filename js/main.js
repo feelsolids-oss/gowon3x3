@@ -420,6 +420,7 @@
     Events.syncUrgentOrderUI();
     syncEarlyLobbyUI();
     syncAttendanceBanner();
+    syncJinanEncyclopediaBanner();
     applyProgressiveDisclosure(!inTitleScreen);
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션(+가이드 목표) 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
@@ -5965,6 +5966,147 @@
     }
   }
 
+  // ==================== 📖 진안고원 명소·특산물 도감 (11개 읍·면 로컬 스토리텔링) ====================
+  let jinanEncFilter = 'all';
+
+  function syncJinanEncyclopediaBanner() {
+    const pill = $('jinanEncBannerPill');
+    const sub = $('jinanEncBannerSub');
+    if (!pill || !State.getJinanEncyclopediaStatus) return;
+    const stEnc = State.getJinanEncyclopediaStatus();
+    if (stEnc.unclaimedCount > 0) {
+      pill.textContent = `🎁 ${stEnc.unclaimedCount}건`;
+      pill.classList.add('has-unclaimed');
+      if (sub) sub.textContent = `새로 발견한 진안 이야기 ${stEnc.unclaimedCount}건의 보상을 받으세요!`;
+    } else {
+      pill.textContent = `${stEnc.discoveredCount}/${stEnc.totalCount}`;
+      pill.classList.remove('has-unclaimed');
+      if (sub) {
+        sub.textContent =
+          stEnc.discoveredCount >= stEnc.totalCount
+            ? '진안군 11개 읍·면 명소·특산물 도감 올클리어 완료!'
+            : '사천성 패를 맞춰 11개 읍·면 이야기 & 보상 해금!';
+      }
+    }
+  }
+
+  function renderJinanEncyclopediaModal() {
+    if (!State.getJinanEncyclopediaStatus) return;
+    const stEnc = State.getJinanEncyclopediaStatus();
+    const pct = stEnc.totalCount > 0 ? Math.round((stEnc.discoveredCount / stEnc.totalCount) * 100) : 0;
+    if ($('jinanEncProgressText')) {
+      $('jinanEncProgressText').innerHTML = `발견한 진안 이야기 <strong>${stEnc.discoveredCount} / ${stEnc.totalCount}</strong> (${pct}%)`;
+    }
+    if ($('jinanEncBarFill')) $('jinanEncBarFill').style.width = `${pct}%`;
+    const unc = $('jinanEncUnclaimedPill');
+    if (unc) {
+      if (stEnc.unclaimedCount > 0) {
+        unc.textContent = `🎁 미수령 보상 ${stEnc.unclaimedCount}건`;
+        unc.classList.remove('hidden');
+      } else {
+        unc.classList.add('hidden');
+      }
+    }
+
+    const grid = $('jinanEncGrid');
+    if (!grid) return;
+    const tileMap = CBConfig.TILE_MAP || {};
+    const filtered =
+      jinanEncFilter === 'all'
+        ? stEnc.items
+        : stEnc.items.filter((it) => it.category === jinanEncFilter);
+
+    grid.innerHTML = filtered
+      .map((item) => {
+        const tile = tileMap[item.id] || { bg: '#FFF7E8', border: '#C9B393', svg: '🌿' };
+        const isClaimable = item.unlocked && !item.rewardClaimed;
+        const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(item.mapQuery || ('전북 진안군 ' + item.title))}`;
+        const cardCls = `jinan-enc-card${item.unlocked ? '' : ' is-locked'}${isClaimable ? ' is-claimable' : ''}`;
+        const descHtml = item.unlocked
+          ? `<p class="jinan-enc-desc">${escapeHtml(item.detail || item.tagline)}</p>`
+          : `<p class="jinan-enc-desc">사천성에서 <strong>${escapeHtml(item.title)}</strong> 패를 1쌍 맞추면 진안 이야기와 보상이 열립니다!</p>`;
+        const actionHtml = item.unlocked
+          ? `<div class="jinan-enc-actions">
+              ${
+                isClaimable
+                  ? `<button type="button" class="jinan-enc-claim-btn" data-enc-claim="${escapeHtml(item.id)}">🎁 발견 보상 받기 (🫘+${item.rewardBeans} · 🪙+${item.rewardGold.toLocaleString()}G)</button>`
+                  : ''
+              }
+              <a class="jinan-enc-map-link" href="${mapUrl}" target="_blank" rel="noopener noreferrer">📍 네이버 지도에서 보기 ↗</a>
+            </div>`
+          : '';
+
+        return `<article class="${cardCls}">
+          <div class="jinan-enc-card-top">
+            <div class="jinan-enc-icon" style="background:${tile.bg};border-color:${tile.border}">${tile.svg || '🌿'}</div>
+            <div class="jinan-enc-meta">
+              <span class="jinan-enc-town">${escapeHtml(item.town)}</span>
+              <h3 class="jinan-enc-title">${item.unlocked ? escapeHtml(item.title) : '???'}</h3>
+              <div class="jinan-enc-count">${item.unlocked ? `누적 ${item.matchCount.toLocaleString()}쌍 매칭` : `${escapeHtml(item.categoryLabel)} · 미발견`}</div>
+            </div>
+          </div>
+          ${descHtml}
+          ${actionHtml}
+        </article>`;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-enc-claim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-enc-claim');
+        if (!id || !State.claimJinanEncyclopediaReward) return;
+        const res = State.claimJinanEncyclopediaReward(id);
+        if (res && res.ok) {
+          AudioFX.coin();
+          flyRewards(res.beans, res.gold);
+          syncHud();
+          syncJinanEncyclopediaBanner();
+          renderJinanEncyclopediaModal();
+          if (Account) Account.scheduleAutoSave();
+          showToast(`📖 [${res.entry.title}] 도감 발견 보상! 🫘 +${res.beans} · 🪙 +${res.gold.toLocaleString()}G`);
+        } else {
+          AudioFX.wrong();
+          showToast((res && res.reason) || '보상을 수령할 수 없습니다.');
+        }
+      });
+    });
+  }
+
+  function openJinanEncyclopediaModal() {
+    renderJinanEncyclopediaModal();
+    openModal('jinanEncyclopediaModal');
+  }
+
+  function bindJinanEncyclopedia() {
+    const openBtn = $('openJinanEncyclopediaBtn');
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        AudioFX.click();
+        openJinanEncyclopediaModal();
+      });
+    }
+    const closeBtn = $('jinanEncCloseBtn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        AudioFX.click();
+        closeModal('jinanEncyclopediaModal');
+      });
+    }
+    const filterRow = $('jinanEncFilterRow');
+    if (filterRow) {
+      filterRow.querySelectorAll('[data-enc-cat]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          AudioFX.click();
+          jinanEncFilter = tab.getAttribute('data-enc-cat') || 'all';
+          filterRow.querySelectorAll('[data-enc-cat]').forEach((t) => {
+            t.classList.toggle('is-active', t === tab);
+          });
+          renderJinanEncyclopediaModal();
+        });
+      });
+    }
+  }
+
   function bindMonthlyForm() {
     const openBtn = $('monthlyOpenDispatchModalBtn');
     if (openBtn) {
@@ -8561,6 +8703,7 @@
     bindEvents();
     bindEarlyPopups();
     bindAttendanceAndCoupon();
+    bindJinanEncyclopedia();
     if (Interior && Interior.init) {
       Interior.init($('interiorRoomCanvas'), {
         onEmptyPinTap: (eqId, def) => {
