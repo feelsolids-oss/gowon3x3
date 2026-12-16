@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>진안 빠망이 맞고 🎴 - 정통 시니어 큰글씨 화투</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+      background: #09130E;
+      color: #FAF3E0;
+      overflow: hidden;
+    }
+
+    /* 스마트폰 세로 비율 프레임 (PC에서는 중앙 스마트폰 베젤, 모바일에서는 꽉 찬 화면) */
+    .phone-viewport {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      margin: 0 auto;
+      background: #14281D;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    @media (min-width: 500px) {
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 0;
+      }
+      .phone-viewport {
+        height: min(96dvh, 896px);
+        border-radius: 34px;
+        border: 7px solid #2B1B10;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 0 2px #6B4423;
+      }
+    }
+
+    /* 전통 초록 모포(담요) 질감 (#1B4332) */
+    .hwatu-blanket {
+      background-color: #1B4332;
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(45, 106, 79, 0.45) 0%, rgba(27, 67, 50, 0.92) 62%, rgba(15, 41, 30, 1) 100%),
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 2px, transparent 2px, transparent 6px);
+      border-top: 4px solid #4A2C14;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 정통 한국 화투패 (2:3 세로 비율, 두꺼운 적색 테두리 #C82828, 한지 배경 #FAF3E0) */
+    .hwatu-tile {
+      position: relative;
+      aspect-ratio: 2 / 3;
+      background: #FAF3E0;
+      border: 3px solid #C82828;
+      border-radius: 7px;
+      box-shadow:
+        0 3px 0 #5E1111,
+        0 5px 10px rgba(0, 0, 0, 0.48),
+        inset 0 0 0 1px #18120E;
+      overflow: hidden;
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease;
+    }
+
+    /* 화투 뒷면 (전통 다홍색 플라스틱 패) */
+    .hwatu-back {
+      aspect-ratio: 2 / 3;
+      background:
+        radial-gradient(circle at 35% 30%, #DC2F2F 0%, #B71C1C 65%, #7F1010 100%);
+      border: 2.5px solid #5A0B0B;
+      border-radius: 6px;
+      box-shadow: 0 2.5px 0 #380606, 0 4px 8px rgba(0, 0, 0, 0.45);
+      position: relative;
+    }
+    .hwatu-back::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border: 1px solid rgba(250, 243, 224, 0.32);
+      border-radius: 3px;
+    }
+
+    /* 스마트폰 한 화면에 쏙 들어오는 2:3 세로 화투 사이즈 */
+    .tile-floor {
+      width: 60px;
+      height: 90px;
+    }
+    .tile-hand {
+      width: 68px;
+      height: 102px;
+    }
+    .tile-shelf {
+      width: 34px;
+      height: 51px;
+      border-width: 2px;
+      border-radius: 4px;
+      box-shadow: 0 1.5px 0 #5E1111;
+    }
+    .tile-ai-mini {
+      width: 24px;
+      height: 36px;
+      border-width: 1.5px;
+      border-radius: 3px;
+      box-shadow: 0 1px 0 #5E1111;
+    }
+    .tile-modal {
+      width: 104px;
+      height: 156px;
+      border-width: 4px;
+    }
+
+    @media (min-height: 820px) and (min-width: 390px) {
+      .tile-floor {
+        width: 64px;
+        height: 96px;
+      }
+      .tile-hand {
+        width: 72px;
+        height: 108px;
+      }
+      .tile-shelf {
+        width: 38px;
+        height: 57px;
+      }
+    }
+
+    /* 내 손패 터치/호버 반응 */
+    .hand-tap-btn {
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    .hand-tap-btn:hover .hwatu-tile,
+    .hand-tap-btn:focus-visible .hwatu-tile {
+      transform: translateY(-10px) scale(1.06);
+      box-shadow:
+        0 10px 0 #5E1111,
+        0 0 0 4px #FACC15,
+        0 16px 26px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+    }
+    .hand-tap-btn:active .hwatu-tile {
+      transform: translateY(-2px) scale(1.02);
+    }
+
+    /* 화투 찰싹! 타격 강조 */
+    @keyframes slapHighlight {
+      0%, 100% {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 4px #FACC15, 0 0 24px 8px rgba(250, 204, 21, 0.85);
+      }
+      50% {
+        transform: scale(1.13);
+        box-shadow: 0 0 0 7px #FEF08A, 0 0 34px 12px rgba(250, 204, 21, 1);
+      }
+    }
+    .slap-match-glow {
+      animation: slapHighlight 0.5s ease-in-out infinite;
+      z-index: 30 !important;
+    }
+
+    /* 힌트 반짝임 */
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 4px #FACC15, 0 8px 20px rgba(250, 204, 21, 0.8);
+      }
+      50% {
+        transform: translateY(-8px) scale(1.05);
+        box-shadow: 0 0 0 7px #FEF08A, 0 12px 28px rgba(250, 204, 21, 1);
+      }
+    }
+    .hint-glow {
+      animation: hintPulse 0.85s ease-in-out infinite;
+      z-index: 25;
+    }
+
+    /* 가운데 더미 입체 스택 */
+    .center-pile-stack {
+      box-shadow:
+        -3px 3px 0 #7F1010,
+        -6px 6px 0 #4A0707,
+        -9px 9px 0 #2B0404,
+        0 10px 22px rgba(0, 0, 0, 0.65);
+    }
+
+    /* 대형 판정 배너 팝업 (쪽! / 뻑! / 따닥! / 고도리! / 홍단!) */
+    @keyframes bannerSlam {
+      0% { transform: translate(-50%, -50%) scale(0.3) rotate(-5deg); opacity: 0; }
+      55% { transform: translate(-50%, -50%) scale(1.1) rotate(1.5deg); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+    }
+    .banner-slam {
+      animation: bannerSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 빠망이 승리 춤 */
+    @keyframes ppamangDance {
+      0%, 100% { transform: translateY(0) rotate(-5deg); }
+      50% { transform: translateY(-12px) rotate(5deg); }
+    }
+    .ppamang-dance {
+      animation: ppamangDance 0.8s ease-in-out infinite;
+    }
+
+    .btn-3d {
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
+      transition: transform 0.1s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-[#09130E]">
+
+  <!-- 스마트폰 세로 화면 컨테이너 (440px 고정 비율, 스크롤 없이 한 화면 완결) -->
+  <div class="phone-viewport">
+
+    <!-- ========================================================= -->
+    <!-- 상단 스마트폰 컴팩트 헤더: 타이틀 / 점수 / 소리 / 규칙 -->
+    <!-- ========================================================= -->
+    <header class="bg-[#23150B] border-b-3 border-[#8C5828] px-2.5 py-2 shrink-0">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <div id="headerMascot" class="w-10 h-10 rounded-lg bg-[#FAF3E0] border-2 border-[#C82828] flex items-center justify-center shrink-0 overflow-hidden"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-black text-[#FDE047] tracking-tight leading-none truncate">
+                진안 빠망이 맞고 🎴
+              </h1>
+            </div>
+            <div class="mt-1 flex items-center gap-1 text-[11px] font-extrabold truncate">
+              <button type="button" onclick="cycleMyTown()" class="bg-[#1B4332] text-[#FAF3E0] px-1.5 py-0.5 rounded border border-emerald-400 cursor-pointer">
+                📍<strong id="myTownLabel" class="text-[#FDE047]">진안읍</strong>
+              </button>
+              <span class="text-amber-400 font-black">vs</span>
+              <span class="text-amber-100 truncate"><strong id="aiTownLabel" class="text-[#FDE047]">백운면 이장님</strong></span>
+              <span class="text-amber-300 ml-0.5">☕<strong id="beansCountLabel">3,000</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측 소리 & 규칙 버튼 -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="soundBtn" type="button" onclick="toggleSound()" title="소리 켜기/끄기"
+            class="btn-3d h-10 px-2.5 rounded-xl bg-[#FACC15] text-[#18120E] border-2 border-white font-black text-xs flex items-center gap-1 cursor-pointer">
+            <span id="soundIconSlot" class="inline-flex"><i data-lucide="volume-2" class="w-4 h-4 stroke-[2.75]"></i></span>
+            <span id="soundTextLabel">소리</span>
+          </button>
+          <button type="button" onclick="openHelpModal()"
+            class="btn-3d h-10 px-2.5 rounded-xl bg-[#FAF3E0] text-[#18120E] border-2 border-[#C82828] font-black text-xs flex items-center gap-1 cursor-pointer">
+            <span>규칙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- 메인 화투 담요 보드 (#1B4332 초록 모포 - 스마트폰 4구역) -->
+    <!-- ========================================================= -->
+    <main class="hwatu-blanket px-2 py-1.5 flex-1 flex flex-col justify-between gap-1.5 relative overflow-y-auto">
+
+      <!-- 중앙 판정 대형 배너 (쪽! / 뻑! / 따닥! / 고도리! / 홍단!) -->
+      <div id="eventBannerOverlay" class="hidden pointer-events-none absolute left-1/2 top-1/2 z-40 w-[88%]">
+        <div id="eventBannerBox"
+          class="banner-slam bg-[#FAF3E0] text-[#991B1B] border-[5px] border-[#C82828] rounded-2xl px-4 py-3 shadow-[0_14px_32px_rgba(0,0,0,0.85)] text-center">
+          <div id="eventBannerTitle" class="text-3xl font-black tracking-tight leading-none">따닥!</div>
+          <div id="eventBannerSub" class="mt-1.5 text-base font-extrabold text-[#18120E] break-keep">네 장을 한꺼번에 쓸어담고 피 1장 뺏기!</div>
+        </div>
+      </div>
+
+      <!-- ======================================================= -->
+      <!-- [ZONE 1] 상단 AI 이장님 (프로필 + 부채꼴 손패 + 말풍선 + 먹은패 4칸) -->
+      <!-- ======================================================= -->
+      <section aria-label="AI 이장님 구역" class="bg-[#0F291E]/90 border border-[#40916C]/50 rounded-xl px-2 py-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <div id="aiAvatarBox" class="w-9 h-9 rounded-lg bg-[#FAF3E0] border-2 border-[#D97706] overflow-hidden shrink-0"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span id="aiShortName" class="text-xs font-black text-[#FDE047] truncate">백운면 이장님</span>
+                <span class="text-xs font-black bg-rose-900/90 text-rose-200 px-1.5 rounded border border-rose-400/60">
+                  <strong id="headerAiPts">0점</strong>
+                </span>
+                <span id="aiStatusBadges" class="flex gap-0.5"></span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <div id="aiFanCards" class="flex items-end h-5 pl-1"></div>
+                <span class="text-[11px] font-extrabold text-emerald-200">패 <strong id="aiRemainNum" class="text-white">10</strong>장</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 이장님 한줄 사투리 말풍선 -->
+          <div class="bg-[#FAF3E0] text-[#18120E] border-2 border-[#8C5828] rounded-xl px-2.5 py-1 flex-1 max-w-[215px]">
+            <p id="aiSpeechBubble" class="text-xs font-black leading-tight line-clamp-2 break-keep">
+              "진안 홍삼 쌍피 잘 챙겨보시게~"
+            </p>
+          </div>
+        </div>
+
+        <!-- 이장님이 먹은 패 4칸 미니 진열 -->
+        <div class="grid grid-cols-4 gap-1 mt-1.5">
+          <div class="bg-[#143325] border border-amber-400/45 rounded-lg px-1.5 py-0.5">
+            <div class="text-[11px] font-black text-[#FDE047] flex justify-between"><span>광</span><span id="aiGwangCnt">0</span></div>
+            <div id="aiGwangPile" class="flex -space-x-2.5 overflow-hidden h-[36px] items-center"></div>
+          </div>
+          <div class="bg-[#143325] border border-emerald-400/45 rounded-lg px-1.5 py-0.5">
+            <div class="text-[11px] font-black text-emerald-300 flex justify-between"><span>열끗</span><span id="aiYeolCnt">0</span></div>
+            <div id="aiYeolPile" class="flex -space-x-2.5 overflow-hidden h-[36px] items-center"></div>
+          </div>
+          <div class="bg-[#143325] border border-rose-400/45 rounded-lg px-1.5 py-0.5">
+            <div class="text-[11px] font-black text-rose-300 flex justify-between"><span>띠</span><span id="aiTtiCnt">0</span></div>
+            <div id="aiTtiPile" class="flex -space-x-2.5 overflow-hidden h-[36px] items-center"></div>
+          </div>
+          <div class="bg-[#143325] border border-stone-300/45 rounded-lg px-1.5 py-0.5">
+            <div class="text-[11px] font-black text-amber-100 flex justify-between"><span>피</span><span id="aiPiCnt">0장</span></div>
+            <div id="aiPiPile" class="flex -space-x-3 overflow-hidden h-[36px] items-center"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- [ZONE 2] 중앙 바닥판 (좌 2x2 + 정중앙 가운데 더미 + 우 2x2 = 스마트폰 한눈에 2x4 포위) -->
+      <!-- ======================================================= -->
+      <section aria-label="중앙 화투 바닥판" class="flex-1 flex flex-col items-center justify-center py-0.5">
+        <div class="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
+          <!-- 좌측 2x2 (4자리) -->
+          <div id="floorLeftGrid" class="grid grid-cols-2 gap-1.5 justify-items-center"></div>
+
+          <!-- 정중앙 가운데 더미 (뒤집을 때는 뒤집은 패가 위에 겹쳐 표시됨) -->
+          <div class="relative flex flex-col items-center justify-center px-1">
+            <div class="hwatu-back tile-floor center-pile-stack flex flex-col items-center justify-center text-center p-1">
+              <div class="w-7 h-7 rounded-full bg-[#FAF3E0] border-2 border-[#18120E] flex items-center justify-center text-base font-black text-[#C82828]">
+                花
+              </div>
+              <span class="mt-0.5 text-[11px] font-black text-[#FAF3E0] leading-tight">가운데<br/>더미</span>
+            </div>
+            <span id="drawPileCount" class="mt-1 bg-[#18120E] text-[#FDE047] text-[11px] font-black px-2 py-0.5 rounded-full border border-amber-400">
+              22장
+            </span>
+
+            <!-- 방금 뒤집은 패 오버레이 -->
+            <div id="flippedSlotWrap" class="hidden absolute -top-2 left-1/2 -translate-x-1/2 z-30 flex-col items-center bg-black/80 p-1 rounded-xl border-2 border-[#FACC15]">
+              <span class="text-[10px] font-black text-[#FDE047] mb-0.5">뒤집은 패</span>
+              <div id="flippedCardBox"></div>
+            </div>
+          </div>
+
+          <!-- 우측 2x2 (4자리) -->
+          <div id="floorRightGrid" class="grid grid-cols-2 gap-1.5 justify-items-center"></div>
+        </div>
+
+        <!-- 8자리를 초과한 바닥 패 보조 줄 -->
+        <div id="floorOverflowGrid" class="hidden mt-1.5 flex-wrap justify-center gap-1.5"></div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- [ZONE 3] 내 먹은 패 진열대 (4칸 1줄 정렬: 광 / 열끗 / 띠 / 피 + 내 점수) -->
+      <!-- ======================================================= -->
+      <section aria-label="내 먹은 패 진열대" class="bg-[#112A1F]/95 border-2 border-[#8C5828] rounded-xl px-2 py-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-1 mb-1">
+          <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+            <span class="text-sm font-black text-[#FDE047]">내 점수 <strong id="headerPlayerPts" class="text-lg text-white bg-[#C82828] px-2 py-0.5 rounded-lg">0점</strong></span>
+            <div id="playerMultiplierPills" class="flex flex-wrap gap-1"></div>
+          </div>
+          <button id="gukjinToggleBtn" type="button" onclick="toggleGukjinMode()"
+            class="hidden bg-purple-700 text-[#FAF3E0] border border-[#FDE047] rounded-lg px-2 py-0.5 text-[11px] font-black cursor-pointer">
+            🍎9월: 쌍피↔열끗
+          </button>
+          <span id="liveScoreFormula" class="text-[11px] font-extrabold text-emerald-300 truncate">7점 고/스톱</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <!-- 광 -->
+          <div class="bg-[#18392B] border border-amber-400/80 rounded-lg p-1">
+            <div class="flex items-center justify-between leading-none mb-1">
+              <span class="text-xs font-black text-[#FDE047]">광(<span id="shelfGwangCnt">0</span>)</span>
+              <span id="shelfGwangTag" class="text-[10px] font-bold text-amber-200"></span>
+            </div>
+            <div id="shelfGwangCards" class="flex -space-x-3 overflow-hidden min-h-[52px] items-center pl-2.5"></div>
+          </div>
+
+          <!-- 열끗 -->
+          <div class="bg-[#18392B] border border-emerald-400/80 rounded-lg p-1">
+            <div class="flex items-center justify-between leading-none mb-1">
+              <span class="text-xs font-black text-emerald-300">열끗(<span id="shelfYeolCnt">0</span>)</span>
+              <span id="shelfGodoriTag" class="text-[10px] font-bold text-emerald-200"></span>
+            </div>
+            <div id="shelfYeolCards" class="flex -space-x-3.5 overflow-hidden min-h-[52px] items-center pl-3"></div>
+          </div>
+
+          <!-- 띠 -->
+          <div class="bg-[#18392B] border border-rose-400/80 rounded-lg p-1">
+            <div class="flex items-center justify-between leading-none mb-1">
+              <span class="text-xs font-black text-rose-300">띠(<span id="shelfTtiCnt">0</span>)</span>
+              <span id="shelfDanTag" class="text-[10px] font-bold text-rose-200 truncate"></span>
+            </div>
+            <div id="shelfTtiCards" class="flex -space-x-3.5 overflow-hidden min-h-[52px] items-center pl-3"></div>
+          </div>
+
+          <!-- 피 -->
+          <div class="bg-[#18392B] border border-amber-200/70 rounded-lg p-1">
+            <div class="flex items-center justify-between leading-none mb-1">
+              <span class="text-xs font-black text-[#FAF3E0]">피(<span id="shelfPiPts">0점</span>)</span>
+              <span id="shelfPiDetail" class="text-[10px] font-bold text-amber-300">0장</span>
+            </div>
+            <div id="shelfPiCards" class="flex -space-x-4 overflow-hidden min-h-[52px] items-center pl-3.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================= -->
+      <!-- [ZONE 4] 하단 내 손패 (안내/힌트/새판 바 + 폭탄/흔들기 + 5장x2줄 큼직한 손패) -->
+      <!-- ======================================================= -->
+      <section aria-label="내 손패 구역" class="bg-[#0D2118]/95 border-2 border-[#FACC15] rounded-xl px-2 py-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-1 mb-1.5">
+          <p id="guideBannerText" class="text-xs sm:text-sm font-black text-[#FDE047] truncate flex-1">
+            👉 낼 화투를 한 번 터치하세요!
+          </p>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="showHint()"
+              class="btn-3d h-8 px-2.5 rounded-lg bg-[#FACC15] text-[#18120E] border border-white font-black text-xs flex items-center gap-1 cursor-pointer">
+              <span>💡힌트</span>
+            </button>
+            <button id="guardBtn" type="button" onclick="toggleGuard()"
+              class="btn-3d h-8 px-2 rounded-lg bg-emerald-500 text-[#071F12] border border-white font-black text-[11px] cursor-pointer">
+              <span id="guardLabel">실수방지</span>
+            </button>
+            <button type="button" onclick="askRestart()"
+              class="btn-3d h-8 px-2 rounded-lg bg-[#C82828] text-white border border-amber-200 font-black text-xs cursor-pointer">
+              <span>새판</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 폭탄 투하 / 흔들기 대형 버튼 -->
+        <div id="bombShakeBar" class="hidden flex-col gap-1 mb-1.5"></div>
+
+        <!-- 내 손패 10장 (5장 x 2줄) -->
+        <div id="playerHandContainer" class="grid grid-cols-5 gap-1.5 justify-items-center"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 1: 바닥에 같은 월 패가 2장일 때 ["이 패 먹기"] 선택 모달 -->
+  <!-- ========================================================= -->
+  <div id="pickTwoModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3">
+    <div class="w-full max-w-[400px] bg-[#1F130B] border-[5px] border-[#FACC15] rounded-3xl p-4 text-center shadow-2xl">
+      <div class="inline-block bg-[#C82828] text-white text-sm font-black px-3.5 py-1 rounded-full mb-2">
+        바닥에 같은 달 화투가 2장!
+      </div>
+      <h2 class="text-2xl font-black text-[#FAF3E0] mb-4 break-keep">
+        어느 패를 가져오실까요?
+      </h2>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="pickCardBtn0" type="button"
+          class="btn-3d bg-[#1B4332] border-3 border-[#FACC15] rounded-2xl p-3 flex flex-col items-center gap-2.5 cursor-pointer">
+          <span id="pickRec0" class="text-xs font-black text-[#FDE047] min-h-[18px]"></span>
+          <div id="pickSlot0" class="pointer-events-none"></div>
+          <span class="w-full py-2.5 rounded-xl bg-[#FACC15] text-[#18120E] text-lg font-black">
+            👆 이 패 먹기
+          </span>
+        </button>
+
+        <button id="pickCardBtn1" type="button"
+          class="btn-3d bg-[#1B4332] border-3 border-[#FAF3E0] rounded-2xl p-3 flex flex-col items-center gap-2.5 cursor-pointer">
+          <span id="pickRec1" class="text-xs font-black text-[#FDE047] min-h-[18px]"></span>
+          <div id="pickSlot1" class="pointer-events-none"></div>
+          <span class="w-full py-2.5 rounded-xl bg-[#FAF3E0] text-[#18120E] text-lg font-black">
+            👆 이 패 먹기
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 2: 7점 달성! 스마트폰 꽉 차는 [스톱!] vs [고!] 선택 모달 -->
+  <!-- ========================================================= -->
+  <div id="goStopModal" class="hidden fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-3">
+    <div class="w-full max-w-[404px] bg-[#1D1109] border-[6px] border-[#FACC15] rounded-[28px] p-5 shadow-2xl flex flex-col justify-between text-center">
+      <div>
+        <div class="inline-flex items-center gap-1.5 bg-[#C82828] text-white text-lg font-black px-4 py-1.5 rounded-full border-2 border-[#FAF3E0]">
+          <span>🎴</span><span>"고 하실라우?! 스톱 하실라우?!"</span>
+        </div>
+        <h2 class="text-3xl font-black text-[#FAF3E0] mt-3 break-keep">
+          현재 <span id="goStopPtsLabel" class="text-[#FDE047] underline">7점</span> 달성!
+        </h2>
+        <p id="goStopSummaryLabel" class="mt-1.5 text-base font-bold text-amber-200 break-keep"></p>
+      </div>
+
+      <div class="flex flex-col gap-3.5 my-5">
+        <button type="button" onclick="chooseStop()"
+          class="btn-3d min-h-[108px] rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-700 border-4 border-white p-3.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer">
+          <span class="text-2xl font-black text-white">🟢 스톱! (여기서 이기기)</span>
+          <span id="stopPayoutPreview" class="text-sm font-extrabold text-[#FEF08A] bg-black/30 px-3 py-0.5 rounded-full"></span>
+        </button>
+
+        <button type="button" onclick="chooseGo()"
+          class="btn-3d min-h-[108px] rounded-2xl bg-gradient-to-b from-[#DC2626] to-[#991B1B] border-4 border-[#FACC15] p-3.5 flex flex-col items-center justify-center gap-1.5 cursor-pointer">
+          <span class="text-2xl font-black text-white break-keep">🔴 고! (점수 2배 도전)</span>
+          <span id="goNextPreview" class="text-sm font-extrabold text-[#FEF08A] bg-black/30 px-3 py-0.5 rounded-full"></span>
+        </button>
+      </div>
+
+      <p class="text-sm font-bold text-emerald-300">
+        남은 내 손패: <strong id="goStopRemainHand" class="text-white">4장</strong>
+      </p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 3: 실수방지 & 새 판 확인 창 -->
+  <!-- ========================================================= -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
+    <div class="w-full max-w-[390px] bg-[#22130A] border-[5px] border-[#FACC15] rounded-3xl p-5 text-center shadow-2xl">
+      <h2 id="confirmHeading" class="text-2xl font-black text-[#FDE047] mb-2.5 break-keep">잠깐만요, 어르신!</h2>
+      <p id="confirmBody" class="text-lg font-bold text-[#FAF3E0] leading-relaxed mb-5 break-keep"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="confirmNoBtn" type="button"
+          class="btn-3d min-h-[56px] rounded-2xl bg-emerald-500 text-[#051B0E] border-2 border-white text-base font-black px-3 cursor-pointer">
+          다시 고르기
+        </button>
+        <button id="confirmYesBtn" type="button"
+          class="btn-3d min-h-[56px] rounded-2xl bg-stone-700 text-white border-2 border-stone-300 text-base font-black px-3 cursor-pointer">
+          그대로 진행
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 4: 최종 정산 결과 모달 (피박 / 광박 / 고박 / 고도리 상세 정산) -->
+  <!-- ========================================================= -->
+  <div id="resultModal" class="hidden fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-3 overflow-y-auto">
+    <div class="w-full max-w-[404px] bg-[#1F120A] border-[5px] border-[#FACC15] rounded-3xl p-4 text-center shadow-2xl my-auto">
+      <div class="flex flex-col items-center">
+        <div id="resultMascotBox" class="ppamang-dance w-20 h-20 rounded-2xl bg-[#FAF3E0] border-3 border-[#C82828] overflow-hidden mb-2"></div>
+        <span id="resultPill" class="bg-[#C82828] text-white text-sm font-black px-4 py-0.5 rounded-full border border-amber-200">
+          최종 점수 정산 완료!
+        </span>
+        <h2 id="resultTitle" class="text-2xl font-black text-[#FDE047] mt-1.5 break-keep">진안읍 어르신 승리!</h2>
+        <p id="resultQuote" class="mt-1 text-sm font-bold text-[#FAF3E0] break-keep"></p>
+
+        <!-- 정통 맞고 점수표 (기본 점수 + 박 배수) -->
+        <div class="w-full bg-[#122B20] border-2 border-[#52B788] rounded-2xl p-3 mt-3 text-left">
+          <div class="flex items-center justify-between border-b border-emerald-600/60 pb-1.5 mb-2">
+            <span class="text-base font-black text-[#FDE047]">📋 맞고 정산 내역</span>
+            <span id="resultFinalPts" class="text-lg font-black bg-[#C82828] text-white px-3 py-0.5 rounded-full">최종 14점</span>
+          </div>
+          <ul id="resultBreakdownList" class="space-y-1 text-sm font-extrabold text-[#FAF3E0]"></ul>
+          <div id="resultCoffeeLine" class="mt-2.5 pt-2 border-t border-emerald-600/60 text-base font-black text-[#FDE047] text-center"></div>
+        </div>
+
+        <button type="button" onclick="startNewGame(true)"
+          class="btn-3d w-full mt-4 min-h-[60px] rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-700 border-3 border-white text-white text-xl font-black cursor-pointer">
+          🎴 다음 판 치기 (터치!)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 모달 5: 정통 50장 맞고 큰글씨 규칙 안내 -->
+  <!-- ========================================================= -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3">
+    <div class="w-full max-w-[404px] bg-[#FAF3E0] text-[#18120E] border-[5px] border-[#C82828] rounded-3xl p-4 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b-2 border-[#C82828]/25 pb-2.5 mb-3">
+        <h2 class="text-xl font-black text-[#991B1B]">🎴 진안 맞고 정통 규칙</h2>
+        <button type="button" onclick="closeHelpModal()" class="btn-3d px-3 py-1.5 rounded-xl bg-[#C82828] text-white text-base font-black cursor-pointer">닫기 ✕</button>
+      </div>
+      <div class="space-y-2.5 text-base font-bold leading-snug">
+        <div class="bg-white border-2 border-[#8C5828] rounded-xl p-3">
+          <h3 class="text-lg font-black text-[#1B4332]">1. 50장 화투 (홍삼 쌍피 2장)</h3>
+          <p class="mt-1">48장 화투에 <strong>[홍삼 쌍피] 2장</strong>이 추가된 50장입니다. 보너스 패는 내거나 뒤집으면 <strong>즉시 +2피</strong>가 되고 새 패 1장을 보충합니다.</p>
+        </div>
+        <div class="bg-white border-2 border-[#8C5828] rounded-xl p-3">
+          <h3 class="text-lg font-black text-[#991B1B]">2. 쪽 · 뻑 · 따닥 · 폭탄</h3>
+          <ul class="list-disc pl-4 space-y-1 mt-1 text-sm font-extrabold">
+            <li><strong>쪽</strong>: 빈 바닥에 낸 패를 바로 뒤집어 먹음 (+피 1장 뺏기)</li>
+            <li><strong>뻑</strong>: 같은 달 3장이 겹쳐 바닥에 묶임</li>
+            <li><strong>따닥</strong>: 바닥 2장에 3번째 내고 4번째 뒤집어 4장 독식 (+피 1장 뺏기)</li>
+            <li><strong>폭탄/흔들기</strong>: 손에 같은 달 3장 보유 시 <strong>2배 버튼</strong> 활성화!</li>
+          </ul>
+        </div>
+        <div class="bg-white border-2 border-[#8C5828] rounded-xl p-3">
+          <h3 class="text-lg font-black text-[#1D4ED8]">3. 점수(7점 고/스톱) & 박</h3>
+          <ul class="list-disc pl-4 space-y-1 mt-1 text-sm font-extrabold">
+            <li><strong>광</strong>: 3광(3점, 비광 포함 2점), 4광(4점), 5광(15점)</li>
+            <li><strong>열끗</strong>: 5장부터 1점 + <strong>고도리(2·4·8월=5점)</strong></li>
+            <li><strong>띠</strong>: 5장부터 1점 + <strong>홍·청·초단(각 3점)</strong></li>
+            <li><strong>피</strong>: <strong>10장부터 1점</strong> (쌍피=2장)</li>
+            <li><strong>피박(×2)</strong> 상대 피≤7장 / <strong>광박(×2)</strong> 상대 광0장 / <strong>고박(×2)</strong></li>
+          </ul>
+        </div>
+      </div>
+      <button type="button" onclick="closeHelpModal()" class="btn-3d w-full mt-4 min-h-[52px] rounded-xl bg-[#1B4332] text-white text-lg font-black cursor-pointer">
+        확인! 화투판으로 돌아가기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 50장 정통 화투 패 명세 (48장 + 진안 홍삼 보너스 쌍피 2장)
+    // =========================================================================
+    const JINAN_TOWNS = ['진안읍', '마령면', '성수면', '동향면', '용담면', '정천면', '주천면', '안천면', '부귀면', '상전면'];
+    const AI_CHIEFS = [
+      { town: '백운면', label: 'AI 이장님 (백운면)', short: '백운면 이장님' },
+      { town: '마령면', label: 'AI 이장님 (마령면)', short: '마령면 이장님' },
+      { town: '용담면', label: 'AI 이장님 (용담면)', short: '용담면 이장님' },
+      { town: '운일암', label: 'AI 이장님 (주천면)', short: '주천면 이장님' }
+    ];
+
+    const HWATU_50_DECK = [
+      // 1월 (마이산 일출 - 송학): 1 광, 1 홍단, 2 피
+      { id: 'm01_gwang', month: 1,  kind: 'gwang', topText: '1월 광',   subText: '마이산일출' },
+      { id: 'm01_hong',  month: 1,  kind: 'tti',   ribbon: 'hong', topText: '1월 홍단', subText: '마이산솔' },
+      { id: 'm01_pi1',   month: 1,  kind: 'pi',    piVal: 1, topText: '1월 피',   subText: '솔잎' },
+      { id: 'm01_pi2',   month: 1,  kind: 'pi',    piVal: 1, topText: '1월 피',   subText: '솔가지' },
+
+      // 2월 (진안 곶감 - 매조): 1 열끗(꾀꼬리 - 고도리), 1 홍단, 2 피
+      { id: 'm02_yeol',  month: 2,  kind: 'yeol',  godori: true, topText: '2월 꾀꼬리', subText: '고도리·곶감' },
+      { id: 'm02_hong',  month: 2,  kind: 'tti',   ribbon: 'hong', topText: '2월 홍단',   subText: '진안곶감' },
+      { id: 'm02_pi1',   month: 2,  kind: 'pi',    piVal: 1, topText: '2월 피',     subText: '곶감꽃' },
+      { id: 'm02_pi2',   month: 2,  kind: 'pi',    piVal: 1, topText: '2월 피',     subText: '매화잎' },
+
+      // 3월 (마이산 벚꽃): 1 광, 1 홍단, 2 피
+      { id: 'm03_gwang', month: 3,  kind: 'gwang', topText: '3월 광',   subText: '마이산벚꽃' },
+      { id: 'm03_hong',  month: 3,  kind: 'tti',   ribbon: 'hong', topText: '3월 홍단', subText: '탑사벚꽃' },
+      { id: 'm03_pi1',   month: 3,  kind: 'pi',    piVal: 1, topText: '3월 피',   subText: '꽃잎' },
+      { id: 'm03_pi2',   month: 3,  kind: 'pi',    piVal: 1, topText: '3월 피',   subText: '봄꽃' },
+
+      // 4월 (진안 흑돼지 - 등나무): 1 열끗(흑돼지 - 고도리), 1 초단, 2 피
+      { id: 'm04_yeol',  month: 4,  kind: 'yeol',  godori: true, topText: '4월 흑돼지', subText: '고도리·특산' },
+      { id: 'm04_cho',   month: 4,  kind: 'tti',   ribbon: 'cho', topText: '4월 초단',   subText: '진안흑돼지' },
+      { id: 'm04_pi1',   month: 4,  kind: 'pi',    piVal: 1, topText: '4월 피',     subText: '등나무' },
+      { id: 'm04_pi2',   month: 4,  kind: 'pi',    piVal: 1, topText: '4월 피',     subText: '덩굴잎' },
+
+      // 5월 (진안 오미자 - 난초): 1 열끗(오미자), 1 초단, 2 피
+      { id: 'm05_yeol',  month: 5,  kind: 'yeol',  topText: '5월 오미자', subText: '열끗·특산' },
+      { id: 'm05_cho',   month: 5,  kind: 'tti',   ribbon: 'cho', topText: '5월 초단',   subText: '진안오미자' },
+      { id: 'm05_pi1',   month: 5,  kind: 'pi',    piVal: 1, topText: '5월 피',     subText: '오미자잎' },
+      { id: 'm05_pi2',   month: 5,  kind: 'pi',    piVal: 1, topText: '5월 피',     subText: '창포잎' },
+
+      // 6월 (진안 홍삼 - 모란): 1 열끗(홍삼), 1 청단, 2 피
+      { id: 'm06_yeol',  month: 6,  kind: 'yeol',  topText: '6월 홍삼',   subText: '열끗·명품' },
+      { id: 'm06_cheong',month: 6,  kind: 'tti',   ribbon: 'cheong', topText: '6월 청단', subText: '진안홍삼' },
+      { id: 'm06_pi1',   month: 6,  kind: 'pi',    piVal: 1, topText: '6월 피',     subText: '홍삼잎' },
+      { id: 'm06_pi2',   month: 6,  kind: 'pi',    piVal: 1, topText: '6월 피',     subText: '모란잎' },
+
+      // 7월 (진안 한우 - 홍싸리): 1 열끗(한우), 1 초단, 2 피
+      { id: 'm07_yeol',  month: 7,  kind: 'yeol',  topText: '7월 한우',   subText: '열끗·고원' },
+      { id: 'm07_cho',   month: 7,  kind: 'tti',   ribbon: 'cho', topText: '7월 초단', subText: '진안한우' },
+      { id: 'm07_pi1',   month: 7,  kind: 'pi',    piVal: 1, topText: '7월 피',     subText: '싸리잎' },
+      { id: 'm07_pi2',   month: 7,  kind: 'pi',    piVal: 1, topText: '7월 피',     subText: '초원잎' },
+
+      // 8월 (용담호 보름달 - 공산): 1 광, 1 열끗(기러기 - 고도리), 2 피
+      { id: 'm08_gwang', month: 8,  kind: 'gwang', topText: '8월 광',     subText: '용담호달' },
+      { id: 'm08_yeol',  month: 8,  kind: 'yeol',  godori: true, topText: '8월 기러기', subText: '고도리·호수' },
+      { id: 'm08_pi1',   month: 8,  kind: 'pi',    piVal: 1, topText: '8월 피',     subText: '억새잎' },
+      { id: 'm08_pi2',   month: 8,  kind: 'pi',    piVal: 1, topText: '8월 피',     subText: '달물결' },
+
+      // 9월 (진안 사과 - 국진): 1 열끗/쌍피(사과커피잔), 1 청단, 2 피
+      { id: 'm09_gukjin',month: 9,  kind: 'gukjin', piVal: 2, topText: '9월 쌍피',  subText: '사과커피잔' },
+      { id: 'm09_cheong',month: 9,  kind: 'tti',   ribbon: 'cheong', topText: '9월 청단', subText: '진안사과' },
+      { id: 'm09_pi1',   month: 9,  kind: 'pi',    piVal: 1, topText: '9월 피',     subText: '국화잎' },
+      { id: 'm09_pi2',   month: 9,  kind: 'pi',    piVal: 1, topText: '9월 피',     subText: '사과잎' },
+
+      // 10월 (운일암반일암 단풍): 1 열끗(사슴), 1 청단, 2 피
+      { id: 'm10_yeol',  month: 10, kind: 'yeol',  topText: '10월 사슴',  subText: '운일암단풍' },
+      { id: 'm10_cheong',month: 10, kind: 'tti',   ribbon: 'cheong', topText: '10월 청단', subText: '단풍계곡' },
+      { id: 'm10_pi1',   month: 10, kind: 'pi',    piVal: 1, topText: '10월 피',    subText: '단풍잎' },
+      { id: 'm10_pi2',   month: 10, kind: 'pi',    piVal: 1, topText: '10월 피',    subText: '바위잎' },
+
+      // 11월 (용담 호랑이 - 오동): 1 광, 1 쌍피, 2 피
+      { id: 'm11_gwang', month: 11, kind: 'gwang', topText: '11월 광',   subText: '용담호랑이' },
+      { id: 'm11_ssang', month: 11, kind: 'pi',    piVal: 2, topText: '11월 쌍피', subText: '오동쌍피' },
+      { id: 'm11_pi1',   month: 11, kind: 'pi',    piVal: 1, topText: '11월 피',   subText: '오동잎' },
+      { id: 'm11_pi2',   month: 11, kind: 'pi',    piVal: 1, topText: '11월 피',   subText: '솔바람' },
+
+      // 12월 (커피부릉 빠망이 - 비): 1 비광, 1 열끗(제비), 1 비띠, 1 쌍피
+      { id: 'm12_gwang', month: 12, kind: 'gwang', isBi: true, topText: '12월 비광', subText: '우산빠망이' },
+      { id: 'm12_yeol',  month: 12, kind: 'yeol',  topText: '12월 제비', subText: '커피부릉' },
+      { id: 'm12_tti',   month: 12, kind: 'tti',   ribbon: 'bi', topText: '12월 비띠', subText: '우산비띠' },
+      { id: 'm12_ssang', month: 12, kind: 'pi',    piVal: 2, topText: '12월 쌍피', subText: '빠망이쌍피' },
+
+      // 보너스 패 2장: 진안 홍삼 쌍피 (내거나 뒤집으면 즉시 2피 획득 + 가운데 더미에서 1장 보충)
+      { id: 'bonus_ginseng_1', month: 0, kind: 'bonus', isBonus: true, piVal: 2, topText: '홍삼 쌍피', subText: '보너스+2피' },
+      { id: 'bonus_ginseng_2', month: 0, kind: 'bonus', isBonus: true, piVal: 2, topText: '홍삼 쌍피', subText: '보너스+2피' }
+    ];
+
+    // =========================================================================
+    // 2. 정통 한국 화투 먹선(Sumi-e / 판화풍) 세로 2:3 SVG 일러스트 (100x150 viewBox)
+    // =========================================================================
+    function getPpamangMascotSvg(cheer = false) {
+      return `
+        <svg viewBox="0 0 100 100" class="w-full h-full">
+          <rect width="100" height="100" fill="#FAF3E0"/>
+          <rect x="24" y="72" width="52" height="26" rx="10" fill="#1D4ED8" stroke="#18120E" stroke-width="3.5"/>
+          <rect x="26" y="79" width="48" height="5" fill="#FACC15"/>
+          <rect x="26" y="88" width="48" height="5" fill="#16A34A"/>
+          <path d="M28 28 L20 9 L38 20 Z" fill="#C82828" stroke="#18120E" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M72 28 L80 9 L62 20 Z" fill="#C82828" stroke="#18120E" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M36 22 L40 8 L50 16 L60 8 L64 22 Z" fill="#16A34A" stroke="#18120E" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="50" cy="49" rx="25" ry="24" fill="#DC2626" stroke="#18120E" stroke-width="3.5"/>
+          ${cheer
+            ? '<path d="M34 43 Q39 36 44 43 M56 43 Q61 36 66 43" fill="none" stroke="#18120E" stroke-width="3.8" stroke-linecap="round"/>'
+            : '<circle cx="39" cy="43" r="4" fill="#18120E"/><circle cx="61" cy="43" r="4" fill="#18120E"/>'}
+          <circle cx="44" cy="53" r="2.2" fill="#18120E"/><circle cx="56" cy="53" r="2.2" fill="#18120E"/>
+          <path d="M38 61 Q50 71 62 61" fill="none" stroke="#18120E" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    function getIjangAvatarSvg() {
+      return `
+        <svg viewBox="0 0 100 100" class="w-full h-full">
+          <rect width="100" height="100" fill="#FAF3E0"/>
+          <rect x="22" y="72" width="56" height="26" rx="10" fill="#1B4332" stroke="#18120E" stroke-width="3.5"/>
+          <ellipse cx="50" cy="28" rx="37" ry="9" fill="#EAB308" stroke="#18120E" stroke-width="3.2"/>
+          <path d="M29 27 Q50 5 71 27 Z" fill="#FACC15" stroke="#18120E" stroke-width="3.2"/>
+          <circle cx="50" cy="51" r="21" fill="#FED7AA" stroke="#18120E" stroke-width="3.2"/>
+          <circle cx="41" cy="48" r="6" fill="none" stroke="#18120E" stroke-width="2.8"/>
+          <circle cx="59" cy="48" r="6" fill="none" stroke="#18120E" stroke-width="2.8"/>
+          <line x1="47" y1="48" x2="53" y2="48" stroke="#18120E" stroke-width="2.8"/>
+          <path d="M40 60 Q50 67 60 60" fill="none" stroke="#18120E" stroke-width="3" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // 전통 화투 판화풍 세로 그림 (굵은 먹선 #18120E + 한지 #FAF3E0 + 단청 적/청/록/황)
+    function getHwatuInkArtworkSvg(card) {
+      const m = card.month;
+      let baseScene = '';
+
+      if (card.isBonus) {
+        // 보너스 진안 홍삼 쌍피
+        baseScene = `
+          <rect width="100" height="118" fill="#FEF3C7"/>
+          <circle cx="50" cy="54" r="36" fill="#FDE047" stroke="#C82828" stroke-width="3.5"/>
+          <path d="M46 26 Q38 14 28 20 M50 25 Q50 11 50 11 M54 26 Q62 14 72 20" stroke="#15803D" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+          <path d="M42 30 Q34 56 44 82 Q49 92 53 80 Q62 56 56 30 Z" fill="#D97706" stroke="#18120E" stroke-width="3.5"/>
+          <path d="M39 56 L24 74 M43 68 L30 92 M57 56 L74 74 M54 68 L68 92" stroke="#18120E" stroke-width="3" stroke-linecap="round"/>
+          <rect x="14" y="88" width="72" height="24" rx="6" fill="#C82828" stroke="#18120E" stroke-width="3"/>
+          <text x="50" y="105" text-anchor="middle" font-size="15" font-weight="900" fill="#FEF08A">+2피 보너스</text>`;
+        return baseScene;
+      }
+
+      if (card.isBombDummy) {
+        return `
+          <rect width="100" height="118" fill="#E7E5E4"/>
+          <circle cx="50" cy="54" r="28" fill="#FAF3E0" stroke="#18120E" stroke-width="3" stroke-dasharray="5 4"/>
+          <text x="50" y="59" text-anchor="middle" font-size="16" font-weight="900" fill="#18120E">공패</text>
+          <text x="50" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#57534E">뒤집기 전용</text>`;
+      }
+
+      switch (m) {
+        case 1: // 1월 송학 & 마이산 일출
+          baseScene = `
+            <circle cx="52" cy="34" r="21" fill="#C82828" stroke="#18120E" stroke-width="3"/>
+            <path d="M10 108 Q33 38 54 108 Z" fill="#44403C" stroke="#18120E" stroke-width="3.5"/>
+            <path d="M46 108 Q70 32 92 108 Z" fill="#292524" stroke="#18120E" stroke-width="3.5"/>
+            <path d="M4 26 Q26 16 38 30 M2 42 Q22 34 32 46" stroke="#14532D" stroke-width="5" stroke-linecap="round" fill="none"/>
+            <path d="M4 26 Q26 16 38 30" stroke="#18120E" stroke-width="2" fill="none"/>`;
+          if (card.kind === 'gwang') {
+            baseScene += `
+              <ellipse cx="73" cy="84" rx="14" ry="18" fill="#FFFFFF" stroke="#18120E" stroke-width="3"/>
+              <circle cx="73" cy="61" r="6" fill="#FFFFFF" stroke="#18120E" stroke-width="2.8"/>
+              <circle cx="73" cy="57" r="3" fill="#C82828"/>`;
+          }
+          break;
+
+        case 2: // 2월 매조 & 진안 곶감 (꾀꼬리 고도리)
+          baseScene = `
+            <path d="M6 24 L94 24" stroke="#18120E" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="24" cy="46" r="10" fill="#EA580C" stroke="#18120E" stroke-width="3"/>
+            <circle cx="50" cy="46" r="10" fill="#EA580C" stroke="#18120E" stroke-width="3"/>
+            <circle cx="76" cy="46" r="10" fill="#EA580C" stroke="#18120E" stroke-width="3"/>
+            <path d="M8 98 Q45 72 90 82" stroke="#18120E" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+            <circle cx="26" cy="84" r="7" fill="#C82828" stroke="#18120E" stroke-width="2.5"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <ellipse cx="62" cy="75" rx="17" ry="12" fill="#FACC15" stroke="#18120E" stroke-width="3.2"/>
+              <circle cx="75" cy="67" r="8" fill="#FDE047" stroke="#18120E" stroke-width="3"/>
+              <polygon points="83,67 92,64 84,72" fill="#18120E"/>
+              <circle cx="76" cy="66" r="2" fill="#18120E"/>`;
+          }
+          break;
+
+        case 3: // 3월 마이산 벚꽃 & 탑사 돌탑
+          baseScene = `
+            <circle cx="24" cy="28" r="17" fill="#F472B6" stroke="#18120E" stroke-width="3"/>
+            <circle cx="52" cy="22" r="18" fill="#FBCFE8" stroke="#18120E" stroke-width="3"/>
+            <circle cx="79" cy="30" r="16" fill="#F472B6" stroke="#18120E" stroke-width="3"/>
+            <polygon points="50,36 37,96 63,96" fill="#78716C" stroke="#18120E" stroke-width="3.5"/>
+            <line x1="41" y1="56" x2="59" y2="56" stroke="#18120E" stroke-width="3"/>
+            <line x1="39" y1="74" x2="61" y2="74" stroke="#18120E" stroke-width="3"/>`;
+          if (card.kind === 'gwang') {
+            baseScene += `
+              <rect x="8" y="82" width="84" height="30" fill="#C82828" stroke="#18120E" stroke-width="3"/>
+              <rect x="24" y="82" width="14" height="30" fill="#1D4ED8" stroke="#18120E" stroke-width="2.5"/>
+              <rect x="62" y="82" width="14" height="30" fill="#1D4ED8" stroke="#18120E" stroke-width="2.5"/>`;
+          }
+          break;
+
+        case 4: // 4월 등나무 & 진안 흑돼지 (고도리)
+          baseScene = `
+            <path d="M20 6 L20 56 M42 6 L42 48 M66 6 L66 54 M84 6 L84 44" stroke="#15803D" stroke-width="3.5"/>
+            <circle cx="20" cy="24" r="7" fill="#7E22CE" stroke="#18120E" stroke-width="2.5"/>
+            <circle cx="20" cy="42" r="6" fill="#9333EA" stroke="#18120E" stroke-width="2.5"/>
+            <circle cx="42" cy="30" r="7" fill="#7E22CE" stroke="#18120E" stroke-width="2.5"/>
+            <circle cx="66" cy="26" r="7" fill="#7E22CE" stroke="#18120E" stroke-width="2.5"/>
+            <circle cx="66" cy="44" r="6" fill="#9333EA" stroke="#18120E" stroke-width="2.5"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <ellipse cx="52" cy="84" rx="25" ry="18" fill="#27272A" stroke="#18120E" stroke-width="3.5"/>
+              <circle cx="32" cy="79" r="13" fill="#3F3F46" stroke="#18120E" stroke-width="3.2"/>
+              <ellipse cx="24" cy="82" rx="6" ry="4.5" fill="#F472B6" stroke="#18120E" stroke-width="2.5"/>
+              <circle cx="33" cy="75" r="2.3" fill="#FFFFFF"/>`;
+          }
+          break;
+
+        case 5: // 5월 난초 & 진안 오미자
+          baseScene = `
+            <path d="M18 110 Q28 45 14 16 M50 110 Q52 42 50 12 M82 110 Q72 48 88 18" stroke="#15803D" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+            <path d="M18 110 Q28 45 14 16 M50 110 Q52 42 50 12 M82 110 Q72 48 88 18" stroke="#18120E" stroke-width="2" fill="none"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <circle cx="50" cy="46" r="9" fill="#C82828" stroke="#18120E" stroke-width="2.8"/>
+              <circle cx="38" cy="58" r="9" fill="#DC2626" stroke="#18120E" stroke-width="2.8"/>
+              <circle cx="62" cy="58" r="9" fill="#DC2626" stroke="#18120E" stroke-width="2.8"/>
+              <circle cx="50" cy="71" r="9" fill="#991B1B" stroke="#18120E" stroke-width="2.8"/>`;
+          }
+          break;
+
+        case 6: // 6월 모란 & 진안 홍삼
+          baseScene = `
+            <circle cx="34" cy="42" r="20" fill="#C82828" stroke="#18120E" stroke-width="3.2"/>
+            <circle cx="34" cy="42" r="8" fill="#FACC15" stroke="#18120E" stroke-width="2.5"/>
+            <path d="M14 78 Q34 62 52 78" fill="#15803D" stroke="#18120E" stroke-width="3"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <path d="M68 24 Q58 56 66 88 Q71 98 76 86 Q84 56 76 24 Z" fill="#D97706" stroke="#18120E" stroke-width="3.2"/>
+              <path d="M64 60 L50 82 M78 60 L90 82" stroke="#18120E" stroke-width="3" stroke-linecap="round"/>`;
+          }
+          break;
+
+        case 7: // 7월 홍싸리 & 진안 한우
+          baseScene = `
+            <path d="M14 108 Q24 44 46 14 M86 108 Q76 48 56 18" stroke="#15803D" stroke-width="4.5" fill="none"/>
+            <circle cx="34" cy="28" r="5" fill="#C82828"/><circle cx="66" cy="30" r="5" fill="#C82828"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <ellipse cx="56" cy="79" rx="25" ry="17" fill="#B45309" stroke="#18120E" stroke-width="3.5"/>
+              <circle cx="33" cy="68" r="13" fill="#D97706" stroke="#18120E" stroke-width="3.2"/>
+              <path d="M22 57 Q18 46 28 54 M44 57 Q48 46 38 54" stroke="#FAF3E0" stroke-width="3.5" fill="none"/>
+              <path d="M22 57 Q18 46 28 54 M44 57 Q48 46 38 54" stroke="#18120E" stroke-width="1.8" fill="none"/>`;
+          }
+          break;
+
+        case 8: // 8월 공산 용담호 보름달 & 기러기 (고도리)
+          baseScene = `
+            <rect width="100" height="118" fill="${card.kind === 'gwang' ? '#1E293B' : '#FAF3E0'}"/>
+            <circle cx="50" cy="34" r="21" fill="#FEF08A" stroke="#18120E" stroke-width="3.2"/>
+            <path d="M0 118 Q50 54 100 118 Z" fill="#18120E"/>
+            <rect x="0" y="96" width="100" height="22" fill="#1D4ED8" stroke="#18120E" stroke-width="2.5"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <path d="M18 30 Q26 20 34 30 M46 22 Q54 12 62 22 M70 36 Q78 26 86 36" stroke="#18120E" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+          }
+          break;
+
+        case 9: // 9월 국진 & 진안 사과 커피잔
+          baseScene = `
+            <circle cx="28" cy="40" r="16" fill="#FACC15" stroke="#18120E" stroke-width="3"/>
+            <circle cx="72" cy="84" r="15" fill="#FACC15" stroke="#18120E" stroke-width="3"/>`;
+          if (card.kind === 'gukjin') {
+            baseScene += `
+              <circle cx="42" cy="70" r="20" fill="#C82828" stroke="#18120E" stroke-width="3.5"/>
+              <path d="M42 49 Q47 39 54 45" stroke="#15803D" stroke-width="4" fill="none"/>
+              <rect x="54" y="64" width="30" height="26" rx="5" fill="#FAF3E0" stroke="#18120E" stroke-width="3.2"/>
+              <text x="69" y="83" text-anchor="middle" font-size="15" font-weight="900" fill="#C82828">壽</text>`;
+          }
+          break;
+
+        case 10: // 10월 운일암반일암 단풍 & 사슴
+          baseScene = `
+            <circle cx="26" cy="26" r="16" fill="#C82828" stroke="#18120E" stroke-width="3"/>
+            <circle cx="62" cy="22" r="15" fill="#EA580C" stroke="#18120E" stroke-width="3"/>
+            <polygon points="8,112 30,58 50,112" fill="#78716C" stroke="#18120E" stroke-width="3"/>`;
+          if (card.kind === 'yeol') {
+            baseScene += `
+              <ellipse cx="62" cy="82" rx="21" ry="14" fill="#D97706" stroke="#18120E" stroke-width="3.2"/>
+              <circle cx="76" cy="58" r="10" fill="#F59E0B" stroke="#18120E" stroke-width="3"/>
+              <path d="M74 48 L70 34 M80 48 L86 34" stroke="#18120E" stroke-width="3" stroke-linecap="round"/>`;
+          }
+          break;
+
+        case 11: // 11월 오동 & 용담 호랑이
+          baseScene = `
+            <ellipse cx="28" cy="96" rx="18" ry="12" fill="#15803D" stroke="#18120E" stroke-width="3"/>
+            <ellipse cx="72" cy="96" rx="18" ry="12" fill="#15803D" stroke="#18120E" stroke-width="3"/>
+            <ellipse cx="50" cy="86" rx="18" ry="13" fill="#166534" stroke="#18120E" stroke-width="3"/>`;
+          if (card.kind === 'gwang') {
+            baseScene += `
+              <circle cx="52" cy="48" r="22" fill="#F59E0B" stroke="#18120E" stroke-width="3.5"/>
+              <path d="M38 38 L46 42 M66 38 L58 42 M45 30 L59 30" stroke="#18120E" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="45" cy="48" r="3" fill="#18120E"/><circle cx="59" cy="48" r="3" fill="#18120E"/>`;
+          } else if (card.piVal === 2) {
+            baseScene += `
+              <circle cx="50" cy="46" r="20" fill="#7E22CE" stroke="#18120E" stroke-width="3.2"/>
+              <text x="50" y="53" text-anchor="middle" font-size="18" font-weight="900" fill="#FEF08A">쌍피</text>`;
+          }
+          break;
+
+        default: // 12월 비 & 커피부릉 빠망이
+          baseScene = `
+            <rect width="100" height="118" fill="#E2E8F0"/>
+            <path d="M16 8 L8 42 M38 8 L30 42 M62 8 L54 42 M86 8 L78 42" stroke="#1E3A8A" stroke-width="2.5"/>
+            <path d="M14 10 Q22 52 12 96" stroke="#15803D" stroke-width="4.5" fill="none"/>`;
+          if (card.kind === 'gwang') {
+            baseScene += `
+              <path d="M28 54 Q56 26 84 54 Z" fill="#C82828" stroke="#18120E" stroke-width="3.2"/>
+              <circle cx="56" cy="78" r="16" fill="#DC2626" stroke="#18120E" stroke-width="3.2"/>`;
+          } else if (card.kind === 'yeol') {
+            baseScene += `
+              <path d="M26 56 Q52 40 78 58 L54 70 Z" fill="#18120E"/>
+              <circle cx="48" cy="58" r="5" fill="#C82828"/>`;
+          } else if (card.piVal === 2) {
+            baseScene += `
+              <circle cx="54" cy="64" r="22" fill="#FACC15" stroke="#18120E" stroke-width="3.5"/>
+              <text x="54" y="71" text-anchor="middle" font-size="18" font-weight="900" fill="#991B1B">쌍피</text>`;
+          }
+          break;
+      }
+
+      // 화투 정통 인장 오버레이 (광 光 도장 / 홍단·청단·초단·비띠 두루마리 / 고도리 인장)
+      if (card.kind === 'gwang') {
+        baseScene += `
+          <circle cx="24" cy="92" r="18" fill="#C82828" stroke="#FEF08A" stroke-width="3"/>
+          <text x="24" y="99" text-anchor="middle" font-size="21" font-weight="900" fill="#FEF08A">光</text>`;
+      } else if (card.kind === 'tti') {
+        const ribColors = {
+          hong:   { bg: '#C82828', txt: '홍단' },
+          cheong: { bg: '#1D4ED8', txt: '청단' },
+          cho:    { bg: '#15803D', txt: '초단' },
+          bi:     { bg: '#7E22CE', txt: '비띠' }
+        };
+        const rc = ribColors[card.ribbon] || ribColors.hong;
+        baseScene += `
+          <g transform="translate(50,64) rotate(-18)">
+            <rect x="-42" y="-14" width="84" height="28" rx="4" fill="${rc.bg}" stroke="#18120E" stroke-width="3.2"/>
+            <text x="0" y="6" text-anchor="middle" font-size="17" font-weight="900" fill="#FFFFFF">${rc.txt}</text>
+          </g>`;
+      } else if (card.godori) {
+        baseScene += `
+          <rect x="6" y="92" width="54" height="20" rx="5" fill="#FACC15" stroke="#18120E" stroke-width="2.5"/>
+          <text x="33" y="107" text-anchor="middle" font-size="13" font-weight="900" fill="#18120E">고도리</text>`;
+      }
+
+      return baseScene;
+    }
+
+    // 상단 배지 배경색 (어르신 초고대비)
+    function getTopBadgeStyle(card) {
+      if (card.isBonus) return 'bg-[#FACC15] text-[#7F1D1D]';
+      if (card.kind === 'gwang') return 'bg-[#FACC15] text-[#18120E]';
+      if (card.kind === 'yeol') return 'bg-[#14532D] text-[#FEF08A]';
+      if (card.kind === 'gukjin') return 'bg-[#6B21A8] text-[#FEF08A]';
+      if (card.kind === 'tti') {
+        if (card.ribbon === 'hong') return 'bg-[#991B1B] text-white';
+        if (card.ribbon === 'cheong') return 'bg-[#1E40AF] text-white';
+        if (card.ribbon === 'cho') return 'bg-[#166534] text-white';
+        return 'bg-[#581C87] text-white';
+      }
+      if (card.piVal === 2) return 'bg-[#581C87] text-[#FEF08A]';
+      return 'bg-[#18120E] text-[#FAF3E0]';
+    }
+
+    // 세로 2:3 정통 화투 타일 HTML 생성
+    function renderHwatuTile(card, sizeMode = 'floor', extraFlags = {}) {
+      const sizeCls =
+        sizeMode === 'hand' ? 'tile-hand' :
+        sizeMode === 'shelf' ? 'tile-shelf' :
+        sizeMode === 'ai-mini' ? 'tile-ai-mini' :
+        sizeMode === 'modal' ? 'tile-modal' : 'tile-floor';
+
+      const glowCls = extraFlags.slapGlow ? 'slap-match-glow' : (extraFlags.hintGlow ? 'hint-glow' : '');
+      const isCompact = sizeMode === 'shelf' || sizeMode === 'ai-mini';
+      const topFont = sizeMode === 'ai-mini'
+        ? 'text-[7px] py-[1px]'
+        : sizeMode === 'shelf'
+        ? 'text-[8px] py-[1.5px]'
+        : sizeMode === 'modal'
+        ? 'text-base py-1'
+        : 'text-[11px] py-0.5';
+
+      // 9월 국진이 열끗 모드일 때 표기 반영
+      let topLabel = card.topText;
+      if (card.kind === 'gukjin' && extraFlags.gukjinAsYeol) {
+        topLabel = '9월 열끗';
+      }
+
+      return `
+        <div class="hwatu-tile ${sizeCls} ${glowCls} flex flex-col justify-between">
+          <!-- 상단 고대비 한글 [월 + 종류] 배지 -->
+          <div class="${getTopBadgeStyle(card)} ${topFont} px-1 font-black text-center leading-none tracking-tight border-b-2 border-[#18120E] truncate">
+            ${topLabel}
+          </div>
+
+          <!-- 한지 먹선 화투 일러스트 영역 -->
+          <div class="relative flex-1 w-full bg-[#FAF3E0] overflow-hidden">
+            <svg viewBox="0 0 100 118" preserveAspectRatio="xMidYMid slice" class="w-full h-full block">
+              ${getHwatuInkArtworkSvg(card)}
+            </svg>
+          </div>
+
+          ${!isCompact ? `
+            <div class="bg-[#EFE4C8] border-t border-[#18120E]/30 px-1 py-0.5 text-center">
+              <div class="text-[10px] sm:text-xs font-extrabold text-[#18120E] leading-none truncate">${card.subText || ''}</div>
+            </div>` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 3. Web Audio API 합성 전통 화투 타격음("찰싹!") & 효과음
+    // =========================================================================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!state.soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playHwatuSound(kind = 'slap') {
+      if (!state.soundOn) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+
+      if (kind === 'slap') {
+        // 화투패가 모포 담요에 찰싹! 붙는 경쾌한 플라스틱+나무 타격음
+        const len = Math.floor(ctx.sampleRate * 0.085);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.014));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1450, t);
+        bp.Q.setValueAtTime(1.4, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.85, t);
+        g.gain.exponentialRampToValueAtTime(0.01, t + 0.08);
+        noise.connect(bp).connect(g).connect(ctx.destination);
+        noise.start(t);
+
+        // 묵직한 담요 저음 탁!
+        const thud = ctx.createOscillator();
+        const tg = ctx.createGain();
+        thud.type = 'sine';
+        thud.frequency.setValueAtTime(175, t);
+        thud.frequency.exponentialRampToValueAtTime(58, t + 0.07);
+        tg.gain.setValueAtTime(0.45, t);
+        tg.gain.exponentialRampToValueAtTime(0.01, t + 0.075);
+        thud.connect(tg).connect(ctx.destination);
+        thud.start(t);
+        thud.stop(t + 0.08);
+      } else if (kind === 'capture') {
+        [587.33, 880].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(f, t + i * 0.06);
+          g.gain.setValueAtTime(0.22, t + i * 0.06);
+          g.gain.exponentialRampToValueAtTime(0.005, t + i * 0.06 + 0.18);
+          o.connect(g).connect(ctx.destination);
+          o.start(t + i * 0.06);
+          o.stop(t + i * 0.06 + 0.2);
+        });
+      } else if (kind === 'ppeok') {
+        [330, 220].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(f, t + i * 0.13);
+          g.gain.setValueAtTime(0.16, t + i * 0.13);
+          g.gain.exponentialRampToValueAtTime(0.005, t + i * 0.13 + 0.18);
+          o.connect(g).connect(ctx.destination);
+          o.start(t + i * 0.13);
+          o.stop(t + i * 0.13 + 0.2);
+        });
+      } else if (kind === 'fanfare') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(f, t + i * 0.08);
+          g.gain.setValueAtTime(0.25, t + i * 0.08);
+          g.gain.exponentialRampToValueAtTime(0.005, t + i * 0.08 + 0.34);
+          o.connect(g).connect(ctx.destination);
+          o.start(t + i * 0.08);
+          o.stop(t + i * 0.08 + 0.36);
+        });
+      }
+    }
+
+    function speakVoice(msg) {
+      if (!state.soundOn || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(msg);
+        u.lang = 'ko-KR';
+        u.rate = 0.96;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 4. 정통 맞고 상태 & 점수 계산기 (3광/비3광, 고도리, 홍·청·초단, 10피, 피박·광박·고박)
+    // =========================================================================
+    const state = {
+      soundOn: true,
+      guardOn: true,
+      myTownIdx: 0,
+      aiIdx: 0,
+      beans: 3000,
+
+      drawPile: [],
+      // floor: 카드 배열. 같은 월이 뻑(3장)으로 묶이면 ppeokMonths Set에 해당 월을 기록
+      floor: [],
+      ppeokMonths: new Set(),
+
+      playerHand: [],
+      aiHand: [],
+      playerCaptured: [],
+      aiCaptured: [],
+
+      gukjinAsYeolPlayer: false, // false = 쌍피(2피, 기본), true = 열끗
+      turn: 'player',
+
+      playerGo: 0,
+      playerLastGoBasePts: 0,
+      playerShakeMult: 1,
+      playerBombMult: 1,
+      shakenMonthsPlayer: new Set(),
+
+      aiGo: 0,
+      aiLastGoBasePts: 0,
+      aiShakeOrBombMult: 1,
+
+      glowIds: new Set(),
+      hintIds: new Set(),
+      flippedNow: null,
+
+      announcedPlayerCombos: new Set()
+    };
+
+    try {
+      const saved = parseInt(localStorage.getItem('jinan_matgo_beans_v2') || '3000', 10);
+      if (!isNaN(saved)) state.beans = Math.max(1000, saved);
+    } catch (_) {}
+
+    function saveBeans() {
+      try { localStorage.setItem('jinan_matgo_beans_v2', String(state.beans)); } catch (_) {}
+    }
+
+    function shuffleCards(list) {
+      const a = [...list];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // 정통 맞고 점수 계산 (7점 고/스톱 기준)
+    function evaluateCaptured(captured, goCount = 0, gukjinAsYeol = false) {
+      const gwangs = captured.filter(c => c.kind === 'gwang');
+      const yeols = captured.filter(c => c.kind === 'yeol' || (c.kind === 'gukjin' && gukjinAsYeol));
+      const ttis = captured.filter(c => c.kind === 'tti');
+      const pis = captured.filter(c => c.kind === 'pi' || c.kind === 'bonus' || (c.kind === 'gukjin' && !gukjinAsYeol));
+
+      const piTotal = pis.reduce((acc, c) => acc + (c.piVal || 1), 0);
+      const details = [];
+
+      // 1) 광: 3광(3점, 비광 포함시 2점), 4광(4점), 5광(15점)
+      let gwangPts = 0;
+      const hasBi = gwangs.some(c => c.isBi);
+      if (gwangs.length === 5) {
+        gwangPts = 15;
+        details.push({ name: '5광 달성', pts: 15 });
+      } else if (gwangs.length === 4) {
+        gwangPts = 4;
+        details.push({ name: '4광 달성', pts: 4 });
+      } else if (gwangs.length === 3) {
+        gwangPts = hasBi ? 2 : 3;
+        details.push({ name: hasBi ? '비3광 (12월 비광 포함)' : '3광 달성', pts: gwangPts });
+      }
+
+      // 2) 열끗: 5장부터 1점씩 + 고도리(2월 꾀꼬리 + 4월 흑돼지 + 8월 기러기 = 5점)
+      let yeolPts = 0;
+      const godoriCards = yeols.filter(c => c.godori);
+      if (godoriCards.length === 3) {
+        yeolPts += 5;
+        details.push({ name: '고도리 (꾀꼬리·흑돼지·기러기)', pts: 5 });
+      }
+      if (yeols.length >= 5) {
+        const yExtra = yeols.length - 4;
+        yeolPts += yExtra;
+        details.push({ name: `열끗 ${yeols.length}장`, pts: yExtra });
+      }
+
+      // 3) 띠: 5장부터 1점씩 + 홍단(1,2,3월=3점), 청단(6,9,10월=3점), 초단(4,5,7월=3점)
+      let ttiPts = 0;
+      const hongDone = ttis.filter(c => c.ribbon === 'hong').length === 3;
+      const cheongDone = ttis.filter(c => c.ribbon === 'cheong').length === 3;
+      const choDone = ttis.filter(c => c.ribbon === 'cho').length === 3;
+      if (hongDone)   { ttiPts += 3; details.push({ name: '홍단 (1·2·3월)', pts: 3 }); }
+      if (cheongDone) { ttiPts += 3; details.push({ name: '청단 (6·9·10월)', pts: 3 }); }
+      if (choDone)    { ttiPts += 3; details.push({ name: '초단 (4·5·7월)', pts: 3 }); }
+      if (ttis.length >= 5) {
+        const tExtra = ttis.length - 4;
+        ttiPts += tExtra;
+        details.push({ name: `띠 ${ttis.length}장`, pts: tExtra });
+      }
+
+      // 4) 피: 10장부터 1점씩 (쌍피 = 2장)
+      let piPts = 0;
+      if (piTotal >= 10) {
+        piPts = piTotal - 9;
+        details.push({ name: `피 ${piTotal}장`, pts: piPts });
+      }
+
+      // 고 추가점수 (1고 +1점, 2고 +2점, 3고 +3점...)
+      const goBonusPts = goCount;
+      if (goCount > 0) {
+        details.push({ name: `${goCount}고 추가점수`, pts: goBonusPts });
+      }
+
+      const rawBasePts = gwangPts + yeolPts + ttiPts + piPts;
+      const scoreWithGoPts = rawBasePts + goBonusPts;
+
+      return {
+        gwangs, yeols, ttis, pis, piTotal,
+        godoriCount: godoriCards.length,
+        hongDone, cheongDone, choDone,
+        gwangPts, yeolPts, ttiPts, piPts,
+        rawBasePts, scoreWithGoPts, details
+      };
+    }
+
+    // 최종 승리 정산 (고 배수 + 흔들기/폭탄 배수 + 피박/광박/고박 계산)
+    function computeSettlement(winnerSide) {
+      const isPlayerWin = winnerSide === 'player';
+      const winScore = isPlayerWin
+        ? evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer)
+        : evaluateCaptured(state.aiCaptured, state.aiGo, false);
+      const loseScore = isPlayerWin
+        ? evaluateCaptured(state.aiCaptured, state.aiGo, false)
+        : evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer);
+
+      const winGo = isPlayerWin ? state.playerGo : state.aiGo;
+      const loseGo = isPlayerWin ? state.aiGo : state.playerGo;
+      const specialMult = isPlayerWin
+        ? (state.playerShakeMult * state.playerBombMult)
+        : state.aiShakeOrBombMult;
+
+      let totalMult = 1;
+      const multReasons = [];
+
+      // 고 배수 (1고부터 점수 2배 도전 약속 적용: 1고 x2, 2고 x4, 3고 x8)
+      if (winGo >= 1) {
+        const gm = Math.pow(2, winGo);
+        totalMult *= gm;
+        multReasons.push(`${winGo}고 달성 (×${gm}배)`);
+      }
+      if (specialMult > 1) {
+        totalMult *= specialMult;
+        multReasons.push(`흔들기/폭탄 보너스 (×${specialMult}배)`);
+      }
+      // 피박: 승자가 피 점수를 냈고 패자의 피가 7장 이하일 때 x2
+      if (winScore.piPts > 0 && loseScore.piTotal <= 7) {
+        totalMult *= 2;
+        multReasons.push(`피박! (상대 피 ${loseScore.piTotal}장 ≤ 7장 → ×2배)`);
+      }
+      // 광박: 승자가 광 점수를 냈고 패자의 광이 0장일 때 x2
+      if (winScore.gwangPts > 0 && loseScore.gwangs.length === 0) {
+        totalMult *= 2;
+        multReasons.push(`광박! (상대 광 0장 → ×2배)`);
+      }
+      // 고박: 패자가 먼저 고를 불렀는데 역전 스톱 당했을 때 x2
+      if (loseGo > 0) {
+        totalMult *= 2;
+        multReasons.push(`고박! (상대가 ${loseGo}고 후 역전패 → ×2배)`);
+      }
+
+      const basePts = Math.max(1, winScore.scoreWithGoPts);
+      const finalPts = basePts * totalMult;
+
+      return { winScore, loseScore, basePts, totalMult, finalPts, multReasons };
+    }
+
+    // =========================================================================
+    // 5. 50장 분배 (내 패 10장, AI 10장, 바닥 8장, 가운데 더미 22장) & 보너스 자동 처리
+    // =========================================================================
+    function startNewGame(rotateAi = false) {
+      closeModals();
+      if (rotateAi) state.aiIdx = (state.aiIdx + 1) % AI_CHIEFS.length;
+
+      // 바닥이나 손패에 같은 달 4장(총통)이 몰리지 않도록 정통 셔플
+      let deck = [];
+      for (let tries = 0; tries < 30; tries++) {
+        deck = shuffleCards(HWATU_50_DECK);
+        const f8 = deck.slice(0, 8);
+        const p10 = deck.slice(8, 18);
+        const a10 = deck.slice(18, 28);
+        const hasFour = (arr) => {
+          const cnt = {};
+          arr.forEach(c => { if (!c.isBonus) cnt[c.month] = (cnt[c.month] || 0) + 1; });
+          return Object.values(cnt).some(v => v >= 4);
+        };
+        if (!hasFour(f8) && !hasFour(p10) && !hasFour(a10)) break;
+      }
+
+      state.floor = deck.slice(0, 8);
+      state.playerHand = sortHand(deck.slice(8, 18));
+      state.aiHand = deck.slice(18, 28);
+      state.drawPile = deck.slice(28, 50); // 정확히 22장 (8 + 10 + 10 + 22 = 50)
+
+      state.ppeokMonths = new Set();
+      state.playerCaptured = [];
+      state.aiCaptured = [];
+      state.gukjinAsYeolPlayer = false;
+      state.turn = 'player';
+
+      state.playerGo = 0;
+      state.playerLastGoBasePts = 0;
+      state.playerShakeMult = 1;
+      state.playerBombMult = 1;
+      state.shakenMonthsPlayer = new Set();
+
+      state.aiGo = 0;
+      state.aiLastGoBasePts = 0;
+      state.aiShakeOrBombMult = 1;
+
+      state.glowIds.clear();
+      state.hintIds.clear();
+      state.flippedNow = null;
+      state.announcedPlayerCombos.clear();
+
+      // 정통 규칙: 처음 깔린 바닥 8장 중 보너스 홍삼 쌍피가 있으면 선(플레이어)이 즉시 가져오고 가운데 더미에서 보충!
+      let floorBonusCollected = 0;
+      while (state.floor.some(c => c.isBonus)) {
+        const bIdx = state.floor.findIndex(c => c.isBonus);
+        const [bonusCard] = state.floor.splice(bIdx, 1);
+        state.playerCaptured.push(bonusCard);
+        floorBonusCollected++;
+        if (state.drawPile.length > 0) {
+          state.floor.push(state.drawPile.shift());
+        }
+      }
+
+      // 처음 바닥에 같은 달 3장이 깔렸다면 한 묶음으로 정돈
+      refreshInitialTripleStacks();
+
+      const chief = AI_CHIEFS[state.aiIdx];
+      if (floorBonusCollected > 0) {
+        setAiLine(`"허허~ 시작부터 바닥에 깔린 진안 홍삼 쌍피 ${floorBonusCollected}장을 어르신이 챙기셨구먼!"`);
+        showBanner('🥕 홍삼 보너스!', `바닥 보너스 쌍피(+${floorBonusCollected * 2}피)를 먼저 챙기고 새 패를 깔았습니다!`);
+      } else {
+        setAiLine(`"자~ ${JINAN_TOWNS[state.myTownIdx]} 어르신, ${chief.short}이랑 정통 맞고 한 판 시작해보세!"`);
+      }
+
+      setGuide('👉 내 차례입니다! 아래 [내 손패] 10장 중 낼 화투를 한 번만 터치하세요.');
+      playHwatuSound('slap');
+      renderBoard();
+    }
+
+    function sortHand(cards) {
+      return [...cards].sort((a, b) => {
+        if (a.isBonus && !b.isBonus) return -1;
+        if (!a.isBonus && b.isBonus) return 1;
+        if (a.isBombDummy && !b.isBombDummy) return 1;
+        if (!a.isBombDummy && b.isBombDummy) return -1;
+        return a.month - b.month;
+      });
+    }
+
+    function refreshInitialTripleStacks() {
+      const byMonth = {};
+      state.floor.forEach(c => {
+        byMonth[c.month] = (byMonth[c.month] || 0) + 1;
+      });
+      Object.entries(byMonth).forEach(([m, cnt]) => {
+        if (cnt === 3) state.ppeokMonths.add(Number(m));
+      });
+    }
+
+    // =========================================================================
+    // 6. 4구역 보드 렌더링
+    // =========================================================================
+    function setGuide(text) {
+      document.getElementById('guideBannerText').textContent = text;
+    }
+    function setAiLine(text) {
+      document.getElementById('aiSpeechBubble').textContent = text;
+    }
+
+    let bannerTimer = null;
+    function showBanner(title, sub, ms = 1350) {
+      const wrap = document.getElementById('eventBannerOverlay');
+      const box = document.getElementById('eventBannerBox');
+      document.getElementById('eventBannerTitle').textContent = title;
+      document.getElementById('eventBannerSub').textContent = sub;
+      wrap.classList.remove('hidden');
+      box.classList.remove('banner-slam');
+      void box.offsetWidth;
+      box.classList.add('banner-slam');
+      if (bannerTimer) clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => wrap.classList.add('hidden'), ms);
+    }
+
+    // 바닥 패를 슬롯 단위로 묶기 (뻑 3장은 1칸에 겹쳐 쌓고, 일반 패는 개별 슬롯에 배치해 2x4 격자 유지)
+    function buildFloorSlots() {
+      const slots = [];
+      const handledPpeok = new Set();
+      const sorted = [...state.floor].sort((a, b) => a.month - b.month);
+
+      sorted.forEach(card => {
+        if (state.ppeokMonths.has(card.month)) {
+          if (!handledPpeok.has(card.month)) {
+            handledPpeok.add(card.month);
+            const stackCards = sorted.filter(c => c.month === card.month);
+            slots.push({ type: 'ppeok', month: card.month, cards: stackCards });
+          }
+        } else {
+          slots.push({ type: 'single', month: card.month, cards: [card] });
+        }
+      });
+      return slots;
+    }
+
+    function renderFloorSlotHtml(slot) {
+      if (!slot) {
+        // 빈 자리 표시 (2x4 정렬 유지)
+        return `<div class="tile-floor rounded-lg border-2 border-dashed border-emerald-400/25 bg-black/15 flex items-center justify-center text-xs font-bold text-emerald-300/35">빈자리</div>`;
+      }
+      if (slot.type === 'ppeok') {
+        const topCard = slot.cards[slot.cards.length - 1];
+        const glow = slot.cards.some(c => state.glowIds.has(c.id));
+        return `
+          <div class="relative tile-floor">
+            <div class="absolute -top-1.5 -left-1.5 opacity-85 scale-95 pointer-events-none">${renderHwatuTile(slot.cards[0], 'floor')}</div>
+            <div class="absolute -top-0.5 -left-0.5 opacity-90 scale-[0.98] pointer-events-none">${renderHwatuTile(slot.cards[1] || topCard, 'floor')}</div>
+            <div class="relative">${renderHwatuTile(topCard, 'floor', { slapGlow: glow })}</div>
+            <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 z-30 bg-[#C82828] text-[#FEF08A] border-2 border-white text-xs sm:text-sm font-black px-2 py-0.5 rounded-full shadow whitespace-nowrap">
+              뻑! (${slot.cards.length}장)
+            </span>
+          </div>`;
+      }
+      const c = slot.cards[0];
+      return renderHwatuTile(c, 'floor', {
+        slapGlow: state.glowIds.has(c.id),
+        hintGlow: state.hintIds.has(c.id)
+      });
+    }
+
+    function renderBoard() {
+      const chief = AI_CHIEFS[state.aiIdx];
+      document.getElementById('myTownLabel').textContent = JINAN_TOWNS[state.myTownIdx];
+      document.getElementById('aiTownLabel').textContent = chief.short;
+      document.getElementById('aiShortName').textContent = chief.short;
+      document.getElementById('beansCountLabel').textContent = state.beans.toLocaleString('ko-KR');
+
+      const pEval = evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer);
+      const aEval = evaluateCaptured(state.aiCaptured, state.aiGo, false);
+
+      document.getElementById('headerPlayerPts').textContent = `${pEval.scoreWithGoPts}점`;
+      document.getElementById('headerAiPts').textContent = `${aEval.scoreWithGoPts}점`;
+
+      // [ZONE 1] AI 부채꼴 뒷면 패 + AI 먹은 패 4개 미니 더미
+      document.getElementById('aiRemainNum').textContent = state.aiHand.length;
+      const fanN = state.aiHand.length;
+      let fanHtml = '';
+      for (let i = 0; i < fanN; i++) {
+        const deg = (i - (fanN - 1) / 2) * 4.5;
+        const yOff = Math.abs(i - (fanN - 1) / 2) * 0.6;
+        fanHtml += `<div class="hwatu-back w-3.5 h-5 -ml-1.5 first:ml-0 origin-bottom" style="transform: rotate(${deg}deg) translateY(${yOff}px);"></div>`;
+      }
+      document.getElementById('aiFanCards').innerHTML = fanHtml;
+
+      const aiBadges = [];
+      if (state.aiGo > 0) aiBadges.push(`<span class="bg-red-600 text-white text-xs font-black px-2 py-0.5 rounded-full">${state.aiGo}고</span>`);
+      if (state.aiShakeOrBombMult > 1) aiBadges.push(`<span class="bg-amber-400 text-black text-xs font-black px-2 py-0.5 rounded-full">×${state.aiShakeOrBombMult}배</span>`);
+      document.getElementById('aiStatusBadges').innerHTML = aiBadges.join('');
+
+      document.getElementById('aiGwangCnt').textContent = aEval.gwangs.length;
+      document.getElementById('aiYeolCnt').textContent = aEval.yeols.length;
+      document.getElementById('aiTtiCnt').textContent = aEval.ttis.length;
+      document.getElementById('aiPiCnt').textContent = `${aEval.piTotal}장`;
+
+      document.getElementById('aiGwangPile').innerHTML = aEval.gwangs.map(c => renderHwatuTile(c, 'ai-mini')).join('');
+      document.getElementById('aiYeolPile').innerHTML = aEval.yeols.map(c => renderHwatuTile(c, 'ai-mini')).join('');
+      document.getElementById('aiTtiPile').innerHTML = aEval.ttis.map(c => renderHwatuTile(c, 'ai-mini')).join('');
+      document.getElementById('aiPiPile').innerHTML = aEval.pis.slice(-6).map(c => renderHwatuTile(c, 'ai-mini')).join('');
+
+      // [ZONE 2] 정중앙 가운데 더미 + 좌우 2x2 (총 2x4 바닥패)
+      document.getElementById('drawPileCount').textContent = `${state.drawPile.length}장`;
+      const flipWrap = document.getElementById('flippedSlotWrap');
+      if (state.flippedNow) {
+        flipWrap.classList.remove('hidden');
+        flipWrap.classList.add('flex');
+        document.getElementById('flippedCardBox').innerHTML = renderHwatuTile(state.flippedNow, 'floor', {
+          slapGlow: state.glowIds.has(state.flippedNow.id)
+        });
+      } else {
+        flipWrap.classList.add('hidden');
+        flipWrap.classList.remove('flex');
+      }
+
+      const slots = buildFloorSlots();
+      const left4 = [0, 1, 2, 3].map(i => renderFloorSlotHtml(slots[i] || null)).join('');
+      const right4 = [4, 5, 6, 7].map(i => renderFloorSlotHtml(slots[i] || null)).join('');
+      document.getElementById('floorLeftGrid').innerHTML = left4;
+      document.getElementById('floorRightGrid').innerHTML = right4;
+
+      const overflowEl = document.getElementById('floorOverflowGrid');
+      if (slots.length > 8) {
+        overflowEl.classList.remove('hidden');
+        overflowEl.classList.add('flex');
+        overflowEl.innerHTML = slots.slice(8).map(s => renderFloorSlotHtml(s)).join('');
+      } else {
+        overflowEl.classList.add('hidden');
+        overflowEl.classList.remove('flex');
+        overflowEl.innerHTML = '';
+      }
+
+      // [ZONE 3] 내 먹은 패 진열대 (실물 미니 화투 타일 적재)
+      document.getElementById('shelfGwangCnt').textContent = pEval.gwangs.length;
+      document.getElementById('shelfGwangTag').textContent = pEval.gwangPts > 0 ? `+${pEval.gwangPts}점` : '';
+      document.getElementById('shelfGwangCards').innerHTML = pEval.gwangs.map(c => renderHwatuTile(c, 'shelf')).join('');
+
+      document.getElementById('shelfYeolCnt').textContent = pEval.yeols.length;
+      document.getElementById('shelfGodoriTag').textContent =
+        pEval.godoriCount === 3 ? '고도리!' : `${pEval.godoriCount}/3`;
+      document.getElementById('shelfYeolCards').innerHTML = pEval.yeols.map(c =>
+        renderHwatuTile(c, 'shelf', { gukjinAsYeol: state.gukjinAsYeolPlayer })
+      ).join('');
+
+      document.getElementById('shelfTtiCnt').textContent = pEval.ttis.length;
+      const danList = [];
+      if (pEval.hongDone) danList.push('홍');
+      if (pEval.cheongDone) danList.push('청');
+      if (pEval.choDone) danList.push('초');
+      document.getElementById('shelfDanTag').textContent = danList.length > 0 ? `${danList.join('·')}단!` : '';
+      document.getElementById('shelfTtiCards').innerHTML = pEval.ttis.map(c => renderHwatuTile(c, 'shelf')).join('');
+
+      document.getElementById('shelfPiPts').textContent = `${pEval.piPts}점`;
+      document.getElementById('shelfPiDetail').textContent = `${pEval.piTotal}장`;
+      document.getElementById('shelfPiCards').innerHTML = pEval.pis.slice(-7).map(c => renderHwatuTile(c, 'shelf')).join('');
+
+      // 9월 국진 전환 버튼 표시
+      const hasGukjin = state.playerCaptured.some(c => c.kind === 'gukjin');
+      const gukBtn = document.getElementById('gukjinToggleBtn');
+      if (hasGukjin) {
+        gukBtn.classList.remove('hidden');
+        gukBtn.textContent = state.gukjinAsYeolPlayer ? '🍎9월:열끗→쌍피' : '🍎9월:쌍피→열끗';
+      } else {
+        gukBtn.classList.add('hidden');
+      }
+
+      // 배수 알약 표시 (고, 흔들기, 폭탄, 상대 피박/광박 예고)
+      const pills = [];
+      if (state.playerGo > 0) pills.push(`<span class="bg-[#C82828] text-white text-[10px] font-black px-1.5 py-0.5 rounded-full border border-amber-200">${state.playerGo}고(×${Math.pow(2, state.playerGo)})</span>`);
+      if (state.playerShakeMult > 1) pills.push(`<span class="bg-amber-400 text-black text-[10px] font-black px-1.5 py-0.5 rounded-full">흔들기×${state.playerShakeMult}</span>`);
+      if (state.playerBombMult > 1) pills.push(`<span class="bg-orange-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">폭탄×${state.playerBombMult}</span>`);
+      if (pEval.piPts > 0 && aEval.piTotal <= 7) pills.push(`<span class="bg-purple-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">피박×2</span>`);
+      if (pEval.gwangPts > 0 && aEval.gwangs.length === 0) pills.push(`<span class="bg-yellow-500 text-black text-[10px] font-black px-1.5 py-0.5 rounded-full">광박×2</span>`);
+      document.getElementById('playerMultiplierPills').innerHTML = pills.join('');
+
+      document.getElementById('liveScoreFormula').textContent = pEval.details.length
+        ? pEval.details.map(d => `${d.name}(${d.pts})`).join('+')
+        : `7점 고/스톱`;
+
+      // [ZONE 4] 폭탄 / 흔들기 특수 버튼 바 & 2줄x5장 내 손패
+      renderBombOrShakeButtons();
+
+      const floorMonths = new Set(state.floor.map(c => c.month));
+      document.getElementById('playerHandContainer').innerHTML = state.playerHand.map(card => {
+        const matchable = !card.isBonus && !card.isBombDummy && floorMonths.has(card.month);
+        const badgeDot = card.isBonus
+          ? `<span class="absolute bottom-0.5 right-0.5 z-20 bg-[#FACC15] text-[#7F1D1D] text-[9px] font-black px-1 rounded shadow">+2피</span>`
+          : matchable
+          ? `<span class="absolute bottom-0.5 right-0.5 z-20 bg-[#FACC15] text-[#18120E] text-[9px] font-black px-1 rounded border border-[#18120E] shadow">짝</span>`
+          : '';
+
+        return `
+          <button type="button" onclick="onTapHandCard('${card.id}')"
+            class="hand-tap-btn relative flex flex-col items-center focus:outline-none ${state.turn !== 'player' ? 'opacity-65 pointer-events-none' : ''}">
+            ${renderHwatuTile(card, 'hand', {
+              hintGlow: state.hintIds.has(card.id),
+              slapGlow: state.glowIds.has(card.id)
+            })}
+            ${badgeDot}
+          </button>`;
+      }).join('');
+    }
+
+    // 손패에 같은 달 3장이 있을 때 [폭탄 투하!] 또는 [흔들기!] 대형 버튼 표시
+    function renderBombOrShakeButtons() {
+      const bar = document.getElementById('bombShakeBar');
+      if (state.turn !== 'player') {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+      }
+
+      const monthGroups = {};
+      state.playerHand.forEach(c => {
+        if (!c.isBonus && !c.isBombDummy) {
+          monthGroups[c.month] = monthGroups[c.month] || [];
+          monthGroups[c.month].push(c);
+        }
+      });
+
+      const buttons = [];
+      Object.entries(monthGroups).forEach(([mStr, list]) => {
+        const m = Number(mStr);
+        if (list.length === 3) {
+          const floorHasMatch = state.floor.some(f => f.month === m);
+          if (floorHasMatch) {
+            buttons.push(`
+              <button type="button" onclick="triggerPlayerBomb(${m})"
+                class="btn-3d bg-gradient-to-r from-[#DC2626] to-[#991B1B] hover:brightness-110 text-white border-4 border-[#FACC15] rounded-2xl px-5 py-3 text-lg sm:text-2xl font-black cursor-pointer">
+                💣 ${m}월 폭탄 투하! (3장 한꺼번에 내고 피 1장 뺏기 + 점수 2배!)
+              </button>`);
+          } else if (!state.shakenMonthsPlayer.has(m)) {
+            buttons.push(`
+              <button type="button" onclick="triggerPlayerShake(${m})"
+                class="btn-3d bg-gradient-to-r from-amber-400 to-yellow-500 hover:brightness-105 text-[#18120E] border-4 border-white rounded-2xl px-5 py-3 text-lg sm:text-2xl font-black cursor-pointer">
+                🔔 ${m}월 흔들기! (3장 보여주고 점수 2배 만들기!)
+              </button>`);
+          }
+        }
+      });
+
+      if (buttons.length > 0) {
+        bar.innerHTML = buttons.join('');
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+      } else {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+      }
+    }
+
+    // =========================================================================
+    // 7. 정통 맞고 턴 시퀀스 (보너스 패 · 폭탄/흔들기 · 쪽 · 뻑 · 따닥 · 이 패 먹기)
+    // =========================================================================
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    function stealOnePiFrom(loserArr, winnerArr) {
+      // 단피(1피) 우선, 없으면 쌍피/보너스피 뺏기
+      let idx = loserArr.findIndex(c => c.kind === 'pi' && (c.piVal || 1) === 1);
+      if (idx === -1) idx = loserArr.findIndex(c => c.kind === 'pi' || c.kind === 'bonus');
+      if (idx >= 0) {
+        const [stolen] = loserArr.splice(idx, 1);
+        winnerArr.push(stolen);
+        return stolen;
+      }
+      return null;
+    }
+
+    // 2장 중 1장 선택 모달 ("👆 이 패 먹기")
+    function promptPickOneOfTwo(twoCards) {
+      return new Promise(resolve => {
+        const scoreWeight = (c) => c.kind === 'gwang' ? 6 : c.godori ? 5 : (c.piVal === 2 || c.kind === 'gukjin') ? 4 : c.kind === 'yeol' ? 3 : c.kind === 'tti' ? 2 : 1;
+        const [c0, c1] = twoCards;
+        const w0 = scoreWeight(c0);
+        const w1 = scoreWeight(c1);
+
+        document.getElementById('pickSlot0').innerHTML = renderHwatuTile(c0, 'modal');
+        document.getElementById('pickSlot1').innerHTML = renderHwatuTile(c1, 'modal');
+        document.getElementById('pickRec0').textContent = w0 > w1 ? '⭐ 높은 점수 추천 패!' : c0.topText;
+        document.getElementById('pickRec1').textContent = w1 > w0 ? '⭐ 높은 점수 추천 패!' : c1.topText;
+
+        const modal = document.getElementById('pickTwoModal');
+        modal.classList.remove('hidden');
+        speakVoice('바닥에 같은 달 패가 두 장입니다. 이 패 먹기 버튼을 눌러 골라주세요.');
+
+        document.getElementById('pickCardBtn0').onclick = () => { modal.classList.add('hidden'); resolve(c0); };
+        document.getElementById('pickCardBtn1').onclick = () => { modal.classList.add('hidden'); resolve(c1); };
+      });
+    }
+
+    // 흔들기 선언 (점수 2배)
+    function triggerPlayerShake(month) {
+      if (state.turn !== 'player' || state.shakenMonthsPlayer.has(month)) return;
+      state.shakenMonthsPlayer.add(month);
+      state.playerShakeMult *= 2;
+      playHwatuSound('fanfare');
+      showBanner('🔔 흔들기!', `${month}월 패 3장을 흔들었습니다! 이 판 승리 시 점수 2배!`);
+      speakVoice('흔들기! 점수 두 배!');
+      setAiLine(`"어이쿠야~ ${month}월 패 세 장으로 흔들기까지 하시다니 조심해야겠구먼!"`);
+      renderBoard();
+    }
+
+    // 폭탄 투하 (같은 달 3장 동시 투하 + 바닥 1장 획득 + 상대 피 1장 뺏기 + 공패 2장 지급 + 점수 2배)
+    async function triggerPlayerBomb(month) {
+      if (state.turn !== 'player') return;
+      state.turn = 'busy';
+      state.hintIds.clear();
+
+      const bombCards = state.playerHand.filter(c => c.month === month);
+      const floorTargets = state.floor.filter(f => f.month === month);
+      if (bombCards.length !== 3 || floorTargets.length === 0) {
+        state.turn = 'player';
+        return;
+      }
+
+      // 손에서 3장 빼고, 정통 맞고 규칙대로 빈 차례용 공패 2장 추가
+      state.playerHand = state.playerHand.filter(c => c.month !== month);
+      state.playerHand.push(
+        { id: `dummy_${month}_1_${Date.now()}`, month: -1, kind: 'dummy', isBombDummy: true, topText: '폭탄 공패', subText: '뒤집기전용' },
+        { id: `dummy_${month}_2_${Date.now()}`, month: -1, kind: 'dummy', isBombDummy: true, topText: '폭탄 공패', subText: '뒤집기전용' }
+      );
+      state.playerHand = sortHand(state.playerHand);
+      state.playerBombMult *= 2;
+
+      playHwatuSound('slap');
+      setTimeout(() => playHwatuSound('slap'), 110);
+      setTimeout(() => playHwatuSound('slap'), 220);
+      playHwatuSound('fanfare');
+
+      showBanner('💣 폭탄 투하!!', `${month}월 패 4장 싹쓸이 + 상대 피 1장 뺏기 + 점수 2배!`, 1550);
+      speakVoice('폭탄 투하!');
+      setAiLine('"아이구머니나! 폭탄을 맞았구먼유! 내 피 한 장까지 날아갔네!"');
+
+      state.floor = state.floor.filter(f => f.month !== month);
+      state.ppeokMonths.delete(month);
+      const capturedThisTurn = [...bombCards, ...floorTargets];
+      stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+
+      renderBoard();
+      await sleep(950);
+
+      // 가운데 더미 1장 뒤집어 추가 매칭 해결
+      await flipAndResolveForPlayer(null, [], capturedThisTurn);
+    }
+
+    function onTapHandCard(cardId) {
+      if (state.turn !== 'player') return;
+      getAudioCtx();
+      const card = state.playerHand.find(c => c.id === cardId);
+      if (!card) return;
+      state.hintIds.clear();
+
+      // 1) 보너스 진안 홍삼 쌍피를 냈을 때: 즉시 내 피(+2피)로 가져오고 가운데 더미에서 손패 1장 보충!
+      if (card.isBonus) {
+        playBonusFromPlayerHand(card);
+        return;
+      }
+
+      // 2) 폭탄 공패(빈 차례 패)를 냈을 때: 바닥에 패를 내지 않고 가운데 더미만 뒤집음
+      if (card.isBombDummy) {
+        playBombDummyTurn(card);
+        return;
+      }
+
+      // 3) 실수 방지 확인: 바닥과 맞는 다른 손패가 있는데 짝이 없는 패를 눌렀을 때
+      const hasMatchThis = state.floor.some(f => f.month === card.month);
+      const hasOtherMatch = state.playerHand.some(h => !h.isBonus && !h.isBombDummy && state.floor.some(f => f.month === h.month));
+      if (state.guardOn && !hasMatchThis && hasOtherMatch) {
+        openConfirm({
+          heading: '잠깐만요, 어르신!',
+          body: `선택하신 [${card.topText}]은 바닥에 맞는 달이 없습니다. 바닥과 짝이 맞는 다른 패가 손에 있는데 다시 고르실까요?`,
+          noText: '다시 고르기 (힌트)',
+          yesText: '그냥 이 패 내기',
+          onNo: () => showHint(),
+          onYes: () => runPlayerCardTurn(card)
+        });
+        return;
+      }
+
+      runPlayerCardTurn(card);
+    }
+
+    async function playBonusFromPlayerHand(bonusCard) {
+      state.turn = 'busy';
+      state.playerHand = state.playerHand.filter(c => c.id !== bonusCard.id);
+      state.playerCaptured.push(bonusCard);
+      playHwatuSound('capture');
+      showBanner('🥕 진안 홍삼 쌍피!', '보너스 2피를 챙기고 가운데 더미에서 새 패 1장을 가져옵니다!', 1200);
+
+      if (state.drawPile.length > 0) {
+        const replacement = state.drawPile.shift();
+        state.playerHand.push(replacement);
+        state.playerHand = sortHand(state.playerHand);
+      }
+      state.turn = 'player';
+      setGuide('🥕 보너스 쌍피(+2피) 획득 완료! 계속해서 내 차례입니다. 낼 패를 터치하세요.');
+      renderBoard();
+    }
+
+    async function playBombDummyTurn(dummyCard) {
+      state.turn = 'busy';
+      state.playerHand = state.playerHand.filter(c => c.id !== dummyCard.id);
+      playHwatuSound('slap');
+      setGuide('폭탄 공패를 사용해 가운데 더미에서 패를 바로 뒤집습니다.');
+      renderBoard();
+      await sleep(450);
+      await flipAndResolveForPlayer(null, [], []);
+    }
+
+    // 정통 맞고 플레이어 턴: 손패 찰싹! -> 가운데 더미 뒤집기 -> 쪽/뻑/따닥/선택 판정
+    async function runPlayerCardTurn(handCard) {
+      state.turn = 'busy';
+      state.playerHand = state.playerHand.filter(c => c.id !== handCard.id);
+      playHwatuSound('slap');
+
+      const floorSameMonth = state.floor.filter(f => f.month === handCard.month);
+      state.glowIds = new Set([handCard.id, ...floorSameMonth.map(c => c.id)]);
+      setGuide(`찰싹! [${handCard.topText}] 패를 냈습니다. 가운데 더미를 뒤집습니다...`);
+      renderBoard();
+      await sleep(600);
+
+      await flipAndResolveForPlayer(handCard, floorSameMonth, []);
+    }
+
+    // 가운데 더미에서 카드 뒤집기 (보너스 홍삼 쌍피가 나오면 자동 +2피 획득 후 한 장 더 뒤집기!)
+    async function drawNonBonusFlipFor(side) {
+      while (state.drawPile.length > 0) {
+        const top = state.drawPile.shift();
+        if (top.isBonus) {
+          state.flippedNow = top;
+          state.glowIds = new Set([top.id]);
+          playHwatuSound('capture');
+          if (side === 'player') {
+            state.playerCaptured.push(top);
+            showBanner('🥕 뒤집어 홍삼 쌍피!', '보너스 2피를 자동 획득하고 한 장 더 뒤집습니다!', 1150);
+          } else {
+            state.aiCaptured.push(top);
+            showBanner('🥕 이장님 보너스 피!', '이장님이 홍삼 쌍피를 챙기고 한 장 더 뒤집습니다.', 1100);
+          }
+          renderBoard();
+          await sleep(850);
+          state.flippedNow = null;
+          continue;
+        }
+        return top;
+      }
+      return null;
+    }
+
+    async function flipAndResolveForPlayer(handCard, floorM, preCaptured) {
+      const captured = [...preCaptured];
+      const flipped = await drawNonBonusFlipFor('player');
+      state.flippedNow = flipped;
+
+      if (flipped) {
+        playHwatuSound('slap');
+        state.glowIds.add(flipped.id);
+        renderBoard();
+        await sleep(650);
+      }
+
+      // Case A: 손패를 냈고, 뒤집은 패(flipped)가 손패와 같은 달일 때 -> 쪽 / 뻑 / 따닥!
+      if (handCard && flipped && flipped.month === handCard.month) {
+        const m = handCard.month;
+        if (floorM.length === 0) {
+          // 1) 쪽 (Jjok): 바닥에 짝이 없었는데 뒤집은 패가 내 패와 일치! -> 둘 다 먹고 상대 피 1장 뺏기!
+          playHwatuSound('fanfare');
+          showBanner('💋 쪽!', '방금 낸 패를 뒤집어 바로 먹었습니다! (상대 피 1장 뺏기!)', 1450);
+          speakVoice('쪽! 상대 피 한 장 뺏기!');
+          setAiLine('"어이쿠야~ 쪽이라니! 내 피 한 장이 어르신 진열대로 날아갔구먼!"');
+          captured.push(handCard, flipped);
+          stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+          await sleep(850);
+        } else if (floorM.length === 1) {
+          // 2) 뻑 (Ppeok): 바닥 1장과 맞았는데 뒤집은 패가 3번째 같은 달! -> 3장 모두 바닥에 묶임!
+          state.floor.push(handCard, flipped);
+          state.ppeokMonths.add(m);
+          playHwatuSound('ppeok');
+          showBanner('😱 뻑!', `${m}월 패 3장이 바닥에 묶였습니다! 4번째 패로 한 번에 드세요!`, 1500);
+          speakVoice('뻑입니다!');
+          setAiLine(`"허허허~ ${m}월 패를 뻑 내셨구먼유! 네 번째 패 가진 사람이 임자네~"`);
+          await sleep(950);
+        } else {
+          // 3) 따닥 (Tta-dak): 바닥에 2장 있었는데 내가 3번째 내고 4번째를 뒤집음! -> 4장 독식 + 피 1장 뺏기!
+          state.floor = state.floor.filter(f => f.month !== m);
+          state.ppeokMonths.delete(m);
+          captured.push(...floorM, handCard, flipped);
+          stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+          playHwatuSound('fanfare');
+          showBanner('🎊 따닥!!', `${m}월 네 장을 한꺼번에 독식하고 상대 피 1장까지 뺏습니다!`, 1550);
+          speakVoice('따닥! 잘 쳤소!');
+          setAiLine('"세상에나 따닥이라니!! 어르신 손맛이 보통이 아니십니다 그려~"');
+          await sleep(950);
+        }
+      } else {
+        // Case B: 손패(handCard)와 뒤집은 패(flipped)가 서로 다른 달일 때 각각 순서대로 처리
+        let matchedHand = false;
+        if (handCard) {
+          if (floorM.length === 0) {
+            state.floor.push(handCard);
+          } else if (floorM.length === 1) {
+            state.floor = state.floor.filter(f => f.id !== floorM[0].id);
+            captured.push(handCard, floorM[0]);
+            matchedHand = true;
+            playHwatuSound('capture');
+          } else if (floorM.length === 2) {
+            const chosen = await promptPickOneOfTwo(floorM);
+            state.floor = state.floor.filter(f => f.id !== chosen.id);
+            captured.push(handCard, chosen);
+            matchedHand = true;
+            playHwatuSound('capture');
+          } else if (floorM.length >= 3) {
+            // 뻑(3장) 더미를 4번째 패로 통째로 먹기! (+ 상대 피 1장 뺏기)
+            state.floor = state.floor.filter(f => f.month !== handCard.month);
+            state.ppeokMonths.delete(handCard.month);
+            captured.push(handCard, ...floorM);
+            stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+            matchedHand = true;
+            playHwatuSound('fanfare');
+            showBanner('🔥 뻑 먹기!', `${handCard.month}월 뻑 더미 4장 획득 + 상대 피 1장 뺏기!`, 1400);
+            await sleep(750);
+          }
+        }
+
+        if (flipped) {
+          const floorF = state.floor.filter(f => f.month === flipped.month);
+          if (floorF.length === 0) {
+            state.floor.push(flipped);
+          } else if (floorF.length === 1) {
+            state.floor = state.floor.filter(f => f.id !== floorF[0].id);
+            captured.push(flipped, floorF[0]);
+            playHwatuSound('capture');
+            if (matchedHand) {
+              showBanner('✨ 연속 짝 맞음!', '내고 먹고, 뒤집어 또 먹었습니다!', 1200);
+              await sleep(600);
+            }
+          } else if (floorF.length === 2) {
+            const chosenF = await promptPickOneOfTwo(floorF);
+            state.floor = state.floor.filter(f => f.id !== chosenF.id);
+            captured.push(flipped, chosenF);
+            playHwatuSound('capture');
+          } else if (floorF.length >= 3) {
+            state.floor = state.floor.filter(f => f.month !== flipped.month);
+            state.ppeokMonths.delete(flipped.month);
+            captured.push(flipped, ...floorF);
+            stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+            playHwatuSound('fanfare');
+            showBanner('🔥 뒤집어 뻑 먹기!', `${flipped.month}월 4장 획득 + 상대 피 1장 뺏기!`, 1400);
+            await sleep(750);
+          }
+        }
+      }
+
+      state.glowIds.clear();
+      state.flippedNow = null;
+
+      if (captured.length > 0) {
+        state.playerCaptured.push(...captured);
+        // 판 싹쓸이 보너스 (바닥이 0장이고 아직 남은 턴이 있을 때 피 1장 뺏기)
+        if (state.floor.length === 0 && (state.playerHand.length > 0 || state.aiHand.length > 0)) {
+          stealOnePiFrom(state.aiCaptured, state.playerCaptured);
+          playHwatuSound('fanfare');
+          showBanner('🧹 판 싹쓸이!', '바닥을 깨끗이 비워 이장님 피 1장을 더 가져옵니다!', 1350);
+          await sleep(850);
+        }
+      }
+
+      // 족보(고도리 / 홍단 / 청단 / 초단 / 3광) 완성 알림
+      const pEval = evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer);
+      await checkAndAnnouncePlayerCombos(pEval);
+      renderBoard();
+
+      // 7점 이상 달성 & 이전 고 선언 당시 기본 점수보다 점수가 올랐을 때 -> [고 / 스톱] 모달!
+      if (pEval.rawBasePts >= 7 && (state.playerGo === 0 || pEval.rawBasePts > state.playerLastGoBasePts)) {
+        if (state.playerHand.length === 0) {
+          // 마지막 패로 점수 달성 시 즉시 승리
+          endGameWithResult('player');
+          return;
+        }
+        openGoStopChoice(pEval);
+        return;
+      }
+
+      if (state.playerHand.length === 0 && state.aiHand.length === 0) {
+        endExhaustedGame();
+        return;
+      }
+
+      await runAiTurnSequence();
+    }
+
+    async function checkAndAnnouncePlayerCombos(ev) {
+      const checks = [
+        { key: 'godori', cond: ev.godoriCount === 3, title: '🐦 고도리 완성!', sub: '꾀꼬리·흑돼지·기러기 삼총사 달성! (+5점)' },
+        { key: 'hong',   cond: ev.hongDone,          title: '❤️ 홍단 완성!',   sub: '1·2·3월 홍단 석 장 완성! (+3점)' },
+        { key: 'cheong', cond: ev.cheongDone,        title: '💙 청단 완성!',   sub: '6·9·10월 청단 석 장 완성! (+3점)' },
+        { key: 'cho',    cond: ev.choDone,           title: '💚 초단 완성!',   sub: '4·5·7월 초단 석 장 완성! (+3점)' },
+        { key: 'gwang3', cond: ev.gwangs.length >= 3,title: '🌟 광 점수 달성!', sub: `${ev.gwangs.length}광 완성! (+${ev.gwangPts}점)` }
+      ];
+      for (const item of checks) {
+        if (item.cond && !state.announcedPlayerCombos.has(item.key)) {
+          state.announcedPlayerCombos.add(item.key);
+          playHwatuSound('fanfare');
+          showBanner(item.title, item.sub, 1400);
+          speakVoice(item.title);
+          await sleep(1050);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. 7점 달성 [고! / 스톱!] 처리
+    // =========================================================================
+    function openGoStopChoice(pEval) {
+      const previewSettle = computeSettlement('player');
+      playHwatuSound('fanfare');
+      speakVoice(`${pEval.scoreWithGoPts}점이 났습니다. 스톱 하시겠습니까, 고 하시겠습니까?`);
+      setAiLine('"허허~ 벌써 7점이 넘으셨구먼! 여기서 스톱이유, 아니면 고유?!"');
+
+      document.getElementById('goStopPtsLabel').textContent = `${pEval.scoreWithGoPts}점`;
+      document.getElementById('goStopSummaryLabel').textContent =
+        pEval.details.map(d => `${d.name} ${d.pts}점`).join(' + ');
+      document.getElementById('stopPayoutPreview').textContent =
+        previewSettle.totalMult > 1
+          ? `배수 적용 최종 ${previewSettle.finalPts}점으로 즉시 승리!`
+          : `현재 ${previewSettle.finalPts}점으로 안전하게 승리!`;
+
+      const nextGoN = state.playerGo + 1;
+      document.getElementById('goNextPreview').textContent =
+        `${nextGoN}고 선언 (+1점 추가 & ×${Math.pow(2, nextGoN)}배 도전!)`;
+      document.getElementById('goStopRemainHand').textContent = `${state.playerHand.length}장`;
+
+      document.getElementById('goStopModal').classList.remove('hidden');
+    }
+
+    function chooseStop() {
+      document.getElementById('goStopModal').classList.add('hidden');
+      playHwatuSound('fanfare');
+      endGameWithResult('player');
+    }
+
+    async function chooseGo() {
+      document.getElementById('goStopModal').classList.add('hidden');
+      const curEval = evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer);
+      state.playerGo += 1;
+      state.playerLastGoBasePts = curEval.rawBasePts;
+
+      const goLabel = state.playerGo === 1 ? '원고! (1고)' : state.playerGo === 2 ? '투고! (2고)' : state.playerGo === 3 ? '쓰리고!! (3고)' : `${state.playerGo}고!!`;
+      playHwatuSound('fanfare');
+      showBanner(`🔥 ${goLabel}`, `고 추가점수 및 ×${Math.pow(2, state.playerGo)}배 승부에 돌입합니다!`, 1450);
+      speakVoice(goLabel);
+      setAiLine(`"어이쿠~ ${goLabel}라니 배짱이 두둑하십니다! 이장님도 정신 바짝 차려야겠네!"`);
+      renderBoard();
+      await sleep(1100);
+
+      await runAiTurnSequence();
+    }
+
+    // =========================================================================
+    // 9. AI 이장님 턴 (보너스 패 사용 + 똑똑한 매칭 + 쪽/뻑/따닥 동일 적용)
+    // =========================================================================
+    async function runAiTurnSequence() {
+      if (state.aiHand.length === 0) {
+        if (state.playerHand.length === 0) {
+          endExhaustedGame();
+        } else {
+          state.turn = 'player';
+          setGuide('👉 내 차례입니다! 아래 화투패 중 낼 패를 터치하세요.');
+          renderBoard();
+        }
+        return;
+      }
+
+      state.turn = 'ai';
+      setGuide('👨‍🌾 이장님이 패를 고르고 계십니다... 잠시만 기다려주세요.');
+      setAiLine('"음~ 뭘 낼까나~ 용담호 물결처럼 순리대로 한 장 쳐볼까~"');
+      renderBoard();
+      await sleep(1100);
+
+      // AI 손에 보너스 홍삼 쌍피가 있으면 먼저 사용 후 보충
+      while (state.aiHand.some(c => c.isBonus)) {
+        const bIdx = state.aiHand.findIndex(c => c.isBonus);
+        const [bCard] = state.aiHand.splice(bIdx, 1);
+        state.aiCaptured.push(bCard);
+        if (state.drawPile.length > 0) state.aiHand.push(state.drawPile.shift());
+        playHwatuSound('capture');
+        setAiLine('"허허~ 내 손에 있던 진안 홍삼 쌍피 한 장 먼저 챙기겠소!"');
+        renderBoard();
+        await sleep(750);
+      }
+
+      if (state.aiHand.length === 0) {
+        endExhaustedGame();
+        return;
+      }
+
+      const valOf = (c) => c.kind === 'gwang' ? 6 : c.godori ? 5 : (c.piVal === 2 || c.kind === 'gukjin') ? 4 : c.kind === 'yeol' ? 3 : c.kind === 'tti' ? 2 : 1;
+      let pickIdx = 0;
+      let best = -99;
+      state.aiHand.forEach((c, idx) => {
+        const fm = state.floor.filter(f => f.month === c.month);
+        if (fm.length > 0) {
+          const score = valOf(c) + Math.max(...fm.map(valOf)) + (fm.length >= 3 ? 8 : 0);
+          if (score > best) { best = score; pickIdx = idx; }
+        } else if (best < 0) {
+          const discardVal = -valOf(c);
+          if (discardVal > best) { best = discardVal; pickIdx = idx; }
+        }
+      });
+
+      const [aiCard] = state.aiHand.splice(pickIdx, 1);
+      playHwatuSound('slap');
+      const floorM = state.floor.filter(f => f.month === aiCard.month);
+      state.glowIds = new Set([aiCard.id, ...floorM.map(f => f.id)]);
+      setAiLine(`"찰싹! [${aiCard.topText}] 한 장 내놓겠소!"`);
+      renderBoard();
+      await sleep(600);
+
+      const flipped = await drawNonBonusFlipFor('ai');
+      state.flippedNow = flipped;
+      if (flipped) {
+        playHwatuSound('slap');
+        state.glowIds.add(flipped.id);
+        renderBoard();
+        await sleep(600);
+      }
+
+      const aiCap = [];
+      if (flipped && flipped.month === aiCard.month) {
+        if (floorM.length === 0) {
+          aiCap.push(aiCard, flipped);
+          stealOnePiFrom(state.playerCaptured, state.aiCaptured);
+          showBanner('😮 이장님 쪽!', '이장님이 쪽으로 내 피 1장을 가져갑니다.', 1200);
+          await sleep(700);
+        } else if (floorM.length === 1) {
+          state.floor.push(aiCard, flipped);
+          state.ppeokMonths.add(aiCard.month);
+          playHwatuSound('ppeok');
+          showBanner('🤣 이장님 뻑!', `${aiCard.month}월 패 3장을 바닥에 묶어두고 갑니다!`, 1350);
+          setAiLine('"아이구머니나~ 내가 뻑을 내버렸구먼유! 어르신 찬스네!"');
+          await sleep(850);
+        } else {
+          state.floor = state.floor.filter(f => f.month !== aiCard.month);
+          state.ppeokMonths.delete(aiCard.month);
+          aiCap.push(...floorM, aiCard, flipped);
+          stealOnePiFrom(state.playerCaptured, state.aiCaptured);
+          showBanner('😮 이장님 따닥!', `${aiCard.month}월 패 4장을 이장님이 가져갑니다.`, 1250);
+          await sleep(750);
+        }
+      } else {
+        if (floorM.length === 0) {
+          state.floor.push(aiCard);
+        } else if (floorM.length >= 3) {
+          state.floor = state.floor.filter(f => f.month !== aiCard.month);
+          state.ppeokMonths.delete(aiCard.month);
+          aiCap.push(aiCard, ...floorM);
+          stealOnePiFrom(state.playerCaptured, state.aiCaptured);
+        } else {
+          const pick = [...floorM].sort((a, b) => valOf(b) - valOf(a))[0];
+          state.floor = state.floor.filter(f => f.id !== pick.id);
+          aiCap.push(aiCard, pick);
+        }
+
+        if (flipped) {
+          const floorF = state.floor.filter(f => f.month === flipped.month);
+          if (floorF.length === 0) {
+            state.floor.push(flipped);
+          } else if (floorF.length >= 3) {
+            state.floor = state.floor.filter(f => f.month !== flipped.month);
+            state.ppeokMonths.delete(flipped.month);
+            aiCap.push(flipped, ...floorF);
+            stealOnePiFrom(state.playerCaptured, state.aiCaptured);
+          } else {
+            const pick2 = [...floorF].sort((a, b) => valOf(b) - valOf(a))[0];
+            state.floor = state.floor.filter(f => f.id !== pick2.id);
+            aiCap.push(flipped, pick2);
+          }
+        }
+      }
+
+      state.glowIds.clear();
+      state.flippedNow = null;
+      if (aiCap.length > 0) state.aiCaptured.push(...aiCap);
+      renderBoard();
+
+      const aEval = evaluateCaptured(state.aiCaptured, state.aiGo, false);
+      if (aEval.rawBasePts >= 7 && (state.aiGo === 0 || aEval.rawBasePts > state.aiLastGoBasePts)) {
+        if (state.aiGo === 0 && aEval.rawBasePts === 7 && state.playerHand.length >= 3) {
+          state.aiGo = 1;
+          state.aiLastGoBasePts = aEval.rawBasePts;
+          showBanner('👨‍🌾 이장님 1고!', '이장님이 고를 외쳤습니다! 역전하면 이장님 고박(×2배)!', 1500);
+          setAiLine('"허허~ 7점으로 멈추면 재미없지! 이장님 원고!! 어르신 역전해보시게~"');
+          renderBoard();
+          await sleep(1100);
+        } else {
+          endGameWithResult('ai');
+          return;
+        }
+      }
+
+      if (state.playerHand.length === 0 && state.aiHand.length === 0) {
+        endExhaustedGame();
+        return;
+      }
+
+      state.turn = 'player';
+      setGuide('👉 내 차례입니다! 아래 화투패 중 낼 패를 한 번만 터치하세요.');
+      renderBoard();
+    }
+
+    // =========================================================================
+    // 10. 판 종료 & 정통 맞고 박(피박/광박/고박) 정산 모달
+    // =========================================================================
+    function endExhaustedGame() {
+      const pEval = evaluateCaptured(state.playerCaptured, state.playerGo, state.gukjinAsYeolPlayer);
+      const aEval = evaluateCaptured(state.aiCaptured, state.aiGo, false);
+      if (pEval.scoreWithGoPts >= 7 && pEval.scoreWithGoPts >= aEval.scoreWithGoPts) {
+        endGameWithResult('player');
+      } else if (aEval.scoreWithGoPts >= 7 && aEval.scoreWithGoPts > pEval.scoreWithGoPts) {
+        endGameWithResult('ai');
+      } else {
+        // 나가리 (둘 다 7점 미달)
+        endGameWithResult('nagari');
+      }
+    }
+
+    function endGameWithResult(outcome) {
+      state.turn = 'ended';
+      const modal = document.getElementById('resultModal');
+      const listEl = document.getElementById('resultBreakdownList');
+      const coffeeEl = document.getElementById('resultCoffeeLine');
+      const myTown = JINAN_TOWNS[state.myTownIdx];
+      const chief = AI_CHIEFS[state.aiIdx];
+
+      document.getElementById('resultMascotBox').innerHTML = getPpamangMascotSvg(outcome === 'player');
+
+      if (outcome === 'player') {
+        playHwatuSound('fanfare');
+        const settle = computeSettlement('player');
+        const earned = settle.finalPts * 100;
+        state.beans += earned;
+        saveBeans();
+
+        document.getElementById('resultPill').textContent = '🎊 정통 맞고 승리 정산!';
+        document.getElementById('resultTitle').textContent = `${myTown} 어르신 대승리!`;
+        document.getElementById('resultQuote').textContent = `"어이쿠, 잘 쳤소! ${chief.short}이 깔끔하게 패배를 인정했습니다!"`;
+        document.getElementById('resultFinalPts').textContent = `최종 ${settle.finalPts}점`;
+
+        const rows = settle.winScore.details.map(d =>
+          `<li class="flex justify-between bg-black/25 px-3.5 py-1.5 rounded-xl"><span>• ${d.name}</span><span class="text-[#FDE047]">+${d.pts}점</span></li>`
+        );
+        settle.multReasons.forEach(r => {
+          rows.push(`<li class="flex justify-between bg-[#C82828]/45 border border-amber-300/50 px-3.5 py-1.5 rounded-xl"><span>🔥 ${r}</span><span class="text-[#FEF08A]">배수 적용</span></li>`);
+        });
+        listEl.innerHTML = rows.join('');
+        coffeeEl.textContent = `☕ 커피콩 +${earned.toLocaleString('ko-KR')}개 획득! (보유: ${state.beans.toLocaleString('ko-KR')}개)`;
+      } else if (outcome === 'ai') {
+        const settle = computeSettlement('ai');
+        const lost = Math.min(300, settle.finalPts * 30);
+        state.beans = Math.max(1000, state.beans - lost);
+        saveBeans();
+
+        document.getElementById('resultPill').textContent = '😊 아까운 한 판!';
+        document.getElementById('resultTitle').textContent = `${chief.short} 승리 (${settle.finalPts}점)`;
+        document.getElementById('resultQuote').textContent = `"허허~ 이번 판은 이장님이 한 수 배웠구먼유! 다음 판엔 어르신이 이기실 차례유~"`;
+        document.getElementById('resultFinalPts').textContent = `상대 ${settle.finalPts}점`;
+
+        const rows = settle.winScore.details.map(d =>
+          `<li class="flex justify-between bg-black/25 px-3.5 py-1.5 rounded-xl"><span>• 이장님 ${d.name}</span><span class="text-rose-300">${d.pts}점</span></li>`
+        );
+        settle.multReasons.forEach(r => {
+          rows.push(`<li class="flex justify-between bg-black/35 px-3.5 py-1.5 rounded-xl"><span>• ${r}</span><span class="text-amber-300">적용</span></li>`);
+        });
+        listEl.innerHTML = rows.join('');
+        coffeeEl.textContent = `☕ 어르신 보호 규칙으로 커피콩은 ${lost}개만 차감됩니다.`;
+      } else {
+        // 나가리 (무승부)
+        playHwatuSound('capture');
+        document.getElementById('resultPill').textContent = '🤝 나가리 (7점 미달 무승부)';
+        document.getElementById('resultTitle').textContent = '양쪽 7점 미달 — 나가리!';
+        document.getElementById('resultQuote').textContent = '"허허~ 둘 다 7점이 안 났으니 정통 규칙대로 무승부(나가리)입니다!"';
+        document.getElementById('resultFinalPts').textContent = '무승부';
+        listEl.innerHTML = `<li class="bg-black/25 px-3.5 py-2 rounded-xl text-center">어르신과 이장님 모두 7점에 도달하지 않아 커피콩 변동 없이 새 판을 칩니다.</li>`;
+        coffeeEl.textContent = `☕ 보유 커피콩: ${state.beans.toLocaleString('ko-KR')}개 유지!`;
+      }
+
+      renderBoard();
+      modal.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 11. 편의 기능 (국진 전환 / 힌트 / 소리 / 실수방지 / 동네 변경 / 모달)
+    // =========================================================================
+    function toggleGukjinMode() {
+      state.gukjinAsYeolPlayer = !state.gukjinAsYeolPlayer;
+      playHwatuSound('slap');
+      renderBoard();
+    }
+
+    function showHint() {
+      if (state.turn !== 'player') return;
+      state.hintIds.clear();
+
+      // 보너스 패가 있으면 최우선 추천
+      const bonus = state.playerHand.find(c => c.isBonus);
+      if (bonus) {
+        state.hintIds.add(bonus.id);
+        setGuide('💡 힌트: 반짝이는 [홍삼 쌍피]를 먼저 누르시면 공짜로 2피를 얻고 새 패를 뽑습니다!');
+        renderBoard();
+        return;
+      }
+
+      const rank = (c) => c.kind === 'gwang' ? 6 : c.godori ? 5 : (c.piVal === 2 || c.kind === 'gukjin') ? 4 : c.kind === 'yeol' ? 3 : c.kind === 'tti' ? 2 : 1;
+      let bestPair = null;
+      let bestScore = -1;
+
+      state.playerHand.forEach(h => {
+        if (h.isBombDummy) return;
+        state.floor.filter(f => f.month === h.month).forEach(f => {
+          const val = rank(h) + rank(f);
+          if (val > bestScore) { bestScore = val; bestPair = { h, f }; }
+        });
+      });
+
+      if (bestPair) {
+        state.hintIds.add(bestPair.h.id);
+        state.hintIds.add(bestPair.f.id);
+        playHwatuSound('capture');
+        setGuide(`💡 힌트: 반짝이는 [${bestPair.h.topText}]을 내시면 바닥의 [${bestPair.f.topText}]과 짝이 맞습니다!`);
+      } else if (state.playerHand.length > 0) {
+        const discard = [...state.playerHand].sort((a, b) => rank(a) - rank(b))[0];
+        state.hintIds.add(discard.id);
+        playHwatuSound('slap');
+        setGuide(`💡 힌트: 현재 바닥과 맞는 달이 없습니다. 점수가 낮은 [${discard.topText}]을 내려놓아 보세요.`);
+      }
+      renderBoard();
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      if (state.soundOn) playHwatuSound('capture');
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      document.getElementById('soundIconSlot').innerHTML = state.soundOn
+        ? '<i data-lucide="volume-2" class="w-4 h-4 stroke-[2.75]"></i>'
+        : '<i data-lucide="volume-x" class="w-4 h-4 stroke-[2.75]"></i>';
+      document.getElementById('soundTextLabel').textContent = state.soundOn ? '소리' : '무음';
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function toggleGuard() {
+      state.guardOn = !state.guardOn;
+      document.getElementById('guardLabel').textContent = state.guardOn ? '실수방지' : '방지꺼짐';
+      document.getElementById('guardBtn').className = state.guardOn
+        ? 'btn-3d h-8 px-2 rounded-lg bg-emerald-500 text-[#071F12] border border-white font-black text-[11px] cursor-pointer'
+        : 'btn-3d h-8 px-2 rounded-lg bg-stone-600 text-white border border-stone-300 font-black text-[11px] cursor-pointer';
+      playHwatuSound('slap');
+    }
+
+    function cycleMyTown() {
+      state.myTownIdx = (state.myTownIdx + 1) % JINAN_TOWNS.length;
+      playHwatuSound('slap');
+      renderBoard();
+    }
+
+    function askRestart() {
+      if (state.turn === 'ended' || state.playerHand.length === 10) {
+        startNewGame(false);
+        return;
+      }
+      openConfirm({
+        heading: '새 화투판을 깔까요?',
+        body: '지금 치고 계신 판을 접고 50장 화투를 새로 섞어 다시 분배합니다.',
+        noText: '계속 치기',
+        yesText: '새 판 깔기',
+        onNo: () => {},
+        onYes: () => startNewGame(false)
+      });
+    }
+
+    function openConfirm({ heading, body, noText, yesText, onNo, onYes }) {
+      document.getElementById('confirmHeading').textContent = heading;
+      document.getElementById('confirmBody').textContent = body;
+      const noBtn = document.getElementById('confirmNoBtn');
+      const yesBtn = document.getElementById('confirmYesBtn');
+      noBtn.textContent = noText;
+      yesBtn.textContent = yesText;
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      noBtn.onclick = () => { m.classList.add('hidden'); if (onNo) onNo(); };
+      yesBtn.onclick = () => { m.classList.add('hidden'); if (onYes) onYes(); };
+    }
+
+    function openHelpModal() {
+      playHwatuSound('slap');
+      document.getElementById('helpModal').classList.remove('hidden');
+    }
+    function closeHelpModal() {
+      playHwatuSound('slap');
+      document.getElementById('helpModal').classList.add('hidden');
+    }
+    function closeModals() {
+      ['pickTwoModal', 'goStopModal', 'confirmModal', 'resultModal', 'helpModal'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('headerMascot').innerHTML = getPpamangMascotSvg(false);
+      document.getElementById('aiAvatarBox').innerHTML = getIjangAvatarSvg();
+      if (window.lucide) window.lucide.createIcons();
+      startNewGame(false);
+    });
+  </script>
+</body>
+</html>
