@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>진안고원 어르신 두뇌건강 사천성</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: #FAF5EB;
+      color: #2C1A10;
+      font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    }
+
+    .wrap {
+      max-width: 540px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 상단 헤더 */
+    .top-head {
+      background: #FFFFFF;
+      border: 3px solid #2E7D47;
+      border-radius: 20px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 4px 0 rgba(46, 125, 71, 0.14);
+    }
+    .brand-title {
+      margin: 0;
+      font-size: clamp(19px, 5vw, 24px);
+      font-weight: 900;
+      color: #1B5E20;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      margin: 3px 0 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #5D4037;
+    }
+    .sound-btn {
+      flex-shrink: 0;
+      min-height: 46px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 2.5px solid #2C1A10;
+      background: #FFF8E1;
+      color: #2C1A10;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* 오늘의 두뇌건강 기록 바 */
+    .today-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #E8F5E9;
+      border: 2.5px solid #2E7D47;
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: clamp(15px, 4vw, 17px);
+      font-weight: 900;
+      color: #1B5E20;
+    }
+    .today-pill {
+      background: #2E7D47;
+      color: #FFFFFF;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    /* 난이도 선택 3버튼 */
+    .diff-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .diff-btn {
+      min-height: 52px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      border: 2.5px solid #B8A38A;
+      background: #FFFFFF;
+      color: #3E2723;
+      font-size: clamp(14px, 3.6vw, 16px);
+      font-weight: 900;
+      line-height: 1.25;
+      cursor: pointer;
+    }
+    .diff-btn.is-active {
+      background: #2E7D47;
+      border-color: #1B5E20;
+      color: #FFFFFF;
+      box-shadow: 0 3px 0 #1B5E20;
+    }
+
+    /* 게임 보드 컨테이너 */
+    .board-stage {
+      position: relative;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #FFFDF8;
+      border: 3px solid #8D6E63;
+      border-radius: 22px;
+      padding: 12px;
+      box-shadow: inset 0 0 0 3px #F5ECE0;
+    }
+    .guide-line {
+      text-align: center;
+      font-size: clamp(15px, 4vw, 17px);
+      font-weight: 800;
+      color: #4E342E;
+      margin: 0 0 10px;
+    }
+    .board-grid-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .board-grid {
+      display: grid;
+      gap: 8px;
+      width: 100%;
+    }
+    .path-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* 초대형 사천성 패 */
+    .tile {
+      position: relative;
+      aspect-ratio: 1 / 1.06;
+      border-radius: 16px;
+      border: 3px solid #5D4037;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px 3px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(62, 39, 35, 0.22);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      user-select: none;
+    }
+    .tile:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(62, 39, 35, 0.22);
+    }
+    .tile.is-empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .tile.is-selected {
+      border-color: #D9480F;
+      box-shadow: 0 0 0 4px rgba(247, 103, 7, 0.35), 0 4px 0 #A63608;
+      transform: scale(1.04);
+      z-index: 4;
+    }
+    .tile.is-hint {
+      border-color: #E67700;
+      box-shadow: 0 0 0 5px rgba(255, 192, 0, 0.55);
+      animation: hintPulse 1.1s ease-in-out infinite;
+      z-index: 3;
+    }
+    @keyframes hintPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .tile-art {
+      width: 72%;
+      height: 66%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tile-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .tile-label {
+      margin-top: 2px;
+      font-size: clamp(12px, 3.2vw, 15px);
+      font-weight: 900;
+      color: #2C1A10;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 96%;
+    }
+
+    /* 하단 무료 도우미 버튼 */
+    .help-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .big-btn {
+      min-height: 58px;
+      border-radius: 16px;
+      border: 3px solid #2C1A10;
+      font-size: clamp(16px, 4.3vw, 19px);
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #2C1A10;
+    }
+    .big-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #2C1A10;
+    }
+    .big-btn.is-hint-btn {
+      background: linear-gradient(180deg, #FFE588 0%, #F5B82E 100%);
+      color: #2C1A10;
+    }
+    .big-btn.is-shuffle-btn {
+      background: linear-gradient(180deg, #D3F9D8 0%, #69DB7C 100%);
+      color: #14451F;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #6D4C41;
+      line-height: 1.5;
+    }
+    .footer-note a {
+      color: #1B5E20;
+      font-weight: 900;
+    }
+
+    /* 클리어 칭찬 모달 */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(28, 16, 8, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-bg.hidden { display: none; }
+    .clear-card {
+      width: 100%;
+      max-width: 440px;
+      background: #FFFDF8;
+      border: 4px solid #2E7D47;
+      border-radius: 26px;
+      padding: 24px 20px 20px;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+    }
+    .clear-stamp {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: #E8F5E9;
+      border: 2.5px solid #2E7D47;
+      color: #1B5E20;
+      font-size: 16px;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+    .clear-title {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 6.5vw, 30px);
+      font-weight: 900;
+      color: #2C1A10;
+    }
+    .clear-sub {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #5D4037;
+    }
+    .story-box {
+      background: #F4FAF4;
+      border: 2px solid #A5D6A7;
+      border-radius: 16px;
+      padding: 14px;
+      text-align: left;
+      margin-bottom: 18px;
+    }
+    .story-tag {
+      display: inline-block;
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #1B5E20;
+      background: #D8F5DC;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .story-box h3 {
+      margin: 0 0 5px;
+      font-size: 18px;
+      font-weight: 900;
+      color: #2C1A10;
+    }
+    .story-box p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #4E342E;
+      font-weight: 600;
+      word-break: keep-all;
+    }
+    .next-btn {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 18px;
+      border: 3px solid #1B5E20;
+      background: linear-gradient(180deg, #52B768 0%, #2E7D47 100%);
+      color: #FFFFFF;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #1B5E20;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top-head">
+      <div>
+        <h1 class="brand-title">🌿 진안고원 두뇌건강 사천성</h1>
+        <p class="brand-sub">시간 제한 없이 느긋하게 · 같은 그림 2개를 눌러주세요</p>
+      </div>
+      <button id="soundToggleBtn" class="sound-btn" type="button" aria-pressed="true">🔊 소리 ON</button>
+    </header>
+
+    <div class="today-bar">
+      <span id="todayStatText">🧠 오늘의 두뇌운동: 0판 완료</span>
+      <span id="remainPill" class="today-pill">남은 패 16장</span>
+    </div>
+
+    <div class="diff-row" role="tablist" aria-label="난이도 선택">
+      <button type="button" class="diff-btn is-active" data-diff="easy">🌱 아주 쉬움<br /><small>16장 (큰 패)</small></button>
+      <button type="button" class="diff-btn" data-diff="normal">🌿 보통<br /><small>20장</small></button>
+      <button type="button" class="diff-btn" data-diff="hard">🌳 도전<br /><small>30장</small></button>
+    </div>
+
+    <main class="board-stage">
+      <p id="guideLine" class="guide-line">같은 진안 그림 2개를 차례로 눌러 짝을 맞춰보세요!</p>
+      <div class="board-grid-wrap">
+        <div id="boardGrid" class="board-grid"></div>
+        <svg id="pathSvg" class="path-svg" aria-hidden="true"></svg>
+      </div>
+    </main>
+
+    <div class="help-row">
+      <button id="hintBtn" class="big-btn is-hint-btn" type="button">💡 힌트 보기 (무료)</button>
+      <button id="shuffleBtn" class="big-btn is-shuffle-btn" type="button">🔀 패 섞기 (무료)</button>
+    </div>
+
+    <footer class="footer-note">
+      전북 진안군 어르신 두뇌건강 · 무료 공익 퍼즐 (광고·결제·회원가입 없음)<br />
+      <a href="index.html">☕ 커피브루 본 게임(랭킹·출석쿠폰) 바로가기</a>
+    </footer>
+  </div>
+
+  <!-- 클리어 칭찬 모달 -->
+  <div id="clearModal" class="modal-bg hidden" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
+    <div class="clear-card">
+      <div class="clear-stamp">👏 참 잘하셨습니다!</div>
+      <h2 id="clearTitle" class="clear-title">두뇌건강 1판 완료!</h2>
+      <p id="clearSub" class="clear-sub">오늘 총 1판 완료하셨습니다.</p>
+      <div id="storyBox" class="story-box">
+        <span id="storyTag" class="story-tag">진안읍·마령면</span>
+        <h3 id="storyTitle">마이산</h3>
+        <p id="storyDesc">두 봉우리가 말의 귀를 닮은 세계 유일의 역고드름·돌탑 명산입니다.</p>
+      </div>
+      <button id="nextRoundBtn" class="next-btn" type="button">▶ 한 판 더 하기</button>
+    </div>
+  </div>
+
+  <script src="js/config.js?v=20261216a"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'jinan_senior_brain_v1';
+      const DIFFS = {
+        easy:   { cols: 4, rows: 4, types: 4 },
+        normal: { cols: 4, rows: 5, types: 5 },
+        hard:   { cols: 5, rows: 6, types: 6 }
+      };
+
+      // 진안 특산물·명소 타일만 엄선
+      const ALL_TILES = (window.CBConfig && window.CBConfig.TILE_THEMES) || [];
+      const ENC_LIST = (window.CBConfig && window.CBConfig.JINAN_ENCYCLOPEDIA) || [];
+      const ENC_MAP = (window.CBConfig && window.CBConfig.JINAN_ENCYCLOPEDIA_MAP) || {};
+      const JINAN_TILES = ALL_TILES.filter((t) => ENC_MAP[t.id]);
+
+      let curDiff = 'easy';
+      let cols = 4;
+      let rows = 4;
+      let grid = []; // 1-indexed padded (rows+2) x (cols+2)
+      let selected = null;
+      let hintPair = null;
+      let idleTimer = null;
+      let soundOn = true;
+      let audioCtx = null;
+      let roundTileIds = [];
+
+      function getKstDateKey() {
+        const d = new Date(Date.now() + 9 * 3600 * 1000);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function loadStats() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          const today = getKstDateKey();
+          return {
+            date: today,
+            todayClears: raw.date === today ? (Number(raw.todayClears) || 0) : 0,
+            totalClears: Number(raw.totalClears) || 0
+          };
+        } catch {
+          return { date: getKstDateKey(), todayClears: 0, totalClears: 0 };
+        }
+      }
+
+      function saveStats(st) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch {}
+      }
+
+      function playChime(freq, dur) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur);
+        } catch {}
+      }
+
+      function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = tmp;
+        }
+        return arr;
+      }
+
+      // 사천성 0~2회 꺾임 경로 탐색 (BFS)
+      function findPath(r1, c1, r2, c2) {
+        if (r1 === r2 && c1 === c2) return null;
+        const R = rows + 2;
+        const C = cols + 2;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const best = Array.from({ length: R }, () =>
+          Array.from({ length: C }, () => [9, 9, 9, 9])
+        );
+        const queue = [];
+
+        for (let d = 0; d < 4; d++) {
+          const nr = r1 + dirs[d][0];
+          const nc = c1 + dirs[d][1];
+          if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;
+          if ((nr === r2 && nc === c2) || !grid[nr][nc]) {
+            best[nr][nc][d] = 0;
+            queue.push({ r: nr, c: nc, dir: d, turns: 0, path: [[r1, c1], [nr, nc]] });
+          }
+        }
+
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          if (cur.r === r2 && cur.c === c2) return cur.path;
+          for (let d = 0; d < 4; d++) {
+            const nt = cur.dir === d ? cur.turns : cur.turns + 1;
+            if (nt > 2) continue;
+            const nr = cur.r + dirs[d][0];
+            const nc = cur.c + dirs[d][1];
+            if (nr < 0 || nr >= R || nc < 0 || nc >= C) continue;
+            if (nt >= best[nr][nc][d]) continue;
+            if ((nr === r2 && nc === c2) || !grid[nr][nc]) {
+              best[nr][nc][d] = nt;
+              queue.push({ r: nr, c: nc, dir: d, turns: nt, path: cur.path.concat([[nr, nc]]) });
+            }
+          }
+        }
+        return null;
+      }
+
+      function findFirstValidPair() {
+        const active = [];
+        for (let r = 1; r <= rows; r++) {
+          for (let c = 1; c <= cols; c++) {
+            if (grid[r][c]) active.push({ r, c, id: grid[r][c].id });
+          }
+        }
+        for (let i = 0; i < active.length; i++) {
+          for (let j = i + 1; j < active.length; j++) {
+            if (active[i].id === active[j].id) {
+              const p = findPath(active[i].r, active[i].c, active[j].r, active[j].c);
+              if (p) return [active[i], active[j], p];
+            }
+          }
+        }
+        return null;
+      }
+
+      function countRemaining() {
+        let n = 0;
+        for (let r = 1; r <= rows; r++) {
+          for (let c = 1; c <= cols; c++) {
+            if (grid[r][c]) n++;
+          }
+        }
+        return n;
+      }
+
+      function resetIdleHint() {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          if (countRemaining() > 0 && !hintPair) {
+            showHint(true);
+          }
+        }, 5000);
+      }
+
+      function syncHeaderStats() {
+        const st = loadStats();
+        document.getElementById('todayStatText').textContent = `🧠 오늘의 두뇌운동: ${st.todayClears}판 완료 (누적 ${st.totalClears}판)`;
+        document.getElementById('remainPill').textContent = `남은 패 ${countRemaining()}장`;
+      }
+
+      function startNewRound() {
+        const cfg = DIFFS[curDiff] || DIFFS.easy;
+        cols = cfg.cols;
+        rows = cfg.rows;
+        selected = null;
+        hintPair = null;
+
+        const pool = shuffleArray(JINAN_TILES.slice()).slice(0, cfg.types);
+        roundTileIds = pool.map((t) => t.id);
+        const total = cols * rows;
+        const deck = [];
+        for (let i = 0; i < total / 2; i++) {
+          const tile = pool[i % pool.length];
+          deck.push(tile, tile);
+        }
+        shuffleArray(deck);
+
+        grid = Array.from({ length: rows + 2 }, () => Array(cols + 2).fill(null));
+        let idx = 0;
+        for (let r = 1; r <= rows; r++) {
+          for (let c = 1; c <= cols; c++) {
+            grid[r][c] = deck[idx++];
+          }
+        }
+
+        if (!findFirstValidPair()) shuffleRemaining();
+        document.getElementById('guideLine').textContent = '같은 진안 그림 2개를 차례로 눌러 짝을 맞춰보세요!';
+        renderBoard();
+        syncHeaderStats();
+        resetIdleHint();
+      }
+
+      function shuffleRemaining() {
+        const rem = [];
+        for (let r = 1; r <= rows; r++) {
+          for (let c = 1; c <= cols; c++) {
+            if (grid[r][c]) rem.push(grid[r][c]);
+          }
+        }
+        for (let tries = 0; tries < 20; tries++) {
+          shuffleArray(rem);
+          let idx = 0;
+          for (let r = 1; r <= rows; r++) {
+            for (let c = 1; c <= cols; c++) {
+              if (grid[r][c]) grid[r][c] = rem[idx++];
+            }
+          }
+          if (findFirstValidPair()) break;
+        }
+        selected = null;
+        hintPair = null;
+        renderBoard();
+        resetIdleHint();
+      }
+
+      function drawConnectionLine(path) {
+        const svg = document.getElementById('pathSvg');
+        const gridEl = document.getElementById('boardGrid');
+        const rect = gridEl.getBoundingClientRect();
+        const cellW = rect.width / cols;
+        const cellH = rect.height / rows;
+        const pts = path.map(([r, c]) => {
+          const x = Math.max(4, Math.min(rect.width - 4, (c - 0.5) * cellW));
+          const y = Math.max(4, Math.min(rect.height - 4, (r - 0.5) * cellH));
+          return `${x},${y}`;
+        });
+        svg.innerHTML = `<polyline points="${pts.join(' ')}" fill="none" stroke="#2E7D47" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />`;
+        setTimeout(() => { svg.innerHTML = ''; }, 260);
+      }
+
+      function renderBoard() {
+        const boardEl = document.getElementById('boardGrid');
+        boardEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        boardEl.innerHTML = '';
+
+        for (let r = 1; r <= rows; r++) {
+          for (let c = 1; c <= cols; c++) {
+            const tile = grid[r][c];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'tile';
+            if (!tile) {
+              btn.classList.add('is-empty');
+              boardEl.appendChild(btn);
+              continue;
+            }
+            btn.style.background = tile.bg || '#FFFFFF';
+            btn.style.borderColor = tile.border || '#5D4037';
+            if (selected && selected.r === r && selected.c === c) btn.classList.add('is-selected');
+            if (hintPair && ((hintPair[0].r === r && hintPair[0].c === c) || (hintPair[1].r === r && hintPair[1].c === c))) {
+              btn.classList.add('is-hint');
+            }
+            btn.innerHTML = `<span class="tile-art">${tile.svg}</span><span class="tile-label">${tile.shortName || tile.name}</span>`;
+            btn.addEventListener('click', () => onTileClick(r, c));
+            boardEl.appendChild(btn);
+          }
+        }
+      }
+
+      function onTileClick(r, c) {
+        const tile = grid[r][c];
+        if (!tile) return;
+        hintPair = null;
+        resetIdleHint();
+
+        if (!selected) {
+          selected = { r, c };
+          playChime(523, 0.09);
+          renderBoard();
+          return;
+        }
+        if (selected.r === r && selected.c === c) {
+          selected = null;
+          renderBoard();
+          return;
+        }
+
+        const first = grid[selected.r][selected.c];
+        if (first && first.id === tile.id) {
+          const path = findPath(selected.r, selected.c, r, c);
+          if (path) {
+            drawConnectionLine(path);
+            grid[selected.r][selected.c] = null;
+            grid[r][c] = null;
+            selected = null;
+            playChime(659, 0.14);
+            setTimeout(() => playChime(784, 0.16), 70);
+            document.getElementById('guideLine').textContent = `👍 잘하셨어요! [${tile.name}] 짝을 맞췄습니다!`;
+            renderBoard();
+            syncHeaderStats();
+
+            if (countRemaining() === 0) {
+              handleClear();
+            } else if (!findFirstValidPair()) {
+              shuffleRemaining();
+            }
+            return;
+          }
+        }
+
+        selected = { r, c };
+        playChime(440, 0.08);
+        renderBoard();
+      }
+
+      function showHint(isAuto) {
+        const pair = findFirstValidPair();
+        if (!pair) {
+          shuffleRemaining();
+          return;
+        }
+        hintPair = [pair[0], pair[1]];
+        if (!isAuto) playChime(587, 0.12);
+        document.getElementById('guideLine').textContent = '💡 노랗게 반짝이는 그림 2개를 눌러보세요!';
+        renderBoard();
+      }
+
+      function handleClear() {
+        if (idleTimer) clearTimeout(idleTimer);
+        const st = loadStats();
+        st.todayClears += 1;
+        st.totalClears += 1;
+        saveStats(st);
+        syncHeaderStats();
+
+        playChime(523, 0.15);
+        setTimeout(() => playChime(659, 0.15), 110);
+        setTimeout(() => playChime(784, 0.28), 220);
+
+        document.getElementById('clearSub').textContent = `오늘 총 ${st.todayClears}판 완료 · 누적 ${st.totalClears}판 달성!`;
+        const pickId = roundTileIds[Math.floor(Math.random() * roundTileIds.length)] || 'maisan';
+        const story = ENC_MAP[pickId] || ENC_LIST[0];
+        if (story) {
+          document.getElementById('storyTag').textContent = `📍 ${story.town} · 오늘의 진안 이야기`;
+          document.getElementById('storyTitle').textContent = story.title;
+          document.getElementById('storyDesc').textContent = story.detail || story.tagline;
+        }
+        document.getElementById('clearModal').classList.remove('hidden');
+      }
+
+      // 이벤트 바인딩
+      document.querySelectorAll('[data-diff]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          curDiff = btn.getAttribute('data-diff') || 'easy';
+          document.querySelectorAll('[data-diff]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          playChime(523, 0.08);
+          startNewRound();
+        });
+      });
+
+      document.getElementById('hintBtn').addEventListener('click', () => showHint(false));
+      document.getElementById('shuffleBtn').addEventListener('click', () => {
+        playChime(494, 0.1);
+        shuffleRemaining();
+        document.getElementById('guideLine').textContent = '🔀 패를 보기 좋게 새로 섞었습니다!';
+      });
+
+      document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+        soundOn = !soundOn;
+        e.currentTarget.textContent = soundOn ? '🔊 소리 ON' : '🔇 소리 OFF';
+        e.currentTarget.setAttribute('aria-pressed', String(soundOn));
+      });
+
+      document.getElementById('nextRoundBtn').addEventListener('click', () => {
+        document.getElementById('clearModal').classList.add('hidden');
+        startNewRound();
+      });
+
+      startNewRound();
+    })();
+  </script>
+</body>
+</html>
