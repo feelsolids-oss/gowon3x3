@@ -421,6 +421,17 @@
     syncEarlyLobbyUI();
     syncAttendanceBanner();
     syncJinanEncyclopediaBanner();
+    // 메뉴 모달이 열려 있을 때 실시간 재고 차감을 즉시 반영
+    const menuModalEl = $('menuModal');
+    if (menuModalEl && !menuModalEl.classList.contains('hidden')) {
+      const menusNow = (State.get() && State.get().menus) || {};
+      menuModalEl.querySelectorAll('[data-menu-stock]').forEach((tag) => {
+        const mid = tag.getAttribute('data-menu-stock');
+        if (mid && menusNow[mid]) {
+          tag.textContent = `재고 ${(Number(menusNow[mid].stock) || 0).toLocaleString()}잔`;
+        }
+      });
+    }
     applyProgressiveDisclosure(!inTitleScreen);
 
     // 건축 가능 & 땅 확장 가능 & 일일 미션(+가이드 목표) 수령 가능 & 명예 전당 수령 가능 배지 + 황금 플래그십 오라
@@ -4270,7 +4281,7 @@
         <article class="list-card done">
           <div class="lc-top">
             <span class="lc-title lc-title-with-icon">${iconHtml}<span>${m.name} (Lv.${ms.level})</span></span>
-            <span class="lc-tag ok">재고 ${ms.stock.toLocaleString()}잔</span>
+            <span class="lc-tag ok" data-menu-stock="${m.id}">재고 ${ms.stock.toLocaleString()}잔</span>
           </div>
           <p class="lc-desc">${m.desc}</p>
           <div class="lc-meta">기본 판매 ${unitNormal.toLocaleString()}G → 재고 보유 시 <strong>2배 (${unitDouble.toLocaleString()}G)</strong></div>
@@ -8871,7 +8882,8 @@
     let activeTouchTick = 0;
     let monthlyBannerTick = 0;
     setInterval(() => {
-      if (!inTitleScreen && !document.hidden && activeTab === 'cafe' && Cafe.tickBackgroundPassive) {
+      // 사천성 퍼즐 플레이 중이나 모달을 열어둔 상태에서도 백그라운드 매장 영업(재고 소진 + 2배 매출) 지속
+      if (!inTitleScreen && !document.hidden && Cafe.tickBackgroundPassive) {
         Cafe.tickBackgroundPassive(1000);
       }
       monthlyBannerTick += 1;

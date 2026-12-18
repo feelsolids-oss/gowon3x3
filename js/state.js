@@ -4586,23 +4586,26 @@
     }
     const mSt = state.menus[menuId];
     const curStock = Math.max(0, Math.floor(Number(mSt.stock) || 0));
-    const hadStock = curStock >= takeQty;
+    const soldQty = Math.min(curStock, takeQty);
+    const hadStock = soldQty > 0;
     if (hadStock) {
-      mSt.stock = curStock - takeQty;
+      mSt.stock = curStock - soldQty;
     }
     const unitPrice = getMenuUnitPrice(menuId, hadStock);
     return {
       menuId,
       hadStock,
+      soldQty,
       unitPrice,
+      totalPrice: unitPrice * Math.max(1, soldQty),
       remainingStock: mSt.stock
     };
   }
 
-  // 자동(유휴) 판매 시 재고가 남아 있는 해금 메뉴 1잔을 우선 차감해 2배 단가 정산
+  // 자동(유휴) 판매 시 재고가 남아 있는 해금 메뉴를 우선 차감해 2배 단가 정산
   function consumeAnyStockedMenu(qty = 1) {
     const stocked = MENU_CATALOG.filter(
-      (m) => state.menus[m.id] && state.menus[m.id].unlocked && (Number(state.menus[m.id].stock) || 0) >= qty
+      (m) => state.menus[m.id] && state.menus[m.id].unlocked && (Number(state.menus[m.id].stock) || 0) >= 1
     );
     if (!stocked.length) return null;
     const pick = stocked[Math.floor(Math.random() * stocked.length)];

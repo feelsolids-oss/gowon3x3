@@ -1964,9 +1964,10 @@
       const m = State.getMetrics();
       let gain = GAME_CONFIG.idleBaseGoldPerTick + Math.round(m.interiorScore * 0.08) + st.buildingStage * 4 + (m.idleGoldBonus || 0);
       if (State.consumeAnyStockedMenu) {
-        const autoSale = State.consumeAnyStockedMenu(1);
+        const cupsPerTick = Math.max(1, Math.min(4, 1 + Math.floor((Number(st.buildingStage) || 0) / 2)));
+        const autoSale = State.consumeAnyStockedMenu(cupsPerTick);
         if (autoSale && autoSale.hadStock) {
-          gain += autoSale.unitPrice;
+          gain += autoSale.totalPrice || autoSale.unitPrice;
         }
       }
       st.gold += gain;
