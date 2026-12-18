@@ -2360,16 +2360,22 @@
           p_device_uuid: deviceUuid || null
         })
       );
-      if (error) {
-        // RPC 미적용 DB 하위 호환 폴백: 기존 syncMonthlySnapshot으로 출장지·지역 저장
-        await syncMonthlySnapshot({ force: true }).catch(() => {});
+      if (error || (data && data.ok === false)) {
+        // 짧은 아이디(2~3글자) 구버전 RPC 제약 또는 RPC 미적용 DB 폴백: upsert_monthly_coffeevroom 으로 출장지·지역 저장
+        const fb = await syncMonthlySnapshot({ force: true }).catch(() => null);
         clearMonthlyMemoryCache();
         clearBoardsMemoryCache();
-        return { ok: true, fallback: true, region: safeRegion, targetPlace: cleanPlace };
+        if (fb && fb.ok) {
+          return { ok: true, fallback: true, region: safeRegion, targetPlace: cleanPlace };
+        }
+        return {
+          ok: false,
+          reason: (data && (data.error || data.reason)) || (error && error.message) || '출장지 저장에 실패했습니다.'
+        };
       }
       clearMonthlyMemoryCache();
       clearBoardsMemoryCache();
-      return { ok: Boolean(!data || data.ok !== false), online: true, region: safeRegion, targetPlace: cleanPlace, data };
+      return { ok: true, online: true, region: safeRegion, targetPlace: cleanPlace, data };
     } catch {
       return { ok: true, offline: true, region: safeRegion, targetPlace: cleanPlace };
     }
